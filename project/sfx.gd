@@ -3,6 +3,9 @@ extends Node
 # play(name) fires a one-shot with a little pitch jitter; ambience(name) loops a bed (rain, waves) and fades between them.
 var on := true
 var vol_db := -6.0
+const LEVEL_NAME := ["off", "quiet", "full"]
+const LEVEL_DB := [-6.0, -16.0, -6.0]
+var level := 2
 var cache := {}
 var pool: Array = []
 var amb: AudioStreamPlayer
@@ -11,6 +14,7 @@ var played := {}   # name -> count (read by the tests)
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	set_level(int(Save.setting("audio", "sfx_level", 2)), false)
 	for i in 8:
 		var p := AudioStreamPlayer.new(); add_child(p); pool.append(p)
 
@@ -42,3 +46,17 @@ func ambience(id: String) -> void:
 	if oggs != null: oggs.loop = true
 	amb = AudioStreamPlayer.new(); add_child(amb)
 	amb.stream = st; amb.volume_db = vol_db - 8.0; amb.play()
+
+# off -> quiet -> full -> off, like the music setting; remembered between launches
+func cycle() -> String:
+	set_level((level + 1) % 3)
+	return LEVEL_NAME[level]
+
+func set_level(l: int, remember: bool = true) -> void:
+	level = clampi(l, 0, 2)
+	on = level > 0; vol_db = LEVEL_DB[level]
+	if not on: ambience("")
+	if remember: Save.set_setting("audio", "sfx_level", level)
+
+func label() -> String:
+	return "Sound effects: %s" % LEVEL_NAME[level]

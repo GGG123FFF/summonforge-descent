@@ -1,23 +1,89 @@
 extends Node
-# Save system: one JSON file (user://save.json). Saves don't need to survive big changes, so it is just a dictionary.
-const FILE := "user://save.json"
+# Save system: three save files (slot 1 keeps the old name user://save.json, so existing saves carry over).
+# Writes are crash-safe: the new data goes to a .tmp file first, the previous good file is kept as a .bak,
+# and only then does the .tmp replace the real file. If a save ever fails to read (power cut, full disk),
+# load_game() quietly falls back to the .bak and sets `recovered` so the game can tell the player.
+const SLOTS := 3
+const SETTINGS := "user://settings.cfg"
+var slot := 1
+var recovered := false
 var data: Dictionary = {"gold": 0, "chapter": 0, "flags": {}}
 
+func path(n: int = -1) -> String:
+	var k := slot if n < 0 else n
+	return "user://save.json" if k == 1 else "user://save_%d.json" % k
+
 func _ready() -> void:
+	var cf := ConfigFile.new()
+	if cf.load(SETTINGS) == OK: slot = clampi(int(cf.get_value("save", "slot", 1)), 1, SLOTS)
 	load_game()
+	if bool(setting("video", "fullscreen", false)) and DisplayServer.get_name() != "headless":
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+
+# options that belong to the player, not to a save file (volume, fullscreen, last save slot)
+func setting(sec: String, key: String, def: Variant) -> Variant:
+	var cf := ConfigFile.new()
+	if cf.load(SETTINGS) != OK: return def
+	return cf.get_value(sec, key, def)
+
+func set_setting(sec: String, key: String, val: Variant) -> void:
+	var cf := ConfigFile.new(); cf.load(SETTINGS)
+	cf.set_value(sec, key, val); cf.save(SETTINGS)
+
+func is_fullscreen() -> bool:
+	return DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
+
+func toggle_fullscreen() -> void:
+	var fs := not is_fullscreen()
+	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if fs else DisplayServer.WINDOW_MODE_WINDOWED)
+	set_setting("video", "fullscreen", fs)
+
+func _read(p: String) -> Variant:
+	if not FileAccess.file_exists(p): return null
+	var f := FileAccess.open(p, FileAccess.READ)
+	if f == null: return null
+	var d = JSON.parse_string(f.get_as_text())
+	return d if typeof(d) == TYPE_DICTIONARY else null
 
 func load_game() -> void:
-	if not FileAccess.file_exists(FILE):
-		return
-	var f := FileAccess.open(FILE, FileAccess.READ)
-	var d = JSON.parse_string(f.get_as_text())
-	if typeof(d) == TYPE_DICTIONARY:
-		data.merge(d, true)
+	recovered = false
+	var p := path()
+	if not FileAccess.file_exists(p) and not FileAccess.file_exists(p + ".bak"): return
+	var d = _read(p)
+	if d == null and FileAccess.file_exists(p + ".bak"):
+		d = _read(p + ".bak")
+		recovered = d != null
+	if d != null: data.merge(d, true)
 
 func save_game() -> void:
-	var f := FileAccess.open(FILE, FileAccess.WRITE)
-	if f:
-		f.store_string(JSON.stringify(data))
+	var p := path()
+	var f := FileAccess.open(p + ".tmp", FileAccess.WRITE)
+	if f == null: return
+	f.store_string(JSON.stringify(data)); f.close()
+	if FileAccess.file_exists(p):
+		DirAccess.copy_absolute(p, p + ".bak")
+	DirAccess.rename_absolute(p + ".tmp", p)
+
+# switch to another save file; the caller reloads G afterwards (G.reload())
+func use_slot(n: int) -> void:
+	slot = clampi(n, 1, SLOTS)
+	data = {"gold": 0, "chapter": 0, "flags": {}}
+	var cf := ConfigFile.new(); cf.load(SETTINGS)
+	cf.set_value("save", "slot", slot); cf.save(SETTINGS)
+	load_game()
+
+# one line for the title screen: "Day 12 · 340g" or "empty"
+func summary(n: int) -> String:
+	var d = _read(path(n))
+	if d == null: d = _read(path(n) + ".bak")
+	if d == null or not d.has("g"): return "empty"
+	var g: Dictionary = d["g"]
+	if not bool(g.get("intro", false)): return "empty"
+	return "Day %d · %dg" % [int(g.get("day", 1)), int(g.get("gold", 0))]
+
+func delete_slot(n: int) -> void:
+	for suffix in ["", ".bak", ".tmp"]:
+		if FileAccess.file_exists(path(n) + suffix): DirAccess.remove_absolute(path(n) + suffix)
 
 func set_flag(k: String, v: Variant = true) -> void:
 	data.flags[k] = v

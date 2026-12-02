@@ -1481,6 +1481,23 @@ func world_music() -> void:
 	var wx: int = int(G.s.wx)
 	Sfx.ambience("storm" if wx == 2 else ("rain" if wx == 1 else ""))
 
+# A shipped game looks after the player's progress: closing the window saves first, and
+# alt-tabbing away (or the Deck's Steam button) pauses instead of letting the clock run.
+func _notification(what: int) -> void:
+	if soak or shot != "": return
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		if mode != "cs": G.s.pos = pos_arr(); G.save()
+	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		if mode == "play": pause_menu()
+
+func ach_menu() -> void:
+	paged_menu("Achievements  (%d of %d)" % [G.ach_count(), G.ACHIEVEMENTS.size()], func():
+		var out: Array = []
+		for a in G.ACHIEVEMENTS:
+			var p: Array = G.ach_prog(a)
+			out.append({"label": ("[x] %s: %s" % [a.n, a.d]) if G.ach_have(a.id) else ("[  ] %s: %s  (%d/%d)" % [a.n, a.d, int(p[0]), int(p[1])]), "id": a.id})
+		return out, func(_c): pass)
+
 func toggle_cloud() -> void:
 	if not G.s.get("cloud", false):
 		toast("You have no Cloudwing yet. Elder Ashe knows where to find one.", 2.5); return
@@ -4078,6 +4095,10 @@ func soak_tick() -> void:
 
 func _process(delta: float) -> void:
 	frames += 1
+	if frames % 60 == 0 and mode == "play" and not soak and shot == "":
+		var newly: Array = G.ach_check()
+		if not newly.is_empty():
+			toast("Achievement unlocked: %s" % ", ".join(newly), 4.0); Sfx.play("coin", -2.0); G.save()
 	if bool(G.s.get("creative", false)):
 		if int(G.s.gold) < 99999: G.s.gold = 99999
 		if int(G.s.ore) < 999: G.s.ore = 999
@@ -4245,12 +4266,13 @@ func play_tick(dt: float) -> void:
 
 func pause_menu() -> void:
 	open_menu("Day %d  ·  %s  ·  %s" % [G.s.day, clock_s(), G.season_name()], [
-		{"label": "Resume", "id": "r"}, {"label": "Bag", "id": "bag"}, {"label": "Skills", "id": "skills"}, {"label": "Social", "id": "social"}, {"label": "Calendar", "id": "calendar"}, {"label": "Map", "id": "map"}, {"label": "Missions and journal%s" % (("  (%d ready!)" % G.missions_ready()) if G.missions_ready() > 0 else ""), "id": "next"},
+		{"label": "Resume", "id": "r"}, {"label": "Bag", "id": "bag"}, {"label": "Skills", "id": "skills"}, {"label": "Social", "id": "social"}, {"label": "Calendar", "id": "calendar"}, {"label": "Map", "id": "map"}, {"label": "Achievements  (%d/%d)" % [G.ach_count(), G.ACHIEVEMENTS.size()], "id": "ach"}, {"label": "Missions and journal%s" % (("  (%d ready!)" % G.missions_ready()) if G.missions_ready() > 0 else ""), "id": "next"},
 		{"label": "Totem: %s" % G.TOTEMS[int(G.s.get("totem", 0))].n, "id": "totem"}, {"label": "Farm editor (B)", "id": "editor"}, {"label": "Build on the farm", "id": "build"}, {"label": "Change look", "id": "look"},
 		{"label": "Game mode: %s" % ("Creative" if bool(G.s.get("creative", false)) else "Survival"), "id": "mode"},
 		{"label": "Options", "id": "opt"}, {"label": "Save and quit to title", "id": "quit"}], func(a):
 		match a:
 			"next": call_deferred("missions_menu")
+			"ach": call_deferred("ach_menu")
 			"bag", "skills", "social", "calendar", "map": panel_kind = a; mode = "panel"; bag_sel = 0
 			"look": look_menu()
 			"build": build_menu()
@@ -4269,12 +4291,18 @@ func pause_menu() -> void:
 		return false)
 
 func options_menu() -> void:
-	open_menu("Options", [{"label": Mus.label(), "id": "mus"}, {"label": "Window: %s" % ("fullscreen" if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN else "windowed"), "id": "full"},
-		{"label": "Controls", "id": "ctl"}, {"label": "Set your own buttons", "id": "rb"}, {"label": "Your name: %s" % (G.hero_name() if G.hero_name() != "" else "(none)"), "id": "nm"}, {"label": "Replay the tutorial", "id": "tut"}, {"label": "Save now", "id": "save"}, {"label": "Back", "id": "b"}], func(a):
+	open_menu("Options", [{"label": Mus.label(), "id": "mus"}, {"label": Sfx.label(), "id": "sfx"}, {"label": "Window: %s" % ("fullscreen" if Save.is_fullscreen() else "windowed"), "id": "full"},
+		{"label": "Controls", "id": "ctl"}, {"label": "Set your own buttons", "id": "rb"}, {"label": "Your name: %s" % (G.hero_name() if G.hero_name() != "" else "(none)"), "id": "nm"}, {"label": "Replay the tutorial", "id": "tut"}, {"label": "Credits", "id": "cred"}, {"label": "Save now", "id": "save"}, {"label": "Back", "id": "b"}], func(a):
 		match a:
 			"mus": Mus.cycle(); call_deferred("options_menu")
+			"sfx": Sfx.cycle(); Sfx.play("coin", -4.0); call_deferred("options_menu")
+			"cred":
+				var cl: Array = []
+				for ln in FileAccess.get_file_as_string("res://credits.txt").split("\n"):
+					if ln.strip_edges() != "": cl.append({"label": ln, "id": "x"})
+				call_deferred("paged_menu", "Credits", func(): return cl, func(_c): pass)
 			"full":
-				DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
+				Save.toggle_fullscreen()
 				call_deferred("options_menu")
 			"ctl": panel_kind = "controls"; mode = "panel"
 			"rb":
@@ -6136,6 +6164,28 @@ func run_tests() -> void:
 	check("save round-trip keeps state", G.s.gold == gg and G.s.runes[0])
 	Mus.set_zone("test", ["02"])
 	check("soundtrack loads and plays a rendered MIDI track", Mus.cur != null and Mus.cur_id == "02")
+	# professional baseline: crash-safe saves, slots, achievements, sfx level
+	var _sv := Save.slot; var _sd := Save.data.duplicate(true)
+	Save.slot = 3; Save.delete_slot(3)
+	check("an unused save slot reads as empty", Save.summary(3) == "empty")
+	Save.data = {"gold": 5, "chapter": 0, "flags": {"t": 1}, "g": {"intro": true, "day": 7, "gold": 123}}
+	Save.save_game(); Save.save_game()
+	check("saving twice leaves a .bak copy", FileAccess.file_exists(Save.path(3) + ".bak"))
+	check("slot summary shows day and gold", Save.summary(3) == "Day 7 · 123g")
+	var _fp := FileAccess.open(Save.path(3), FileAccess.WRITE); _fp.store_string("{broken"); _fp.close()
+	Save.data = {"gold": 0, "chapter": 0, "flags": {}}; Save.load_game()
+	check("a corrupted save falls back to the backup", Save.recovered and int(Save.data.get("gold", 0)) == 5)
+	Save.delete_slot(3); Save.slot = _sv; Save.data = _sd
+	var _ga: Dictionary = G.s.duplicate(true)
+	G.s.ach = {}
+	var _n1: Array = G.ach_check(); var _n2: Array = G.ach_check()
+	check("achievements only unlock once", _n2.is_empty() and G.ach_count() == G.s.ach.size())
+	G.s = _ga
+	var _lv := Sfx.level
+	Sfx.set_level(0, false); var _l0 := Sfx.level; Sfx.set_level(1, false); Sfx.set_level(2, false)
+	check("sound effect level can be switched off and back", _l0 == 0 and Sfx.level == 2)
+	Sfx.set_level(_lv, false)
+	check("credits file is present", FileAccess.get_file_as_string("res://credits.txt").length() > 50)
 	# music sanity: every tune the game can ask for exists, and the music setting really silences it
 	var all_tracks := {}
 	for rk in ROOM_MUSIC: for tid in ROOM_MUSIC[rk]: all_tracks[tid] = true

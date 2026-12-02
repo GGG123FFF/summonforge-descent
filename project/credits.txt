@@ -1,0 +1,10 @@
+SUMMONFORGE DESCENT
+A game by Jon.
+
+Made with the Godot Engine (godotengine.org), MIT licence.
+Code written with Claude, an AI assistant from Anthropic.
+
+Sound effects: Ninja Adventure asset pack by Pixel-boy and AAA, CC0.
+Interface skin, logo and world layout: made for Summonforge.
+
+Thank you for playing.

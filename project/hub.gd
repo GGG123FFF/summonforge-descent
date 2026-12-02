@@ -28,7 +28,7 @@ func has_game() -> bool:
 func items() -> Array:
 	match page:
 		"confirm": return [["Yes, start over", "new"], ["No, keep my save", "back"]]
-		"options": return [[Mus.label(), "music"], ["Window: %s" % ("fullscreen" if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN else "windowed"), "full"], ["Controls", "controls"], ["Set your own buttons", "rebind"], ["Updating the game", "update"], ["Back", "back"]]
+		"options": return [[Mus.label(), "music"], [Sfx.label(), "sfx"], ["Window: %s" % ("fullscreen" if Save.is_fullscreen() else "windowed"), "full"], ["Controls", "controls"], ["Set your own buttons", "rebind"], ["Updating the game", "update"], ["Credits", "credits"], ["Back", "back"]]
 		"extras": return [["Combat arena (practice waves)", "arena"], ["Walk and art browser", "walk"], ["Back", "back"]]
 		"update":
 			match upd_state:
@@ -41,7 +41,7 @@ func items() -> Array:
 				_: return [["Try again", "upd_check"], ["Back", "back"]]
 	var out: Array = []
 	if has_game(): out.append(["Continue", "cont"])
-	out.append(["New game", "newq"]); out.append(["Options", "options"]); out.append(["Extras", "extras"]); out.append(["Quit", "quit"])
+	out.append(["New game", "newq"]); out.append(["Save file %d: %s" % [Save.slot, Save.summary(Save.slot)], "slot"]); out.append(["Options", "options"]); out.append(["Extras", "extras"]); out.append(["Quit", "quit"])
 	return out
 
 func _ready() -> void:
@@ -56,6 +56,9 @@ func _ready() -> void:
 
 func _unhandled_input(ev: InputEvent) -> void:
 	if Inp.rb >= 0: return
+	if page == "credits":
+		if (ev is InputEventKey or ev is InputEventJoypadButton or ev is InputEventMouseButton) and ev.pressed: page = "options"; sel = 5
+		return
 	if page == "controls":
 		if (ev is InputEventKey or ev is InputEventJoypadButton or ev is InputEventMouseButton) and ev.pressed: page = "options"; sel = 2
 		return
@@ -80,11 +83,14 @@ func go(id: String) -> void:
 			if has_game(): page = "confirm"; sel = 1
 			else: go("new")
 		"new": G.fresh(); G.save(); get_tree().change_scene_to_file("res://world.tscn")
+		"slot":
+			Save.use_slot(Save.slot % Save.SLOTS + 1); G.reload(); sel = 0
 		"back":
 			page = "options" if page == "update" else "main"; sel = 0
 		"options": page = "options"; sel = 0
 		"extras": page = "extras"; sel = 0
 		"controls": page = "controls"
+		"credits": page = "credits"
 		"update":
 			page = "update"; sel = 0
 			if upd_state == "idle": check_update()
@@ -92,7 +98,8 @@ func go(id: String) -> void:
 		"upd_install": start_install()
 		"rebind": Inp.rb = 0; Inp.rb_ms = Time.get_ticks_msec() + 500
 		"music": Mus.cycle()
-		"full": DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
+		"sfx": Sfx.cycle(); Sfx.play("coin", -4.0)
+		"full": Save.toggle_fullscreen()
 		"arena": G.fight = {}; get_tree().change_scene_to_file("res://combat.tscn")
 		"walk": get_tree().change_scene_to_file("res://walk.tscn")
 		"quit": get_tree().quit()
@@ -239,6 +246,8 @@ func _draw() -> void:
 	draw_string(f, Vector2(0, 222), "Farm the fields of Lanternrest. Wake the rune circles. Go down.", HORIZONTAL_ALIGNMENT_CENTER, 1280, 16, Art.UI_MUTED)
 	if page == "controls":
 		Inp.draw_controls(self, Rect2(240, 160, 800, 470)); return
+	if page == "credits":
+		draw_credits(f); return
 	if page == "update": draw_update(f)
 	var its := items()
 	var head: String = {"main": "", "confirm": "Start a new game? Your current save will be replaced.", "options": "OPTIONS", "extras": "EXTRAS", "update": ""}[page]
@@ -257,10 +266,24 @@ func _draw() -> void:
 		draw_rect(Rect2(240, 640, 800, 40), Color(0, 0, 0, 0.6 * clampf(secret_t, 0.0, 1.0)))
 		draw_string(f, Vector2(0, 666), secret_msg, HORIZONTAL_ALIGNMENT_CENTER, 1280, 18, Color(Art.UI_BRASS, clampf(secret_t, 0.0, 1.0)))
 	draw_string(f, Vector2(0, 706), "v%s  ·  %s" % [G.VERSION, G.VERSION_DATE], HORIZONTAL_ALIGNMENT_CENTER, 1280, 13, Art.UI_MUTED)
+	if page == "main" and Save.recovered:
+		draw_string(f, Vector2(0, 690), "Your last save could not be read, so the backup copy was loaded.", HORIZONTAL_ALIGNMENT_CENTER, 1280, 13, Color("e08a5a"))
 	if page == "main" and has_game():
 		var fy: float = panel_r.end.y + 34.0
 		draw_rect(Rect2(340, fy - 16, 600, 26), Color(0, 0, 0, 0.3))
 		draw_string(f, Vector2(0, fy), "Day %d  ·  %s  ·  %d gold  ·  %d guardians down" % [int(G.s.day), G.season_name(), int(G.s.gold), int(G.s.bosses)], HORIZONTAL_ALIGNMENT_CENTER, 1280, 14, Art.UI_MUTED)
+
+func draw_credits(f: Font) -> void:
+	var r := Rect2(240, 150, 800, 440)
+	draw_rect(r.grow(10), Color(0, 0, 0, 0.18))
+	Art.panel(self, r, 0.94)
+	var txt := FileAccess.get_file_as_string("res://credits.txt")
+	var y := 196.0
+	for ln in txt.split("\n"):
+		var big: bool = ln == ln.to_upper() and ln != ""
+		draw_string(f, Vector2(240, y), ln, HORIZONTAL_ALIGNMENT_CENTER, 800, 22 if big else 16, Art.UI_BRASS if big else Art.UI_INK)
+		y += 34.0 if big else 26.0
+	draw_string(f, Vector2(240, 574), "Press any button to go back", HORIZONTAL_ALIGNMENT_CENTER, 800, 13, Art.UI_MUTED)
 
 func draw_update(f: Font) -> void:
 	var r := Rect2(190, 150, 900, 140)
@@ -280,7 +303,7 @@ func draw_update(f: Font) -> void:
 		"done": status = upd_msg; col = Art.UI_BRASS
 		_: status = upd_msg; col = Color("e08a5a")
 	draw_string(f, Vector2(190, 242), status, HORIZONTAL_ALIGNMENT_CENTER, 900, 17, col)
-	draw_string(f, Vector2(190, 268), "Needs the repo set to public and an internet connection. Your save is kept either way.", HORIZONTAL_ALIGNMENT_CENTER, 900, 12, Art.UI_MUTED)
+	draw_string(f, Vector2(190, 268), "Needs an internet connection. Your saves are kept either way.", HORIZONTAL_ALIGNMENT_CENTER, 900, 12, Art.UI_MUTED)
 
 func konami_feed(ev: InputEvent) -> void:
 	var k := ""

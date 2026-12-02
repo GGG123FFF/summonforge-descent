@@ -298,7 +298,7 @@ func pet_day(news: Array) -> void:
 				news.append("%s brought you a gift: %s." % [p.name, item_name(String(PETS[p.k].gift))])
 
 
-const VERSION := "0.27.10"
+const VERSION := "0.27.11"
 const VERSION_DATE := "2 Dec 2026"
 # mine easter eggs by floor (found in the hidden chambers); EGGS holds what they say and give
 const MINE_EGGS := {2: "duck", 3: "frog", 4: "bell", 5: "ghost", 8: "cat", 9: "bat", 11: "totem", 13: "rock", 17: "bard", 21: "jon", 25: "map", 33: "dev", 42: "answer"}
@@ -457,6 +457,10 @@ var fight := {}
 var fight_result := {}
 
 func _ready() -> void:
+	reload()
+
+# load whichever save slot is current (called at start-up and when the title screen changes slot)
+func reload() -> void:
 	fresh()
 	if Save.data.has("g"):
 		s.merge(Save.data["g"], true)
@@ -790,6 +794,68 @@ func mission_prog(m: Dictionary) -> Array:
 		"friends":
 			for id in NPCS: if hearts(id) >= int(m.hearts): cur += 1
 	return [mini(cur, goal), goal]
+
+# ---- achievements ("trophies"): permanent, no gold attached (missions already pay gold); checked every
+# second or so while playing and announced with a toast. Stored as s.ach = {id: day unlocked}.
+const ACHIEVEMENTS := [
+	{"id": "a_h1", "n": "Green Thumb", "d": "Harvest 100 crops.", "kind": "stat", "key": "harvest", "goal": 100},
+	{"id": "a_h2", "n": "Breadbasket", "d": "Harvest 500 crops.", "kind": "stat", "key": "harvest", "goal": 500},
+	{"id": "a_f1", "n": "Patient Angler", "d": "Catch 25 fish.", "kind": "stat", "key": "fish", "goal": 25},
+	{"id": "a_f2", "n": "Master of the Pier", "d": "Catch 100 fish.", "kind": "stat", "key": "fish", "goal": 100},
+	{"id": "a_c1", "n": "Home Cook", "d": "Cook 25 dishes.", "kind": "stat", "key": "cooked", "goal": 25},
+	{"id": "a_e1", "n": "Egg Money", "d": "Collect 30 animal products.", "kind": "stat", "key": "eggs", "goal": 30},
+	{"id": "a_a1", "n": "Artisan", "d": "Make 10 artisan goods.", "kind": "stat", "key": "artisan", "goal": 10},
+	{"id": "a_g1", "n": "Good Neighbour", "d": "Give 20 gifts.", "kind": "stat", "key": "gifts", "goal": 20},
+	{"id": "a_r1", "n": "Dependable", "d": "Finish 10 villager requests.", "kind": "stat", "key": "requests", "goal": 10},
+	{"id": "a_m1", "n": "Curator's Friend", "d": "Donate 10 items to the museum.", "kind": "stat", "key": "donated", "goal": 10},
+	{"id": "a_fe", "n": "Life of the Party", "d": "Join 4 festivals.", "kind": "stat", "key": "festivals", "goal": 4},
+	{"id": "a_gu", "n": "Copper Hearted", "d": "Complete 5 guild contracts.", "kind": "stat", "key": "contracts", "goal": 5},
+	{"id": "a_k1", "n": "Monster Hunter", "d": "Defeat 50 foes.", "kind": "stat", "key": "kills", "goal": 50},
+	{"id": "a_k2", "n": "Slayer", "d": "Defeat 250 foes.", "kind": "stat", "key": "kills", "goal": 250},
+	{"id": "a_d1", "n": "Down the Shaft", "d": "Reach floor 10 of the Old Mine.", "kind": "mine", "goal": 10},
+	{"id": "a_d2", "n": "Deep Delver", "d": "Reach floor 25 of the Old Mine.", "kind": "mine", "goal": 25},
+	{"id": "a_ci", "n": "Circle Keeper", "d": "Wake all four elemental circles.", "kind": "circles", "goal": 4},
+	{"id": "a_bo", "n": "Guardian Breaker", "d": "Defeat 4 guardians.", "kind": "bosses", "goal": 4},
+	{"id": "a_ch", "n": "The Last Calling", "d": "Finish the story.", "kind": "chapter", "goal": 5},
+	{"id": "a_ar", "n": "Arena Champion", "d": "Hold all ten waves of the Summonforge Arena.", "kind": "arena", "goal": 10},
+	{"id": "a_he", "n": "Best Friends", "d": "Reach 10 hearts with any villager.", "kind": "hearts", "goal": 10},
+	{"id": "a_go", "n": "Well Off", "d": "Hold 5,000 gold at once.", "kind": "gold", "goal": 5000},
+	{"id": "a_yr", "n": "A Full Year", "d": "Live through a whole 28-day year.", "kind": "day", "goal": 29},
+]
+
+func ach_prog(a: Dictionary) -> Array:
+	var goal: int = int(a.goal)
+	var cur := 0
+	match String(a.kind):
+		"stat": cur = stat(a.key)
+		"mine": cur = int(s.get("mine_best", 0))
+		"circles": cur = s.elems.count(true)
+		"bosses": cur = int(s.get("bosses", 0))
+		"chapter": cur = int(s.get("chapter", 1))
+		"arena": cur = int(s.get("arena_best", 0))
+		"gold": cur = int(s.get("gold", 0))
+		"day": cur = int(s.get("day", 1))
+		"hearts":
+			for id in NPCS: cur = maxi(cur, hearts(id))
+	return [mini(cur, goal), goal]
+
+func ach_have(id: String) -> bool:
+	return s.get("ach", {}).has(id)
+
+func ach_count() -> int:
+	return s.get("ach", {}).size()
+
+# unlocks anything newly earned and returns their names (empty most of the time)
+func ach_check() -> Array:
+	var got: Array = []
+	for a in ACHIEVEMENTS:
+		if ach_have(a.id): continue
+		var p: Array = ach_prog(a)
+		if int(p[0]) >= int(p[1]):
+			if not s.has("ach"): s.ach = {}
+			s.ach[a.id] = int(s.get("day", 1))
+			got.append(a.n)
+	return got
 
 func mission_visible(m: Dictionary) -> bool:
 	if m.get("need", "") == "ch1" and not bool(s.get("ch1_done", false)): return false
