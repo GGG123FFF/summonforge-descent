@@ -298,7 +298,7 @@ func pet_day(news: Array) -> void:
 				news.append("%s brought you a gift: %s." % [p.name, item_name(String(PETS[p.k].gift))])
 
 
-const VERSION := "0.27.11"
+const VERSION := "0.28.0"
 const VERSION_DATE := "2 Dec 2026"
 # mine easter eggs by floor (found in the hidden chambers); EGGS holds what they say and give
 const MINE_EGGS := {2: "duck", 3: "frog", 4: "bell", 5: "ghost", 8: "cat", 9: "bat", 11: "totem", 13: "rock", 17: "bard", 21: "jon", 25: "map", 33: "dev", 42: "answer"}
@@ -492,12 +492,12 @@ func comfort() -> int:
 	return c
 
 func max_en() -> int:
-	return 100 + 15 * int(s.house) + comfort() * 2 + (10 if bool(s.get("blessed", false)) else 0) + int(s.get("bonus_en", 0))
+	return 100 + 15 * int(s.house) + comfort() * 2 + (10 if bool(s.get("blessed", false)) else 0) + int(s.get("bonus_en", 0)) + int(pstat("max_en"))
 
 func spend(n: float) -> bool:
 	if bool(s.get("creative", false)): return true
 	if float(s.en) < 0.01: return false
-	n *= 1.0 - 0.03 * skill("farm")
+	n *= (1.0 - 0.03 * skill("farm")) * maxf(0.2, 1.0 - pstat("en_cost"))
 	s.en = maxf(0.0, float(s.en) - n)
 	return true
 
@@ -543,7 +543,7 @@ func dmg_mult() -> float:
 	return 1.0 + 0.05 * int(s.forge)
 
 func max_hp() -> int:
-	return 12 + int(s.plate) + skill("combat") / 3
+	return 12 + int(s.plate) + skill("combat") / 3 + int(pstat("hp"))
 
 func inv_add(kind: String, id: String, n: int = 1) -> void:
 	if kind == "crops":
@@ -1289,6 +1289,16 @@ func crop_total() -> int:
 	return t
 
 func item_sell(id: String) -> int:
+	var b := _sell_base(id)
+	if b <= 0: return b
+	var m := 0.0
+	if FORAGE.has(id): m = pstat("sell_forage")
+	elif FISH.has(id): m = pstat("sell_fish")
+	elif CROPS.has(id): m = pstat("sell_crop")
+	elif id.begins_with("jam_") or id.begins_with("juice_") or id.begins_with("flour_") or id.begins_with("cloth_") or id.begins_with("cheese_"): m = pstat("sell_art")
+	return int(round(float(b) * (1.0 + m)))
+
+func _sell_base(id: String) -> int:
 	if id.begins_with("dish_") and DISHES.has(id.substr(5)): return int(DISHES[id.substr(5)].sell)
 	if FORAGE.has(id): return int(FORAGE[id].sell)
 	if id.begins_with("jam_") and CROPS.has(id.substr(4)): return int(CROPS[id.substr(4)].sell) * 2 + 30
@@ -1723,6 +1733,80 @@ func machine_accepts(m: Dictionary, id: String) -> bool:
 	if m.has("ins"): return id in m.ins
 	return CROPS.has(id)
 const EAT := {"egg": 20, "duck_egg": 25, "milk": 25, "goat_milk": 30, "cream": 35, "truffle": 30, "ostrich_egg": 40, "honey": 35}
+
+
+# ---- professions: at skill level 5 pick one of two, at level 10 pick one of two that grow from it
+const PROFS := {
+	"harvester": {"sk": "farm", "t": 5, "n": "Harvester", "d": "Crops sell for 10% more", "fx": {"sell_crop": 0.10}},
+	"tiller": {"sk": "farm", "t": 5, "n": "Tiller", "d": "Farm work costs 15% less energy", "fx": {"en_cost": 0.15}},
+	"tycoon": {"sk": "farm", "t": 10, "from": "harvester", "n": "Tycoon", "d": "Crops sell for another 20% more", "fx": {"sell_crop": 0.20}},
+	"artisan": {"sk": "farm", "t": 10, "from": "harvester", "n": "Artisan", "d": "Jam, juice, flour, cloth and cheese sell for 30% more", "fx": {"sell_art": 0.30}},
+	"stalwart": {"sk": "farm", "t": 10, "from": "tiller", "n": "Stalwart", "d": "+40 maximum energy", "fx": {"max_en": 40}},
+	"tireless": {"sk": "farm", "t": 10, "from": "tiller", "n": "Tireless", "d": "Farm work costs a further 25% less energy", "fx": {"en_cost": 0.25}},
+	"gatherer": {"sk": "forage", "t": 5, "n": "Gatherer", "d": "20% chance of a double find", "fx": {"dbl": 0.20}},
+	"botanist": {"sk": "forage", "t": 5, "n": "Botanist", "d": "Forage sells for 25% more", "fx": {"sell_forage": 0.25}},
+	"lucky": {"sk": "forage", "t": 10, "from": "gatherer", "n": "Lucky", "d": "A further 25% chance of a double find", "fx": {"dbl": 0.25}},
+	"trapper": {"sk": "forage", "t": 10, "from": "gatherer", "n": "Forager's friend", "d": "Forage sells for 20% more", "fx": {"sell_forage": 0.20}},
+	"herbalist": {"sk": "forage", "t": 10, "from": "botanist", "n": "Herbalist", "d": "Forage sells for another 40% more", "fx": {"sell_forage": 0.40}},
+	"naturalist": {"sk": "forage", "t": 10, "from": "botanist", "n": "Naturalist", "d": "A 20% chance of a double find", "fx": {"dbl": 0.20}},
+	"angler": {"sk": "fish", "t": 5, "n": "Angler", "d": "Fish sell for 15% more", "fx": {"sell_fish": 0.15}},
+	"mariner": {"sk": "fish", "t": 5, "n": "Mariner", "d": "A much wider catch zone", "fx": {"zone": 0.06}},
+	"fisher": {"sk": "fish", "t": 10, "from": "angler", "n": "Fisher", "d": "Fish sell for another 25% more", "fx": {"sell_fish": 0.25}},
+	"trawler": {"sk": "fish", "t": 10, "from": "angler", "n": "Trawler", "d": "A wider catch zone and 10% more for fish", "fx": {"zone": 0.04, "sell_fish": 0.10}},
+	"pilot": {"sk": "fish", "t": 10, "from": "mariner", "n": "Pilot", "d": "An even wider catch zone", "fx": {"zone": 0.06}},
+	"sailor": {"sk": "fish", "t": 10, "from": "mariner", "n": "Sailor", "d": "Wide catch zone and 20% more for fish", "fx": {"zone": 0.03, "sell_fish": 0.20}},
+	"miner": {"sk": "mine", "t": 5, "n": "Miner", "d": "Extra ore from every rock", "fx": {"ore": 1}},
+	"geologist": {"sk": "mine", "t": 5, "n": "Geologist", "d": "Rocks break in fewer hits (+30% mining damage)", "fx": {"rock": 0.30}},
+	"blacksmith": {"sk": "mine", "t": 10, "from": "miner", "n": "Blacksmith", "d": "Two extra ore from every rock", "fx": {"ore": 1}},
+	"prospector": {"sk": "mine", "t": 10, "from": "miner", "n": "Prospector", "d": "Extra ore and rocks break 30% faster", "fx": {"ore": 1, "rock": 0.30}},
+	"excavator": {"sk": "mine", "t": 10, "from": "geologist", "n": "Excavator", "d": "Rocks break 60% faster", "fx": {"rock": 0.60}},
+	"gemcutter": {"sk": "mine", "t": 10, "from": "geologist", "n": "Gem cutter", "d": "An extra ore from every rock", "fx": {"ore": 1}},
+	"fighter": {"sk": "combat", "t": 5, "n": "Fighter", "d": "+15% weapon damage", "fx": {"dmg": 0.15}},
+	"guardian": {"sk": "combat", "t": 5, "n": "Guardian", "d": "+3 maximum health", "fx": {"hp": 3}},
+	"champion": {"sk": "combat", "t": 10, "from": "fighter", "n": "Champion", "d": "+25% weapon damage", "fx": {"dmg": 0.25}},
+	"brute": {"sk": "combat", "t": 10, "from": "fighter", "n": "Brute", "d": "+15% damage and +2 health", "fx": {"dmg": 0.15, "hp": 2}},
+	"defender": {"sk": "combat", "t": 10, "from": "guardian", "n": "Defender", "d": "+5 maximum health", "fx": {"hp": 5}},
+	"paladin": {"sk": "combat", "t": 10, "from": "guardian", "n": "Paladin", "d": "+3 health and +10% damage", "fx": {"hp": 3, "dmg": 0.10}},
+}
+
+func prof_have(id: String) -> bool:
+	for k in s.get("prof", {}):
+		if id in s.prof[k]: return true
+	return false
+
+func pstat(stat: String) -> float:
+	var t := 0.0
+	for k in s.get("prof", {}):
+		for id in s.prof[k]:
+			t += float(PROFS[id].fx.get(stat, 0.0))
+	return t
+
+# the professions a skill is waiting for the player to choose between (empty if none due)
+func prof_choices(k: String) -> Array:
+	var have: Array = s.get("prof", {}).get(k, [])
+	var tier := 5 if have.size() == 0 else 10
+	if have.size() >= 2 or skill(k) < tier: return []
+	var out: Array = []
+	for id in PROFS:
+		var p: Dictionary = PROFS[id]
+		if p.sk == k and p.t == tier and (tier == 5 or p.from == have[0]): out.append(id)
+	return out
+
+func prof_due() -> String:
+	for k in SKILLS:
+		if not prof_choices(k).is_empty(): return k
+	return ""
+
+func prof_choose(k: String, id: String) -> void:
+	if not s.has("prof"): s.prof = {}
+	if not s.prof.has(k): s.prof[k] = []
+	if id in prof_choices(k): s.prof[k].append(id)
+	save()
+
+func prof_names(k: String) -> String:
+	var a: Array = []
+	for id in s.get("prof", {}).get(k, []): a.append(PROFS[id].n)
+	return ", ".join(a)
 
 func skill(k: String) -> int:
 	var x: int = int(s.get("xp", {}).get(k, 0))

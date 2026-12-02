@@ -1490,6 +1490,15 @@ func _notification(what: int) -> void:
 	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		if mode == "play": pause_menu()
 
+func prof_menu(k: String) -> void:
+	var ch: Array = G.prof_choices(k)
+	if ch.is_empty(): return
+	var items: Array = []
+	for id in ch: items.append({"label": "%s: %s" % [G.PROFS[id].n, G.PROFS[id].d], "id": id})
+	open_menu("%s level %d. Choose your profession" % [G.SKILL_N[k], G.skill(k)], items, func(i):
+		G.prof_choose(k, String(i)); Sfx.play("levelup"); toast("You are now a %s." % G.PROFS[i].n, 2.5)
+		return false)
+
 func ach_menu() -> void:
 	paged_menu("Achievements  (%d of %d)" % [G.ach_count(), G.ACHIEVEMENTS.size()], func():
 		var out: Array = []
@@ -1952,7 +1961,7 @@ func forage_spawn() -> void:
 
 func forage_pick(i: int) -> void:
 	var fo: Dictionary = G.s.forage[i]
-	var n := 2 if randf() < 0.05 * G.skill("forage") else 1
+	var n := 2 if randf() < 0.05 * G.skill("forage") + G.pstat("dbl") else 1
 	G.inv_add("crops", fo.id, n)
 	G.s.forage.remove_at(i)
 	G.xp_add("forage", 7)
@@ -2163,7 +2172,7 @@ func pass_interact(id: String) -> bool:
 		if int(G.s.pv[oi]) == int(G.s.day): toast("Nothing left in this vein today.", 1.6)
 		elif not G.spend(3.0): toast("Too tired to swing a pick.", 1.6)
 		else:
-			var n: int = 1 + (1 if rng.randf() < 0.4 + 0.05 * float(G.skill("mine")) else 0)
+			var n: int = 1 + (1 if rng.randf() < 0.4 + 0.05 * float(G.skill("mine")) else 0) + int(G.pstat("ore"))
 			G.s.ore += n; G.s.pv[oi] = int(G.s.day); G.xp_add("mine", 4)
 			toast("You chip out %d ore." % n, 1.8)
 		return true
@@ -3607,7 +3616,7 @@ func animal_act(i: int) -> void:
 
 # ---------------------------------------------------------------- fishing
 func start_fish(sea: bool = false) -> void:
-	fs = {"sea": sea, "phase": "wait", "t": 0.0, "wait": rng.randf_range(1.5, 4.0), "need": 1, "got": 0, "cur": 0.0, "zone": 0.5, "zw": 0.24 + 0.015 * G.skill("fish"), "fish": ""}
+	fs = {"sea": sea, "phase": "wait", "t": 0.0, "wait": rng.randf_range(1.5, 4.0), "need": 1, "got": 0, "cur": 0.0, "zone": 0.5, "zw": 0.24 + 0.015 * G.skill("fish") + G.pstat("zone"), "fish": ""}
 	mode = "fish"; Sfx.play("splash")
 	toast("Cast! Wait for the bite, then press Interact.", 2.5)
 
@@ -4099,6 +4108,8 @@ func _process(delta: float) -> void:
 		var newly: Array = G.ach_check()
 		if not newly.is_empty():
 			toast("Achievement unlocked: %s" % ", ".join(newly), 4.0); Sfx.play("coin", -2.0); G.save()
+	if frames % 30 == 0 and mode == "play" and not soak and shot == "" and G.prof_due() != "":
+		prof_menu(G.prof_due())
 	if bool(G.s.get("creative", false)):
 		if int(G.s.gold) < 99999: G.s.gold = 99999
 		if int(G.s.ore) < 999: G.s.ore = 999
@@ -4493,6 +4504,8 @@ func draw_skills(o: Vector2, f: Font) -> void:
 		draw_rect(Rect2(o + Vector2(560, y + 14), Vector2(334, 8)), Color(0, 0, 0, 0.45))
 		draw_rect(Rect2(o + Vector2(560, y + 14), Vector2(334.0 * fr, 8)), Art.UI_BRASS)
 		hs(f, o, Vector2(910, y), "Lv %d" % lv, 20, Art.UI_BRASS)
+		var pn: String = G.prof_names(k)
+		hs(f, o, Vector2(560, y + 44), pn if pn != "" else ("Profession at level 5" if lv < 5 else "Profession waiting"), 13, Art.UI_BRASS if pn != "" else Art.UI_MUTED)
 
 func draw_social(o: Vector2, f: Font) -> void:
 	Art.panel(self, Rect2(o + Vector2(190, 90), Vector2(900, 540)), 0.97)
@@ -6164,6 +6177,19 @@ func run_tests() -> void:
 	check("save round-trip keeps state", G.s.gold == gg and G.s.runes[0])
 	Mus.set_zone("test", ["02"])
 	check("soundtrack loads and plays a rendered MIDI track", Mus.cur != null and Mus.cur_id == "02")
+	# professions
+	var _gp: Dictionary = G.s.duplicate(true)
+	G.s.prof = {}; G.s.xp = {"farm": 30 * 25 + 100, "combat": 30 * 25 + 100}
+	check("level 5 offers two professions", G.prof_choices("farm").size() == 2 and G.prof_due() != "")
+	var _s0: int = G._sell_base("wheat") if G.CROPS.has("wheat") else 0
+	G.prof_choose("farm", "harvester")
+	check("a profession is kept and next tier needs level 10", G.prof_have("harvester") and G.prof_choices("farm").is_empty())
+	if _s0 > 0: check("Harvester raises crop prices", G.item_sell("wheat") > _s0)
+	G.s.xp.farm = 30 * 101 + 200
+	check("level 10 offers the two branches of the chosen profession", G.prof_choices("farm").size() == 2 and G.prof_choices("farm")[0] in ["tycoon", "artisan"])
+	var _hp0: int = G.max_hp(); G.prof_choose("combat", "guardian")
+	check("Guardian adds health", G.max_hp() == _hp0 + 3)
+	G.s = _gp
 	# professional baseline: crash-safe saves, slots, achievements, sfx level
 	var _sv := Save.slot; var _sd := Save.data.duplicate(true)
 	Save.slot = 3; Save.delete_slot(3)

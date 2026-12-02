@@ -1198,6 +1198,7 @@ func do_swing() -> void:
 	var dmg := 2.0 if fin else 1.0
 	if tot() == 1: dmg *= 1.15
 	if tot() == 2: dmg *= 0.85
+	dmg *= 1.0 + G.pstat("dmg")
 	if P.flurry > 0.0:
 		dmg *= 2.0
 	var ang := d.angle()
@@ -1222,10 +1223,11 @@ func do_swing() -> void:
 func hit_rock(r: Dictionary, dmg: float) -> void:
 	if r.hp <= 0.0: return
 	if tot() == 3: dmg = 9.0
+	dmg *= 1.0 + G.pstat("rock")
 	r.hp -= dmg; r.hit = 0.15
 	burst(r.pos, Color("c8c8d8"), 5)
 	if r.hp <= 0.0:
-		var n := 1 + rng.randi() % 2 + (1 if tot() == 3 else 0)
+		var n := 1 + rng.randi() % 2 + (1 if tot() == 3 else 0) + int(G.pstat("ore"))
 		ore_got += n
 		ftext(r.pos + Vector2(0, -30), "+%d ore" % n, Color("d8e8ff"))
 		if r.get("crack", false): say("The wall crumbles. Something is hidden back there.", 3.0)
