@@ -5524,14 +5524,33 @@ func draw_lightning(o: Vector2, tm: float) -> void:
 			draw_line(o + p, o + q, Color(1, 1, 0.9, a), 3.0)
 			p = q
 
-func draw_hotbar(o: Vector2, f: Font) -> void:
-	var n: int = G.SEL_ORDER.size()
-	var x0: float = hb_x0(n)
-	var hp: float = hb_pitch(n)
-	Art.panel(self, Rect2(o + Vector2(x0 - 8, HOTBAR_Y - 6), Vector2(n * hp + 16.0, 66)), 0.86, false)
-	for i in n:
+const TOOL_PITCH := 46.0
+const QB_GAP := 16.0   # the gap between the tool group and the seed/item group, like Minecraft's off-hand gap
+
+# where the tool group starts, placed snugly against the left edge of the item group below
+func qb_tool_x0() -> float:
+	return hb_x0(G.SEL_ORDER.size()) - QB_GAP - TOOLS.size() * TOOL_PITCH
+
+# one unified Minecraft-style quickbar: tools and seeds/placeables in a single panel, same slot
+# height and baseline throughout, with a thin divider marking the two groups instead of two
+# separate boxes - replaces the old two-panel toolbar+hotbar (and its floating "Q / E tool:" label;
+# switching tools already toasts its name, same as switching a seed does)
+func draw_quickbar(o: Vector2, f: Font) -> void:
+	var ni: int = G.SEL_ORDER.size()
+	var ix0: float = hb_x0(ni)
+	var ip: float = hb_pitch(ni)
+	var tx0: float = qb_tool_x0()
+	Art.panel(self, Rect2(o + Vector2(tx0 - 8, HOTBAR_Y - 6), Vector2((ix0 + ni * ip) - tx0 + 16.0, 66)), 0.86, false)
+	draw_line(o + Vector2(tx0 + TOOLS.size() * TOOL_PITCH + QB_GAP * 0.5, HOTBAR_Y - 2), o + Vector2(tx0 + TOOLS.size() * TOOL_PITCH + QB_GAP * 0.5, HOTBAR_Y + 58), Color(1, 1, 1, 0.16), 1.0)
+	for i in TOOLS.size():
+		var tk: String = TOOLS[i]
+		var tr := Rect2(o + Vector2(tx0 + i * TOOL_PITCH, HOTBAR_Y), Vector2(TOOL_PITCH - 6.0, 54))
+		Art.button(self, tr, tk == tool_now())
+		if tk == "auto": hs(f, o, tr.position - o + Vector2(0, 31), "AUTO", 10, Art.UI_BRASS_INK if tk == tool_now() else Art.UI_INK, HORIZONTAL_ALIGNMENT_CENTER, TOOL_PITCH - 6.0)
+		else: Art.piece_tl(self, tool_icon(tk), tr.position + Vector2(4, 11), Vector2(32, 32))
+	for i in ni:
 		var k: String = G.SEL_ORDER[i]
-		var r := Rect2(o + Vector2(x0 + i * hp, HOTBAR_Y), Vector2(hp - 6.0, 54))
+		var r := Rect2(o + Vector2(ix0 + i * ip, HOTBAR_Y), Vector2(ip - 6.0, 54))
 		Art.button(self, r, k == G.s.seed_sel)
 		var cnt: int = int(G.s.seeds.get(k, 0))
 		var mod := Color.WHITE if cnt > 0 else Color(1, 1, 1, 0.35)
@@ -5539,22 +5558,12 @@ func draw_hotbar(o: Vector2, f: Font) -> void:
 		elif k == "sprinkler": Art.piece_tl(self, "ti_can3", r.position + Vector2(11, 8), Vector2(32, 32), Color(0.75, 0.9, 1.0, mod.a))
 		else: Art.piece_tl(self, "f_i_" + k, r.position + Vector2(11, 6), Vector2(32, 32), mod)
 		hs(f, o, r.position - o + Vector2(4, 14), str(i + 1), 11, Art.UI_BRASS_INK if k == G.s.seed_sel else Art.UI_MUTED)
-		hs(f, o, r.position - o + Vector2(0, 52), "x%d" % cnt, 12, Art.UI_BRASS_INK if k == G.s.seed_sel else Art.UI_INK, HORIZONTAL_ALIGNMENT_RIGHT, hp - 10.0)
-
-func draw_toolbar(o: Vector2, f: Font) -> void:
-	var n := TOOLS.size()
-	Art.panel(self, Rect2(o + Vector2(14, HOTBAR_Y - 2), Vector2(n * 46.0 + 12.0, 58)), 0.86, false)
-	for i in n:
-		var k: String = TOOLS[i]
-		var r := Rect2(o + Vector2(20 + i * 46.0, HOTBAR_Y + 2), Vector2(42, 46))
-		Art.button(self, r, k == tool_now())
-		if k == "auto": hs(f, o, r.position - o + Vector2(0, 29), "AUTO", 11, Art.UI_BRASS_INK if k == tool_now() else Art.UI_INK, HORIZONTAL_ALIGNMENT_CENTER, 42.0)
-		else: Art.piece_tl(self, tool_icon(k), r.position + Vector2(5, 7), Vector2(32, 32))
-	hs(f, o, Vector2(20, HOTBAR_Y - 8), "Q / E  tool:  " + TOOL_LBL[tool_now()], 12, Color(1, 1, 1, 0.85))
+		hs(f, o, r.position - o + Vector2(0, 52), "x%d" % cnt, 12, Art.UI_BRASS_INK if k == G.s.seed_sel else Art.UI_INK, HORIZONTAL_ALIGNMENT_RIGHT, ip - 10.0)
 
 func toolbar_slot_at(p: Vector2) -> int:
+	var tx0: float = qb_tool_x0()
 	for i in TOOLS.size():
-		if Rect2(Vector2(20 + i * 46.0, HOTBAR_Y + 2), Vector2(42, 46)).has_point(p): return i
+		if Rect2(Vector2(tx0 + i * TOOL_PITCH, HOTBAR_Y), Vector2(TOOL_PITCH - 6.0, 54)).has_point(p): return i
 	return -1
 
 func hb_pitch(n: int) -> float:
@@ -5618,7 +5627,7 @@ func draw_hud(o: Vector2, f: Font) -> void:
 		draw_rect(Rect2(o + Vector2(24, 82), Vector2(262, 14)), Color(0, 0, 0, 0.55))
 		draw_rect(Rect2(o + Vector2(25, 83), Vector2(260.0 * ef, 12)), Color("6ad06a") if ef > 0.25 else Color("e05a4a"))
 		hs(f, o, Vector2(24, 94), "Energy %d / %d" % [int(G.s.en), G.max_en()], 11, Color(1, 1, 1, 0.9), HORIZONTAL_ALIGNMENT_CENTER, 262.0)
-	if mode == "play" and room == "": draw_hotbar(o, f); draw_toolbar(o, f)
+	if mode == "play" and room == "": draw_quickbar(o, f)
 	var wxi: int = int(G.s.wx)
 	if wxi != 0:
 		var tm: float = float(Time.get_ticks_msec()) / 1000.0
