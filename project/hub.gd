@@ -45,7 +45,7 @@ func items() -> Array:
 	return out
 
 func _ready() -> void:
-	Mus.set_zone("title", ["28"])
+	Mus.set_zone("title", ["n_quiet"])
 	http_ver = HTTPRequest.new(); add_child(http_ver); http_ver.request_completed.connect(_on_ver_done)
 	http_zip = HTTPRequest.new(); add_child(http_zip); http_zip.request_completed.connect(_on_zip_done)
 	for a in OS.get_cmdline_user_args():
@@ -186,27 +186,20 @@ func _draw() -> void:
 	draw_circle(Vector2(1080, 110), 78, Color("cfe8e0", 0.05))
 	draw_circle(Vector2(1080, 110), 60, Color("e8f2ea", 0.06))
 	draw_circle(Vector2(1080, 110), 46, Color("f0e7d3")); draw_circle(Vector2(1098, 98), 42, Color("10262a"))
-	# Cloudwing soaring across the sky: a slower, longer glide with a big lazy arc instead of a
-	# flat crawl, a trailing wisp of motion so it still reads as flight in a single still frame,
-	# and a touch more size/presence so it doesn't get lost against the night sky
-	var cwt := t * 0.62
-	var cx := fmod(cwt * 90.0, 1900.0) - 260.0
-	var cy := 66.0 + sin(cwt * 0.85) * 24.0
-	for trail in [3, 2, 1]:
-		var tt: float = cwt - float(trail) * 0.09
-		var txp: float = fmod(tt * 90.0, 1900.0) - 260.0
-		var typ: float = 66.0 + sin(tt * 0.85) * 24.0
-		draw_circle(Vector2(txp - 14.0, typ + 4.0), 10.0 - float(trail) * 2.0, Color(1, 1, 1, 0.1 - float(trail) * 0.025))
-	Art.piece(self, "zb_cw%d" % (int(cwt * 14.0) % 19), Vector2(cx, cy), 1.55, Color(1, 1, 1, 0.92))
-	# hills and the village skyline
+	# hills and the farm's own skyline: farmhouse, barn, windmill and a well, not the village
 	draw_colored_polygon(PackedVector2Array([Vector2(0, 520), Vector2(200, 430), Vector2(420, 500), Vector2(700, 420), Vector2(980, 490), Vector2(1280, 410), Vector2(1280, 720), Vector2(0, 720)]), Color("132a1f"))
 	for i in 41:
 		Art.piece_tl(self, "e2_g0", Vector2(i * 32, 600), Vector2(32, 32)); Art.piece_tl(self, "e2_g0", Vector2(i * 32, 632), Vector2(32, 32))
 		Art.piece_tl(self, "e2_g0", Vector2(i * 32, 664), Vector2(32, 32)); Art.piece_tl(self, "e2_g0", Vector2(i * 32, 696), Vector2(32, 32))
-	for b in [["a9_cotb", 150.0, 1.3], ["a11_pine", 300.0, 1.4], ["a10_market", 1020.0, 1.1], ["a9_mill", 1180.0, 1.0], ["a11_oak", 880.0, 1.2], ["a11_pine", 60.0, 1.1]]:
+	for b in [["a9_cotb", 150.0, 1.3], ["a11_pine", 300.0, 1.4], ["a9_barn", 980.0, 0.95], ["a9_mill", 1180.0, 1.0], ["a11_oak", 880.0, 1.2], ["a11_pine", 60.0, 1.1]]:
 		Art.piece(self, b[0], Vector2(b[1], 612), b[2], Color(0.68, 0.74, 0.92))
 	# one lit window so the skyline doesn't read as one flat silhouette
 	draw_rect(Rect2(140, 538, 9, 11), Color(1.0, 0.78, 0.42, 0.6 + 0.12 * sin(t * 3.0)))
+	# a stand of wheat along the front of the farm, swaying gently, with the scarecrow watching over it
+	for wx in range(740, 1260, 44):
+		var wsw: float = sin(t * 1.1 + float(wx) * 0.06) * 2.0
+		Art.piece(self, "g_c_wheat3", Vector2(float(wx) + wsw, 660.0), 1.7, Color(0.5, 0.56, 0.38))
+	Art.piece_tl(self, "g_d_scare", Vector2(1120, 606), Vector2(32, 52), Color(0.45, 0.42, 0.5))
 	# a soft pool of light behind the title and menu, fading to a vignette at the screen edges
 	for ring in 9:
 		var rr2: float = 260.0 + float(ring) * 90.0
