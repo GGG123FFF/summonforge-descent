@@ -28,7 +28,7 @@ func has_game() -> bool:
 func items() -> Array:
 	match page:
 		"confirm": return [["Yes, start over", "new"], ["No, keep my save", "back"]]
-		"options": return [["Music: %s" % ("on" if Mus.on else "off"), "music"], ["Window: %s" % ("fullscreen" if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN else "windowed"), "full"], ["Controls", "controls"], ["Set your own buttons", "rebind"], ["Updating the game", "update"], ["Back", "back"]]
+		"options": return [[Mus.label(), "music"], ["Window: %s" % ("fullscreen" if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN else "windowed"), "full"], ["Controls", "controls"], ["Set your own buttons", "rebind"], ["Updating the game", "update"], ["Back", "back"]]
 		"extras": return [["Combat arena (practice waves)", "arena"], ["Walk and art browser", "walk"], ["Back", "back"]]
 		"update":
 			match upd_state:
@@ -91,7 +91,7 @@ func go(id: String) -> void:
 		"upd_check": check_update()
 		"upd_install": start_install()
 		"rebind": Inp.rb = 0; Inp.rb_ms = Time.get_ticks_msec() + 500
-		"music": Mus.toggle()
+		"music": Mus.cycle()
 		"full": DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
 		"arena": G.fight = {}; get_tree().change_scene_to_file("res://combat.tscn")
 		"walk": get_tree().change_scene_to_file("res://walk.tscn")

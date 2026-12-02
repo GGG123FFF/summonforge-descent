@@ -4269,10 +4269,10 @@ func pause_menu() -> void:
 		return false)
 
 func options_menu() -> void:
-	open_menu("Options", [{"label": "Music: %s" % ("on" if Mus.on else "off"), "id": "mus"}, {"label": "Window: %s" % ("fullscreen" if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN else "windowed"), "id": "full"},
+	open_menu("Options", [{"label": Mus.label(), "id": "mus"}, {"label": "Window: %s" % ("fullscreen" if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN else "windowed"), "id": "full"},
 		{"label": "Controls", "id": "ctl"}, {"label": "Set your own buttons", "id": "rb"}, {"label": "Your name: %s" % (G.hero_name() if G.hero_name() != "" else "(none)"), "id": "nm"}, {"label": "Replay the tutorial", "id": "tut"}, {"label": "Save now", "id": "save"}, {"label": "Back", "id": "b"}], func(a):
 		match a:
-			"mus": Mus.toggle(); call_deferred("options_menu")
+			"mus": Mus.cycle(); call_deferred("options_menu")
 			"full":
 				DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
 				call_deferred("options_menu")
@@ -6136,6 +6136,21 @@ func run_tests() -> void:
 	check("save round-trip keeps state", G.s.gold == gg and G.s.runes[0])
 	Mus.set_zone("test", ["02"])
 	check("soundtrack loads and plays a rendered MIDI track", Mus.cur != null and Mus.cur_id == "02")
+	# music sanity: every tune the game can ask for exists, and the music setting really silences it
+	var all_tracks := {}
+	for rk in ROOM_MUSIC: for tid in ROOM_MUSIC[rk]: all_tracks[tid] = true
+	for tid in ["28", "14", "02", "04", "10", "n_goodtime", "n_village", "n_quiet", "n_fight17", "n_fight34", "16", "24", "01", "27", "26", "11", "25"]: all_tracks[tid] = true
+	var missing: Array = []
+	for tid in all_tracks:
+		if not FileAccess.file_exists(("res://art/mus/%s.ogg" % tid) if String(tid).begins_with("n_") else ("res://art/mus/t%s.ogg" % tid)): missing.append(tid)
+	check("every track the game asks for exists (%s missing)" % str(missing), missing.is_empty())
+	Mus.set_level(0)
+	Mus.set_zone("test_off", ["04"])
+	check("music off plays nothing, even when the area changes", Mus.cur == null and Mus.old == null and not Mus.on)
+	Mus.set_level(1)
+	check("quiet music comes back softer than full", Mus.cur != null and Mus.vol_db < -15.0)
+	Mus.set_level(2)
+	check("full music restores the normal volume", Mus.cur != null and Mus.vol_db > -12.0 and Mus.label() == "Music: full")
 	# placement mode
 	G.fresh(); G.s.furn = ["rug", "lamp", "lamp"]; G.s.gold = 100
 	P.pos = HOUSE_DOOR; room = ""; enter_room("house")

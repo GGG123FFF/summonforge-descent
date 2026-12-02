@@ -152,7 +152,8 @@ func _reset() -> void:
 		mod = ["swarm", "champ", "bounty", "frail", "quiet"][rng.randi() % 5]
 		G.fight["mod"] = mod
 		say(G.MODS[mod], 3.0)
-	if fmode == "mine": Mus.set_zone("mine_fight", ["n_fight17"])
+	if fmode == "arena": Mus.set_zone("arena_fight", ["n_fight34", "n_fight17"])
+	elif fmode == "mine": Mus.set_zone("mine_fight", ["n_fight17"])
 	elif fmode == "land": Mus.set_zone("land_fight", ["16", "24", "n_fight34"])
 	elif fmode == "descent": Mus.set_zone("boss_%d" % (ffloor / 5) if ffloor % 5 == 0 else "dn", ([["01", "16", "24", "27"][(ffloor / 5 - 1 + 4) % 4]] if ffloor != 20 else ["26"]) if ffloor % 5 == 0 else ["11", "25"])
 	build_layout()
