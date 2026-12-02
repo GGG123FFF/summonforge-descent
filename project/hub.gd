@@ -1,6 +1,6 @@
 extends Node2D
 # Title screen: Continue / New game / Options / Extras / Quit, in the web build's brass-on-teal style.
-var page := "main"        # main, confirm, options, extras, controls
+var page := "main"        # main, confirm, options, extras, controls, update
 var sel := 0
 var t := 0.0
 var shot := ""
@@ -10,6 +10,18 @@ var secret_msg := ""
 var secret_t := 0.0
 const KONAMI := ["up", "up", "down", "down", "left", "right", "left", "right", "b", "a"]
 
+# ---- update checker: reads the live VERSION off the public GitHub repo and, if it's newer,
+# downloads the repo zip and drops its project/ files straight over this running copy. Only
+# works once the repo is public (an anonymous request to a private repo just gets refused).
+const UPD_REPO := "GGG123FFF/summonforge-descent"
+const UPD_BRANCH := "main"
+var http_ver: HTTPRequest
+var http_zip: HTTPRequest
+var upd_state := "idle"   # idle, checking, uptodate, avail, downloading, extracting, done, error
+var upd_remote_ver := ""
+var upd_msg := ""
+var upd_pct := 0.0
+
 func has_game() -> bool:
 	return Save.data.has("g") and bool(G.s.get("intro", false))
 
@@ -18,6 +30,15 @@ func items() -> Array:
 		"confirm": return [["Yes, start over", "new"], ["No, keep my save", "back"]]
 		"options": return [["Music: %s" % ("on" if Mus.on else "off"), "music"], ["Window: %s" % ("fullscreen" if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN else "windowed"), "full"], ["Controls", "controls"], ["Set your own buttons", "rebind"], ["Updating the game", "update"], ["Back", "back"]]
 		"extras": return [["Combat arena (practice waves)", "arena"], ["Walk and art browser", "walk"], ["Back", "back"]]
+		"update":
+			match upd_state:
+				"idle": return [["Check for updates", "upd_check"], ["Back", "back"]]
+				"checking": return [["Back", "back"]]
+				"uptodate": return [["Check again", "upd_check"], ["Back", "back"]]
+				"avail": return [["Download and install v%s" % upd_remote_ver, "upd_install"], ["Not now", "back"]]
+				"downloading", "extracting": return [["Back", "back"]]
+				"done": return [["Back", "back"]]
+				_: return [["Try again", "upd_check"], ["Back", "back"]]
 	var out: Array = []
 	if has_game(): out.append(["Continue", "cont"])
 	out.append(["New game", "newq"]); out.append(["Options", "options"]); out.append(["Extras", "extras"]); out.append(["Quit", "quit"])
@@ -25,15 +46,18 @@ func items() -> Array:
 
 func _ready() -> void:
 	Mus.set_zone("title", ["28"])
+	http_ver = HTTPRequest.new(); add_child(http_ver); http_ver.request_completed.connect(_on_ver_done)
+	http_zip = HTTPRequest.new(); add_child(http_zip); http_zip.request_completed.connect(_on_zip_done)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--shot="): shot = a.substr(7)
+	if shot != "": Inp.rb = -1   # screenshots never need the first-launch controller card (see world.gd's _setup_shot)
 	if shot == "options": page = "options"
 	if shot == "update": page = "update"
 
 func _unhandled_input(ev: InputEvent) -> void:
 	if Inp.rb >= 0: return
-	if page == "controls" or page == "update":
-		if (ev is InputEventKey or ev is InputEventJoypadButton or ev is InputEventMouseButton) and ev.pressed: page = "options"; sel = (2 if page == "controls" else 4)
+	if page == "controls":
+		if (ev is InputEventKey or ev is InputEventJoypadButton or ev is InputEventMouseButton) and ev.pressed: page = "options"; sel = 2
 		return
 	konami_feed(ev)
 	var its := items()
@@ -56,11 +80,16 @@ func go(id: String) -> void:
 			if has_game(): page = "confirm"; sel = 1
 			else: go("new")
 		"new": G.fresh(); G.save(); get_tree().change_scene_to_file("res://world.tscn")
-		"back": page = "main"; sel = 0
+		"back":
+			page = "options" if page == "update" else "main"; sel = 0
 		"options": page = "options"; sel = 0
 		"extras": page = "extras"; sel = 0
 		"controls": page = "controls"
-		"update": page = "update"
+		"update":
+			page = "update"; sel = 0
+			if upd_state == "idle": check_update()
+		"upd_check": check_update()
+		"upd_install": start_install()
 		"rebind": Inp.rb = 0; Inp.rb_ms = Time.get_ticks_msec() + 500
 		"music": Mus.toggle()
 		"full": DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
@@ -68,10 +97,79 @@ func go(id: String) -> void:
 		"walk": get_tree().change_scene_to_file("res://walk.tscn")
 		"quit": get_tree().quit()
 
+# ---------------------------------------------------------------- auto-update
+func check_update() -> void:
+	upd_state = "checking"; upd_msg = ""
+	var url := "https://raw.githubusercontent.com/%s/%s/project/g.gd" % [UPD_REPO, UPD_BRANCH]
+	if http_ver.request(url) != OK:
+		upd_state = "error"; upd_msg = "Could not reach GitHub to check for updates."
+
+func _on_ver_done(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
+	if result != HTTPRequest.RESULT_SUCCESS or code != 200:
+		upd_state = "error"
+		upd_msg = "Could not check for updates (the repo may be private, or you're offline)."
+		return
+	var rx := RegEx.new(); rx.compile("const VERSION := \"([0-9.]+)\"")
+	var m := rx.search(body.get_string_from_utf8())
+	if m == null:
+		upd_state = "error"; upd_msg = "Could not read the version number from GitHub."
+		return
+	upd_remote_ver = m.get_string(1)
+	upd_state = "avail" if ver_gt(upd_remote_ver, G.VERSION) else "uptodate"
+
+func ver_gt(a: String, b: String) -> bool:
+	var pa := a.split("."); var pb := b.split(".")
+	for i in maxi(pa.size(), pb.size()):
+		var na := int(pa[i]) if i < pa.size() else 0
+		var nb := int(pb[i]) if i < pb.size() else 0
+		if na != nb: return na > nb
+	return false
+
+func zip_path() -> String:
+	return OS.get_user_data_dir() + "/update_download.zip"
+
+func start_install() -> void:
+	upd_state = "downloading"; upd_pct = 0.0
+	http_zip.download_file = zip_path()
+	var url := "https://github.com/%s/archive/refs/heads/%s.zip" % [UPD_REPO, UPD_BRANCH]
+	if http_zip.request(url) != OK:
+		upd_state = "error"; upd_msg = "Could not start the download."
+
+func _on_zip_done(result: int, code: int, _headers: PackedStringArray, _body: PackedByteArray) -> void:
+	http_zip.download_file = ""
+	if result != HTTPRequest.RESULT_SUCCESS or code != 200:
+		upd_state = "error"; upd_msg = "The download failed. Check your connection and try again."
+		return
+	upd_state = "extracting"
+	var zr := ZIPReader.new()
+	if zr.open(zip_path()) != OK:
+		upd_state = "error"; upd_msg = "Could not open the downloaded update."
+		return
+	var root_dir := ProjectSettings.globalize_path("res://")
+	var applied := 0
+	for path in zr.get_files():
+		if path.ends_with("/"): continue
+		var idx := path.find("/project/")
+		if idx < 0: continue
+		var rel: String = path.substr(idx + "/project/".length())
+		if rel == "": continue
+		var dest: String = root_dir.path_join(rel)
+		DirAccess.make_dir_recursive_absolute(dest.get_base_dir())
+		var fh := FileAccess.open(dest, FileAccess.WRITE)
+		if fh != null: fh.store_buffer(zr.read_file(path)); fh.close(); applied += 1
+	zr.close()
+	DirAccess.remove_absolute(zip_path())
+	if applied > 0:
+		upd_state = "done"; upd_msg = "Updated to v%s. Restart the game to play it." % upd_remote_ver
+	else:
+		upd_state = "error"; upd_msg = "The update downloaded but no files could be applied."
+
 func _process(d: float) -> void:
 	t += d
 	secret_t -= d
 	frames += 1
+	if upd_state == "downloading" and http_zip.get_body_size() > 0:
+		upd_pct = float(http_zip.get_downloaded_bytes()) / float(http_zip.get_body_size())
 	if shot != "" and frames == 20:
 		get_viewport().get_texture().get_image().save_png("res://shot_title_%s.png" % shot); get_tree().quit(0)
 	queue_redraw()
@@ -139,10 +237,9 @@ func _draw() -> void:
 	draw_string(f, Vector2(0, 222), "Farm the fields of Lanternrest. Wake the rune circles. Go down.", HORIZONTAL_ALIGNMENT_CENTER, 1280, 16, Art.UI_MUTED)
 	if page == "controls":
 		Inp.draw_controls(self, Rect2(240, 160, 800, 470)); return
-	if page == "update":
-		draw_update(f); return
+	if page == "update": draw_update(f)
 	var its := items()
-	var head: String = {"main": "", "confirm": "Start a new game? Your current save will be replaced.", "options": "OPTIONS", "extras": "EXTRAS"}[page]
+	var head: String = {"main": "", "confirm": "Start a new game? Your current save will be replaced.", "options": "OPTIONS", "extras": "EXTRAS", "update": ""}[page]
 	var panel_r := Rect2(440, 300 - (40 if head != "" else 0), 400, 52 + its.size() * 58 + (40 if head != "" else 0))
 	draw_rect(panel_r.grow(10), Color(0, 0, 0, 0.18))
 	Art.panel(self, panel_r, 0.92)
@@ -164,12 +261,24 @@ func _draw() -> void:
 		draw_string(f, Vector2(0, fy), "Day %d  ·  %s  ·  %d gold  ·  %d guardians down" % [int(G.s.day), G.season_name(), int(G.s.gold), int(G.s.bosses)], HORIZONTAL_ALIGNMENT_CENTER, 1280, 14, Art.UI_MUTED)
 
 func draw_update(f: Font) -> void:
-	var r := Rect2(220, 240, 840, 400)
+	var r := Rect2(190, 150, 900, 140)
 	draw_rect(r.grow(10), Color(0, 0, 0, 0.18))
 	Art.panel(self, r, 0.94)
-	draw_string(f, Vector2(220, 282), "UPDATING THE GAME", HORIZONTAL_ALIGNMENT_CENTER, 840, 20, Art.UI_BRASS)
-	var txt := "You have version %s (%s).\n\nTo update on a PC or Steam Deck:\n1. Download the newest game zip.\n2. Close the game, then unzip it over your old game folder (replace files).\n3. Start the game. Your save is kept.\n\nYour save lives outside the game folder:\n%s\n\nBack that folder up before a big update if you like.\nPress any button to go back." % [G.VERSION, G.VERSION_DATE, OS.get_user_data_dir()]
-	draw_multiline_string(f, Vector2(250, 322), txt, HORIZONTAL_ALIGNMENT_LEFT, 780, 17, -1, Art.UI_INK)
+	draw_string(f, Vector2(190, 182), "UPDATING THE GAME", HORIZONTAL_ALIGNMENT_CENTER, 900, 20, Art.UI_BRASS)
+	draw_string(f, Vector2(190, 208), "You have version %s (%s)." % [G.VERSION, G.VERSION_DATE], HORIZONTAL_ALIGNMENT_CENTER, 900, 14, Art.UI_MUTED)
+	var status := ""
+	var col := Art.UI_INK
+	match upd_state:
+		"idle": status = "Checks GitHub for a newer version and installs it automatically."
+		"checking": status = "Checking GitHub for a newer version..."
+		"uptodate": status = "You're already on the latest version."
+		"avail": status = "Version %s is available." % upd_remote_ver; col = Art.UI_BRASS
+		"downloading": status = "Downloading update... %d%%" % int(upd_pct * 100.0)
+		"extracting": status = "Installing update files..."
+		"done": status = upd_msg; col = Art.UI_BRASS
+		_: status = upd_msg; col = Color("e08a5a")
+	draw_string(f, Vector2(190, 242), status, HORIZONTAL_ALIGNMENT_CENTER, 900, 17, col)
+	draw_string(f, Vector2(190, 268), "Needs the repo set to public and an internet connection. Your save is kept either way.", HORIZONTAL_ALIGNMENT_CENTER, 900, 12, Art.UI_MUTED)
 
 func konami_feed(ev: InputEvent) -> void:
 	var k := ""
