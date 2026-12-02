@@ -4001,6 +4001,8 @@ func puzzle_tick(dt: float) -> void:
 		if pz.wait <= 0.0 and pz.phase == "input": pz.lit = -1
 
 # ---------------------------------------------------------------- process
+var qb_drag_i := -1   # hotbar slot index pressed on, for Minecraft-style drag-to-swap; -1 = no drag in progress
+
 func _unhandled_input(ev: InputEvent) -> void:
 	if Inp.rb >= 0: return
 	if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
@@ -4017,9 +4019,19 @@ func _unhandled_input(ev: InputEvent) -> void:
 		elif mode == "play" and room == "" and toolbar_slot_at(ev.position) >= 0:
 			G.s.tool = TOOLS[toolbar_slot_at(ev.position)]; toast("Tool: %s" % TOOL_LBL[G.s.tool], 1.0); get_viewport().set_input_as_handled()
 		elif mode == "play" and room == "" and hotbar_slot_at(ev.position) >= 0:
-			G.s.seed_sel = G.SEL_ORDER[hotbar_slot_at(ev.position)]; get_viewport().set_input_as_handled()
+			qb_drag_i = hotbar_slot_at(ev.position)
+			G.s.seed_sel = G.sel_order()[qb_drag_i]; get_viewport().set_input_as_handled()
 		elif mode == "play" and PILL.has_point(ev.position) and not target.is_empty():
 			interact(target); get_viewport().set_input_as_handled()
+	elif ev is InputEventMouseButton and not ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT and qb_drag_i >= 0:
+		var drop_i: int = hotbar_slot_at(ev.position) if (mode == "play" and room == "") else -1
+		if drop_i >= 0 and drop_i != qb_drag_i:
+			var ord: Array = G.sel_order()
+			var nm_a: String = String(ord[qb_drag_i]); var nm_b: String = String(ord[drop_i])
+			G.sel_swap(qb_drag_i, drop_i)
+			toast("Swapped %s and %s." % [nm_a.capitalize(), nm_b.capitalize()], 1.6)
+			get_viewport().set_input_as_handled()
+		qb_drag_i = -1
 	if mode == "play" and tut >= 0 and ((ev is InputEventKey and ev.pressed and not ev.echo and ev.physical_keycode == KEY_K) or (ev is InputEventJoypadButton and ev.pressed and ev.button_index == 4)):
 		tut_skip(); get_viewport().set_input_as_handled(); return
 	if mode == "play" and ((ev is InputEventKey and ev.pressed and not ev.echo and ev.physical_keycode == KEY_M) or (ev is InputEventJoypadButton and ev.pressed and ev.button_index == 7)):
@@ -4031,7 +4043,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 	if ev is InputEventKey and ev.pressed and mode == "play":
 		var n: int = ev.physical_keycode - KEY_1
 		if n >= 0 and n < G.SEL_ORDER.size():
-			G.s.seed_sel = G.SEL_ORDER[n]
+			G.s.seed_sel = G.sel_order()[n]
 			toast("Seed: %s (x%d)" % [G.s.seed_sel, int(G.s.seeds.get(G.s.seed_sel, 0))], 1.2)
 
 func soak_tick() -> void:
@@ -4057,6 +4069,10 @@ func soak_tick() -> void:
 
 func _process(delta: float) -> void:
 	frames += 1
+	if bool(G.s.get("creative", false)):
+		if int(G.s.gold) < 99999: G.s.gold = 99999
+		if int(G.s.ore) < 999: G.s.ore = 999
+		if int(G.s.get("feed", 0)) < 999: G.s.feed = 999
 	if soak: soak_tick()
 	if shot != "":
 		if shot == "intro":
@@ -4196,11 +4212,12 @@ func play_tick(dt: float) -> void:
 	bugs_tick(dt)
 	# seeds
 	if Input.is_action_just_pressed("elem"):
-		var i: int = G.SEL_ORDER.find(G.s.seed_sel)
-		for k in G.SEL_ORDER.size():
-			i = (i + 1) % G.SEL_ORDER.size()
-			if int(G.s.seeds.get(G.SEL_ORDER[i], 0)) > 0 or k == G.SEL_ORDER.size() - 1: break
-		G.s.seed_sel = G.SEL_ORDER[i]
+		var ord: Array = G.sel_order()
+		var i: int = ord.find(G.s.seed_sel)
+		for k in ord.size():
+			i = (i + 1) % ord.size()
+			if int(G.s.seeds.get(ord[i], 0)) > 0 or k == ord.size() - 1: break
+		G.s.seed_sel = ord[i]
 		toast("Seed: %s (x%d)" % [G.s.seed_sel, int(G.s.seeds.get(G.s.seed_sel, 0))], 1.2)
 	herd_tick(dt)
 	pet_tick(dt)
@@ -4221,6 +4238,7 @@ func pause_menu() -> void:
 	open_menu("Day %d  ·  %s  ·  %s" % [G.s.day, clock_s(), G.season_name()], [
 		{"label": "Resume", "id": "r"}, {"label": "Bag", "id": "bag"}, {"label": "Skills", "id": "skills"}, {"label": "Social", "id": "social"}, {"label": "Calendar", "id": "calendar"}, {"label": "Map", "id": "map"}, {"label": "Missions and journal%s" % (("  (%d ready!)" % G.missions_ready()) if G.missions_ready() > 0 else ""), "id": "next"},
 		{"label": "Totem: %s" % G.TOTEMS[int(G.s.get("totem", 0))].n, "id": "totem"}, {"label": "Farm editor (B)", "id": "editor"}, {"label": "Build on the farm", "id": "build"}, {"label": "Change look", "id": "look"},
+		{"label": "Game mode: %s" % ("Creative" if bool(G.s.get("creative", false)) else "Survival"), "id": "mode"},
 		{"label": "Options", "id": "opt"}, {"label": "Save and quit to title", "id": "quit"}], func(a):
 		match a:
 			"next": call_deferred("missions_menu")
@@ -4230,6 +4248,11 @@ func pause_menu() -> void:
 			"editor": call_deferred("ed_open")
 			"totem": totem_menu()
 			"tut": tut_start()
+			"mode":
+				G.s.creative = not bool(G.s.get("creative", false))
+				G.save()
+				toast("Creative mode %s. Unlimited gold, ore and materials; no damage." % ("enabled" if G.s.creative else "disabled"), 3.0)
+				call_deferred("pause_menu")
 			"opt": call_deferred("options_menu")
 			"quit":
 				if not soak:
@@ -4365,7 +4388,7 @@ func draw_panel(o: Vector2, f: Font) -> void:
 
 func bag_items() -> Array:
 	var out: Array = []
-	for k in G.SEL_ORDER:
+	for k in G.sel_order():
 		var n: int = int(G.s.seeds.get(k, 0))
 		if n > 0: out.append({"n": ("%s seeds" % k.capitalize()) if (k != "sprinkler" and k != "scarecrow") else k.capitalize(), "c": n, "icon": "ti_can3" if k == "sprinkler" else ("g_d_scare" if k == "scarecrow" else "f_i_" + k), "sub": ""})
 	for k in G.s.crops:
@@ -5548,10 +5571,11 @@ func draw_quickbar(o: Vector2, f: Font) -> void:
 		Art.button(self, tr, tk == tool_now())
 		if tk == "auto": hs(f, o, tr.position - o + Vector2(0, 31), "AUTO", 10, Art.UI_BRASS_INK if tk == tool_now() else Art.UI_INK, HORIZONTAL_ALIGNMENT_CENTER, TOOL_PITCH - 6.0)
 		else: Art.piece_tl(self, tool_icon(tk), tr.position + Vector2(4, 11), Vector2(32, 32))
+	var qbo: Array = G.sel_order()
 	for i in ni:
-		var k: String = G.SEL_ORDER[i]
+		var k: String = qbo[i]
 		var r := Rect2(o + Vector2(ix0 + i * ip, HOTBAR_Y), Vector2(ip - 6.0, 54))
-		Art.button(self, r, k == G.s.seed_sel)
+		Art.button(self, r, k == G.s.seed_sel or i == qb_drag_i)
 		var cnt: int = int(G.s.seeds.get(k, 0))
 		var mod := Color.WHITE if cnt > 0 else Color(1, 1, 1, 0.35)
 		if k == "scarecrow": Art.piece_tl(self, "g_d_scare", r.position + Vector2(15, 4), Vector2(20, 32), mod)
@@ -5627,6 +5651,9 @@ func draw_hud(o: Vector2, f: Font) -> void:
 		draw_rect(Rect2(o + Vector2(24, 82), Vector2(262, 14)), Color(0, 0, 0, 0.55))
 		draw_rect(Rect2(o + Vector2(25, 83), Vector2(260.0 * ef, 12)), Color("6ad06a") if ef > 0.25 else Color("e05a4a"))
 		hs(f, o, Vector2(24, 94), "Energy %d / %d" % [int(G.s.en), G.max_en()], 11, Color(1, 1, 1, 0.9), HORIZONTAL_ALIGNMENT_CENTER, 262.0)
+		if bool(G.s.get("creative", false)):
+			Art.tag(self, Rect2(o + Vector2(228, 13), Vector2(64, 20)))
+			hs(f, o, Vector2(228, 27), "CREATIVE", 10, Art.UI_BRASS_INK, HORIZONTAL_ALIGNMENT_CENTER, 64.0)
 	if mode == "play" and room == "": draw_quickbar(o, f)
 	var wxi: int = int(G.s.wx)
 	if wxi != 0:
@@ -5742,6 +5769,11 @@ func _setup_shot() -> void:
 			awaken(0)
 		"sleepbed":
 			enter_room("house"); P.pos = Vector2(340, 300); P.face = Vector2.UP; sleep_lump = true
+		"creative":
+			G.s.creative = true; G.s.gold = 99999; G.s.ore = 999
+			for cc in G.SEL_ORDER: G.s.seeds[cc] = 9
+			G.sel_swap(0, 3)
+			P.pos = Vector2(900, 780); P.face = Vector2.DOWN
 		"circle":
 			G.s.ch1_done = true; G.s.runes[0] = true; P.pos = CIRCLES[0] + Vector2(0, 150)
 		"circ1":
@@ -7054,6 +7086,33 @@ func run_tests() -> void:
 	start_fish(); fs.phase = "reel"; fs.zone = 0.1; fs.cur = 0.9; fs.fish = "carp"; fish_press()
 	check("missing the zone loses the fish", mode == "play" and fs.is_empty())
 	check("fish table rolls valid fish", G.FISH.has(G.fish_roll(rng)))
+	# quickbar slot swap (drag-to-swap inventory reordering)
+	G.fresh()
+	check("sel_order starts as the default order", G.sel_order() == G.SEL_ORDER)
+	G.sel_swap(0, 2)
+	check("sel_swap exchanges two slots", G.sel_order()[0] == G.SEL_ORDER[2] and G.sel_order()[2] == G.SEL_ORDER[0])
+	check("sel_swap leaves the rest alone", G.sel_order()[1] == G.SEL_ORDER[1])
+	G.sel_swap(0, 0)
+	check("swapping a slot with itself is a no-op", G.sel_order()[0] == G.SEL_ORDER[2])
+	G.sel_swap(-1, 3)
+	check("an out-of-range swap is ignored", G.sel_order()[3] == G.SEL_ORDER[3])
+	G.fresh(); G.s.seeds["turnip"] = 5; G.s.seeds["potato"] = 2
+	G.sel_swap(0, 1)
+	var swc := Vector2i(20, 20)
+	G.plot_act(swc)   # tills first
+	check("swapping slots does not change what plot_act plants", G.s.seed_sel == "turnip" and G.plot_act(swc).begins_with("Planted"))
+	check("the quickbar reads the swapped order", bag_items()[0].n.to_lower().begins_with("potato"))
+	# creative mode
+	G.fresh(); G.s.gold = 5000; G.s.creative = true
+	var gcr := Vector2i(21, 21)
+	G.s.en = 0.0
+	check("creative mode never runs out of energy", G.spend(5.0) and G.s.en == 0.0)
+	G.plot_act(gcr)   # tills the fresh plot (free, even at 0 energy)
+	check("creative mode plants with 0 energy", G.plot_act(gcr).begins_with("Planted"))
+	G.s.seeds.turnip = 0
+	check("creative mode consumes no seeds", G.inv_take("seeds", "turnip") and int(G.s.seeds.turnip) == 0)
+	G.s.creative = false
+	check("survival mode is unaffected by the creative hooks", not G.spend(5.0) and not G.inv_take("seeds", "turnip"))
 
 func _ready_ui_stub() -> void:
 	mode = "play"

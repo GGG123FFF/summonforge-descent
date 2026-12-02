@@ -1128,6 +1128,8 @@ func hurt_enemy(e: Dictionary, dmg: float, kb: float, from: Vector2, dot: bool =
 func hurt_player(dmg: int, src: Vector2, e: Variant = null) -> void:
 	if state != "play":
 		return
+	if bool(G.s.get("creative", false)):
+		return
 	if P.invul <= 0.0: Sfx.play("hurt")
 	if P.invul > 0.0:
 		if P.roll_t > 0.0 and e != null and not e.dodged:
@@ -2327,6 +2329,11 @@ func run_tests() -> void:
 	G.start_fight("mine", 3); _reset()
 	rocks[0].hp = 1.0; hit_rock(rocks[0], 1.0)
 	check("breaking a rock gives ore", ore_got >= 1)
+	G.s.creative = true
+	P.hp = 5; P.invul = 0.0; P.block = false
+	hurt_player(5, Vector2(900, 360), null)
+	check("creative mode takes no damage", P.hp == 5 and state == "play")
+	G.s.creative = false
 	P.hp = 1; P.invul = 0.0; P.block = false
 	hurt_player(1, Vector2(900, 360), null)
 	check("dying in a fight returns to the village with a gold penalty", state == "dead" and G.fight_result.msg.contains("Lost"))

@@ -17,6 +17,20 @@ const CROPS := {
 }
 const CROP_ORDER := ["turnip", "potato", "glowcap", "ember", "pumpkin", "carrot", "wheat", "cucumber", "sunflower", "chili", "cauliflower", "grapes", "pineapple"]
 const SEL_ORDER := ["turnip", "potato", "glowcap", "ember", "pumpkin", "carrot", "wheat", "cucumber", "sunflower", "chili", "cauliflower", "grapes", "pineapple", "scarecrow", "sprinkler"]
+
+# The player's own quickbar/bag slot order: starts as SEL_ORDER but the player can drag-swap
+# two slots (world.gd's quickbar), and that order is saved per-game. Self-heals if a save
+# predates this feature or SEL_ORDER's length ever changes.
+func sel_order() -> Array:
+	if typeof(s.get("sel_order")) != TYPE_ARRAY or s.sel_order.size() != SEL_ORDER.size():
+		s.sel_order = SEL_ORDER.duplicate()
+	return s.sel_order
+
+func sel_swap(a: int, b: int) -> void:
+	var o: Array = sel_order()
+	if a < 0 or b < 0 or a >= o.size() or b >= o.size() or a == b: return
+	var t: String = o[a]; o[a] = o[b]; o[b] = t
+
 # Scarecrows keep crows off nearby crops (6 plots); crows raid at night and eat young and ripe crops alike
 const SCARE_COST := 100
 const SCARE_RANGE := 6
@@ -284,7 +298,7 @@ func pet_day(news: Array) -> void:
 				news.append("%s brought you a gift: %s." % [p.name, item_name(String(PETS[p.k].gift))])
 
 
-const VERSION := "0.27.6"
+const VERSION := "0.27.7"
 const VERSION_DATE := "2 Dec 2026"
 # mine easter eggs by floor (found in the hidden chambers); EGGS holds what they say and give
 const MINE_EGGS := {2: "duck", 3: "frog", 4: "bell", 5: "ghost", 8: "cat", 9: "bat", 11: "totem", 13: "rock", 17: "bard", 21: "jon", 25: "map", 33: "dev", 42: "answer"}
@@ -476,6 +490,7 @@ func max_en() -> int:
 	return 100 + 15 * int(s.house) + comfort() * 2 + (10 if bool(s.get("blessed", false)) else 0) + int(s.get("bonus_en", 0))
 
 func spend(n: float) -> bool:
+	if bool(s.get("creative", false)): return true
 	if float(s.en) < 0.01: return false
 	n *= 1.0 - 0.03 * skill("farm")
 	s.en = maxf(0.0, float(s.en) - n)
@@ -506,7 +521,7 @@ func fresh() -> void:
 		"seed_sel": "turnip", "friend": {"ashe": 0, "marta": 0, "brann": 0, "wick": 0, "tolly": 0}, "talked": {}, "gifted": {}, "gave": {},
 		"bosses": 0, "descent_best": 0, "mine_best": 0, "chapter": 1, "intro": false, "elems": [false, false, false, false], "elem_sel": 0,
 		"look": [0, 1, 0, 1], "totem": 0, "cloud": false, "fpos": {}, "en": 100.0, "tools": [0, 0], "q": {}, "wx": 0, "dani_t": 0, "house": 0, "furn": [], "decor": [], "bin": 0, "hv": 0, "dani": false, "herd": [{"k": "hen", "fed": false, "ready": false, "pet": false, "love": 0}], "feed": 5, "forge": 0, "plate": 0, "camp": 0, "bars": 0, "lantern": false, "pos": [1000.0, 760.0], "runes": [false, false, false, false, false, false], "ch1_done": false, "flags": {},
-		"xp": {}, "mail": [{"who": "Elder Ashe", "text": "Welcome to Lanternrest, little thread. The farm is yours now. Plant what Marta sells, keep the rows watered, and come and see me in the village."}], "shipped": {}, "summary": {}, "forage": [], "fday": 0,
+		"xp": {}, "mail": [{"who": "Elder Ashe", "text": "Welcome to Lanternrest, little thread. The farm is yours now. Plant what Marta sells, keep the rows watered, and come and see me in the village."}], "shipped": {}, "summary": {}, "forage": [], "fday": 0, "creative": false,
 	}
 
 func save() -> void:
@@ -536,6 +551,7 @@ func inv_add(kind: String, id: String, n: int = 1) -> void:
 	d[id] = int(d.get(id, 0)) + n
 
 func inv_take(kind: String, id: String, n: int = 1) -> bool:
+	if bool(s.get("creative", false)): return true
 	var d: Dictionary = s[kind]
 	if int(d.get(id, 0)) < n: return false
 	d[id] = int(d[id]) - n
