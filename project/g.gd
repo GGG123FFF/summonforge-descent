@@ -298,7 +298,7 @@ func pet_day(news: Array) -> void:
 				news.append("%s brought you a gift: %s." % [p.name, item_name(String(PETS[p.k].gift))])
 
 
-const VERSION := "0.27.7"
+const VERSION := "0.27.8"
 const VERSION_DATE := "2 Dec 2026"
 # mine easter eggs by floor (found in the hidden chambers); EGGS holds what they say and give
 const MINE_EGGS := {2: "duck", 3: "frog", 4: "bell", 5: "ghost", 8: "cat", 9: "bat", 11: "totem", 13: "rock", 17: "bard", 21: "jon", 25: "map", 33: "dev", 42: "answer"}
@@ -388,6 +388,7 @@ const NPCS := {
 	"odo": {"n": "Odo the Harbour Master", "col": Color("5aa8d8"), "home": Vector2(240, 900), "day": Vector2(240, 900), "eve": Vector2(240, 900), "role": "", "indoor": true, "sheet": "hl_M121"},
 	"wren": {"n": "Wren the Beekeeper", "col": Color("e8c860"), "home": Vector2(240, 900), "day": Vector2(240, 900), "eve": Vector2(240, 900), "role": "", "indoor": true, "sheet": "hl_F213"},
 	"tolly": {"n": "Tolly the Diver", "col": Color("5aa8d8"), "home": Vector2(1900, 2000), "day": Vector2(1750, 1990), "eve": Vector2(1340, 1860), "role": ""},
+	"pip": {"n": "Guildmaster Pip", "col": Color("c89050"), "home": Vector2(240, 900), "day": Vector2(240, 900), "eve": Vector2(240, 900), "role": "", "indoor": true, "sheet": "hl_M310"},
 }
 const TALK := {
 	"fenn": [
@@ -519,7 +520,7 @@ func fresh() -> void:
 	s = {
 		"gold": 60, "day": 1, "time": 7.0, "seeds": {"turnip": 6, "potato": 2}, "crops": {}, "ore": 0, "plots": {},
 		"seed_sel": "turnip", "friend": {"ashe": 0, "marta": 0, "brann": 0, "wick": 0, "tolly": 0}, "talked": {}, "gifted": {}, "gave": {},
-		"bosses": 0, "descent_best": 0, "mine_best": 0, "chapter": 1, "intro": false, "elems": [false, false, false, false], "elem_sel": 0,
+		"bosses": 0, "descent_best": 0, "mine_best": 0, "arena_best": 0, "chapter": 1, "intro": false, "elems": [false, false, false, false], "elem_sel": 0,
 		"look": [0, 1, 0, 1], "totem": 0, "cloud": false, "fpos": {}, "en": 100.0, "tools": [0, 0], "q": {}, "wx": 0, "dani_t": 0, "house": 0, "furn": [], "decor": [], "bin": 0, "hv": 0, "dani": false, "herd": [{"k": "hen", "fed": false, "ready": false, "pet": false, "love": 0}], "feed": 5, "forge": 0, "plate": 0, "camp": 0, "bars": 0, "lantern": false, "pos": [1000.0, 760.0], "runes": [false, false, false, false, false, false], "ch1_done": false, "flags": {},
 		"xp": {}, "mail": [{"who": "Elder Ashe", "text": "Welcome to Lanternrest, little thread. The farm is yours now. Plant what Marta sells, keep the rows watered, and come and see me in the village."}], "shipped": {}, "summary": {}, "forage": [], "fday": 0, "creative": false,
 	}
@@ -1609,6 +1610,11 @@ func finish_fight(won: bool, kills: int, ore: int) -> String:
 			if fl % 5 == 0 and first:
 				s.bosses = mini(8, max(int(s.bosses), fl / 5))
 				out += " A guardian has fallen."
+		elif mode == "arena":
+			var g3: int = int(fight.get("gold", 0)) + 150
+			s.gold += g3
+			s.arena_best = max(int(s.get("arena_best", 0)), 10)
+			out = "You held all ten waves of the Arena! +%dg." % g3
 	else:
 		var lost := int(int(s.gold) * 0.1)
 		s.gold -= lost
@@ -1617,6 +1623,10 @@ func finish_fight(won: bool, kills: int, ore: int) -> String:
 			var keep := ore / 2
 			s.ore += keep; s.mine_best = max(int(s.mine_best), int(fight.get("cleared", 0)))
 			out += " You kept %d ore." % keep
+		elif mode == "arena":
+			var held: int = maxi(0, int(fight.get("wave", 1)) - 1)
+			s.arena_best = max(int(s.get("arena_best", 0)), held)
+			out += " The arena's gold went with you. You held %d wave%s." % [held, "" if held == 1 else "s"]
 	fight = {}
 	save()
 	return out

@@ -140,6 +140,7 @@ func _reset() -> void:
 		elem = int(G.s.elem_sel)
 		if not G.s.elems[elem]: elem = first_elem()
 		if fmode == "land": say("%s" % G.LANDS[ffloor].n, 2.0)
+		elif fmode == "arena": say("Summonforge Arena: hold ten waves for gold. Die, and the haul is lost.", 3.5)
 		else: say(("Mine floor %d" % ffloor) if fmode == "mine" else ("%s, floor %d" % [G.realm(ffloor).n, ffloor]), 2.5)
 		if G.fight.get("toff", false): say("Your totem is spent for today. It wakes again tomorrow.", 3.0)
 		else: say("%s answers. (Once a day.)" % G.TOTEMS[int(G.s.get("totem", 0))].n, 2.5)
@@ -1004,6 +1005,26 @@ func end_fight(won: bool) -> void:
 func next_wave() -> void:
 	if fmode == "mine":
 		wave = 1; mine_populate(); say("Find the stairs down. A at the ladder climbs out with your haul.", 4.0); return
+	if fmode == "arena":
+		# wave N's gold is banked only once N is actually cleared (this call fires again
+		# with the old `wave` value once every foe from it is dead); a death before that
+		# forfeits it, same as a mine run that never reaches the ladder.
+		var pay := 0
+		if wave > 0:
+			pay = 15 + wave * 10
+			G.fight["gold"] = int(G.fight.get("gold", 0)) + pay
+		wave += 1
+		G.fight["wave"] = wave
+		if wave > 10:
+			end_fight(true); return
+		var n: int = clampi(2 + wave / 2, 3, 9)
+		for i in n:
+			var r := rng.randf()
+			var t: String = "brute" if (wave >= 4 and r < 0.1 + 0.02 * wave) else ("archer" if r < 0.5 else "grunt")
+			var e := spawn(t)
+			if wave % 5 == 0: e.hp *= 1.5; e.maxhp = e.hp; e.r *= 1.15
+		say(("Wave %d held! +%dg. Wave %d incoming." % [wave - 1, pay, wave]) if pay > 0 else "Wave %d incoming." % wave, 2.2)
+		return
 	if fmode != "":
 		wave += 1
 		if wave > 1:
@@ -1919,6 +1940,9 @@ func draw_hud() -> void:
 	var sub := ""
 	if fmode == "":
 		tx = "Arena  ·  Wave %d / 5" % min(wave, 5); sub = "Foes beaten %d" % kills
+	elif fmode == "arena":
+		tx = "Summonforge Arena  ·  Wave %d / 10" % wave
+		sub = "Gold banked %d   ·   Foes beaten %d" % [int(G.fight.get("gold", 0)), kills]
 	else:
 		var left := enemies.filter(func(e): return e.hp > 0.0).size()
 		tx = ("The Old Mine: floor %d" % ffloor) if fmode == "mine" else ("%s  ·  Floor %d" % [G.realm(ffloor).n, ffloor])
@@ -2337,4 +2361,33 @@ func run_tests() -> void:
 	P.hp = 1; P.invul = 0.0; P.block = false
 	hurt_player(1, Vector2(900, 360), null)
 	check("dying in a fight returns to the village with a gold penalty", state == "dead" and G.fight_result.msg.contains("Lost"))
+	# Summonforge Arena: a real, savable multi-wave trial (distinct from the "" internal test harness)
+	G.fresh(); G.start_fight("arena", 1); _reset()
+	check("the arena opens on wave 1 with nothing banked yet", wave == 1 and int(G.fight.get("gold", 0)) == 0 and not enemies.is_empty())
+	for e in enemies: e.hp = 0.0
+	enemies = enemies.filter(func(e): return e.hp > 0.0)
+	tick(0.016)
+	check("clearing wave 1 banks its gold and opens wave 2", wave == 2 and int(G.fight.get("gold", 0)) == 25 and not enemies.is_empty() and state == "play")
+	for w in range(8):
+		for e in enemies: e.hp = 0.0
+		enemies = enemies.filter(func(e): return e.hp > 0.0)
+		tick(0.016)
+	check("wave 10 is the last one", wave == 10 and state == "play")
+	var g0: int = G.s.gold
+	var banked9: int = int(G.fight.get("gold", 0))
+	for e in enemies: e.hp = 0.0
+	enemies = enemies.filter(func(e): return e.hp > 0.0)
+	tick(0.016)
+	check("holding all ten waves ends the trial as a win", state == "won" and done_msg.contains("ten waves"))
+	check("a full clear pays the banked haul plus a clear bonus, and sets the record", G.s.gold == g0 + banked9 + 115 + 150 and G.s.arena_best == 10)
+	# dying partway through forfeits the banked gold but still records the waves actually held
+	G.fresh(); G.start_fight("arena", 1); _reset()
+	for e in enemies: e.hp = 0.0
+	enemies = enemies.filter(func(e): return e.hp > 0.0)
+	tick(0.016)
+	check("wave 2 has gold banked from wave 1", wave == 2 and int(G.fight.get("gold", 0)) == 25)
+	var g1: int = G.s.gold
+	P.invul = 0.0; P.block = false; P.hp = 1
+	hurt_player(1, Vector2(900, 360), null)
+	check("dying in the arena loses the banked haul and records 1 wave held", state == "dead" and G.s.gold < g1 and G.s.arena_best == 1 and done_msg.contains("1 wave"))
 	G.fight = {}

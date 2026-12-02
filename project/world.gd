@@ -2062,6 +2062,7 @@ func room_pieces(r: String) -> Array:
 			a.append(["fu_weapons", 380, 330, 2.0, true]); a.append(["fu_armour", 470, 330, 2.0, true]); a.append(["a13_board", 780, 352, 2.0, true]); a.append(["fu_armour2", 900, 330, 2.0, true])
 			a.append(["fu_rug_so", 640, 500, 3.0, false]); a.append(["fu_ctr_lt", 600, 400, 2.0, true]); a.append(["fu_ctr_lt", 680, 400, 2.0, true])
 			a.append(["fu_barrel", 960, 560, 2.0, true]); a.append(["fu_crate", 320, 560, 2.0, true]); a.append(["fu_cr_red", 360, 570, 2.0, false]); a.append(["fu_pl_flow", 990, 420, 2.0, false])
+			a.append(["a11_arch", 430, 420, 1.6, false])
 		"market":
 			a.append(["fu_shelf_toy", 380, 330, 2.0, true]); a.append(["fu_shelf_silv", 900, 330, 2.0, true]); a.append(["fu_potsh", 520, 320, 2.0, true]); a.append(["fu_jarsh", 760, 320, 2.0, true])
 			a.append(["fu_ctr_lt", 580, 390, 2.0, true]); a.append(["fu_ctr_lt", 700, 390, 2.0, true])
@@ -2649,7 +2650,8 @@ func guild_target(pp: Vector2) -> Dictionary:
 	var list: Array = [
 		{"id": "r:out", "pos": Vector2(640, 596), "r": 60.0, "label": "Step back out onto the pass"},
 		{"id": "g:pip", "pos": Vector2(640, 400), "r": 100.0, "label": "Talk to Guildmaster Pip"},
-		{"id": "g:board", "pos": Vector2(780, 392), "r": 80.0, "label": "Contract board"}]
+		{"id": "g:board", "pos": Vector2(780, 392), "r": 80.0, "label": "Contract board"},
+		{"id": "g:arena", "pos": Vector2(430, 460), "r": 90.0, "label": "Enter the Summonforge Arena"}]
 	var best := {}
 	var bd := 1e9
 	for t in list:
@@ -2658,6 +2660,13 @@ func guild_target(pp: Vector2) -> Dictionary:
 	return best
 
 func guild_interact(id: String) -> bool:
+	if id == "g:arena":
+		var best: int = int(G.s.get("arena_best", 0))
+		var its: Array = [{"label": "Enter the Wave Trial" + (" (best: %d waves held)" % best if best > 0 else ""), "id": "go"}, {"label": "Not now", "id": "no"}]
+		open_menu("Summonforge Arena: hold ten escalating waves for gold. Die before the tenth and the haul is lost.", its, func(i):
+			if i == "go": go_fight("arena", 1)
+			return false)
+		return true
 	if id == "g:board": guild_menu(); return true
 	if id == "g:pip":
 		var rk: int = G.guild_rank()
@@ -5774,6 +5783,9 @@ func _setup_shot() -> void:
 			for cc in G.SEL_ORDER: G.s.seeds[cc] = 9
 			G.sel_swap(0, 3)
 			P.pos = Vector2(900, 780); P.face = Vector2.DOWN
+		"arena":
+			G.s.ch1_done = true; enter_guild(); P.pos = Vector2(430, 460); P.face = Vector2.DOWN
+			guild_interact("g:arena")
 		"circle":
 			G.s.ch1_done = true; G.s.runes[0] = true; P.pos = CIRCLES[0] + Vector2(0, 150)
 		"circ1":
@@ -6399,7 +6411,11 @@ func run_tests() -> void:
 	ra = audit_room("glade")
 	check("glade: exit, spring, hives and herbs are reachable", ra.has("r:out") and ra.has("gl:spring") and ra.has("gl:hive:0") and ra.has("gl:hive:2") and ra.has("gl:herb:0") and ra.has("gl:herb:2") and ra.has("npc:wren"))
 	ra = audit_room("guild")
-	check("guild: exit, guildmaster and board are reachable", ra.has("r:out") and ra.has("g:pip") and ra.has("g:board"))
+	check("guild: exit, guildmaster, board and the arena entrance are reachable", ra.has("r:out") and ra.has("g:pip") and ra.has("g:board") and ra.has("g:arena"))
+	room = "guild"; mode = "play"
+	check("the arena POI is found near its own spot", guild_target(Vector2(430, 460)).get("id", "") == "g:arena")
+	check("talking to the arena opens a two-choice menu", guild_interact("g:arena") and mode == "menu" and menu_items.size() == 2)
+	close_menu(); room = ""
 	ra = audit_room("camp")
 	check("camp: ledger, bench, furnace and cart are reachable", ra.has("c:ledger") and ra.has("c:wb") and ra.has("c:fur") and ra.has("c:cart"))
 	ra = audit_room("cellar")
