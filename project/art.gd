@@ -35,6 +35,19 @@ func tex(file: String) -> Texture2D:
 		tex_cache[file] = ImageTexture.create_from_image(img) if img else null
 	return tex_cache[file]
 
+var _skin_cache := {}
+# samples a real cheek pixel straight off the hero's own sheet (idle-down frame), so a "sleeping
+# in bed" drawing uses the skin tone the player actually picked instead of a guessed color
+func skin_color(sheet: String) -> Color:
+	if _skin_cache.has(sheet): return _skin_cache[sheet]
+	var img := Image.load_from_file("res://art/chars/%s.png" % sheet)
+	var c := Color("e8c49a")
+	if img != null and img.get_width() > 15 and img.get_height() > 144:
+		var p := img.get_pixel(15, 144)
+		if p.a > 0.1: c = p
+	_skin_cache[sheet] = c
+	return c
+
 func piece_size(name: String) -> Vector2:
 	if not atlas.has(name): return Vector2(32, 32)
 	var r: Array = atlas[name].r

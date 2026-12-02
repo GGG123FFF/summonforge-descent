@@ -186,9 +186,18 @@ func _draw() -> void:
 	draw_circle(Vector2(1080, 110), 78, Color("cfe8e0", 0.05))
 	draw_circle(Vector2(1080, 110), 60, Color("e8f2ea", 0.06))
 	draw_circle(Vector2(1080, 110), 46, Color("f0e7d3")); draw_circle(Vector2(1098, 98), 42, Color("10262a"))
-	# Cloudwing crossing the sky
-	var cx := fmod(t * 70.0, 1700.0) - 200.0
-	Art.piece(self, "zb_cw%d" % (int(t * 11.0) % 19), Vector2(cx, 190 + sin(t * 2.0) * 10.0), 1.2, Color(1, 1, 1, 0.9))
+	# Cloudwing soaring across the sky: a slower, longer glide with a big lazy arc instead of a
+	# flat crawl, a trailing wisp of motion so it still reads as flight in a single still frame,
+	# and a touch more size/presence so it doesn't get lost against the night sky
+	var cwt := t * 0.62
+	var cx := fmod(cwt * 90.0, 1900.0) - 260.0
+	var cy := 66.0 + sin(cwt * 0.85) * 24.0
+	for trail in [3, 2, 1]:
+		var tt: float = cwt - float(trail) * 0.09
+		var txp: float = fmod(tt * 90.0, 1900.0) - 260.0
+		var typ: float = 66.0 + sin(tt * 0.85) * 24.0
+		draw_circle(Vector2(txp - 14.0, typ + 4.0), 10.0 - float(trail) * 2.0, Color(1, 1, 1, 0.1 - float(trail) * 0.025))
+	Art.piece(self, "zb_cw%d" % (int(cwt * 14.0) % 19), Vector2(cx, cy), 1.55, Color(1, 1, 1, 0.92))
 	# hills and the village skyline
 	draw_colored_polygon(PackedVector2Array([Vector2(0, 520), Vector2(200, 430), Vector2(420, 500), Vector2(700, 420), Vector2(980, 490), Vector2(1280, 410), Vector2(1280, 720), Vector2(0, 720)]), Color("132a1f"))
 	for i in 41:

@@ -145,6 +145,7 @@ var toast_t := 0.0
 var last_area := ""
 var fade := 0.0
 var fade_to := 0.0
+var sleep_lump := false   # true while the "go to bed" cutscene has swapped the hero sprite for the sleeping-in-bed drawing
 var target: Dictionary = {}
 var plot_msg_t := 0.0
 # dialogue
@@ -161,6 +162,7 @@ var menu_cb: Callable = Callable()
 var cs: Array = []
 var cs_i := -1
 var cs_t := 0.0
+var cs_on_done: Callable = Callable()   # fires once, after mode has already returned to "play", when a run_cs() sequence finishes
 var bars := 0.0
 var cam_over := false
 var cam_pos := Vector2(1000, 760)
@@ -1137,7 +1139,7 @@ func house_menu() -> void:
 		its.append({"label": "%s  %dg   comfort +%d   (own %d)" % [G.FURN[k].n, G.FURN[k].cost, G.FURN[k].c, own], "id": k})
 	its.append({"label": "Not yet", "id": "no"})
 	open_menu("%s   comfort %d   energy %d" % [G.HOUSE_NAMES[ht], G.comfort(), G.max_en()], its, func(i):
-		if i == "sleep": sleep_now(); return false
+		if i == "sleep": start_sleep_in_bed(); return false
 		if i == "kitchen": call_deferred("kitchen_menu"); return false
 		if i == "no": return false
 		if i == "arr": call_deferred("arrange_menu"); return false
@@ -1212,7 +1214,20 @@ func build_menu() -> void:
 		call_deferred("build_menu")
 		return false)
 
+func start_sleep_in_bed() -> void:
+	sleep_lump = false
+	P.pos = Vector2(340, 300); P.face = Vector2.UP
+	cs_on_done = sleep_now
+	run_cs([
+		{"t": "wait", "d": 0.4},
+		{"t": "call", "f": func(): sleep_lump = true},
+		{"t": "wait", "d": 1.6},
+		{"t": "call", "f": func(): fade_to = 1.0},
+		{"t": "wait", "d": 1.1},
+	])
+
 func sleep_now() -> void:
+	sleep_lump = false
 	var before: int = G.s.day
 	var ripe := 0
 	G.new_day()
@@ -1229,6 +1244,37 @@ func sleep_now() -> void:
 	if not test_mode:
 		panel_kind = "summary"; mode = "panel"
 	autosave()
+
+# a small, procedurally-drawn "tucked into bed" sleeper - no pre-baked lying-down sprite exists
+# for the hero, so this reuses the player's own chosen outfit colour and the actual skin tone
+# sampled off their sheet (Art.skin_color), in the same spirit as Art.rod()'s procedural rod.
+func draw_sleep_lump(pos: Vector2, tms: float) -> void:
+	var bob: float = sin(tms / 900.0) * 1.6
+	var p: Vector2 = pos + Vector2(0, bob)
+	var outfit: Color = [Color("3a6ea8"), Color("3a8a52"), Color("ab4040"), Color("7a4aa0"), Color("cf7aa8")][clampi(int(G.s.look[2]), 0, 4)]
+	var skin: Color = Art.skin_color(G.look_sheet())
+	draw_circle(pos + Vector2(0, 10), 24, Color(0, 0, 0, 0.16))
+	# body under the blanket, pulled up to the chin
+	draw_rect(Rect2(p + Vector2(-20, -14), Vector2(40, 16)), outfit)
+	draw_circle(p + Vector2(-20, -6), 8, outfit); draw_circle(p + Vector2(20, -6), 8, outfit)
+	draw_arc(p + Vector2(-20, -6), 8.2, PI * 0.5, PI * 1.5, 10, outfit.darkened(0.2), 1.4)
+	draw_arc(p + Vector2(20, -6), 8.2, -PI * 0.5, PI * 0.5, 10, outfit.darkened(0.2), 1.4)
+	# pillow
+	draw_rect(Rect2(p + Vector2(-32, -11), Vector2(18, 13)), Color("ece0c4"))
+	draw_circle(p + Vector2(-32, -4.5), 6.5, Color("ece0c4")); draw_circle(p + Vector2(-14, -4.5), 6.5, Color("ece0c4"))
+	# head peeking out, eyes shut, hat still on (the hero never takes it off)
+	var hp: Vector2 = p + Vector2(-24, -15)
+	draw_circle(hp, 7, skin)
+	draw_rect(Rect2(hp + Vector2(-4.5, -1), Vector2(3, 1)), Color("1c0a18"))
+	draw_rect(Rect2(hp + Vector2(1.5, -1), Vector2(3, 1)), Color("1c0a18"))
+	draw_colored_polygon(PackedVector2Array([hp + Vector2(-9, -3), hp + Vector2(9, -3), hp + Vector2(6, -10), hp + Vector2(-6, -10)]), Color("8a5a2a"))
+	draw_line(hp + Vector2(-9, -3), hp + Vector2(9, -3), Color("6a4418"), 2.0)
+	# a slow "Z Z Z" drifting up and fading, looping for as long as the lump is shown
+	for i in 3:
+		var ph: float = fmod(tms / 1000.0 + float(i) * 0.6, 1.8)
+		var za: float = clampf(1.0 - ph / 1.8, 0.0, 1.0)
+		if za > 0.02:
+			draw_string(ThemeDB.fallback_font, hp + Vector2(10.0 + float(i) * 3.0, -18.0 - ph * 16.0), "Z", HORIZONTAL_ALIGNMENT_LEFT, -1, 12 + i * 2, Color(1, 1, 1, za))
 
 func talk_dani() -> void:
 	if not G.is_jon():
@@ -3074,7 +3120,7 @@ func draw_room(f: Font) -> void:
 			if int(G.s.herd[bi].get("pen", 0)) == 3: ds.append({"y": apos[bi].pos.y, "k": "banimal", "i": bi})
 	if room == "stable":
 		for si in G.pets().size(): ds.append({"y": stable_spot(si).y, "k": "spet", "i": si})
-	ds.append({"y": P.pos.y + 8.0, "k": "me"})
+	ds.append({"y": 9999.0 if sleep_lump else P.pos.y + 8.0, "k": "me"})
 	ds.sort_custom(func(a, b): return a.y < b.y)
 	var tms := float(Time.get_ticks_msec())
 	if place.size() > 0 and place.t == "furn": ds.append({"y": 9999.0, "k": "ghost"})
@@ -3095,8 +3141,11 @@ func draw_room(f: Font) -> void:
 			"p": Art.piece(self, e.d[0], Vector2(e.d[1], e.d[2]), e.d[3])
 			"n": Art.person(self, G.npc_sheet(String(rd.npc)), rd.np + Vector2(0, 8), Vector2.DOWN, false, tms)
 			"me":
-				draw_circle(P.pos + Vector2(0, 2), 12, Color(0, 0, 0, 0.22))
-				draw_me(P.pos + Vector2(0, 8), tms)
+				if sleep_lump:
+					draw_sleep_lump(P.pos + Vector2(0, 8), tms)
+				else:
+					draw_circle(P.pos + Vector2(0, 2), 12, Color(0, 0, 0, 0.22))
+					draw_me(P.pos + Vector2(0, 8), tms)
 
 # ---------------------------------------------------------------- npc menus
 func c2_feast() -> void:
@@ -3652,6 +3701,8 @@ func cs_next() -> void:
 	if cs_i >= cs.size():
 		mode = "play"; cam_over = false; cs = []; title_s = ""
 		if tut_offer: tut_offer = false; call_deferred("tutorial_offer")
+		if cs_on_done.is_valid():
+			var cb := cs_on_done; cs_on_done = Callable(); cb.call()
 		return
 	var s: Dictionary = cs[cs_i]
 	match s.t:
@@ -4582,9 +4633,23 @@ func draw_fade_label(f: Font, at: Vector2, text: String, a: float, w: float = 20
 	draw_string(f, at + Vector2(1, 1), text, HORIZONTAL_ALIGNMENT_CENTER, w, sz, Color(0, 0, 0, a * 0.6))
 	draw_string(f, at, text, HORIZONTAL_ALIGNMENT_CENTER, w, sz, Color(col, a))
 
+# wayfinding tags ("Lanternrest village", "To the Lost Temple", ...) are background/UI hints, not
+# physical objects, so they're queued here and flushed once at the very end of draw_world instead of
+# being drawn inline with the forest and gate pieces - that way a signpost prop or a tree that happens
+# to sit near the same spot can never paint over and hide a label the player is meant to always read.
+var tag_q: Array = []
+func queue_tag(r: Rect2, pos: Vector2, text: String, w: float = 190.0) -> void:
+	tag_q.append({"r": r, "pos": pos, "t": text, "w": w})
+func flush_tags(f: Font) -> void:
+	for q in tag_q:
+		Art.tag(self, q.r)
+		draw_string(f, q.pos, q.t, HORIZONTAL_ALIGNMENT_CENTER, q.w, 13, Art.UI_BRASS_INK)
+	tag_q.clear()
+
 func draw_world(o: Vector2, f: Font) -> void:
 	if room != "":
 		draw_room(f); return
+	tag_q.clear()
 	var vis := Rect2(o - Vector2(80, 80), Vector2(1440, 880))
 	draw_rect(Rect2(0, 0, W, H), [Color("5b8a3c"), Color("5f9a38"), Color("8a7c3a"), Color("c6d4dc")][G.season()])
 	# zones
@@ -4680,9 +4745,12 @@ func draw_world(o: Vector2, f: Font) -> void:
 		if G.s.plots[pk].get("sp", false):
 			var xy: PackedStringArray = pk.split(",")
 			Art.piece_tl(self, "ti_can3", PL + (Vector2(int(xy[0]), int(xy[1])) + Vector2(0.17, 0.17)) * PS, Vector2(32, 32), Color(0.75, 0.9, 1.0))
-	# forest walls, gateways and area edges - drawn as background so the player and other sprites
-	# are never painted over just for standing near a boundary wall (they get y-sorted against trees/buildings below)
-	draw_area_edges(vis, f)
+	# forest walls, gateways and area edges - their forest TREES and structural pieces (pillars,
+	# lamps, signposts, columns) are queued into the shared y-sort list `ds` below instead of being
+	# drawn immediately, so they correctly pass in front of or behind buildings/shrines/player
+	# depending on true depth, rather than always losing to (or always covering) whatever draws later
+	var ds: Array = []
+	draw_area_edges(vis, f, ds)
 	draw_cart_stops()
 	draw_glade_gate()
 	draw_harbour_gate()
@@ -4690,8 +4758,8 @@ func draw_world(o: Vector2, f: Font) -> void:
 	draw_festival()
 	draw_fx()
 	draw_trail_glints()
-	# wilds / circles
-	for i in 4: draw_circle_site(i, f)
+	# wilds / circles - queued too, so the forest can correctly overlap their edges
+	for i in 4: ds.append({"y": CIRCLES[i].y, "k": "circle", "i": i})
 	# village buildings
 	Art.piece(self, "cl_well", Vector2(1280, 1830), 1.0)
 	for fp in FOUNTAINS: draw_fountain(fp)
@@ -4702,7 +4770,6 @@ func draw_world(o: Vector2, f: Font) -> void:
 	Art.piece(self, "tf_secret", GATE + Vector2(0, 10), 2.6, Color.WHITE if G.s.ch1_done else Color(0.7, 0.7, 0.8))
 	draw_string(f, Vector2(GATE.x - 120, GATE.y - 100), "THE DESCENT" if G.s.ch1_done else "SEALED", HORIZONTAL_ALIGNMENT_CENTER, 240, 16, Color(1, 1, 1, 0.8))
 	# drawables sorted by y
-	var ds: Array = []
 	for b in BUILD:
 		if not bmove.is_empty() and b.get("id", "") == bmove.id: continue
 		ds.append({"y": bat(b).y, "k": "bld", "b": b, "at": bat(b)})
@@ -4728,6 +4795,8 @@ func draw_world(o: Vector2, f: Font) -> void:
 	for d in ds:
 		match d.k:
 			"tree": draw_tree(d.p)
+			"ftree": Art.piece(self, d.nm, d.p, d.sc, d.mod)
+			"circle": draw_circle_site(d.i, f)
 			"bld":
 				var bp: Vector2 = d.get("at", d.b.at)
 				Art.piece(self, d.b.p, bp, d.b.s)
@@ -4737,6 +4806,8 @@ func draw_world(o: Vector2, f: Font) -> void:
 			"player":
 				if mounted >= 0: continue
 				var tms := float(Time.get_ticks_msec())
+				if sleep_lump:
+					draw_sleep_lump(P.pos, tms); continue
 				if flying:
 					var bob: float = sin(tms / 160.0) * 3.0
 					draw_circle(P.pos + Vector2(0, 4), 22, Color(0, 0, 0, 0.2))
@@ -4791,6 +4862,7 @@ func draw_world(o: Vector2, f: Font) -> void:
 				Art.person(self, "npc_" + String(d.id), np + Vector2(0, 8), npcs[d.id].face if npcs.has(d.id) else Vector2.DOWN, npcs[d.id].moving if npcs.has(d.id) else false, float(Time.get_ticks_msec()))
 				draw_fade_label(f, np + Vector2(-60, -66), n.n, label_fade(np, 70.0, 150.0), 120.0, 12)
 				draw_npc_cue(d.id, np, f)
+	flush_tags(f)
 	# target ring
 	if not target.is_empty() and mode == "play":
 		if target.id == "plot":
@@ -4887,7 +4959,7 @@ func draw_range(vis: Rect2) -> void:
 		draw_rect(Rect2(x0, 288.0 + float(gi), x1 - x0 + 8.0, 1.2), Color(0.33, 0.50, 0.09, ga * ga))
 
 # dense forest: the wall between the two areas and the world's edge. Trees stand on rows and never overhang the open ground.
-func draw_forest(r: Rect2, vis: Rect2, hedge_top: bool, hedge_bot: bool) -> void:
+func draw_forest(r: Rect2, vis: Rect2, hedge_top: bool, hedge_bot: bool, ds: Array) -> void:
 	var cr: Rect2 = r.intersection(vis.grow(40))
 	if cr.size.x <= 0.0 or cr.size.y <= 0.0: return
 	# forest floor: shaded grass and undergrowth under the trees (no flat dark fill showing through the gaps)
@@ -4945,8 +5017,11 @@ func draw_forest(r: Rect2, vis: Rect2, hedge_top: bool, hedge_bot: bool) -> void
 			if lane and p.y > lane_y0 + 30.0 and p.y < lane_y1 + 20.0 and absf(p.x - GATE_X) < lane_halfw(p.y) - 18.0: continue
 			var shade: float = 0.5 + 0.35 * float(gy % 3) / 2.0
 			var mod := Color(shade, shade + 0.12, shade + 0.04)
-			if h > 0.7: Art.piece(self, ["cl_oak1", "cl_oak3", "cl_oak4", "cl_oak2"][int(h * 977.0) % 4], p, 0.62 + h * 0.2, mod)
-			else: Art.piece(self, ["cl_pineS", "cl_pineT", "cl_pineU", "cl_pineM"][int(h * 977.0) % 4], p, 0.75 + h * 0.3, mod)
+			# queued into the shared y-sort list, not drawn here directly, so these forest trees
+			# correctly occlude (or are occluded by) buildings, shrines and signs near the treeline
+			# instead of always painting behind them, whatever their actual depth (see "ftree" below)
+			if h > 0.7: ds.append({"y": p.y, "k": "ftree", "nm": ["cl_oak1", "cl_oak3", "cl_oak4", "cl_oak2"][int(h * 977.0) % 4], "p": p, "sc": 0.62 + h * 0.2, "mod": mod})
+			else: ds.append({"y": p.y, "k": "ftree", "nm": ["cl_pineS", "cl_pineT", "cl_pineU", "cl_pineM"][int(h * 977.0) % 4], "p": p, "sc": 0.75 + h * 0.3, "mod": mod})
 	if hedge_top: draw_stone_wall(r.position.y + 34.0, cr.position.x - 64.0, cr.end.x + 64.0, r.position.y < H - 200.0)
 	if hedge_bot: draw_stone_wall(r.end.y - 6.0, cr.position.x - 64.0, cr.end.x + 64.0, true)
 
@@ -4978,49 +5053,48 @@ func draw_stone_wall_gap(base_y: float, x0: float, x1: float, gx: float, gh: flo
 		x += 64.0
 
 # the road through the forest wall: stone pillars, lit lamps at dusk, a signpost and a dirt track into the trees
-func draw_gateway(base_y: float, farm_side: bool) -> void:
+# pillars/lamps/sign are queued into the shared y-sort list (not drawn immediately) so the forest
+# trees around the gate can correctly pass in front of them, instead of always losing to them
+func draw_gateway(base_y: float, farm_side: bool, ds: Array) -> void:
 	var gx := GATE_X
 	var dusk: bool = float(G.s.time) >= 18.0 or float(G.s.time) < 6.5
 	for sx in [-1.0, 1.0]:
-		Art.piece(self, "sw_pil", Vector2(gx + sx * (GATE_HALF + 4.0), base_y + 4.0), 2.0)
-		Art.piece(self, "tf_lamp" if dusk else "tf_lampo", Vector2(gx + sx * (GATE_HALF + 30.0), base_y + 12.0), 2.0)
+		ds.append({"y": base_y + 4.0, "k": "ftree", "nm": "sw_pil", "p": Vector2(gx + sx * (GATE_HALF + 4.0), base_y + 4.0), "sc": 2.0, "mod": Color.WHITE})
+		ds.append({"y": base_y + 12.0, "k": "ftree", "nm": "tf_lamp" if dusk else "tf_lampo", "p": Vector2(gx + sx * (GATE_HALF + 30.0), base_y + 12.0), "sc": 2.0, "mod": Color.WHITE})
 		if dusk: draw_circle(Vector2(gx + sx * (GATE_HALF + 30.0), base_y - 58.0), 26.0, Color(1.0, 0.8, 0.4, 0.12))
-	if not farm_side: Art.piece(self, "tf_sign2", Vector2(gx + 124.0, base_y + 60.0), 2.0)
+	if not farm_side: ds.append({"y": base_y + 60.0, "k": "ftree", "nm": "tf_sign2", "p": Vector2(gx + 124.0, base_y + 60.0), "sc": 2.0, "mod": Color.WHITE})
 
-func draw_area_edges(vis: Rect2, f: Font) -> void:
+func draw_area_edges(vis: Rect2, f: Font, ds: Array) -> void:
 	# the farm and the village each see only their own side of the forest wall
 	if area_of(P.pos) == "farm":
-		draw_forest(Rect2(0, BAND_Y0, W, 520), vis, true, false)
-		draw_gateway(BAND_Y0 + 34.0, true)
-		draw_forest(Rect2(TWALL.position.x, 300, W - TWALL.position.x, BAND_Y0 - 300.0), vis, false, false)
-		draw_temple_wall(vis, f, false)
-		Art.tag(self, Rect2(FARM_GATE.x + 60.0, BAND_Y0 - 64.0, 190, 22))
-		draw_string(f, Vector2(FARM_GATE.x + 60.0, BAND_Y0 - 48.0), "Lanternrest village", HORIZONTAL_ALIGNMENT_CENTER, 190, 13, Art.UI_BRASS_INK)
+		draw_forest(Rect2(0, BAND_Y0, W, 520), vis, true, false, ds)
+		draw_gateway(BAND_Y0 + 34.0, true, ds)
+		draw_forest(Rect2(TWALL.position.x, 300, W - TWALL.position.x, BAND_Y0 - 300.0), vis, false, false, ds)
+		draw_temple_wall(vis, f, false, ds)
+		queue_tag(Rect2(FARM_GATE.x + 60.0, BAND_Y0 - 64.0, 190, 22), Vector2(FARM_GATE.x + 60.0, BAND_Y0 - 48.0), "Lanternrest village")
 	elif area_of(P.pos) == "temple":
-		draw_forest(Rect2(0, 300, TWALL.position.x, BAND_Y0 - 300.0), vis, false, false)
-		draw_forest(Rect2(0, BAND_Y0, W, 520), vis, true, false)
-		draw_temple_wall(vis, f, true)
+		draw_forest(Rect2(0, 300, TWALL.position.x, BAND_Y0 - 300.0), vis, false, false, ds)
+		draw_forest(Rect2(0, BAND_Y0, W, 520), vis, true, false, ds)
+		draw_temple_wall(vis, f, true, ds)
 	else:
-		draw_forest(Rect2(0, 700, W, BAND_Y1 - 700.0), vis, false, true)
-		draw_gateway(BAND_Y1 - 6.0, false)
+		draw_forest(Rect2(0, 700, W, BAND_Y1 - 700.0), vis, false, true, ds)
+		draw_gateway(BAND_Y1 - 6.0, false, ds)
 		# town south gate: stone wall stubs, pillars and lamps either side of the Cinder Stair road
 		for sx in [-1.0, 1.0]:
-			Art.piece(self, "sw_pil", Vector2(1280.0 + sx * 76.0, 2338.0), 2.0)
+			ds.append({"y": 2338.0, "k": "ftree", "nm": "sw_pil", "p": Vector2(1280.0 + sx * 76.0, 2338.0), "sc": 2.0, "mod": Color.WHITE})
 			var dusk2: bool = float(G.s.time) >= 18.0 or float(G.s.time) < 6.5
-			Art.piece(self, "tf_lamp" if dusk2 else "tf_lampo", Vector2(1280.0 + sx * 106.0, 2346.0), 2.0)
-		Art.piece(self, "tf_sign1", Vector2(1420.0, 2300.0), 2.0)
-		Art.tag(self, Rect2(1180, 2176, 200, 24))
-		draw_string(f, Vector2(1180, 2193), "Cinder Stair road", HORIZONTAL_ALIGNMENT_CENTER, 200, 13, Art.UI_BRASS_INK)
-		Art.tag(self, Rect2(VIL_GATE.x + 60.0, BAND_Y1 + 18.0, 190, 22))
-		draw_string(f, Vector2(VIL_GATE.x + 60.0, BAND_Y1 + 34.0), "Hearthfield farm", HORIZONTAL_ALIGNMENT_CENTER, 190, 13, Art.UI_BRASS_INK)
+			ds.append({"y": 2346.0, "k": "ftree", "nm": "tf_lamp" if dusk2 else "tf_lampo", "p": Vector2(1280.0 + sx * 106.0, 2346.0), "sc": 2.0, "mod": Color.WHITE})
+		ds.append({"y": 2300.0, "k": "ftree", "nm": "tf_sign1", "p": Vector2(1420.0, 2300.0), "sc": 2.0, "mod": Color.WHITE})
+		queue_tag(Rect2(1180, 2176, 200, 24), Vector2(1180, 2193), "Cinder Stair road", 200)
+		queue_tag(Rect2(VIL_GATE.x + 60.0, BAND_Y1 + 18.0, 190, 22), Vector2(VIL_GATE.x + 60.0, BAND_Y1 + 34.0), "Hearthfield farm")
 	# the world's edges: forest left, right and south
-	draw_forest(Rect2(0, 300, 60, H - 300.0), vis, false, false)
-	draw_forest(Rect2(W - 60.0, 300, 60, BAND_Y0 - 300.0), vis, false, false)
-	draw_forest(Rect2(VIL_W - 60.0, BAND_Y0, W - VIL_W + 60.0, H - BAND_Y0), vis, false, false)
+	draw_forest(Rect2(0, 300, 60, H - 300.0), vis, false, false, ds)
+	draw_forest(Rect2(W - 60.0, 300, 60, BAND_Y0 - 300.0), vis, false, false, ds)
+	draw_forest(Rect2(VIL_W - 60.0, BAND_Y0, W - VIL_W + 60.0, H - BAND_Y0), vis, false, false, ds)
 	if vis.end.y > 2200.0:
 		draw_stone_wall_gap(2320.0, vis.position.x - 64.0, vis.end.x + 64.0, 1280.0, 72.0)
-		draw_forest(Rect2(0, CINDER_Y0, CIN_X0 - 90.0, H - CINDER_Y0), vis, false, false)
-		draw_forest(Rect2(CIN_X1 + 90.0, CINDER_Y0, W - CIN_X1 - 90.0, H - CINDER_Y0), vis, false, false)
+		draw_forest(Rect2(0, CINDER_Y0, CIN_X0 - 90.0, H - CINDER_Y0), vis, false, false, ds)
+		draw_forest(Rect2(CIN_X1 + 90.0, CINDER_Y0, W - CIN_X1 - 90.0, H - CINDER_Y0), vis, false, false, ds)
 
 # the Lost Temple: ruined purple stone, broken pillars and glowing crystals around the four circles
 # the mine mouth at the foot of the mountain: Craftland cave rubble face, timber adit, rails and an apron of worked ground
@@ -5119,7 +5193,7 @@ func draw_temple_floor(vis: Rect2) -> void:
 	Art.piece(self, "tf_statue", Vector2(3400, 830), 2.6)
 	Art.piece(self, "tf_ped1", Vector2(3330, 860), 2.2); Art.piece(self, "tf_ped3", Vector2(3470, 860), 2.2)
 
-func draw_temple_wall(vis: Rect2, f: Font, inside: bool) -> void:
+func draw_temple_wall(vis: Rect2, f: Font, inside: bool, ds: Array) -> void:
 	var tm: Texture2D = Art.tex("cl_mine.png")
 	if tm != null:
 		var y0: int = int(floor(maxf(TWALL.position.y, vis.position.y - 32.0) / 32.0))
@@ -5134,12 +5208,11 @@ func draw_temple_wall(vis: Rect2, f: Font, inside: bool) -> void:
 			for gty in range(int((TGATE_T.y - 48.0) / 32.0), int((TGATE_T.y + 64.0) / 32.0)):
 				draw_texture_rect_region(tm, Rect2(float(gtx) * 32.0, float(gty) * 32.0, 32, 32), Rect2(352 + 32 * ((gtx + gty) % 2), 1056 + 32 * (gty % 2), 32, 32), Color(1.15, 1.1, 1.3))
 	var gx: float = TWALL.position.x + 32.0
-	Art.piece(self, "tf_col", Vector2(gx, TGATE_T.y - 44.0), 2.4)
-	Art.piece(self, "tf_col2", Vector2(gx, TGATE_T.y + 172.0), 2.4)
+	ds.append({"y": TGATE_T.y - 44.0, "k": "ftree", "nm": "tf_col", "p": Vector2(gx, TGATE_T.y - 44.0), "sc": 2.4, "mod": Color.WHITE})
+	ds.append({"y": TGATE_T.y + 172.0, "k": "ftree", "nm": "tf_col2", "p": Vector2(gx, TGATE_T.y + 172.0), "sc": 2.4, "mod": Color.WHITE})
 	draw_rect(Rect2(TWALL.position.x, TGATE_T.y - 64.0, TWALL.size.x, 128.0), Color(0.55, 0.9, 1.0, 0.06))
 	var tagx: float = TWALL.position.x - 204.0 if not inside else TWALL.end.x + 10.0
-	Art.tag(self, Rect2(tagx, TGATE_T.y - 110.0, 190, 24))
-	draw_string(f, Vector2(tagx, TGATE_T.y - 93.0), "To the Lost Temple" if not inside else "Back to the farm", HORIZONTAL_ALIGNMENT_CENTER, 190, 13, Art.UI_BRASS_INK)
+	queue_tag(Rect2(tagx, TGATE_T.y - 110.0, 190, 24), Vector2(tagx, TGATE_T.y - 93.0), "To the Lost Temple" if not inside else "Back to the farm")
 	if inside:
 		var ruins := [[Vector2(2000, 470), "dp_pil_b", 1.3], [Vector2(2560, 400), "dp_cc_tall4", 1.7], [Vector2(2780, 400), "dp_pil_b", 1.2], [Vector2(3300, 470), "dp_cc_tall4", 1.7], [Vector2(3460, 620), "dp_pil_b", 1.3],
 			[Vector2(3460, 1000), "dp_cc_tall1", 1.7], [Vector2(3320, 1240), "dp_pil_b", 1.2], [Vector2(2780, 1250), "dp_cc_tall4", 1.7], [Vector2(2560, 1244), "dp_pil_b", 1.3], [Vector2(2010, 1150), "dp_cc_tall4", 1.7]]
@@ -5658,6 +5731,8 @@ func _setup_shot() -> void:
 		"awaken":
 			G.s.ch1_done = false; G.s.runes[0] = false; P.pos = CIRCLES[0] + Vector2(0, 150)
 			awaken(0)
+		"sleepbed":
+			enter_room("house"); P.pos = Vector2(340, 300); P.face = Vector2.UP; sleep_lump = true
 		"circle":
 			G.s.ch1_done = true; G.s.runes[0] = true; P.pos = CIRCLES[0] + Vector2(0, 150)
 		"circ1":
