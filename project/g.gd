@@ -1,0 +1,1724 @@
+extends Node
+# Game state for the whole port (autoload "G"). One dictionary `s` is saved; `fight` carries parameters into the combat scene.
+const CROPS := {
+	"turnip": {"days": 2, "sell": 18, "seed": 6, "col": Color("e8e0f0"), "se": [0, 2, 3]},
+	"potato": {"days": 3, "sell": 28, "seed": 10, "col": Color("c8a060"), "se": [0, 2]},
+	"glowcap": {"days": 3, "sell": 30, "seed": 12, "col": Color("60e0c0"), "se": [0, 1, 2, 3], "rg": true},
+	"ember": {"days": 4, "sell": 45, "seed": 18, "col": Color("ff7a3a"), "se": [0, 1, 2], "rg": true},
+	"pumpkin": {"days": 5, "sell": 60, "seed": 22, "col": Color("e8781a"), "se": [1, 2]},
+	"carrot": {"days": 2, "sell": 24, "seed": 8, "col": Color("f08a30"), "se": [0, 2]},
+	"wheat": {"days": 3, "sell": 26, "seed": 9, "col": Color("e0c860"), "se": [1, 2]},
+	"cucumber": {"days": 3, "sell": 36, "seed": 14, "col": Color("78c050"), "se": [0, 1]},
+	"sunflower": {"days": 4, "sell": 50, "seed": 18, "col": Color("f0d030"), "se": [1, 2]},
+	"chili": {"days": 4, "sell": 55, "seed": 20, "col": Color("d83020"), "se": [1], "rg": true},
+	"cauliflower": {"days": 5, "sell": 85, "seed": 28, "col": Color("f0f0e0"), "se": [0]},
+	"grapes": {"days": 5, "sell": 95, "seed": 32, "col": Color("8858c0"), "se": [1, 2], "rg": true},
+	"pineapple": {"days": 6, "sell": 130, "seed": 45, "col": Color("f0b830"), "se": [1]},
+}
+const CROP_ORDER := ["turnip", "potato", "glowcap", "ember", "pumpkin", "carrot", "wheat", "cucumber", "sunflower", "chili", "cauliflower", "grapes", "pineapple"]
+const SEL_ORDER := ["turnip", "potato", "glowcap", "ember", "pumpkin", "carrot", "wheat", "cucumber", "sunflower", "chili", "cauliflower", "grapes", "pineapple", "scarecrow", "sprinkler"]
+# Scarecrows keep crows off nearby crops (6 plots); crows raid at night and eat young and ripe crops alike
+const SCARE_COST := 100
+const SCARE_RANGE := 6
+
+var crows_enabled := true
+
+func crow_raid(news: Array, force: bool = false) -> int:
+	if not crows_enabled and not force: return 0
+	var planted: Array = []
+	var guards: Array = []
+	for k in s.plots:
+		var p: Dictionary = s.plots[k]
+		var xy: PackedStringArray = String(k).split(",")
+		if p.get("sc", false): guards.append(Vector2i(int(xy[0]), int(xy[1])))
+		elif p.crop != "": planted.append(k)
+	if planted.is_empty(): return 0
+	var r := RandomNumberGenerator.new(); r.seed = int(s.day) * 977 + 13
+	if not force and r.randf() > 0.4: return 0
+	var lost := 0
+	var n: int = maxi(1, planted.size() / 10)
+	for i in n:
+		var k: String = planted[r.randi() % planted.size()]
+		var xy2: PackedStringArray = k.split(",")
+		var c := Vector2i(int(xy2[0]), int(xy2[1]))
+		var safe := false
+		for g in guards:
+			if maxi(absi(g.x - c.x), absi(g.y - c.y)) <= SCARE_RANGE: safe = true
+		var pp: Dictionary = s.plots[k]
+		if not safe and pp.crop != "": pp.crop = ""; pp.age = 0; lost += 1
+	if lost > 0: stat_add("crows", lost); news.append("Crows raided the field: %d crops lost. A scarecrow would keep them off." % lost)
+	elif not guards.is_empty(): news.append("Your scarecrow chased the crows away.")
+	return lost
+
+# Geodes drop from broken rocks; Brann cracks them for 25g. The finds go to the museum.
+const RELIC_ORDER := ["ancient_coin", "amber_shard", "glass_orb", "fossil_antler", "old_relic", "ember_crystal", "blight_gem", "clay_idol"]
+const RELIC_ICON := {"ancient_coin": "g_m_gold", "amber_shard": "g_m_sap", "glass_orb": "g_m_glass", "fossil_antler": "g_m_antler", "old_relic": "g_m_relic", "ember_crystal": "g_m_ember", "blight_gem": "g_m_blight", "clay_idol": "g_m_clay"}
+const GEODE_COST := 25
+
+func museum() -> Dictionary:
+	if not s.has("museum"): s.museum = {}
+	return s.museum
+
+func geode_crack() -> String:
+	if crops_of("geode") <= 0: return "No geodes. Break rocks around the farm to find them."
+	if int(s.gold) < GEODE_COST: return "Cracking costs %dg." % GEODE_COST
+	s.gold -= GEODE_COST; inv_take("crops", "geode")
+	var r := RandomNumberGenerator.new(); r.randomize()
+	var pool: Array = []
+	for k in RELIC_ORDER:
+		if not museum().has(k) and crops_of(k) == 0: pool.append(k)
+	if pool.is_empty() or r.randf() < 0.25: pool = RELIC_ORDER.duplicate()
+	var got: String = pool[r.randi() % pool.size()]
+	inv_add("crops", got)
+	return "Cracked open: %s! The museum would love it." % item_name(got)
+
+func museum_donate(id: String) -> String:
+	if not RELIC_ICON.has(id): return "The museum only wants finds from geodes."
+	if museum().has(id): return "The museum already displays that."
+	if not inv_take("crops", id): return "You do not have one."
+	museum()[id] = true; stat_add("donated")
+	var n: int = museum().size()
+	var out := "%s now stands in the museum. (%d/8)" % [item_name(id), n]
+	if n == 4 and not flag_get("mus4"): s.flags["mus4"] = true; s.gold += 400; out += " The curator pays a 400g thank-you."
+	if n == 8 and not flag_get("mus8"): s.flags["mus8"] = true; s.gold += 1200; out += " The collection is complete! +1200g."
+	return out
+
+# The hero's name. The Dani story (time together, three small scenes, breakfast every morning) only opens for a hero called Jon.
+const HERO_NAMES := ["Jon", "Alex", "Sam", "Robin", "Ash", "Morgan", "Kit", "Rowan"]
+
+func hero_name() -> String:
+	return String(s.get("hero_name", ""))
+
+func is_jon() -> bool:
+	return hero_name().strip_edges().to_lower() == "jon"
+
+func dani_bond() -> int:
+	return int(s.get("dani_bond", 0))
+
+# one visit a day; returns {"lines": [...], "reward": ""} for the world to play
+func dani_time() -> Dictionary:
+	if not is_jon(): return {"lines": [["Dani", "Mind the rows, friend."]]}
+	if int(s.get("dani_day", -1)) == int(s.day): return {"lines": [["Dani", "We had our time today, Jon. Come find me tomorrow."]]}
+	s.dani_day = int(s.day); s.dani_bond = dani_bond() + 1; stat_add("dani_time")
+	match dani_bond():
+		3: s.en = float(max_en()); return {"lines": [["", "Dani has packed a picnic and found the one dry spot by the stream."], ["Dani", "You work too hard, Jon. Eat. Sit. Look at the water."], ["", "Your energy is full."]]}
+		6: s.bonus_en = int(s.get("bonus_en", 0)) + 5; return {"lines": [["", "At the Lantern Fair Dani drags you into the dance, and you are terrible, and it is perfect."], ["Dani", "I knitted this while you were down in the mine. Do not lose it."], ["", "A warm scarf: +5 maximum energy."]]}
+		10: s.bonus_en = int(s.get("bonus_en", 0)) + 10; s.flags["dani_home"] = true; return {"lines": [["Dani", "I have been thinking about breakfast. Not just today. Every day."], ["Dani", "Come home to the table, Jon. I will have it ready."], ["", "Dani cooks every morning from now on: +10 maximum energy."]]}
+	var talk := ["Dani sits beside you at the edge of the field. 'Quiet days are my favourite days, Jon.'", "Dani laughs at something you said, and does not say what.", "'The meadow was lonely before you came.'", "Dani hums while you rest. You stay longer than you meant to."]
+	return {"lines": [["", talk[dani_bond() % talk.size()]]]}
+
+# Glasshouse: once bought, the starter field (12 x 7 plots) ignores the season
+const GH_COST := 4000
+func gh_owned() -> bool:
+	return flag_get("glasshouse")
+
+func in_glass(k: String) -> bool:
+	if not gh_owned(): return false
+	var xy: PackedStringArray = k.split(",")
+	var x := int(xy[0]); var y := int(xy[1])
+	return x >= 0 and y >= 0 and x < 12 and y < 7
+
+func crop_ok(crop: String, k: String) -> bool:
+	return season() in CROPS[crop].se or in_glass(k)
+
+func gh_buy() -> String:
+	if gh_owned(): return "The glasshouse is already standing."
+	if int(s.gold) < GH_COST: return "A glasshouse costs %dg." % GH_COST
+	s.gold -= GH_COST; s.flags["glasshouse"] = true
+	return "Glass panes rise over the old field. Crops there ignore the seasons!"
+const SEASONS := ["Spring", "Summer", "Autumn", "Winter"]
+const TOOL_NAMES := [["Hoe", "Copper hoe", "Iron hoe", "Gold hoe"], ["Watering can", "Copper can", "Iron can", "Gold can"]]
+const FURN := {"rug": {"n": "Rug", "cost": 120, "c": 2}, "lamp": {"n": "Lamp", "cost": 90, "c": 2}, "table": {"n": "Table", "cost": 200, "c": 3}, "plant": {"n": "Potted plant", "cost": 60, "c": 1}, "bookcase": {"n": "Bookcase", "cost": 320, "c": 4}}
+const TOTEMS := [
+	{"n": "Tarot Summoner", "perk": "A spirit fights beside you. Fights pay +25% gold.", "tint": Color(0.9, 0.75, 1.0)},
+	{"n": "Stonewarden Knight", "perk": "+3 health, +15% sword damage, big hits hurt 1 less.", "tint": Color(0.78, 0.86, 1.0)},
+	{"n": "Fox-fire Mage", "perk": "Bow arrows hit twice as hard and ignite. Faster rolls.", "tint": Color(1.0, 0.78, 0.7)},
+	{"n": "Thorn Warden", "perk": "Heals 1 health every 18s. Rocks break in one hit, +1 ore.", "tint": Color(0.75, 1.0, 0.78)},
+]
+const MODS := {"swarm": "Swarm: more foes", "champ": "Champions: one tough foe", "bounty": "Bountiful: +50% gold", "frail": "Frail: foes are weaker", "quiet": "Quiet: fewer foes"}
+const HOUSE_NAMES := ["Cottage", "Homestead", "Manor"]
+const DANI_TIERS := [{"n": "Waterer", "cost": 150, "wage": 12}, {"n": "Harvester", "cost": 400, "wage": 25}, {"n": "Planter", "cost": 800, "wage": 40}]
+const DECOR := {"fern": {"n": "Green tuft", "cost": 15, "p": "cl_tuft", "sc": 0.9}, "flowers": {"n": "Golden grass", "cost": 20, "p": "cl_tuftg", "sc": 0.9}, "tuftb": {"n": "Wheat patch", "cost": 30, "p": "cl_tuftb", "sc": 0.9}, "stump": {"n": "Stump", "cost": 30, "p": "cl_stump", "sc": 1.0}, "log": {"n": "Log", "cost": 35, "p": "cl_log", "sc": 1.1}, "log2": {"n": "Branch", "cost": 35, "p": "cl_log2", "sc": 1.1}, "post": {"n": "Signpost", "cost": 40, "p": "cl_post", "sc": 0.8}, "boulder": {"n": "Boulder", "cost": 60, "p": "cl_boulder", "sc": 0.95}, "rock2": {"n": "Ore rock", "cost": 70, "p": "cl_rock2", "sc": 0.95}, "pine2": {"n": "Young pine", "cost": 70, "p": "cl_pine2", "sc": 0.8}, "pine": {"n": "Pine", "cost": 90, "p": "cl_pine", "sc": 0.75}, "apple": {"n": "Apple tree", "cost": 150, "p": "cl_apple", "sc": 0.9}, "cherry": {"n": "Cherry tree", "cost": 150, "p": "cl_cherry", "sc": 0.9}, "pear": {"n": "Pear tree", "cost": 150, "p": "cl_pear", "sc": 0.9}, "rockb": {"n": "Big rock", "cost": 40, "p": "cl_rockb", "sc": 0.9}, "rockb2": {"n": "Mossy rock", "cost": 40, "p": "cl_rockb2", "sc": 0.9}}
+# laid piece by piece on a 32px grid (hold Interact while walking): fences block, paths are ground tiles
+const LAY := {"fence": {"n": "Fence", "cost": 6, "p": "fp_post", "sc": 1.0, "solid": true}, "cobble": {"n": "Cobble path", "cost": 5, "p": "cl_cobble", "sc": 1.0, "tile": "cl_cobble"}, "dirt": {"n": "Brick path", "cost": 3, "p": "cl_cobbleR", "sc": 1.0, "tile": "cl_cobbleR"}}
+# laid piece by piece on a 32px grid (hold Interact while walking): fences block, paths are ground tiles
+const GRID := {"fence": {"n": "Fence", "cost": 6, "p": "fp_post", "sc": 1.0, "solid": true}, "cobble": {"n": "Cobble path", "cost": 5, "p": "cl_cobble", "sc": 1.0, "tile": "cl_cobble"}, "dirt": {"n": "Brick path", "cost": 3, "p": "cl_cobbleR", "sc": 1.0, "tile": "cl_cobbleR"}}
+const PRODUCTS := {"egg": {"sell": 22}, "wool": {"sell": 45}, "milk": {"sell": 55}, "truffle": {"sell": 70}, "duck_egg": {"sell": 35}, "goat_milk": {"sell": 65}, "cream": {"sell": 90}, "ostrich_egg": {"sell": 110}, "honey": {"sell": 85}, "bone": {"sell": 40}, "feather": {"sell": 35}, "bright_feather": {"sell": 75}, "trinket": {"sell": 60}, "banana": {"sell": 50}, "pearl": {"sell": 300}, "geode": {"sell": 30}, "ancient_coin": {"sell": 120}, "amber_shard": {"sell": 90}, "glass_orb": {"sell": 100}, "fossil_antler": {"sell": 140}, "old_relic": {"sell": 200}, "ember_crystal": {"sell": 160}, "blight_gem": {"sell": 180}, "clay_idol": {"sell": 80}}
+const FISH := {
+	"minnow": {"sell": 10, "w": 30.0, "rd": 1}, "carp": {"sell": 22, "w": 22.0, "rd": 1}, "perch": {"sell": 32, "w": 18.0, "rd": 1},
+	"trout": {"sell": 48, "w": 14.0, "rd": 2}, "pike": {"sell": 72, "w": 9.0, "rd": 2}, "goldfin": {"sell": 400, "w": 1.2, "rd": 3},
+	"bass": {"sell": 38, "w": 16.0, "rd": 1, "se": [0, 1]}, "sunfish": {"sell": 30, "w": 14.0, "rd": 1, "se": [1]}, "salmon": {"sell": 60, "w": 12.0, "rd": 2, "se": [2]},
+	"eel": {"sell": 85, "w": 8.0, "rd": 2, "se": [2, 3]}, "icefish": {"sell": 55, "w": 14.0, "rd": 2, "se": [3]},
+	# the open sea off the Harbour Lantern (only rolled from the pier and the isle)
+	"sardine": {"sell": 12, "w": 28.0, "rd": 1, "sea": true}, "herring": {"sell": 20, "w": 22.0, "rd": 1, "sea": true}, "mackerel": {"sell": 30, "w": 20.0, "rd": 1, "sea": true},
+	"squid": {"sell": 52, "w": 13.0, "rd": 2, "sea": true}, "seabass": {"sell": 70, "w": 10.0, "rd": 2, "sea": true}, "lobster": {"sell": 115, "w": 6.0, "rd": 2, "sea": true},
+	"tuna": {"sell": 160, "w": 4.0, "rd": 3, "sea": true}, "lanternfin": {"sell": 520, "w": 2.5, "rd": 3, "sea": true},
+}
+const ANIMALS := {
+	"hen": {"cost": 80, "prod": "egg", "sheet": "fr_hen_white", "sc": 3.0, "verb": "egg", "sp": "chicken"},
+	"duck": {"cost": 120, "prod": "duck_egg", "sheet": "fr_duck_white", "sc": 3.0, "verb": "duck egg", "sp": "duck"},
+	"sheep": {"cost": 250, "prod": "wool", "sheet": "fr_sheep_white", "sc": 2.0, "verb": "wool", "sp": "sheep"},
+	"pig": {"cost": 300, "prod": "truffle", "sheet": "fr_pig_pink", "sc": 2.0, "verb": "truffle", "sp": "pig"},
+	"goat": {"cost": 350, "prod": "goat_milk", "sheet": "fr_goat_brown", "sc": 2.0, "verb": "goat milk", "sp": "goat"},
+	"cow": {"cost": 400, "prod": "milk", "sheet": "fr_cow_brown", "sc": 2.0, "verb": "milk", "sp": "cow"},
+	"highland": {"cost": 550, "prod": "cream", "sheet": "fr_hcow_brown", "sc": 2.0, "verb": "cream", "sp": "hcow"},
+	"ostrich": {"cost": 650, "prod": "ostrich_egg", "sheet": "fr_ost_brown", "sc": 2.0, "verb": "ostrich egg", "sp": "ostrich", "ride": 1.95},
+	"horse": {"cost": 1200, "prod": "", "sheet": "fr_horse_bay", "sc": 2.0, "verb": "", "sp": "horse", "ride": 1.75},
+}
+const RANCH_CAP := [6, 12, 20]
+const RANCH_UP := [0, 1600, 3200]
+var rnsp := {}
+
+func colours(sp: String, young: bool) -> Dictionary:
+	if rnsp.is_empty():
+		var f := FileAccess.open("res://art/rnsp.json", FileAccess.READ)
+		if f != null: rnsp = JSON.parse_string(f.get_as_text())
+	if not rnsp.has(sp): return {}
+	var d: Dictionary = rnsp[sp]
+	return d.get("b", {}) if young else d.get("a", {})
+
+func young_ok(sp: String) -> bool:
+	return not colours(sp, true).is_empty()
+
+func sheet_of(a: Dictionary) -> String:
+	var sh: String = a.get("sh", "")
+	if sh == "": sh = ANIMALS[a.k].sheet
+	if a.get("yg", false):
+		var sp: String = ANIMALS[a.k].sp
+		var ad := colours(sp, false)
+		var yg := colours(sp, true)
+		for cn in ad:
+			if ad[cn] == sh and yg.has(cn): return yg[cn]
+		if not yg.is_empty(): return yg.values()[0]
+	return sh
+
+func capacity() -> int:
+	return RANCH_CAP[clampi(int(s.get("ranch", 0)), 0, 2)] + BARN_CAP[barn_lv()]
+
+# the barn: upgrade it to house animals that do not fit in the paddocks (they live inside, pen 3)
+const BARN_CAP := [0, 4, 8, 14]
+const BARN_UP := [0, 900, 2200, 4500]
+const BARN_NAMES := ["Old barn", "Restored barn", "Big barn", "Grand barn"]
+
+func barn_lv() -> int:
+	return clampi(int(s.get("barn", 0)), 0, 3)
+
+func outdoor_cap() -> int:
+	return RANCH_CAP[clampi(int(s.get("ranch", 0)), 0, 2)]
+
+func outdoor_count() -> int:
+	var n := 0
+	for a in s.herd:
+		if int(a.get("pen", 0)) != 3: n += 1
+	return n
+
+func barn_feed_all() -> int:
+	var n := 0
+	for i in s.herd.size():
+		if int(s.herd[i].get("pen", 0)) == 3 and feed_animal(i): n += 1
+	return n
+
+func barn_upgrade() -> String:
+	var lv := barn_lv()
+	if lv >= 3: return "The barn is fully upgraded."
+	if int(s.gold) < int(BARN_UP[lv + 1]): return "That needs %dg." % int(BARN_UP[lv + 1])
+	s.gold -= int(BARN_UP[lv + 1]); s.barn = lv + 1
+	return "%s ready: room for %d more animals." % [BARN_NAMES[lv + 1], int(BARN_CAP[lv + 1]) - int(BARN_CAP[lv])]
+
+# companions: young animals you adopt at the stable. One follows you; at 3 love it brings a gift each morning
+const PETS := {
+	"chick": {"sp": "chicken", "cost": 180, "gift": "egg"},
+	"duckling": {"sp": "duck", "cost": 220, "gift": "duck_egg"},
+	"lamb": {"sp": "sheep", "cost": 300, "gift": "wool"},
+	"piglet": {"sp": "pig", "cost": 340, "gift": "truffle"},
+	"kid": {"sp": "goat", "cost": 380, "gift": "goat_milk"},
+	"calf": {"sp": "cow", "cost": 420, "gift": "milk"},
+	"ostrich chick": {"sp": "ostrich", "cost": 600, "gift": "ostrich_egg"},
+	"puppy": {"sp": "", "cost": 260, "gift": "bone", "cols": {"Brown": "pt_dog_brown", "Spotted": "pt_dog_spotted", "Black": "pt_dog_black", "Golden": "pt_dog_golden", "Beagle": "pt_dog_beagle"}},
+	"kitten": {"sp": "", "cost": 240, "gift": "feather", "cols": {"Tabby": "pt_cat_tabby", "White": "pt_cat_white", "Black": "pt_cat_black", "Ginger": "pt_cat_ginger"}},
+	"hamster": {"sp": "", "cost": 150, "gift": "hazelnut", "cols": {"Cream": "pt_hamster_cream", "Grey": "pt_hamster_grey", "Brown": "pt_hamster_brown", "Dark": "pt_hamster_dark"}},
+	"parrot": {"sp": "", "cost": 450, "gift": "bright_feather", "cols": {"Red": "pt_parrot_red", "Blue": "pt_parrot_blue"}},
+	"racoon": {"sp": "", "cost": 400, "gift": "trinket", "cols": {"Grey": "pt_racoon_grey"}},
+	"monkey": {"sp": "", "cost": 520, "gift": "banana", "cols": {"Brown": "pt_monkey_brown", "Grey": "pt_monkey_grey", "Black": "pt_monkey_black"}}}
+const PET_MAX := 4
+const PET_NAMES := ["Biscuit", "Pepper", "Nutmeg", "Clover", "Pudding", "Maple", "Juniper", "Toffee"]
+
+func pets() -> Array:
+	if not s.has("pets"): s.pets = []
+	return s.pets
+
+func pet_cols(k: String) -> Dictionary:
+	if PETS[k].has("cols"): return PETS[k].cols
+	return colours(String(PETS[k].sp), true)
+
+func pet_active() -> int:
+	var i: int = int(s.get("pet_on", -1))
+	return i if i >= 0 and i < pets().size() else -1
+
+func pet_buy(k: String, sheet: String) -> String:
+	if pets().size() >= PET_MAX: return "The stable has room for %d companions." % PET_MAX
+	if int(s.gold) < int(PETS[k].cost): return "Not enough gold."
+	s.gold -= int(PETS[k].cost)
+	var nm: String = PET_NAMES[(pets().size() + int(s.get("pet_total", 0))) % PET_NAMES.size()]
+	s.pet_total = int(s.get("pet_total", 0)) + 1
+	pets().append({"k": k, "sh": sheet, "love": 0, "petted": false, "name": nm})
+	if pet_active() < 0: s.pet_on = pets().size() - 1
+	stat_add("companions")
+	return "%s the %s is yours!" % [nm, k]
+
+func pet_pet(i: int) -> String:
+	var p: Dictionary = pets()[i]
+	Sfx.play("dog" if String(p.k) == "puppy" else ("bird" if String(p.k) == "parrot" else ("duck" if String(p.k) == "duckling" else "heal")), -3.0)
+	if p.petted: return "%s leans into your hand, happy as ever. (love only grows once a day)" % p.name
+	p.petted = true; p.love = int(p.love) + 1
+	return "%s nuzzles you. (love %d)" % [p.name, int(p.love)]
+
+func pet_day(news: Array) -> void:
+	for i in pets().size():
+		var p: Dictionary = pets()[i]
+		p.petted = false
+		if i == pet_active():
+			p.love = int(p.love) + 1
+			if int(p.love) >= 3:
+				inv_add("crops", String(PETS[p.k].gift))
+				news.append("%s brought you a gift: %s." % [p.name, item_name(String(PETS[p.k].gift))])
+
+
+const VERSION := "0.27.1"
+const VERSION_DATE := "2 Dec 2026"
+# mine easter eggs by floor (found in the hidden chambers); EGGS holds what they say and give
+const MINE_EGGS := {2: "duck", 3: "frog", 4: "bell", 5: "ghost", 8: "cat", 9: "bat", 11: "totem", 13: "rock", 17: "bard", 21: "jon", 25: "map", 33: "dev", 42: "answer"}
+const EGGS := {
+	"duck": {"text": "A rubber duck sits on a stone, squeaking softly in the dark. Quack. You feel inexplicably better.", "gold": 25, "heal": true},
+	"ghost": {"text": "A miner's ghost tips his hat. 'Mind the third circle, farmer. And never trust a cart on a Friday.' He leaves 2 ore behind.", "ore": 2},
+	"bat": {"text": "A tiny bat has built a nest from lost coins. It squeaks politely at you. +60 gold.", "gold": 60},
+	"rock": {"text": "A sign reads: TOTALLY NORMAL ROCK. Beneath it, rather suspiciously, is a purse of 300 gold.", "gold": 300},
+	"jon": {"text": "Scratched into the wall: 'JON WAS HERE'. Under it a small stash glints. Lucky 777 gold.", "gold": 777, "ore": 7},
+	"frog": {"text": "A small frog sits on a lily pad made of a coin. It ribbits, you are certain, in tune. +40 gold.", "gold": 40},
+	"bell": {"text": "A cracked brass bell hangs from a beam. When you tap it, far above, a faint church tune answers back. +2 ore.", "ore": 2},
+	"cat": {"text": "A very dusty cat regards you from a mining helmet. It has clearly been here longer than the mine has. You leave it some bread. It leaves you 90 gold.", "gold": 90},
+	"totem": {"text": "A tiny stone carving of your totem, left by someone who believed in you before you arrived. You feel steady. Fully healed.", "heal": true, "gold": 50},
+	"bard": {"text": "A skeleton in a feathered hat holds a lute. A note pinned to it: 'Free concerts, tips welcome.' You tip. It tips back, 120 gold.", "gold": 120},
+	"map": {"text": "A miner's map, marked with the words 'HERE BE ROCKS' and an arrow pointing at more rocks. Beneath it, 4 ore and a little gold.", "gold": 80, "ore": 4},
+	"dev": {"text": "A terminal glows on a ledge: 'if you can read this, the test passed.' A bag of gold sits beside it. 500 gold.", "gold": 500},
+	"answer": {"text": "At the very bottom of everything, a plaque: 'THE ANSWER IS 42.' Below it, somebody has left a fortune and a towel. 4242 gold.", "gold": 4242, "ore": 12, "heal": true},
+	"cache": {"text": "The Forgotten Miner's Cache. Somebody hid their savings here a long time ago. You take it, with respect.", "gold": 150, "ore": 3}}
+const EL_NAME := ["Ember", "Tide", "Gale", "Stone"]
+const EL_COL := [Color("ff7a3c"), Color("4aa8ff"), Color("8be8b8"), Color("d2a860")]
+
+# colour of the element you are channelling; transparent until one is awake
+func el_col() -> Color:
+	var i: int = clampi(int(s.get("elem_sel", 0)), 0, 3)
+	if bool(s.elems[i]): return EL_COL[i]
+	for k in 4:
+		if bool(s.elems[k]): return EL_COL[k]
+	return Color(0, 0, 0, 0)
+
+func totem_ready() -> bool:
+	return int(s.get("totem_day", -1)) != int(s.day)
+
+func npc_sheet(id: String) -> String:
+	return String(NPCS[id].get("sheet", "npc_" + id))
+
+func hostile_open() -> bool:
+	return bool(s.get("ch1_done", false))
+# a guardian holds the way down on every 10th mine floor
+const MINE_GUARDIANS := [
+	{"n": "The Rubble Warden", "el": 3, "q": "Nothing passes the seventh door."},
+	{"n": "Cinder Foreman", "el": 0, "q": "Shift is not over, farmer."},
+	{"n": "The Drowned Hauler", "el": 1, "q": "The cart never came back up."},
+	{"n": "Gale-Wing Wraith", "el": 2, "q": "I have been listening to your footsteps for an hour."},
+	{"n": "The Gem-Eater", "el": 3, "q": "Shiny. Mine."},
+	{"n": "Lamp-Keeper Moll", "el": 0, "q": "Put that lantern down. It is not yours."},
+	{"n": "The Hollow Pickaxe", "el": 2, "q": "I dig. I dig. I dig."},
+	{"n": "Deep Warden Orsk", "el": 1, "q": "Beyond me lies the answer. Or a very long fall."}]
+const BOSSES := [
+	{"n": "Aldric the Hollow King", "el": 3, "q": "I held the door. I would hold it again."},
+	{"n": "Veyra of the Drowned Ship", "el": 1, "q": "Captain's orders: nobody leaves the ship."},
+	{"n": "Thornmother", "el": 2, "q": "I kept the seed. I kept it for you."},
+	{"n": "Vazgul the Forgemaster", "el": 0, "q": "Give me back the last thread."},
+	{"n": "The Frostbound Sentinel", "el": 1, "q": "Winter keeps what it is given."},
+	{"n": "Tidecaller of the Grotto", "el": 1, "q": "The water remembers every name."},
+	{"n": "The Lich Lord", "el": 2, "q": "I counted your heartbeats. You have few left."},
+	{"n": "The Echo King", "el": 3, "q": "Every voice down here is mine."},
+]
+# 8 realms of the Descent, 5 floors each (repeating after floor 40)
+const REALMS := [
+	{"n": "Cinder Stair", "ground": Color("3a3048"), "wash": Color(0.2, 0.08, 0.05, 0.3), "tile": "f5_t2", "g": "tf_slime_black", "a": "tf_gob_archer", "b": "tf_gob_spear", "boss": "tr_bknightC"},
+	{"n": "Drowned Cellars", "ground": Color("2a3a4a"), "wash": Color(0.05, 0.2, 0.35, 0.35), "tile": "f5_t2", "g": "tf_slime_blue", "a": "tf_gob_archer", "b": "tf_myco_blue", "boss": "tr_demonessA"},
+	{"n": "Rootvault", "ground": Color("2a4a2a"), "wash": Color(0.05, 0.25, 0.08, 0.3), "tile": "e2_g0", "g": "tf_slime_green", "a": "tf_gob_archer", "b": "tf_myco_green", "boss": "tr_stonegolem"},
+	{"n": "Emberdeep", "ground": Color("5a2a1a"), "wash": Color(0.4, 0.1, 0.02, 0.35), "tile": "f5_t2", "g": "tf_slime_gold", "a": "tf_gob_archer", "b": "tf_myco_red", "boss": "tr_flamegolem"},
+	{"n": "Frostbound Crypt", "ground": Color("5a6a7a"), "wash": Color(0.55, 0.7, 0.9, 0.3), "tile": "f5_t2", "g": "tf_slime_blue", "a": "tf_gob_archer", "b": "tf_myco_blue", "boss": "tr_demonE"},
+	{"n": "Sunken Grotto", "ground": Color("1f4a4a"), "wash": Color(0.02, 0.3, 0.3, 0.35), "tile": "f5_t2", "g": "tf_slime_green", "a": "tf_gob_archer", "b": "tf_myco_green", "boss": "tr_demonessB"},
+	{"n": "Arcane Sanctum", "ground": Color("3a2a5a"), "wash": Color(0.3, 0.1, 0.5, 0.35), "tile": "f5_t2", "g": "tf_slime_purple", "a": "tf_gob_archer", "b": "tf_myco_purple", "boss": "tr_warlock"},
+	{"n": "Echoing Deep", "ground": Color("2a2038"), "wash": Color(0.2, 0.05, 0.3, 0.4), "tile": "f5_t2", "g": "tf_slime_black", "a": "tf_gob_archer", "b": "tf_myco_pink", "boss": "tr_bknightB"},
+]
+# outer lands: one guardian expedition each, unlocked once the four Forge guardians have fallen
+const LANDS := [
+	{"id": "frost", "n": "Frostmere Reach", "boss": "Rimeheart Warden", "q": "Nothing here melts.", "el": 1, "ground": Color("8aa4b4"), "wash": Color(0.8, 0.9, 1.0, 0.25), "tile": "e2_g1", "mon": "tr_bknightA", "g": "tf_slime_blue", "a": "tf_gob_archer", "b": "tf_myco_blue", "gold": 500, "item": "Ward robe"},
+	{"id": "dunes", "n": "Sunscar Dunes", "boss": "Sunscar Sand Wyrm", "q": "The sand has teeth.", "el": 0, "ground": Color("c8a868"), "wash": Color(0.5, 0.3, 0.05, 0.2), "tile": "f5_t0", "mon": "tr_demonessB", "g": "tf_slime_gold", "a": "tf_gob_archer", "b": "tf_gob_spear", "gold": 550, "item": "Blast charm"},
+	{"id": "fen", "n": "Drownfen", "boss": "Fenhulk", "q": "Come closer. The water is warm.", "el": 3, "ground": Color("3a4a2a"), "wash": Color(0.1, 0.2, 0.05, 0.4), "tile": "e2_g0", "mon": "tr_stonegolem", "g": "tf_slime_green", "a": "tf_gob_archer", "b": "tf_myco_green", "gold": 600, "item": "Vampire ring"},
+	{"id": "peaks", "n": "Greyspine Peaks", "boss": "Old Greytusk", "q": "Nobody climbs this far for a friendly word.", "el": 3, "ground": Color("6a7480"), "wash": Color(0.6, 0.7, 0.85, 0.2), "tile": "f5_t2", "mon": "tr_flamegolem", "g": "tf_slime_purple", "a": "tf_gob_archer", "b": "tf_gob_spear", "gold": 700, "item": "Greytusk band (regen)"},
+]
+
+func realm(fl: int) -> Dictionary:
+	return REALMS[((maxi(fl, 1) - 1) / 5) % REALMS.size()]
+# friendship people. role: shop / heal / smith
+const NPCS := {
+	"ashe": {"n": "Elder Ashe", "col": Color("b8a0d8"), "home": Vector2(700, 1980), "day": Vector2(1280, 1700), "eve": Vector2(1280, 1880), "role": ""},
+	"marta": {"n": "Marta Reed", "col": Color("e8a060"), "home": Vector2(640, 1560), "day": Vector2(740, 1640), "eve": Vector2(1190, 1800), "role": "shop"},
+	"brann": {"n": "Brann the Smith", "col": Color("909aa8"), "home": Vector2(1300, 1560), "day": Vector2(1360, 1640), "eve": Vector2(1370, 1800), "role": "smith"},
+	"wick": {"n": "Wick", "col": Color("80c890"), "home": Vector2(1900, 1560), "day": Vector2(1940, 1640), "eve": Vector2(1220, 1860), "role": "heal"},
+	"fenn": {"n": "Fenn the Curator", "col": Color("c8a0e8"), "home": Vector2(240, 900), "day": Vector2(240, 900), "eve": Vector2(240, 900), "role": "", "indoor": true, "sheet": "hl_M200"},
+	"bree": {"n": "Bree the Stablekeeper", "col": Color("e89858"), "home": Vector2(240, 900), "day": Vector2(240, 900), "eve": Vector2(240, 900), "role": "", "indoor": true, "sheet": "hl_F100"},
+	"odo": {"n": "Odo the Harbour Master", "col": Color("5aa8d8"), "home": Vector2(240, 900), "day": Vector2(240, 900), "eve": Vector2(240, 900), "role": "", "indoor": true, "sheet": "hl_M121"},
+	"wren": {"n": "Wren the Beekeeper", "col": Color("e8c860"), "home": Vector2(240, 900), "day": Vector2(240, 900), "eve": Vector2(240, 900), "role": "", "indoor": true, "sheet": "hl_F213"},
+	"tolly": {"n": "Tolly the Diver", "col": Color("5aa8d8"), "home": Vector2(1900, 2000), "day": Vector2(1750, 1990), "eve": Vector2(1340, 1860), "role": ""},
+}
+const TALK := {
+	"fenn": [
+		["Every pebble tells a story. Most are boring stories, but the stones from the geodes? Those ones sing.", "Bring me finds and I will give them a pedestal. They deserve to be looked at."],
+		["Aldric fell, they say. I have no relic of his, only a sketch. The museum has room for sad things too.", "History is mostly people who did not tidy up. I am grateful to them."],
+		["The Rootvault is waking, and the dust is lifting off my shelves on its own. I am trying not to take it personally.", "If you find anything with a crack that glows, do tell me before you hit it with a pickaxe."],
+		["Fire below. The amber shard in my case has gone warm. I have stopped leaving the lamp on at night.", "Curating is mostly waiting for the world to bring you something interesting."],
+		["You have filled more of my pedestals than the last forty years of travellers. I mean it as the highest compliment.", "Come and sit. The coin has a good story, if you have an hour."]],
+	"bree": [
+		["Animals know who is kind within a minute. People take years. It is a flaw in people.", "The stable is warm. Sit as long as you like. The hamsters will not mind."],
+		["Quiet in the stalls today. The animals felt the Cellars fall. They are very tactful about it.", "Pet them every day. It costs nothing and it is never wasted."],
+		["My dog sleeps by the door on bad nights. She knows the Rootvault is awake.", "Whatever is down there, you come back. The companions need you to."],
+		["The parrot started whistling the village tune. I did not teach it. I did not.", "A bird that has opinions about music is the best kind of bird."],
+		["You have made this the best stable the valley has seen. Keep the gifts coming, they are good luck.", "Come by for tea. No hurry. The kettle is always on."]],
+	"odo": [
+		["Forty years I have watched that lantern stay dark. The tide still comes in on time, which is more than I can say for the ferry.", "Mind the gulls. They pay no taxes and take a great deal."],
+		["Heard about the Cellars. The sea does not care about stone, but even I felt that one in my knees.", "A boat is a promise to come home. Remember that, friend."],
+		["The Rootvault stirs, the tide has turned strange. Fish are swimming in circles.", "When your work is done, come and fish with me. No hurry."],
+		["Fire below, and the water is warm at the pier tonight. Coincidence? I stopped believing in those.", "Sardines for supper, as ever. Join me."],
+		["Whatever you have done, the harbour feels lighter. The gulls have started singing.", "My door, my pier, my kettle, all yours."]],
+	"wren": [
+		["The bees do not care about the Calling. They care about clover. I find that restful.", "Mind the hives. Not because they sting, but because they have opinions."],
+		["Someone fell in the Cellars, I heard. The bees went quiet for an hour. They know things.", "Honey keeps. Grief does not, so eat the honey."],
+		["The Rootvault is waking and the glade is flowering early. I would not call that coincidence.", "Bring me news when the Thornmother is dealt with. The clover is nervous."],
+		["One floor of fire left, they say. The hives smell of smoke, faintly, even here.", "Whatever you do down there, do it kindly. The bees say so."],
+		["The bees have started humming in time with the lamps in the village. I stopped asking why.", "Come and sit when it is over. There is always room by the spring."]],
+	"ashe": [
+		["I was apprentice to the Forgemaster, long before he was Vazgul. I cannot go back down. Someone has to keep the lamps lit, and I am very good at being useless.", "You carry the last unburnt thread, I can see it. Please be careful with it."],
+		["Aldric fell, then. I told him the door would hold. I did not tell him it would hold him too.", "The Cellars are next. Veyra was proud. Pride is how the Forge got her."],
+		["I will tell you something I have told no one. The night of the Calling I was in the furnace room. I held the door while he asked.", "I was wrong, and the Rootvault grew out of my being wrong."],
+		["Thornmother kept a seed from the Last Calling. She would not give it up. She was right not to.", "One floor of fire left. After that the Forge must decide what to do with you."],
+		["The card has no number because it was never meant to be a card. It is the way out. The Forge forgot there was one.", "Go as deep as you like. But come back to the lamps now and then. They like being remembered."],
+	],
+	"marta": [
+		["Marta Reed. I mend nets and I buy things people find in holes. I do not ask what the things were before. Prices are fair; the lamp is lit."],
+		["A crown fragment? From Aldric? Keep it. It is worth more than gold to somebody I know.", "Drowned things come up the stair smelling of salt. They sell very well to the people who miss the sea."],
+		["I traded seeds with Thornmother once, years back. She grew me a pot of something yellow and it lived. Tell her I said it lived.", "Oh. You cannot tell her now. Well. It still lives."],
+		["Fire things pay poorly. Too much ash on everything. But I will take it. Somebody should."],
+		["Business is odd now. People come in just to say they are glad. I give them tea and a discount."],
+	],
+	"brann": [
+		["I forged the Forgemaster's tongs. Cast iron, plain handle, nothing special. He used them for a hundred years and never once wore gloves.", "You are going to need armour that is not leather. I know. I have said it three times today."],
+		["Bone is just iron that gave up. Hit it where it is thinnest. That is advice from a man who is mostly arms."],
+		["The vines in the Rootvault go for the joints. Wear tight sleeves. Burn what you can. And do not trust anything with flowers on it."],
+		["Vazgul still wears my tongs on his belt. I would like them back, if you see them. Not for any reason. They fit my hand."],
+		["I made you a small thing. It is just a nail. Hold it when you are scared. That is all it does, and it works every time."],
+	],
+	"wick": [
+		["I am Wick. I heal. It does not cost anything, because people who come back from down there should not owe anyone.", "I keep a drawing of a tall skeleton in a crown. He is my grandfather. I do not like to talk about it."],
+		["Grandfather... He is at rest? Oh. Thank you. I would have drawn you something but my hands are not working. Here, drink the tea."],
+		["I always thought the vines were angry. They are not. They are lost, like everything else. Drawing them helps."],
+		["The next floors are the last. I would like you to come back. That is all. Please come back."],
+		["I drew the card. Not what it looks like, because it does not look like anything. I drew what it felt like: warm, like a hand."],
+	],
+	"tolly": [
+		["I used to dive the cellars for dropped cards. Good money, cold work. I am not diving anymore. The water has opinions now.", "If you go down, the jellies drift but the sirens stay put. Kill the sirens first, or they will sing you into the wall."],
+		["Veyra is gone? She was my captain. She never let us off the ship even when the ship was a cellar. I will have some tea for her."],
+		["Beyond the Cellars it is all green. The plants down there remember being people too, I think. Be gentle with the ones that look sad."],
+		["Ember folk are loud and brave and bad at dodging. Use that."],
+		["I am going back to the water. Slowly. A foot at a time. It might forgive me."],
+	],
+}
+
+var s := {}
+var fight := {}
+var fight_result := {}
+
+func _ready() -> void:
+	fresh()
+	if Save.data.has("g"):
+		s.merge(Save.data["g"], true)
+
+const LOOK_NAMES := [["Masculine", "Feminine"], ["Skin 1", "Skin 2", "Skin 3", "Skin 4"], ["Blue", "Green", "Red", "Purple", "Pink"], ["Black", "Brown", "Blonde", "Ginger"]]
+
+func look_sheet() -> String:
+	var l: Array = s.get("look", [0, 1, 0, 1])
+	return "hl_%s%d%d%d" % ["MF"[clampi(int(l[0]), 0, 1)], clampi(int(l[1]), 0, 3) + 1, clampi(int(l[2]), 0, 4), clampi(int(l[3]), 0, 3)]
+
+func ensure() -> void:
+	var d := {"xp": {}, "mail": [], "shipped": {}, "summary": {}, "forage": [], "fday": 0, "totem": 0, "cloud": false, "fpos": {}, "look": [0, 1, 0, 1], "en": 100.0, "tools": [0, 0], "q": {}, "wx": 0, "dani_t": 0, "house": 0, "furn": [], "decor": [], "bin": 0, "hv": 0, "ranch": 0}
+	for k in d:
+		if not s.has(k): s[k] = d[k]
+	if s.dani and int(s.dani_t) < 1: s.dani_t = 1
+	while s.runes.size() < 4: s.runes.append(false)
+	if not s.has("cloud"): s.cloud = false
+	if not s.has("fpos"): s.fpos = {}
+
+func season() -> int:
+	return ((int(s.day) - 1) / 7) % 4
+
+func season_name() -> String:
+	return SEASONS[season()]
+
+func comfort() -> int:
+	var c := 0
+	for f in s.furn: c += int(FURN[f].c)
+	return c
+
+func max_en() -> int:
+	return 100 + 15 * int(s.house) + comfort() * 2 + (10 if bool(s.get("blessed", false)) else 0) + int(s.get("bonus_en", 0))
+
+func spend(n: float) -> bool:
+	if float(s.en) < 0.01: return false
+	n *= 1.0 - 0.03 * skill("farm")
+	s.en = maxf(0.0, float(s.en) - n)
+	return true
+
+func farm_level() -> int:
+	return maxi(mini(10, int(s.hv) / 25), skill("farm"))
+
+func wx_name() -> String:
+	return ["Clear", "Rain", "Storm", "Snow"][int(s.wx)]
+
+var wx_lock := -1
+
+func roll_weather() -> int:
+	if wx_lock >= 0: return wx_lock
+	var r := RandomNumberGenerator.new()
+	r.seed = int(s.day) * 7919 + 13
+	var x := r.randf()
+	match season():
+		0: return 1 if x < 0.28 else 0
+		1: return 2 if x < 0.12 else (1 if x < 0.2 else 0)
+		2: return 1 if x < 0.3 else 0
+		_: return 3 if x < 0.4 else 0
+
+func fresh() -> void:
+	s = {
+		"gold": 60, "day": 1, "time": 7.0, "seeds": {"turnip": 6, "potato": 2}, "crops": {}, "ore": 0, "plots": {},
+		"seed_sel": "turnip", "friend": {"ashe": 0, "marta": 0, "brann": 0, "wick": 0, "tolly": 0}, "talked": {}, "gifted": {}, "gave": {},
+		"bosses": 0, "descent_best": 0, "mine_best": 0, "chapter": 1, "intro": false, "elems": [false, false, false, false], "elem_sel": 0,
+		"look": [0, 1, 0, 1], "totem": 0, "cloud": false, "fpos": {}, "en": 100.0, "tools": [0, 0], "q": {}, "wx": 0, "dani_t": 0, "house": 0, "furn": [], "decor": [], "bin": 0, "hv": 0, "dani": false, "herd": [{"k": "hen", "fed": false, "ready": false, "pet": false, "love": 0}], "feed": 5, "forge": 0, "plate": 0, "camp": 0, "bars": 0, "lantern": false, "pos": [1000.0, 760.0], "runes": [false, false, false, false, false, false], "ch1_done": false, "flags": {},
+		"xp": {}, "mail": [{"who": "Elder Ashe", "text": "Welcome to Lanternrest, little thread. The farm is yours now. Plant what Marta sells, keep the rows watered, and come and see me in the village."}], "shipped": {}, "summary": {}, "forage": [], "fday": 0,
+	}
+
+func save() -> void:
+	Save.data["g"] = s
+	Save.save_game()
+
+func hearts(id: String) -> int:
+	return int(s.friend.get(id, 0)) / 10
+
+func add_friend(id: String, pts: int) -> void:
+	s.friend[id] = clampi(int(s.friend.get(id, 0)) + pts, 0, 100)
+
+func dmg_mult() -> float:
+	return 1.0 + 0.05 * int(s.forge)
+
+func max_hp() -> int:
+	return 12 + int(s.plate) + skill("combat") / 3
+
+func inv_add(kind: String, id: String, n: int = 1) -> void:
+	if kind == "crops":
+		col_mark(id)
+		if CROPS.has(id): stat_add("harvest", n)
+		elif FISH.has(id):
+			stat_add("fish", n)
+			if bool(FISH[id].get("sea", false)): stat_add("seafish", n)
+	var d: Dictionary = s[kind]
+	d[id] = int(d.get(id, 0)) + n
+
+func inv_take(kind: String, id: String, n: int = 1) -> bool:
+	var d: Dictionary = s[kind]
+	if int(d.get(id, 0)) < n: return false
+	d[id] = int(d[id]) - n
+	if kind == "crops" and s.q.has(id):
+		var left: int = int(d[id])
+		s.q[id][1] = mini(int(s.q[id][1]), left); s.q[id][0] = mini(int(s.q[id][0]), left - int(s.q[id][1]))
+	return true
+
+# ---------------------------------------------------------------- gift tastes
+# love / like / hate lists hold item ids or categories (jam, juice, fish, forage, butterfly, product, crop)
+const TASTES := {
+	"ashe": {"love": ["glowcap", "mushroom", "winterroot", "dish_tart"], "like": ["leek", "holly", "juice", "potato"], "hate": ["minnow", "carp", "egg"]},
+	"marta": {"love": ["pumpkin", "cream", "jam", "dish_pie"], "like": ["milk", "egg", "turnip", "sweetpea", "duck_egg"], "hate": ["mushroom", "eel", "truffle"]},
+	"brann": {"love": ["ember", "eel", "pike", "dish_roast"], "like": ["potato", "juice", "hazelnut", "goat_milk"], "hate": ["dandelion", "sweetpea", "jam", "butterfly"]},
+	"wick": {"love": ["glowcap", "truffle", "butterfly", "dish_soup"], "like": ["forage", "leek", "turnip", "wool"], "hate": ["ember", "pike", "ostrich_egg"]},
+	"fenn": {"love": ["old_relic", "fossil_antler", "ancient_coin", "amber_shard"], "like": ["glass_orb", "clay_idol", "ember_crystal", "blight_gem", "pearl"], "hate": ["egg", "milk", "wool"]},
+	"bree": {"love": ["milk", "goat_milk", "wool", "cheese_milk"], "like": ["egg", "duck_egg", "honey", "carrot", "wheat"], "hate": ["ember", "eel", "pike"]},
+	"odo": {"love": ["lobster", "tuna", "dish_fishstew", "lanternfin"], "like": ["sardine", "herring", "mackerel", "squid", "seabass", "salmon", "trout"], "hate": ["honey", "jam", "wool"]},
+	"wren": {"love": ["honey", "dish_honeycake", "sweetpea", "butterfly"], "like": ["dandelion", "berry", "jam", "milk", "hazelnut"], "hate": ["ember", "eel", "truffle"]},
+	"tolly": {"love": ["goldfin", "salmon", "trout", "dish_fishstew"], "like": ["fish", "pumpkin", "berry", "juice"], "hate": ["wool", "potato", "mushroom"]},
+}
+const TASTE_PTS := {"love": 16, "like": 8, "neutral": 4, "hate": -6}
+
+func gift_base(id: String) -> String:
+	if id.ends_with("_s") or id.ends_with("_g"): id = id.substr(0, id.length() - 2)
+	if id.begins_with("jam_"): return "jam"
+	if id.begins_with("juice_"): return "juice"
+	return id
+
+func gift_cats(id: String) -> Array:
+	var b := gift_base(id)
+	var out: Array = [b]
+	if b.begins_with("bf_"): out.append_array(["butterfly", "forage"])
+	elif FORAGE.has(b): out.append("forage")
+	elif FISH.has(b): out.append("fish")
+	elif PRODUCTS.has(b): out.append("product")
+	elif CROPS.has(b): out.append("crop")
+	return out
+
+func gift_taste(npc: String, id: String) -> String:
+	var t: Dictionary = TASTES.get(npc, {})
+	var cats := gift_cats(id)
+	for lvl in ["love", "hate", "like"]:
+		for k in cats:
+			if k in t.get(lvl, []): return lvl
+	return "neutral"
+
+func gift_giftable(id: String) -> bool:
+	return item_sell(id) > 0 and not id.begins_with("bf_net")
+
+# ---------------------------------------------------------------- heart events and personal requests
+# each event plays once, the first time you talk to the villager at that many hearts; "gold" and "seed" are rewards
+const HEART_EVENTS := {
+	"ashe": [
+		{"h": 2, "lines": [["Elder Ashe", "Sit a moment. The circles hum louder when someone listens."], ["Elder Ashe", "My mother tended these fields before the Descent. She never feared the dark below, only forgetting the light above."], ["", "Ashe presses a few coins into your hand."]], "gold": 60},
+		{"h": 5, "lines": [["Elder Ashe", "I have hidden something for years. A lantern seed, kept for whoever wakes the circles."], ["Elder Ashe", "Plant it where you feel safest. Not where it is most useful."]], "seed": ["glowcap", 4]},
+		{"h": 8, "lines": [["Elder Ashe", "You listen like she did. Whatever waits at the bottom, you will not meet it alone."], ["", "Ashe rests a hand on your shoulder. You feel steadier."]], "gold": 250}],
+	"marta": [
+		{"h": 2, "lines": [["Marta Reed", "Be honest, is my stall too cluttered? Tolly says it looks like a magpie's nest."], ["Marta Reed", "Ha. Well. Customers find things. That is the point."], ["", "Marta slips you a little change for the laugh."]], "gold": 50},
+		{"h": 5, "lines": [["Marta Reed", "My first harvest here failed completely. I cried into a bucket of dead turnips."], ["Marta Reed", "So when you bring me a good crop, you are not just selling. You are giving me my courage back."]], "seed": ["pumpkin", 4]},
+		{"h": 8, "lines": [["Marta Reed", "Keep a stall long enough and you learn people. You are a good one, farmer."], ["", "Marta insists you take her best coin purse."]], "gold": 250}],
+	"brann": [
+		{"h": 2, "lines": [["Brann the Smith", "Hm. You hold a hammer like it owes you money."], ["Brann the Smith", "Good. Steel respects that."], ["", "Brann tosses you a few coins for your trouble."]], "gold": 70},
+		{"h": 5, "lines": [["Brann the Smith", "My father forged the bell in the old temple. It cracked the day the circles went dark."], ["Brann the Smith", "I keep the broken piece. Reminds me what I am for."]], "seed": ["ember", 4]},
+		{"h": 8, "lines": [["Brann the Smith", "Take this. It is not a blade, but it is made with the same care."], ["", "Brann hands over a heavy pouch."]], "gold": 300}],
+	"wick": [
+		{"h": 2, "lines": [["Wick", "Do you know the butterflies only come out when the herbs are in flower? Everything is connected."], ["Wick", "I do talk a lot when I am nervous. Sorry."], ["", "Wick presses a small packet of coins on you."]], "gold": 60},
+		{"h": 5, "lines": [["Wick", "I sat up with a fever once and the mushrooms on the sill glowed. I decided right then to learn healing."], ["Wick", "Here. Seeds from that very window."]], "seed": ["glowcap", 5]},
+		{"h": 8, "lines": [["Wick", "You have mended more than the farm, you know. Thank you."], ["", "Wick presses a purse of herb money into your hands."]], "gold": 280}],
+	"fenn": [
+		{"h": 2, "lines": [["Fenn", "A small thanks for the company. Collectors are lonely people."], ["", "Fenn passes you a few coins from the donation jar."]], "gold": 70},
+		{"h": 5, "lines": [["Fenn", "Take these. A traveller left them with me years ago and I never found a use."]], "seed": ["sunflower", 6]},
+		{"h": 8, "lines": [["Fenn", "You have been the museum's best friend. Please accept the curator's fund, with my thanks."], ["", "Fenn counts out a generous purse."]], "gold": 320}],
+	"bree": [
+		{"h": 2, "lines": [["Bree", "Here. Treat money. Spend it on whoever you like. The companions first, ideally."], ["", "Bree pats your hand and gives you a few coins."]], "gold": 60},
+		{"h": 5, "lines": [["Bree", "A friend of mine in the hills sends these every year. Plant them somewhere sunny."]], "seed": ["wheat", 8]},
+		{"h": 8, "lines": [["Bree", "You are the reason this place feels alive. Take this, from every animal on the list."], ["", "Bree hands you a heavy little bag."]], "gold": 300}],
+	"odo": [
+		{"h": 2, "lines": [["Odo", "Take this. My father said a coin spent on a good neighbour comes home with the tide."], ["", "Odo presses a few coins into your hand."]], "gold": 70},
+		{"h": 5, "lines": [["Odo", "The sea gives, and the sea takes. Here are seeds from a salt-garden my wife kept. Hardy things."]], "seed": ["potato", 6]},
+		{"h": 8, "lines": [["Odo", "You mended my ferry and my spirits both. Take this, with an old sailor's thanks."], ["", "Odo hands over a heavy purse."]], "gold": 300}],
+	"wren": [
+		{"h": 2, "lines": [["Wren the Beekeeper", "Hold still. There. A bee on your shoulder means you are being considered."], ["Wren the Beekeeper", "Do not flap. Considered is good."], ["", "Wren presses a little coin into your hand for being patient."]], "gold": 60},
+		{"h": 5, "lines": [["Wren the Beekeeper", "My grandmother kept bees on the hill where the Forge now sits. She said they fled the day of the Calling."], ["Wren the Beekeeper", "I found one queen's line again. I want you to have a clutch of her seeds, the flowers she loved."]], "seed": ["pumpkin", 5]},
+		{"h": 8, "lines": [["Wren the Beekeeper", "You are good for the glade. The bees say so, and they are never wrong about the weather or about people."], ["", "Wren gives you a jar of the first honey of the year. It is worth a great deal more than gold."]], "gold": 250}],
+	"tolly": [
+		{"h": 2, "lines": [["Tolly the Diver", "I once swore a goldfin looked me in the eye and laughed."], ["Tolly the Diver", "Fish are smarter than they let on."], ["", "Tolly flicks you a coin for listening."]], "gold": 60},
+		{"h": 5, "lines": [["Tolly the Diver", "The deep pool glows at midnight. I have never told anyone that."], ["Tolly the Diver", "Take these. They grow well near the water."]], "seed": ["potato", 6]},
+		{"h": 8, "lines": [["Tolly the Diver", "You are the first person who did not ask me to stop talking about fish."], ["", "Tolly hands you a damp but heavy pouch."]], "gold": 300}]}
+
+# a chain of requests per villager: bring "n" of "item" (any quality), once each, unlocked in order by hearts
+const REQUESTS := {
+	"ashe": [{"h": 1, "item": "turnip", "n": 3, "text": "The offering bowl at the circles is empty. Could you bring three turnips?", "gold": 60, "pts": 10}, {"h": 4, "item": "mushroom", "n": 2, "text": "I need two wild mushrooms for the temple tea.", "gold": 120, "pts": 12}],
+	"marta": [{"h": 1, "item": "potato", "n": 3, "text": "I am short on potatoes for the stew. Three, please?", "gold": 60, "pts": 10}, {"h": 4, "item": "cream", "n": 1, "text": "A customer wants cream and I have none. Could you bring one?", "gold": 140, "pts": 12}],
+	"brann": [{"h": 1, "item": "ember", "n": 2, "text": "Ember fruit makes a good quench. Two, if you have them.", "gold": 80, "pts": 10}, {"h": 4, "item": "pike", "n": 1, "text": "I am craving pike. Catch me one?", "gold": 150, "pts": 12}],
+	"wick": [{"h": 1, "item": "leek", "n": 2, "text": "Two wild leeks for a poultice. They grow in spring.", "gold": 60, "pts": 10}, {"h": 4, "item": "bf_monarch", "n": 1, "text": "A monarch butterfly for my notes. Only one!", "gold": 150, "pts": 12}],
+	"fenn": [{"h": 1, "item": "geode", "n": 2, "text": "Two geodes, if the rocks are generous. I can tell a good one by the sound, but only if I have one.", "gold": 90, "pts": 10}, {"h": 4, "item": "pearl", "n": 1, "text": "A pearl. For the sea case. I have an empty velvet cushion that is very patient.", "gold": 380, "pts": 14}],
+	"bree": [{"h": 1, "item": "egg", "n": 4, "text": "The parrot is off its food. Four eggs, scrambled, might fix the mood.", "gold": 60, "pts": 10}, {"h": 4, "item": "milk", "n": 2, "text": "The kitten needs warm milk and I am out. Two bottles please.", "gold": 150, "pts": 12}],
+	"odo": [{"h": 1, "item": "sardine", "n": 4, "text": "Supper is thin tonight. Four sardines from the pier would fix that.", "gold": 70, "pts": 10}, {"h": 4, "item": "squid", "n": 2, "text": "Two squid for the bait barrel, if you please. The big ones will not bite on anything less.", "gold": 190, "pts": 12}],
+	"wren": [{"h": 1, "item": "dandelion", "n": 3, "text": "The clover is thin this week. Could you find me three dandelions for the hive meadow?", "gold": 60, "pts": 10}, {"h": 4, "item": "honey", "n": 2, "text": "Two jars of honey for the village stall, and I am out of my own. Spare some?", "gold": 160, "pts": 12}],
+	"tolly": [{"h": 1, "item": "perch", "n": 2, "text": "Two perch for bait trading. Can you spare them?", "gold": 60, "pts": 10}, {"h": 4, "item": "salmon", "n": 1, "text": "Bring me a salmon and I will tell you where the big ones hide.", "gold": 150, "pts": 12}]}
+
+func req_step(id: String) -> int:
+	return int(s.get("req", {}).get(id, 0))
+
+func req_current(id: String) -> Dictionary:
+	var lst: Array = REQUESTS.get(id, [])
+	var i := req_step(id)
+	if i >= lst.size(): return {}
+	return lst[i]
+
+func crops_of(item: String) -> int:
+	var t := int(s.crops.get(item, 0))
+	return t + int(s.crops.get(item + "_s", 0)) + int(s.crops.get(item + "_g", 0))
+
+func take_any(item: String, n: int) -> void:
+	for suf in ["", "_s", "_g"]:
+		while n > 0 and inv_take("crops", item + suf): n -= 1
+
+# ---------------------------------------------------------------- kitchen, workbench and storage chest
+# dishes live in the crops dict as "dish_<id>"; "unlock" is [villager, hearts]
+const DISHES := {
+	"stew": {"n": "Hearty stew", "need": {"potato": 1, "turnip": 1}, "en": 70, "sell": 90},
+	"pie": {"n": "Pumpkin pie", "need": {"pumpkin": 1, "egg": 1}, "en": 90, "sell": 160, "unlock": ["marta", 2]},
+	"soup": {"n": "Glowcap soup", "need": {"glowcap": 1, "milk": 1}, "en": 100, "sell": 150, "unlock": ["wick", 2]},
+	"fishstew": {"n": "Fisherman's stew", "need": {"perch": 1, "potato": 1}, "en": 80, "sell": 110, "unlock": ["tolly", 2]},
+	"roast": {"n": "Ember roast", "need": {"ember": 2}, "en": 60, "sell": 120, "unlock": ["brann", 2]},
+	"honeycake": {"n": "Honey cake", "need": {"honey": 1, "egg": 1}, "en": 95, "sell": 170, "unlock": ["wren", 2]},
+	"tart": {"n": "Berry tart", "need": {"berry": 3, "egg": 1}, "en": 55, "sell": 85, "unlock": ["ashe", 2]}}
+
+func dish_unlocked(k: String) -> bool:
+	var u: Array = DISHES[k].get("unlock", [])
+	return u.is_empty() or hearts(String(u[0])) >= int(u[1])
+
+func dish_can_cook(k: String) -> bool:
+	for it in DISHES[k].need:
+		if crops_of(it) < int(DISHES[k].need[it]): return false
+	return true
+
+func dish_cook(k: String) -> String:
+	if dish_unlocked(k) and dish_can_cook(k): stat_add("cooked")
+	if not dish_unlocked(k): return "You have not learned that recipe yet."
+	if not dish_can_cook(k): return "Missing ingredients."
+	for it in DISHES[k].need: take_any(it, int(DISHES[k].need[it]))
+	inv_add("crops", "dish_" + k)
+	xp_add("farm", 3)
+	return "Cooked %s." % DISHES[k].n
+
+func chest_cap() -> int:
+	return 30 + 30 * int(s.get("chest_up", 0))
+
+func chest_put(id: String) -> String:
+	var ch: Dictionary = s.get("chest", {})
+	if not ch.has(id) and ch.size() >= chest_cap(): return "The chest is full."
+	var n := int(s.crops.get(id, 0))
+	if n <= 0: return "You have none."
+	inv_take("crops", id, n)
+	ch[id] = int(ch.get(id, 0)) + n
+	s.chest = ch
+	return "Stored %d %s." % [n, item_name(id)]
+
+func chest_get(id: String) -> String:
+	var ch: Dictionary = s.get("chest", {})
+	var n := int(ch.get(id, 0))
+	if n <= 0: return "Nothing there."
+	ch.erase(id)
+	s.chest = ch
+	s.crops[id] = int(s.crops.get(id, 0)) + n
+	return "Took %d %s." % [n, item_name(id)]
+
+# ---------------------------------------------------------------- missions (the Lanternrest Chronicles)
+# kind: stat (counter >= goal), flag, depth (deepest mine floor), friends (villagers at >= goal hearts, need = count), circles (awake elements)
+const MISSIONS := [
+	{"id": "m_harvest", "n": "First Harvest", "d": "Harvest 10 crops from your fields.", "kind": "stat", "key": "harvest", "goal": 10, "gold": 80},
+	{"id": "m_fish", "n": "Pond Patience", "d": "Catch 5 fish.", "kind": "stat", "key": "fish", "goal": 5, "gold": 80},
+	{"id": "m_gift", "n": "Good Neighbour", "d": "Give 3 gifts to villagers.", "kind": "stat", "key": "gifts", "goal": 3, "gold": 100},
+	{"id": "m_cook", "n": "Hearth and Home", "d": "Cook 3 dishes in your kitchen.", "kind": "stat", "key": "cooked", "goal": 3, "gold": 100},
+	{"id": "m_help", "n": "Lend a Hand", "d": "Finish 2 villager requests.", "kind": "stat", "key": "requests", "goal": 2, "gold": 120},
+	{"id": "m_wake", "n": "The Last Calling", "d": "Wake the Ember circle in the Lost Temple.", "kind": "circles", "goal": 1, "gold": 150},
+	{"id": "m_mine5", "n": "Into the Dark", "d": "Reach floor 5 of the Old Mine.", "kind": "depth", "goal": 5, "gold": 200, "need": "ch1"},
+	{"id": "m_guard", "n": "The First Guardian", "d": "Defeat a mine guardian (every 10th floor).", "kind": "stat", "key": "guardians", "goal": 1, "gold": 400, "ore": 10, "need": "ch1"},
+	{"id": "m_friends", "n": "Three Hearts", "d": "Have 3 villagers at 3 hearts or more.", "kind": "friends", "goal": 3, "hearts": 3, "gold": 300},
+	{"id": "m_four", "n": "Four Voices", "d": "Wake all four elemental circles.", "kind": "circles", "goal": 4, "gold": 500, "need": "ch1"},
+	{"id": "m_places", "n": "Cartographer of the Deep", "d": "Discover 10 named areas in the mine.", "kind": "stat", "key": "mine_places", "goal": 10, "gold": 300, "need": "ch1"},
+	{"id": "m_eggs", "n": "Collector of Oddities", "d": "Find 5 hidden mine curiosities.", "kind": "stat", "key": "eggs", "goal": 5, "gold": 350, "need": "ch1"},
+	{"id": "m_hb1", "n": "Salt on the Wind", "d": "Find the Harbour Lantern, far south beyond the Cinder Stair.", "kind": "flag", "key": "harbour_found", "gold": 120, "need": "ch1"},
+	{"id": "m_hb2", "n": "Sea Fisher", "d": "Catch 8 sea fish from the pier.", "kind": "stat", "key": "seafish", "goal": 8, "gold": 300, "need": "ch1"},
+	{"id": "m_hb3", "n": "Mend the Ferry", "d": "Help Harbour Master Odo mend the ferry (400g).", "kind": "flag", "key": "ferry_fix", "gold": 200, "need": "ch1"},
+	{"id": "m_hb4", "n": "Light the Harbour Lantern", "d": "Sail to Lantern Isle and relight the lantern.", "kind": "flag", "key": "lantern_lit", "gold": 900, "need": "ch1"},
+	{"id": "m_mus1", "n": "Curator's Friend", "d": "Donate 4 finds to the museum.", "kind": "stat", "key": "donated", "goal": 4, "gold": 300, "need": "ch1"},
+	{"id": "m_mus2", "n": "Complete Collection", "d": "Donate all 8 finds to the museum.", "kind": "stat", "key": "donated", "goal": 8, "gold": 900, "need": "ch1"},
+	{"id": "m_crow", "n": "Crow Wardens", "d": "Place a scarecrow on your field.", "kind": "flag", "key": "scarecrow_placed", "gold": 120, "need": "ch1"},
+	{"id": "m_art", "n": "Artisan", "d": "Make 10 goods in jars, kegs, mills, looms or presses.", "kind": "stat", "key": "artisan", "goal": 10, "gold": 400, "need": "ch1"},
+	{"id": "m_jobs", "n": "Odd Jobber", "d": "Finish 5 odd jobs for villagers (the Help Wanted board).", "kind": "stat", "key": "odd_jobs", "goal": 5, "gold": 250},
+	{"id": "m_cart", "n": "End of the Line", "d": "Build two mine cart stops.", "kind": "stat", "key": "cart_stops", "goal": 2, "gold": 200},
+	{"id": "m_guild1", "n": "Guild Member", "d": "Finish 3 Adventurers' Guild contracts.", "kind": "stat", "key": "contracts", "goal": 3, "gold": 220, "need": "ch1"},
+	{"id": "m_guild2", "n": "Silver Badge", "d": "Finish 15 Guild contracts.", "kind": "stat", "key": "contracts", "goal": 15, "gold": 700, "need": "ch1"},
+	{"id": "m_c2marta", "n": "Quiet Hearth: Marta", "d": "Marta misses her mother's cooking. Give her a Pumpkin pie (3 hearts).", "kind": "flag", "key": "c2_marta", "gold": 150, "need": "ch1"},
+	{"id": "m_c2wick", "n": "Quiet Hearth: Wick", "d": "Wick has not eaten properly in weeks. Give him Glowcap soup (3 hearts).", "kind": "flag", "key": "c2_wick", "gold": 150, "need": "ch1"},
+	{"id": "m_c2tolly", "n": "Quiet Hearth: Tolly", "d": "Tolly longs for a sailor's supper. Give him Fisherman's stew (3 hearts).", "kind": "flag", "key": "c2_tolly", "gold": 150, "need": "ch1"},
+	{"id": "m_c2brann", "n": "Quiet Hearth: Brann", "d": "Brann works through every meal. Give him an Ember roast (3 hearts).", "kind": "flag", "key": "c2_brann", "gold": 150, "need": "ch1"},
+	{"id": "m_c2ashe", "n": "Quiet Hearth: Ashe", "d": "The elder has forgotten what a sweet is. Give her a Berry tart (3 hearts).", "kind": "flag", "key": "c2_ashe", "gold": 150, "need": "ch1"},
+	{"id": "m_feast", "n": "The Quiet Hearth", "d": "With all five reunited, ask Elder Ashe to host the village feast on the Lantern Fair.", "kind": "flag", "key": "c2_feast", "gold": 800, "need": "ch1"},
+	{"id": "m_pet", "n": "A Friend at Heel", "d": "Adopt a companion at the stable.", "kind": "stat", "key": "companions", "goal": 1, "gold": 120, "need": "ch1"},
+	{"id": "m_glade", "n": "Greenwood Glade", "d": "Find the hidden glade west of the farm.", "kind": "flag", "key": "glade_found", "gold": 100, "need": "ch1"},
+	{"id": "m_honey", "n": "Bee Friend", "d": "Collect 10 honey from your hives in the glade.", "kind": "stat", "key": "honey", "goal": 10, "gold": 300, "need": "ch1"},
+	{"id": "m_fest", "n": "Festival Goer", "d": "Join in four seasonal festivals (day 4 of each season, at the plaza).", "kind": "stat", "key": "festivals", "goal": 4, "gold": 400, "need": "ch1"},
+	{"id": "m_c3a", "n": "Ashes Underfoot", "d": "Walk the Cinder Stair, the burnt ravine below the town.", "kind": "flag", "key": "cinder_seen", "gold": 150, "need": "ch1"},
+	{"id": "m_c3b", "n": "Four Flames", "d": "Light the four Cinder Stair braziers. Each needs its circle awake.", "kind": "stat", "key": "braziers", "goal": 4, "gold": 500, "need": "ch1"},
+	{"id": "m_c3c", "n": "The Forge Ruins", "d": "Open the sealed door above the Descent gate.", "kind": "flag", "key": "c3_done", "gold": 800, "need": "ch1"},
+	{"id": "m_cellar", "n": "What Is Under the House?", "d": "Find the secret under your own floorboards.", "kind": "flag", "key": "cellar_found", "gold": 150, "secret": true},
+	{"id": "m_moon", "n": "Midnight Fisher", "d": "Something glows in the pond at midnight.", "kind": "flag", "key": "moon_pool", "gold": 200, "secret": true},
+	{"id": "m_trail", "n": "The Lantern Trail", "d": "Follow the three glints.", "kind": "flag", "key": "trail_done", "gold": 100, "secret": true}]
+
+func mission_by(id: String) -> Dictionary:
+	for m in MISSIONS:
+		if m.id == id: return m
+	return {}
+
+func stat(k: String) -> int:
+	return int(s.get("stat", {}).get(k, 0))
+
+func stat_add(k: String, n: int = 1) -> void:
+	if not s.has("stat"): s.stat = {}
+	s.stat[k] = int(s.stat.get(k, 0)) + n
+
+func mission_prog(m: Dictionary) -> Array:
+	var goal: int = int(m.get("goal", 1))
+	var cur := 0
+	match String(m.kind):
+		"stat": cur = stat(m.key)
+		"flag": cur = 1 if flag_get(m.key) else 0; goal = 1
+		"depth": cur = int(s.mine_best)
+		"circles": cur = s.elems.count(true)
+		"friends":
+			for id in NPCS: if hearts(id) >= int(m.hearts): cur += 1
+	return [mini(cur, goal), goal]
+
+func mission_visible(m: Dictionary) -> bool:
+	if m.get("need", "") == "ch1" and not bool(s.get("ch1_done", false)): return false
+	return true
+
+func mission_done(m: Dictionary) -> bool:
+	var p := mission_prog(m)
+	return int(p[0]) >= int(p[1])
+
+func mission_claimed(id: String) -> bool:
+	return bool(s.get("mclaim", {}).get(id, false))
+
+func mission_claim(id: String) -> String:
+	for m in MISSIONS:
+		if m.id != id: continue
+		if mission_claimed(id): return "Already claimed."
+		if not mission_done(m): return "Not finished yet."
+		if not s.has("mclaim"): s.mclaim = {}
+		s.mclaim[id] = true
+		s.gold += int(m.gold)
+		var txt := "%s complete! +%dg" % [m.n, int(m.gold)]
+		if m.has("ore"): s.ore += int(m.ore); txt += ", +%d ore" % int(m.ore)
+		return txt
+	return "Unknown mission."
+
+func missions_ready() -> int:
+	var n := 0
+	for m in MISSIONS:
+		if mission_visible(m) and mission_done(m) and not mission_claimed(m.id): n += 1
+	return n
+
+# ---------------------------------------------------------------- radiant odd jobs (random giver, task and reward, endless, like Skyrim's radiant quests)
+const RAD_FETCH := ["turnip", "potato", "pumpkin", "glowcap", "ember", "egg", "milk", "perch", "carp", "trout", "dish_stew", "dish_tart", "jam_turnip"]
+const RAD_MAX := 3
+const RAD_LIFE := 6
+
+func rad_gen(day: int, slot: int, serial: int) -> Dictionary:
+	var r := RandomNumberGenerator.new()
+	r.seed = day * 7351 + slot * 131 + serial * 977 + 11
+	var who: String = NPCS.keys()[r.randi() % NPCS.size()]
+	var types: Array = ["fetch", "fetch", "cook", "fish"]
+	if hostile_open(): types.append_array(["hunt", "hunt", "delve"])
+	var t: String = types[r.randi() % types.size()]
+	var tier := 1 + mini(int(s.get("rad_done", 0)) / 5, 4)
+	var j := {"id": "r%d_%d_%d" % [day, slot, serial], "t": t, "who": who, "exp": day + RAD_LIFE, "base": 0, "tier": tier}
+	match t:
+		"fetch":
+			var it: String = RAD_FETCH[r.randi() % RAD_FETCH.size()]
+			var n: int = 2 + r.randi() % 4
+			j.it = it; j.n = n; j.gold = int(item_sell(it) * n * 1.4) + 30 * tier
+			j.text = "%s needs %d %s. Bring them to me." % [NPCS[who].n, n, item_name(it).to_lower()]
+		"cook":
+			var n2: int = 2 + r.randi() % 3
+			j.n = n2; j.gold = 90 + n2 * 25 * tier
+			j.text = "%s is hosting supper and wants %d dishes cooked fresh." % [NPCS[who].n, n2]
+		"fish":
+			var n3: int = 3 + r.randi() % 4
+			j.n = n3; j.gold = 70 + n3 * 20 * tier
+			j.text = "%s fancies a fish supper. Catch %d fish." % [NPCS[who].n, n3]
+		"hunt":
+			var n4: int = 8 + r.randi() % 13
+			j.n = n4; j.gold = 110 + n4 * 9 * tier
+			j.text = "%s is nervous about the dark. Defeat %d creatures in the mine or the Descent." % [NPCS[who].n, n4]
+		"delve":
+			var f: int = maxi(3, int(s.mine_best) + 2 + r.randi() % 3)
+			j.n = f; j.gold = 150 + f * 14 * tier
+			j.text = "%s wants proof the mine can be beaten. Reach floor %d." % [NPCS[who].n, f]
+	j.pts = 6 + r.randi() % 5
+	return j
+
+func rad_state() -> Dictionary:
+	if not s.has("rad"): s.rad = {"day": -1, "offers": [], "active": [], "serial": 0}
+	return s.rad
+
+func rad_refresh() -> void:
+	var st := rad_state()
+	if int(st.day) == int(s.day): return
+	st.day = int(s.day)
+	st.active = st.active.filter(func(j): return int(j.exp) >= int(s.day))
+	st.offers = []
+	for slot in 3:
+		st.serial = int(st.serial) + 1
+		st.offers.append(rad_gen(int(s.day), slot, int(st.serial)))
+
+func rad_progress(j: Dictionary) -> Array:
+	var cur := 0
+	match String(j.t):
+		"fetch": cur = crops_of(j.it)
+		"cook": cur = stat("cooked") - int(j.base)
+		"fish": cur = stat("fish") - int(j.base)
+		"hunt": cur = stat("kills") - int(j.base)
+		"delve": cur = int(s.mine_best)
+	return [mini(cur, int(j.n)), int(j.n)]
+
+func rad_done(j: Dictionary) -> bool:
+	var p := rad_progress(j)
+	return int(p[0]) >= int(p[1])
+
+func rad_accept(i: int) -> String:
+	var st := rad_state()
+	if st.active.size() >= RAD_MAX: return "You are already juggling %d jobs." % RAD_MAX
+	if i < 0 or i >= st.offers.size(): return "That offer is gone."
+	var j: Dictionary = st.offers[i]
+	st.offers.remove_at(i)
+	j.base = stat({"cook": "cooked", "fish": "fish", "hunt": "kills"}.get(j.t, "none"))
+	st.active.append(j)
+	return "Job taken: %s" % j.text
+
+func rad_for(who: String) -> Dictionary:
+	for j in rad_state().active:
+		if j.who == who: return j
+	return {}
+
+func rad_turn_in(who: String) -> String:
+	var st := rad_state()
+	for k in st.active.size():
+		var j: Dictionary = st.active[k]
+		if j.who != who: continue
+		if not rad_done(j): return "Not finished yet."
+		if j.t == "fetch": take_any(j.it, int(j.n))
+		s.gold += int(j.gold); add_friend(who, int(j.pts))
+		s.rad_done = int(s.get("rad_done", 0)) + 1
+		stat_add("odd_jobs")
+		st.active.remove_at(k)
+		return "Job done! +%dg and %d friendship with %s." % [int(j.gold), int(j.pts), NPCS[who].n]
+	return "They have no job for you."
+
+# ---------------------------------------------------------------- Chapter 3: Below the Cinder Stair
+func braz_lit(i: int) -> bool:
+	return flag_get("braz_%d" % i)
+
+func braz_count() -> int:
+	var n := 0
+	for i in 4:
+		if braz_lit(i): n += 1
+	return n
+
+func braz_light(i: int) -> String:
+	if braz_lit(i): return "The %s flame already burns." % EL_NAME[i]
+	if not bool(s.elems[i]): return "The brazier stays cold. Wake the %s circle in the Lost Temple first." % EL_NAME[i]
+	s.flags["braz_%d" % i] = true
+	stat_add("braziers")
+	if braz_count() == 4: return "The fourth flame catches. Far below, something old unlatches. Search the road above the Descent gate."
+	return "The %s flame catches and holds. (%d of 4 lit)" % [EL_NAME[i], braz_count()]
+
+func ruins_open() -> String:
+	if flag_get("c3_done"): return "The Forge Ruins are quiet now. The vault stands open."
+	if braz_count() < 4: return "A sealed stone door, warm to the touch. Four cold braziers watch it. (%d of 4 lit)" % braz_count()
+	s.flags["c3_done"] = true
+	s.gold += 1500; s.bonus_en = int(s.get("bonus_en", 0)) + 10
+	inv_add("seeds", "glowcap", 6)
+	return "The door swings. Inside the Forge Ruins: Vazgul's anvil, cold, and a note in Ashe's hand: 'If you read this, the lamps held.' You take the vault's silver. +1500g, +10 energy for good, and a pouch of glowcap seed."
+
+# ---------------------------------------------------------------- seasonal festivals: day 4 of every season, a stall on the village plaza
+const FEST := {"plant": {"n": "Planting Festival", "season": 0}, "derby": {"n": "Fishing Derby", "season": 1}, "harvest": {"n": "Harvest Fair", "season": 2}, "lantern": {"n": "Lantern Night", "season": 3}}
+
+func fest_key() -> String:
+	if (int(s.day) - 1) % 7 + 1 != 4: return ""
+	return ["plant", "derby", "harvest", "lantern"][season()]
+
+# Vesper the travelling merchant sets up beside the fair stall: pays 50% extra for sea treasures, sells mystery sacks
+const VESPER_BUYS := ["pearl", "lanternfin", "lobster", "tuna", "squid", "goldfin", "honey", "truffle"]
+const SACK_COST := 250
+const SACK_LOOT := ["pearl", "bright_feather", "trinket", "honey", "truffle", "banana", "cream", "ostrich_egg"]
+
+func vesper_sell_all() -> String:
+	var total := 0
+	for k in VESPER_BUYS:
+		var n: int = crops_of(k)
+		if n <= 0: continue
+		var gain: int = int(round(float(item_sell(k)) * 1.5)) * n
+		inv_take("crops", k, n); total += gain
+	if total <= 0: return "Vesper peers at your pack. 'Nothing I fancy today.'"
+	s.gold += total; stat_add("vesper_sales")
+	return "Vesper counts out %dg, a handsome price." % total
+
+func fair_prize(hits: int) -> int:
+	return [0, 0, 15, 40, 90, 250][clampi(hits, 0, 5)]
+
+func vesper_sack(rng: RandomNumberGenerator) -> String:
+	if int(s.gold) < SACK_COST: return "A sack costs %dg." % SACK_COST
+	s.gold -= SACK_COST
+	var k: String = SACK_LOOT[rng.randi() % SACK_LOOT.size()]
+	inv_add("crops", k)
+	return "Inside the sack: %s!" % item_name(k)
+
+func fest_done() -> bool:
+	return bool(s.get("fest_done", {}).get(str(int(s.day)), false))
+
+func fest_mark() -> void:
+	if not s.has("fest_done"): s.fest_done = {}
+	s.fest_done[str(int(s.day))] = true
+	stat_add("festivals")
+
+func fish_note(id: String) -> void:
+	if fest_key() != "derby": return
+	var v: int = item_sell(id)
+	var d: Dictionary = s.get("derby", {})
+	if int(d.get("day", -1)) != int(s.day) or v > int(d.get("best", 0)):
+		s.derby = {"day": int(s.day), "best": v, "fish": id}
+
+func fest_enter() -> String:
+	var k := fest_key()
+	if k == "": return "No festival today."
+	if fest_done(): return "You have already joined in today. Come back next season!"
+	match k:
+		"plant":
+			var give := {"turnip": 3, "potato": 3, "pumpkin": 2}
+			for c in give: inv_add("seeds", c, int(give[c]))
+			for id in NPCS: add_friend(id, 5)
+			fest_mark()
+			return "Seed swap! You come home with 3 turnip, 3 potato and 2 pumpkin seeds, and everyone is a little friendlier. (+5 friendship with all)"
+		"derby":
+			var d: Dictionary = s.get("derby", {})
+			if int(d.get("day", -1)) != int(s.day): return "Bring me a fish caught today at the pond. The biggest catch wins."
+			var b: int = int(d.best)
+			var prize: int = 400 if b >= 150 else (200 if b >= 80 else 80)
+			s.gold += prize; fest_mark()
+			return "Your %s (worth %dg) takes %s place! Prize: %dg." % [item_name(String(d.fish)), b, "first" if prize == 400 else ("second" if prize == 200 else "third"), prize]
+		"harvest":
+			var best := 0; var bid := ""
+			for it in s.crops:
+				var base: String = String(it).trim_suffix("_s").trim_suffix("_g")
+				if CROPS.has(base) and int(s.crops[it]) > 0 and item_sell(it) > best: best = item_sell(it); bid = it
+			if bid == "": return "Bring your best crop to show the judges."
+			var prize2: int = 500 if best >= 200 else (250 if best >= 100 else 100)
+			s.gold += prize2; fest_mark()
+			return "The judges love your %s (worth %dg). Prize: %dg and a blue ribbon!" % [item_name(bid), best, prize2]
+		"lantern":
+			if float(s.time) < 18.0: return "Lantern Night starts at 6pm. Come back after dark."
+			for id2 in NPCS: add_friend(id2, 8)
+			s.en = float(max_en()); fest_mark()
+			return "You hang a lantern and the whole village glows. Your strength returns. (+8 friendship with all)"
+	return ""
+
+# ---------------------------------------------------------------- Greenwood Glade: hives, herbs and a hidden spring
+const HIVE_COST := 150
+const GLADE_HERBS := 3
+
+func hive_built(i: int) -> bool:
+	return bool(s.get("hives", {}).get(str(i), false))
+
+func hive_ready(i: int) -> bool:
+	return hive_built(i) and int(s.get("hive_day", {}).get(str(i), -1)) != int(s.day)
+
+func hive_build(i: int) -> String:
+	if hive_built(i): return "Already installed."
+	if int(s.gold) < HIVE_COST: return "A hive costs %dg." % HIVE_COST
+	s.gold -= HIVE_COST
+	if not s.has("hives"): s.hives = {}
+	s.hives[str(i)] = true
+	if not s.has("hive_day"): s.hive_day = {}
+	s.hive_day[str(i)] = int(s.day)
+	return "Hive installed. Bees will have honey from tomorrow."
+
+func hive_collect(i: int) -> String:
+	if not hive_ready(i): return "The bees are still working."
+	var n: int = 1 if season() == 3 else 2
+	inv_add("crops", "honey", n)
+	stat_add("honey", n)
+	s.hive_day[str(i)] = int(s.day)
+	xp_add("farm", 3)
+	return "Collected %d honey." % n
+
+func glade_herb_ready(i: int) -> bool:
+	return int(s.get("glade_herb", {}).get(str(i), -1)) != int(s.day)
+
+func glade_herb_item(i: int) -> String:
+	var opts: Array = []
+	for k in FORAGE:
+		if (FORAGE[k].se as Array).has(season()): opts.append(k)
+	opts.sort()
+	return opts[(int(s.day) + i) % opts.size()] if not opts.is_empty() else "berry"
+
+func glade_herb_pick(i: int) -> String:
+	if not glade_herb_ready(i): return "Picked clean today."
+	var it: String = glade_herb_item(i)
+	inv_add("crops", it)
+	if not s.has("glade_herb"): s.glade_herb = {}
+	s.glade_herb[str(i)] = int(s.day)
+	return "Gathered %s." % item_name(it)
+
+func glade_spring() -> String:
+	if int(s.get("spring_day", -1)) == int(s.day): return "The spring is still. You drank already today."
+	s.spring_day = int(s.day)
+	s.en = float(max_en())
+	s.spring_n = int(s.get("spring_n", 0)) + 1
+	var msg := "Cold, sweet water. Your strength returns."
+	if int(s.spring_n) == 7:
+		s.bonus_en = int(s.get("bonus_en", 0)) + 5
+		msg += " Seven drinks in: the glade blesses you with +5 energy for good."
+	return msg
+
+# ---------------------------------------------------------------- Adventurers' Guild: repeatable contracts and a rank ladder
+const GUILD_RANKS := [["Recruit", 0], ["Copper", 3], ["Iron", 8], ["Silver", 15], ["Gold", 25], ["Mythic", 40]]
+const GUILD_MAX := 2
+
+func guild_done() -> int:
+	return int(s.get("guild_done", 0))
+
+func guild_rank() -> int:
+	var r := 0
+	for i in GUILD_RANKS.size():
+		if guild_done() >= int(GUILD_RANKS[i][1]): r = i
+	return r
+
+func guild_state() -> Dictionary:
+	if not s.has("guild"): s.guild = {"day": -1, "offers": [], "active": [], "serial": 0}
+	return s.guild
+
+func guild_gen(day: int, slot: int, serial: int) -> Dictionary:
+	var r := RandomNumberGenerator.new()
+	r.seed = day * 4057 + slot * 211 + serial * 733 + 5
+	var rk: int = guild_rank()
+	var mult: float = 1.0 + 0.12 * float(rk)
+	var types: Array = ["ore", "bars"]
+	if hostile_open(): types.append_array(["slay", "slay", "delve"])
+	var t: String = types[r.randi() % types.size()]
+	var j := {"id": "g%d_%d_%d" % [day, slot, serial], "t": t, "base": 0}
+	match t:
+		"slay":
+			var n: int = 10 + r.randi() % 21
+			j.n = n; j.gold = int((100 + n * 12) * mult)
+			j.text = "Cull: defeat %d creatures" % n
+		"ore":
+			var n2: int = 5 + r.randi() % 11
+			j.n = n2; j.gold = int((60 + n2 * 14) * mult)
+			j.text = "Supply: deliver %d ore" % n2
+		"bars":
+			var n3: int = 2 + r.randi() % 4
+			j.n = n3; j.gold = int((90 + n3 * 50) * mult)
+			j.text = "Supply: deliver %d metal bars" % n3
+		"delve":
+			var f: int = maxi(3, int(s.get("mine_best", 0)) + 1 + r.randi() % 3)
+			j.n = f; j.gold = int((140 + f * 16) * mult)
+			j.text = "Expedition: reach mine floor %d" % f
+	return j
+
+func guild_refresh() -> void:
+	var st := guild_state()
+	if int(st.day) == int(s.day): return
+	st.day = int(s.day)
+	st.offers = []
+	for slot in 3:
+		st.serial = int(st.serial) + 1
+		st.offers.append(guild_gen(int(s.day), slot, int(st.serial)))
+
+func guild_progress(j: Dictionary) -> Array:
+	var cur := 0
+	match String(j.t):
+		"slay": cur = stat("kills") - int(j.base)
+		"ore": cur = int(s.ore)
+		"bars": cur = int(s.get("bars", 0))
+		"delve": cur = int(s.get("mine_best", 0))
+	return [mini(cur, int(j.n)), int(j.n)]
+
+func guild_ready(j: Dictionary) -> bool:
+	var p := guild_progress(j)
+	return int(p[0]) >= int(p[1])
+
+func guild_accept(i: int) -> String:
+	var st := guild_state()
+	if st.active.size() >= GUILD_MAX: return "The guild lets you hold %d contracts at once." % GUILD_MAX
+	if i < 0 or i >= st.offers.size(): return "That contract is gone."
+	var j: Dictionary = st.offers[i]
+	st.offers.remove_at(i)
+	j.base = stat("kills") if j.t == "slay" else 0
+	st.active.append(j)
+	return "Contract taken: %s" % j.text
+
+func guild_turn_in(k: int) -> String:
+	var st := guild_state()
+	if k < 0 or k >= st.active.size(): return "No such contract."
+	var j: Dictionary = st.active[k]
+	if not guild_ready(j): return "Not finished yet."
+	if j.t == "ore": s.ore -= int(j.n)
+	elif j.t == "bars": s.bars -= int(j.n)
+	var rk0: int = guild_rank()
+	s.gold += int(j.gold)
+	s.guild_done = guild_done() + 1
+	stat_add("contracts")
+	st.active.remove_at(k)
+	var msg := "Contract complete! +%dg." % int(j.gold)
+	var rk1: int = guild_rank()
+	if rk1 > rk0:
+		s.gold += 100 * rk1
+		msg += " Promoted to %s rank! +%dg." % [GUILD_RANKS[rk1][0], 100 * rk1]
+	return msg
+
+# ---------------------------------------------------------------- Chapter 2: The Quiet Hearth
+const C2_DISH := {"marta": "pie", "wick": "soup", "tolly": "fishstew", "brann": "roast", "ashe": "tart"}
+
+func c2_open() -> bool:
+	return bool(s.get("ch1_done", false))
+
+func c2_all() -> bool:
+	for id in C2_DISH:
+		if not flag_get("c2_" + id): return false
+	return true
+
+# ---------------------------------------------------------------- mine cart line: four stops you build and ride between
+const CART_STOPS := {
+	"farm": {"n": "Hearthfield farm", "pos": Vector2(470, 925)},
+	"village": {"n": "Lanternrest plaza", "pos": Vector2(1040, 1760)},
+	"pass": {"n": "Mountain pass", "pos": Vector2(1200, 430)},
+	"temple": {"n": "Temple gate", "pos": Vector2(1760, 900)}}
+const CART_COST_ORE := 6
+const CART_COST_GOLD := 120
+
+func cart_built(k: String) -> bool:
+	return bool(s.get("cart_st", {}).get(k, false))
+
+func cart_build(k: String) -> String:
+	if cart_built(k): return "Already built."
+	if int(s.ore) < CART_COST_ORE or int(s.gold) < CART_COST_GOLD: return "A cart stop needs %d ore and %dg." % [CART_COST_ORE, CART_COST_GOLD]
+	s.ore -= CART_COST_ORE; s.gold -= CART_COST_GOLD
+	if not s.has("cart_st"): s.cart_st = {}
+	s.cart_st[k] = true
+	stat_add("cart_stops")
+	return "%s cart stop built." % CART_STOPS[k].n
+
+func cart_dests(from: String) -> Array:
+	var out: Array = []
+	for k in CART_STOPS:
+		if k != from and cart_built(k): out.append(k)
+	return out
+
+func crop_total() -> int:
+	var t := 0
+	for k in s.crops: t += int(s.crops[k])
+	return t
+
+func item_sell(id: String) -> int:
+	if id.begins_with("dish_") and DISHES.has(id.substr(5)): return int(DISHES[id.substr(5)].sell)
+	if FORAGE.has(id): return int(FORAGE[id].sell)
+	if id.begins_with("jam_") and CROPS.has(id.substr(4)): return int(CROPS[id.substr(4)].sell) * 2 + 30
+	if id.begins_with("juice_") and CROPS.has(id.substr(6)): return int(CROPS[id.substr(6)].sell) * 3
+	if id.begins_with("flour_") and CROPS.has(id.substr(6)): return int(CROPS[id.substr(6)].sell) * 2 + 10
+	if id.begins_with("cloth_") and PRODUCTS.has(id.substr(6)): return int(PRODUCTS[id.substr(6)].sell) * 3
+	if id.begins_with("cheese_") and PRODUCTS.has(id.substr(7)): return int(PRODUCTS[id.substr(7)].sell) * 2 + 30
+	if CROPS.has(id): return int(CROPS[id].sell)
+	if PRODUCTS.has(id): return int(PRODUCTS[id].sell)
+	if FISH.has(id): return int(FISH[id].sell)
+	return 0
+
+func crop_worth() -> int:
+	var t := 0
+	for k in s.crops:
+		var n: int = int(s.crops[k])
+		t += n * item_sell(k)
+		if s.q.has(k):
+			var sv: int = int(s.q[k][0]); var gd: int = int(s.q[k][1])
+			gd = mini(gd, n); sv = mini(sv, n - gd)
+			t += int(float(item_sell(k)) * (0.25 * sv + 0.5 * gd))
+	return t
+
+# ---------------------------------------------------------------- animals
+func animal_price(k: String, young: bool) -> int:
+	return int(float(ANIMALS[k].cost) * (0.55 if young else 1.0))
+
+func buy_animal(k: String, sheet: String = "", young: bool = false) -> bool:
+	var price := animal_price(k, young)
+	if s.herd.size() >= capacity() or s.gold < price: return false
+	s.gold -= price
+	var pens := int(s.get("ranch", 0)) + 1
+	var pen: int = outdoor_count() % pens if outdoor_count() < outdoor_cap() else 3
+	s.herd.append({"k": k, "fed": false, "ready": false, "pet": false, "love": 0, "sh": sheet, "yg": young, "age": 0, "pen": pen})
+	return true
+
+func feed_animal(i: int) -> bool:
+	var a: Dictionary = s.herd[i]
+	if a.fed or int(s.feed) <= 0: return false
+	s.feed -= 1; a.fed = true; a.love += 1
+	return true
+
+func collect_animal(i: int) -> String:
+	var a: Dictionary = s.herd[i]
+	if not a.ready: return ""
+	a.ready = false
+	var p: String = ANIMALS[a.k].prod
+	inv_add("crops", p)
+	xp_add("farm", 5)
+	return p
+
+func fish_in(k: String) -> bool:
+	return not FISH[k].has("se") or season() in FISH[k].se
+
+const BDAYS := {"dani": 5, "tolly": 9, "ashe": 12, "wick": 16, "marta": 19, "brann": 24, "wren": 21, "odo": 26, "fenn": 11, "bree": 17}
+var msgs: Array = []
+
+func is_bday(id: String) -> bool:
+	return BDAYS.has(id) and (int(s.day) - 1) % 28 + 1 == int(BDAYS[id])
+
+func is_fair() -> bool:
+	return int(s.day) % 7 == 0
+
+func collection_ids() -> Array:
+	var a: Array = []
+	a.append_array(CROPS.keys()); a.append_array(FISH.keys()); a.append_array(PRODUCTS.keys())
+	return a
+
+func col_mark(id: String) -> void:
+	if not s.has("col"): s["col"] = {}
+	if s.col.has(id) or not (CROPS.has(id) or FISH.has(id) or PRODUCTS.has(id)): return
+	s.col[id] = true
+	var n: int = s.col.size()
+	msgs.append("Collection: %s (%d/%d)." % [id.replace("_", " "), n, collection_ids().size()])
+	var rw := {5: 100, 10: 250, 18: 500, 26: 1000}
+	if rw.has(n):
+		s.gold += rw[n]; msgs.append("Collection milestone! +%dg." % rw[n])
+
+func hw_refresh() -> void:
+	if not s.has("hw"): s["hw"] = {"day": -1, "list": []}
+	if int(s.hw.day) == int(s.day): return
+	var r := RandomNumberGenerator.new()
+	r.seed = int(s.day) * 4421 + 5
+	var who := NPCS.keys()
+	var pool: Array = []
+	for c in CROP_ORDER:
+		if season() in CROPS[c].se: pool.append(c)
+	for f in FISH:
+		if fish_in(f) and f != "goldfin": pool.append(f)
+	pool.append("ore")
+	var list: Array = []
+	for i in 3:
+		var it: String = pool[r.randi() % pool.size()]
+		var n: int = 1 + r.randi() % 3
+		var unit: int = 30 if it == "ore" else item_sell(it)
+		list.append({"who": who[r.randi() % who.size()], "it": it, "n": n, "pay": int(unit * n * 1.5) + 25, "done": false})
+	s.hw = {"day": int(s.day), "list": list}
+
+func fish_ok(k: String, sea: bool) -> bool:
+	if bool(FISH[k].get("sea", false)) != sea: return false
+	if k == "lanternfin" and not flag_get("lantern_lit"): return false
+	return fish_in(k)
+
+func fish_roll(rng: RandomNumberGenerator, sea: bool = false) -> String:
+	var tot := 0.0
+	for k in FISH:
+		if fish_ok(k, sea): tot += float(FISH[k].w)
+	var r := rng.randf() * tot
+	for k in FISH:
+		if not fish_ok(k, sea): continue
+		r -= float(FISH[k].w)
+		if r <= 0.0: return k
+	return "sardine" if sea else "minnow"
+
+# Harbour Lantern: a pier south of the Cinder Stair, sea fishing, a ferry to Lantern Isle that needs mending, and a dark lantern to light
+const FERRY_COST := 400
+const ISLE_CHEST_GOLD := 500
+
+func ferry_fixed() -> bool:
+	return flag_get("ferry_fix")
+
+func ferry_mend() -> String:
+	if ferry_fixed(): return "The ferry is already seaworthy."
+	if int(s.gold) < FERRY_COST: return "Odo needs %dg of timber and tar." % FERRY_COST
+	s.gold -= FERRY_COST; s.flags["ferry_fix"] = true
+	return "Odo and you caulk the hull together. The ferry floats!"
+
+func lantern_light() -> String:
+	if flag_get("lantern_lit"): return "The lantern already burns."
+	s.flags["lantern_lit"] = true
+	return "The Harbour Lantern flares gold. Something stirs beneath the water."
+
+func isle_chest() -> String:
+	if flag_get("isle_chest"): return "The chest is empty now."
+	s.flags["isle_chest"] = true; s.gold += ISLE_CHEST_GOLD
+	inv_add("crops", "pearl", 2)
+	return "Inside: %dg and two pearls!" % ISLE_CHEST_GOLD
+
+# ---------------------------------------------------------------- farming
+func plot_key(c: Vector2i) -> String:
+	return "%d,%d" % [c.x, c.y]
+
+func dani_tier() -> int:
+	if not s.dani: return 0
+	return maxi(1, int(s.get("dani_t", 1)))
+
+func tool_cost(base: float, tier: int) -> float:
+	return base * (1.0 - 0.12 * tier)
+
+func plot_act(c: Vector2i) -> String:
+	# One contextual action per plot: till, plant, water, harvest. Returns a short message.
+	var k := plot_key(c)
+	var hoe: int = int(s.tools[0])
+	var can: int = int(s.tools[1])
+	if not s.plots.has(k):
+		if not spend(tool_cost(2.0, hoe)): return "Too tired. Sleep to recover."
+		s.plots[k] = {"crop": "", "age": 0, "wet": false}
+		return "Tilled the soil."
+	var p: Dictionary = s.plots[k]
+	if p.get("sp", false): return "A sprinkler waters the soil around it each night."
+	if p.get("sc", false): return "A scarecrow stands guard here, scaring crows from %d plots around." % SCARE_RANGE
+	if p.crop == "":
+		var sel: String = s.seed_sel
+		if sel == "scarecrow":
+			if not inv_take("seeds", "scarecrow"): return "No scarecrows. Buy one from Marta."
+			p["sc"] = true; s.flags["scarecrow_placed"] = true
+			return "Placed a scarecrow. Crows keep clear of the plots around it."
+		if sel == "sprinkler":
+			if not inv_take("seeds", "sprinkler"): return "No sprinklers. Buy one from Marta."
+			p["sp"] = true
+			return "Placed a sprinkler. It waters 8 plots around it every night."
+		if not crop_ok(sel, k): return "%s will not grow in %s." % [sel.capitalize(), season_name()]
+		if not spend(0.8): return "Too tired. Sleep to recover."
+		if inv_take("seeds", sel):
+			p.crop = sel; p.age = 0; p.wet = bool(int(s.wx) in [1, 2])
+			return "Planted %s." % sel
+		return "Out of %s seeds." % sel
+	if p.age >= CROPS[p.crop].days:
+		if not spend(0.4): return "Too tired. Sleep to recover."
+		var c0: String = p.crop
+		inv_add("crops", c0)
+		s.hv = int(s.hv) + 1
+		xp_add("farm", 3 + int(CROPS[c0].sell) / 4)
+		var lv := farm_level()
+		var r := randf()
+		var qn := ""
+		if r < 0.02 + 0.01 * lv + 0.03 * can:
+			add_q(c0, 1); qn = " (gold quality)"
+		elif r < 0.12 + 0.03 * lv + 0.04 * can:
+			add_q(c0, 0); qn = " (silver quality)"
+		if CROPS[c0].get("rg", false):
+			p.age = int(CROPS[c0].days / 2); p.wet = false
+			return "Harvested a %s%s! It regrows." % [c0, qn]
+		s.plots.erase(k)
+		s.plots[k] = {"crop": "", "age": 0, "wet": false}
+		return "Harvested a %s%s!" % [c0, qn]
+	if not p.wet:
+		if not spend(tool_cost(1.2, can)): return "Too tired. Sleep to recover."
+		p.wet = true
+		if can >= 2:
+			for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				var q: Variant = s.plots.get(plot_key(c + d))
+				if q != null and q.crop != "" and not q.wet: q.wet = true
+		return "Watered." if can < 2 else "Watered (and the plots beside it)."
+	return "Already watered. Growing."
+
+func add_q(crop: String, tier: int) -> void:
+	if not s.q.has(crop): s.q[crop] = [0, 0]
+	s.q[crop][tier] = int(s.q[crop][tier]) + 1
+
+func tool_upgrade_cost(i: int) -> Array:
+	var t: int = int(s.tools[i])
+	return [300 * (t + 1) * (t + 1), 2 * (t + 1) + 1]   # gold, ore
+
+func house_upgrade_cost() -> int:
+	return 500 if int(s.house) == 0 else 1800
+
+func new_day(slept_well: bool = true) -> void:
+	var old_season := season()
+	s.day += 1
+	s.time = 6.5
+	s.wx = roll_weather()
+	var news: Array = []
+	var wet_all: bool = int(s.wx) in [1, 2]
+	var dt := dani_tier()
+	# sprinklers
+	for k in s.plots:
+		var sp: Dictionary = s.plots[k]
+		if sp.get("sp", false):
+			var xy: PackedStringArray = k.split(",")
+			var cx := int(xy[0]); var cy := int(xy[1])
+			for dx in [-1, 0, 1]:
+				for dy in [-1, 0, 1]:
+					var q: Variant = s.plots.get("%d,%d" % [cx + dx, cy + dy])
+					if q != null and q.crop != "": q.wet = true
+	for k in s.plots:
+		var p: Dictionary = s.plots[k]
+		if p.get("sp", false): continue
+		if p.crop != "" and (p.wet or dt >= 1 or wet_all) and p.age < CROPS[p.crop].days and int(s.wx) != 3:
+			p.age += 1
+		p.wet = false
+	crow_raid(news)
+	if is_jon() and flag_get("dani_home"): news.append("Dani left breakfast on the table.")
+	# season change: out-of-season crops wither
+	if season() != old_season:
+		var w := 0
+		for k in s.plots:
+			var p: Dictionary = s.plots[k]
+			if p.crop != "" and not crop_ok(p.crop, k):
+				p.crop = ""; p.age = 0; w += 1
+		news.append("A new season: %s." % season_name() + (" %d crops withered." % w if w > 0 else ""))
+	# Dani's work
+	if dt >= 1:
+		var wage: int = int(DANI_TIERS[dt - 1].wage)
+		if int(s.gold) >= wage:
+			s.gold -= wage
+			if dt >= 2:
+				var n := 0
+				for k in s.plots:
+					var p: Dictionary = s.plots[k]
+					if p.crop != "" and p.age >= CROPS[p.crop].days:
+						inv_add("crops", p.crop); n += 1
+						if CROPS[p.crop].get("rg", false): p.age = int(CROPS[p.crop].days / 2)
+						else: p.crop = ""; p.age = 0
+				if n > 0: news.append("Dani harvested %d crops." % n)
+			if dt >= 3:
+				var m := 0
+				for k in s.plots:
+					var p: Dictionary = s.plots[k]
+					if p.get("sp", false) or p.crop != "": continue
+					for c in SEL_ORDER:
+						if CROPS.has(c) and int(s.seeds.get(c, 0)) > 0 and crop_ok(c, k):
+							inv_take("seeds", c); p.crop = c; p.age = 0; m += 1
+							break
+				if m > 0: news.append("Dani planted %d rows." % m)
+		else:
+			news.append("Dani could not be paid (%dg) and stayed home." % wage)
+	# artisan machines
+	for d in s.decor:
+		if MACHINES.has(d.k) and String(d.get("in", "")) != "" and int(d.get("days", 0)) > 0:
+			d.days = int(d.days) - 1
+			if int(d.days) == 0: news.append("Your %s is ready." % MACHINES[d.k].n.to_lower())
+	# shipping bin pays at dawn: keep an itemised summary for the morning screen
+	s.summary = {"day": int(s.day) - 1, "ship": s.get("shipped", {}).duplicate(), "total": int(s.bin)}
+	s.shipped = {}
+	if int(s.bin) > 0:
+		s.gold += int(s.bin); news.append("The shipping bin paid %dg." % int(s.bin)); s.bin = 0
+	for a in s.herd:
+		if a.get("yg", false):
+			a.age = int(a.get("age", 0)) + 1
+			if a.age >= 3: a.yg = false; news.append("A young %s grew up." % a.k)
+		elif a.fed and String(ANIMALS[a.k].prod) != "": a.ready = true
+		a.fed = false; a.pet = false
+	pet_day(news)
+	if fest_key() != "": news.append("Today is the %s! Find the stall on the village plaza." % FEST[fest_key()].n)
+	s.talked = {}; s.gifted = {}; s.gave = {}
+	s.en = float(max_en())
+	s["news"] = news
+	s.summary["news"] = news
+	day_mail()
+	save()
+
+func sell_crops() -> int:
+	var mult: float = 1.2 * (1.25 if is_fair() else 1.0)
+	if not s.has("shipped"): s.shipped = {}
+	for k in s.crops:
+		var n: int = int(s.crops[k])
+		if n <= 0: continue
+		var one := {k: n}
+		var keep: Dictionary = s.crops
+		s.crops = one
+		var w := int(crop_worth() * mult)
+		s.crops = keep
+		var cur: Array = s.shipped.get(k, [0, 0])
+		s.shipped[k] = [int(cur[0]) + n, int(cur[1]) + w]
+	var g := int(crop_worth() * mult)
+	s.crops = {}
+	s.q = {}
+	s.bin = int(s.bin) + g
+	return g
+
+func sell_bars() -> int:
+	var gb := int(s.get("bars", 0)) * 70
+	s.bars = 0
+	s.gold += gb
+	return gb
+
+func sell_ore() -> int:
+	var g := int(s.ore) * 30
+	s.ore = 0
+	s.gold += g
+	return g
+
+# ---------------------------------------------------------------- fights
+func start_fight(mode: String, floor_n: int) -> void:
+	fight = {"mode": mode, "floor": floor_n}
+	fight_result = {}
+
+func finish_fight(won: bool, kills: int, ore: int) -> String:
+	var mode: String = fight.get("mode", "")
+	var fl: int = fight.get("floor", 1)
+	var out := ""
+	if mode == "land":
+		var L: Dictionary = LANDS[clampi(fl, 0, 3)]
+		if won:
+			var first2: bool = not flag_get("land_" + L.id)
+			s.gold += L.gold if first2 else L.gold / 4
+			if first2:
+				set_flag("land_" + L.id)
+				s.flags["item_" + L.id] = true
+			out = "%s falls. +%dg%s" % [L.boss, L.gold if first2 else L.gold / 4, ". You take the %s." % L.item if first2 else "."]
+		else:
+			var lost2 := int(int(s.gold) * 0.1); s.gold -= lost2
+			out = "The %s drove you back. Lost %dg." % [L.n, lost2]
+		fight = {}
+		save()
+		return out
+	var gm: float = (1.25 if int(s.get("totem", 0)) == 0 and not fight.get("toff", false) else 1.0) * (1.5 if fight.get("mod", "") == "bounty" else 1.0)
+	if kills > 0: xp_add("combat", kills * 4)
+	if won:
+		if mode == "mine":
+			var cl: int = int(fight.get("cleared", fl))
+			var legacy: bool = not fight.has("cleared")
+			s.mine_best = max(int(s.mine_best), cl if not legacy else fl)
+			if legacy: ore = maxi(ore, 1 + fl / 3)
+			if randf() < 0.08 * skill("mine"): ore += 1
+			if bool(s.get("lantern", false)): ore += 1
+			xp_add("mine", 5 + ore * 3)
+			s.ore += ore
+			var floors: int = 1 if legacy else maxi(0, cl - int(fight.get("start", fl)) + 1)
+			var g := 0
+			for fi in floors: g += int((10 + (int(fight.get("start", fl)) + fi) * 4) * gm)
+			if legacy: g = int((10 + fl * 4) * gm)
+			g += int(fight.get("gold", 0))
+			s.gold += g
+			for it in fight.get("items", []): inv_add("crops", it)
+			s.delve_best = maxi(int(s.get("delve_best", 0)), cl)
+			out = "Back up the ladder. Floors cleared %d, +%d ore, +%dg%s." % [floors, ore, g, (", " + str(fight.get("items", []).size()) + " finds") if fight.get("items", []).size() > 0 else ""]
+		elif mode == "descent":
+			var first: bool = fl > int(s.descent_best)
+			s.descent_best = max(int(s.descent_best), fl)
+			var g2 := int((15 + fl * 8) * gm)
+			s.gold += g2
+			out = "Descent floor %d cleared. +%dg." % [fl, g2]
+			if fl % 5 == 0 and first:
+				s.bosses = mini(8, max(int(s.bosses), fl / 5))
+				out += " A guardian has fallen."
+	else:
+		var lost := int(int(s.gold) * 0.1)
+		s.gold -= lost
+		out = "You were carried back to the village. Lost %dg." % lost
+		if mode == "mine":
+			var keep := ore / 2
+			s.ore += keep; s.mine_best = max(int(s.mine_best), int(fight.get("cleared", 0)))
+			out += " You kept %d ore." % keep
+	fight = {}
+	save()
+	return out
+
+
+# ---------------------------------------------------------------- Stardew-style layer: skills, foraging, artisan machines, mail, day summary
+const SKILLS := ["farm", "forage", "fish", "mine", "combat"]
+const SKILL_N := {"farm": "Farming", "forage": "Foraging", "fish": "Fishing", "mine": "Mining", "combat": "Combat"}
+const SKILL_PERK := {"farm": "Better crop quality, tilling and watering cost less energy", "forage": "Chance of double finds, berry bushes give more",
+	"fish": "Wider catch zone", "mine": "Chance of extra ore", "combat": "+1 health every 3 levels"}
+const FORAGE := {
+	"leek": {"n": "Wild leek", "sell": 30, "en": 14, "se": [0], "icon": "tf_herb"}, "dandelion": {"n": "Dandelion", "sell": 22, "en": 8, "se": [0], "icon": "tf_flower"},
+	"spiceberry": {"n": "Spice berry", "sell": 40, "en": 12, "se": [1], "icon": "tf_spice"}, "sweetpea": {"n": "Sweet pea", "sell": 35, "en": 6, "se": [1], "icon": "tf_herb"},
+	"mushroom": {"n": "Wild mushroom", "sell": 45, "en": 16, "se": [2], "icon": "tf_shroom"}, "hazelnut": {"n": "Hazelnut", "sell": 50, "en": 10, "se": [2], "icon": "tf_nut"},
+	"holly": {"n": "Holly", "sell": 40, "en": 6, "se": [3], "icon": "tf_holly"}, "winterroot": {"n": "Winter root", "sell": 55, "en": 18, "se": [3], "icon": "tf_root"},
+	"berry": {"n": "Wild berries", "sell": 18, "en": 10, "se": [0, 1, 2], "icon": "tf_berry"},
+	"bf_cabbage": {"n": "Cabbage white", "sell": 35, "en": 0, "se": [], "icon": "bfi_cabbage"}, "bf_monarch": {"n": "Monarch butterfly", "sell": 60, "en": 0, "se": [], "icon": "bfi_monarch"},
+	"bf_azure": {"n": "Azure butterfly", "sell": 75, "en": 0, "se": [], "icon": "bfi_azure"}, "bf_admiral": {"n": "Red admiral", "sell": 70, "en": 0, "se": [], "icon": "bfi_admiral"},
+	"bf_morpho": {"n": "Blue morpho", "sell": 140, "en": 0, "se": [], "icon": "bfi_morpho"}, "bf_luna": {"n": "Luna moth", "sell": 120, "en": 0, "se": [], "icon": "bfi_luna"},
+}
+const MACHINES := {"jar": {"n": "Preserves jar", "cost": 150, "ore": 1, "days": 1, "art": "fu_jarsh", "sc": 0.9, "pre": "jam_", "word": "jam"},
+	"keg": {"n": "Keg", "cost": 300, "ore": 2, "days": 2, "art": "fu_barrel", "sc": 1.6, "pre": "juice_", "word": "juice"},
+	"mill": {"n": "Mill", "cost": 500, "ore": 3, "days": 1, "art": "tf_mill", "sc": 0.9, "pre": "flour_", "word": "flour"},
+	"loom": {"n": "Loom", "cost": 450, "ore": 2, "days": 2, "art": "cr_wb1", "sc": 1.6, "pre": "cloth_", "word": "cloth", "ins": ["wool"]},
+	"press": {"n": "Cheese press", "cost": 400, "ore": 2, "days": 2, "art": "g_d_bench", "sc": 1.8, "pre": "cheese_", "word": "cheese", "ins": ["milk", "goat_milk"]}}
+
+func machine_accepts(m: Dictionary, id: String) -> bool:
+	if m.has("ins"): return id in m.ins
+	return CROPS.has(id)
+const EAT := {"egg": 20, "duck_egg": 25, "milk": 25, "goat_milk": 30, "cream": 35, "truffle": 30, "ostrich_egg": 40, "honey": 35}
+
+func skill(k: String) -> int:
+	var x: int = int(s.get("xp", {}).get(k, 0))
+	var l := 0
+	while l < 10 and x >= 30 * (l + 1) * (l + 1) + 20 * (l + 1): l += 1
+	return l
+
+func skill_next(k: String) -> Array:
+	var l := skill(k)
+	var lo: int = 0 if l == 0 else 30 * l * l + 20 * l
+	var hi: int = 30 * (l + 1) * (l + 1) + 20 * (l + 1)
+	return [int(s.get("xp", {}).get(k, 0)) - lo, hi - lo]
+
+func xp_add(k: String, n: int) -> void:
+	if not s.has("xp"): s.xp = {}
+	var before := skill(k)
+	s.xp[k] = int(s.xp.get(k, 0)) + n
+	var after := skill(k)
+	if after > before: Sfx.play("levelup"); msgs.append("%s level %d! %s." % [SKILL_N[k], after, SKILL_PERK[k]])
+
+func item_name(id: String) -> String:
+	if id.begins_with("dish_") and DISHES.has(id.substr(5)): return String(DISHES[id.substr(5)].n)
+	if FORAGE.has(id): return FORAGE[id].n
+	for m in MACHINES.values():
+		if id.begins_with(m.pre): return "%s %s" % [id.substr(String(m.pre).length()).replace("_", " ").capitalize(), m.word]
+	if id.ends_with("_s"): return id.substr(0, id.length() - 2).capitalize() + " (silver)"
+	if id.ends_with("_g"): return id.substr(0, id.length() - 2).capitalize() + " (gold)"
+	return id.replace("_", " ").capitalize()
+
+func eat_value(id: String) -> int:
+	if id.begins_with("dish_") and DISHES.has(id.substr(5)): return int(DISHES[id.substr(5)].en)
+	if FORAGE.has(id): return int(FORAGE[id].en)
+	if CROPS.has(id): return int(CROPS[id].sell) / 2 + 6
+	if EAT.has(id): return int(EAT[id])
+	if FISH.has(id): return 10 + int(FISH[id].sell) / 10
+	if id.begins_with("jam_") or id.begins_with("juice_"): return 40
+	return 0
+
+func eat(id: String) -> String:
+	var v := eat_value(id)
+	if v <= 0: return "You can't eat that."
+	if float(s.en) >= float(max_en()) - 0.5: return "You're not hungry. Energy is full."
+	if not inv_take("crops", id): return "You have none."
+	s.en = minf(float(max_en()), float(s.en) + v)
+	return "You eat the %s. +%d energy." % [item_name(id).to_lower(), v]
+
+func weather_for(day: int) -> int:
+	var d0: int = int(s.day)
+	s.day = day
+	var w := roll_weather()
+	s.day = d0
+	return w
+
+func machine_put(i: int, crop: String) -> String:
+	var d: Dictionary = s.decor[i]
+	var m: Dictionary = MACHINES[d.k]
+	if String(d.get("in", "")) != "": return "It's busy."
+	if not machine_accepts(m, crop): return "That does not go in a %s." % m.n.to_lower()
+	if not inv_take("crops", crop): return "You have no %s." % crop
+	d["in"] = crop; d["days"] = int(m.days)
+	return "You put a %s in the %s. Ready in %d day%s." % [crop, m.n.to_lower(), int(m.days), "" if int(m.days) == 1 else "s"]
+
+func machine_take(i: int) -> String:
+	var d: Dictionary = s.decor[i]
+	var m: Dictionary = MACHINES[d.k]
+	if String(d.get("in", "")) == "" or int(d.get("days", 0)) > 0: return ""
+	var id: String = String(m.pre) + String(d["in"])
+	inv_add("crops", id)
+	d["in"] = ""; d["days"] = 0
+	xp_add("farm", 8); stat_add("artisan")
+	return "You take out the %s." % item_name(id).to_lower()
+
+func mail_add(from: String, text: String) -> void:
+	if not s.has("mail"): s.mail = []
+	s.mail.append({"who": from, "text": text})
+
+func day_mail() -> void:
+	var tm := weather_for(int(s.day) + 1)
+	mail_add("Lanternrest Herald", "Tomorrow's weather: %s.%s" % [["clear skies", "rain (your crops water themselves)", "storms", "snow"][tm], " Stay off the hills." if tm == 2 else ""])
+	var nd: int = (int(s.day)) % 28 + 1
+	for id in BDAYS:
+		if int(BDAYS[id]) == nd:
+			var nm: String = "Dani" if id == "dani" else String(NPCS[id].n)
+			mail_add("Reminder", "Tomorrow is %s's birthday. Gifts count triple." % nm)
+	if (int(s.day) + 1) % 7 == 0: mail_add("Elder Ashe", "Tomorrow is the Lantern Fair. Gifts mean double, and the shipping bin pays a quarter more.")
+
+func set_flag(k: String) -> void:
+	s.flags[k] = true
+
+func flag_get(k: String) -> bool:
+	return s.flags.get(k, false)

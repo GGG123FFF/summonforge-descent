@@ -1,0 +1,25 @@
+config_version=5
+
+[application]
+config/name="Summonforge Descent (Godot port)"
+run/main_scene="res://hub.tscn"
+config/features=PackedStringArray("4.3", "GL Compatibility")
+
+[autoload]
+Inp="*res://inp.gd"
+Save="*res://save.gd"
+G="*res://g.gd"
+Art="*res://art.gd"
+Mus="*res://mus.gd"
+Sfx="*res://sfx.gd"
+
+[display]
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/stretch/mode="canvas_items"
+window/stretch/aspect="keep"
+
+[rendering]
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/canvas_textures/default_texture_filter=0

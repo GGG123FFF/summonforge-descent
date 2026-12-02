@@ -1,0 +1,521 @@
+extends Node
+# the draw transform the caller is using (combat scrolls its world with draw_set_transform); flipped sprites compose with it
+var base_xf := Transform2D.IDENTITY
+# Real art helper (autoload "Art"): atlas pieces, composited character sheets and Dani's own sheet, all loaded at runtime from res://art.
+var tex_cache := {}
+var atlas := {}
+var dani_rects := {}
+const DIRS := {"down": 0, "up": 1, "right": 2, "left": 3}
+
+var f_title: Font = null
+var f_body: Font = null
+
+func _font(p: String) -> Font:
+	var ff := FontFile.new()
+	if ff.load_dynamic_font(p) != OK: return null
+	return ff
+
+func _ready() -> void:
+	atlas = _json("res://art/atlas.json")
+	dani_rects = _json("res://art/dani.json")
+	# the web build's type: Barlow Semi Condensed for text, Grenze Gotisch for titles
+	f_body = _font("res://art/fonts/barlow-semi-condensed-latin-500-normal.woff2")
+	f_title = _font("res://art/fonts/grenze-gotisch-latin-700-normal.woff2")
+	if f_body != null: ThemeDB.fallback_font = f_body
+
+func _json(p: String) -> Dictionary:
+	var f := FileAccess.open(p, FileAccess.READ)
+	if f == null: return {}
+	var d = JSON.parse_string(f.get_as_text())
+	return d if typeof(d) == TYPE_DICTIONARY else {}
+
+func tex(file: String) -> Texture2D:
+	if not tex_cache.has(file):
+		var img := Image.load_from_file("res://art/" + file)
+		tex_cache[file] = ImageTexture.create_from_image(img) if img else null
+	return tex_cache[file]
+
+func piece_size(name: String) -> Vector2:
+	if not atlas.has(name): return Vector2(32, 32)
+	var r: Array = atlas[name].r
+	return Vector2(r[2], r[3])
+
+# draw an atlas piece with its bottom-centre at `at`
+func piece(ci: CanvasItem, name: String, at: Vector2, sc: float = 1.0, mod: Color = Color.WHITE) -> void:
+	if not atlas.has(name): return
+	var a: Dictionary = atlas[name]
+	var t := tex(a.f)
+	if t == null: return
+	var r: Array = a.r
+	var sz := Vector2(r[2], r[3]) * sc
+	ci.draw_texture_rect_region(t, Rect2(at - Vector2(sz.x * 0.5, sz.y), sz), Rect2(r[0], r[1], r[2], r[3]), mod)
+
+# draw an atlas piece with its top-left at `at`, stretched to `size`
+func piece_tl(ci: CanvasItem, name: String, at: Vector2, size: Vector2, mod: Color = Color.WHITE) -> void:
+	if not atlas.has(name): return
+	var a: Dictionary = atlas[name]
+	var t := tex(a.f)
+	if t == null: return
+	var r: Array = a.r
+	ci.draw_texture_rect_region(t, Rect2(at, size), Rect2(r[0], r[1], r[2], r[3]), mod)
+
+# composited 32px-frame character sheet (10 columns, blocks of 4 direction rows): block 0 walk, 1 idle
+func person(ci: CanvasItem, sheet: String, feet: Vector2, face: Vector2, moving: bool, t_ms: float, sc: float = 2.0) -> void:
+	var t := tex("chars/%s.png" % sheet)
+	if t == null: return
+	var d := 0
+	if absf(face.x) > absf(face.y): d = 2 if face.x > 0 else 3
+	else: d = 0 if face.y >= 0 else 1
+	var blk := 0 if moving else 1
+	var n := 6 if moving else 4
+	var fr := int(t_ms / (95.0 if moving else 220.0)) % n
+	ci.draw_texture_rect_region(t, Rect2(feet + Vector2(-16.0 * sc, -29.0 * sc), Vector2(32, 32) * sc), Rect2(fr * 32, blk * 128 + d * 32, 32, 32))
+
+# one frame of an action block (Tiny Farm RPG layout: 4 direction rows per block), with an optional tool overlay sheet
+func hero_act(ci: CanvasItem, sheet: String, feet: Vector2, face: Vector2, blk: int, fr: int, wp: String = "", sc: float = 2.0, tint: Color = Color.WHITE) -> void:
+	var t := tex("chars/%s.png" % sheet)
+	if t == null: return
+	var d := 0
+	if absf(face.x) > absf(face.y): d = 2 if face.x > 0 else 3
+	else: d = 0 if face.y >= 0 else 1
+	var dst := Rect2(feet + Vector2(-16.0 * sc, -29.0 * sc), Vector2(32, 32) * sc)
+	var w: Texture2D = tex("chars/wp_%s.png" % wp) if wp != "" else null
+	if w != null and d == 1: ci.draw_texture_rect_region(w, dst, Rect2(fr * 32, d * 32, 32, 32), tint)
+	ci.draw_texture_rect_region(t, dst, Rect2(fr * 32, blk * 128 + d * 32, 32, 32), tint)
+	if w != null and d != 1: ci.draw_texture_rect_region(w, dst, Rect2(fr * 32, d * 32, 32, 32), tint)
+
+# Fishing rod, drawn procedurally so it always stays attached to the hero's hand instead of
+# relying on a pre-baked overlay sheet. phase: cast/wait/bite/reel/catch. fr/t_ms drive the motion.
+const ROD_GRIP := [Vector2(19, 20), Vector2(19, 10), Vector2(22, 18), Vector2(9, 18)]  # down/up/right/left, in 32x32 frame space
+const ROD_ANG := [-1.4, -1.75, -0.96, -2.18]  # base rod angle (radians) per direction, tip up and outward
+
+func rod(ci: CanvasItem, feet: Vector2, face: Vector2, phase: String, fr: int, t_ms: float, sc: float = 2.0) -> void:
+	var d := 0
+	if absf(face.x) > absf(face.y): d = 2 if face.x > 0 else 3
+	else: d = 0 if face.y >= 0 else 1
+	var grip: Vector2 = feet + Vector2(-16.0, -29.0) * sc + ROD_GRIP[d] * sc
+	var base_ang: float = ROD_ANG[d]
+	var ang := base_ang
+	var rod_len := 11.0 * sc
+	var line_len := 15.0 * sc
+	var bob_wig := 0.0
+	var draw_line := true
+	match phase:
+		"cast":
+			var p: float = clampf(float(fr) / 14.0, 0.0, 1.0)
+			ang = lerp(base_ang - 0.8, base_ang + 0.3, clampf(p * 1.4, 0.0, 1.0))
+			line_len = lerp(2.0, 17.0 * sc, p)
+			draw_line = p > 0.18
+		"wait":
+			ang = base_ang + sin(t_ms / 650.0) * 0.04
+			bob_wig = sin(t_ms / 650.0) * 2.0
+		"bite":
+			ang = base_ang + sin(t_ms / 90.0) * 0.14
+			bob_wig = sin(t_ms / 90.0) * 3.0
+		"reel":
+			ang = base_ang + 0.22 + sin(t_ms / 150.0) * 0.05
+			line_len *= 0.55
+		"catch":
+			ang = base_ang - 0.55
+			line_len *= 0.2
+	var dirv := Vector2(cos(ang), sin(ang))
+	var tip: Vector2 = grip + dirv * rod_len
+	ci.draw_line(grip, tip, Color("6b4323"), 2.2)
+	ci.draw_line(grip + dirv * 2.5, tip, Color("9c6c3c"), 1.1)
+	if draw_line:
+		var bob: Vector2 = tip + dirv * line_len + Vector2(0, bob_wig)
+		ci.draw_line(tip, bob, Color(0.92, 0.96, 1.0, 0.75), 1.0)
+		if phase != "cast" or fr >= 13:
+			ci.draw_circle(bob, 2.4, Color("c93c3c"))
+			ci.draw_circle(bob + Vector2(0, -1.1), 1.1, Color(1, 1, 1, 0.9))
+
+# riding: horse sheet (rh_<coat>_<saddle>, 32x48 frames) under a rider sheet (hr_<look>, 32x32 frames at the top of the horse frame)
+# blocks: 0 idle (2 frames), 1 walk (4), 2 run (6); rows down, up, right, left
+func ride(ci: CanvasItem, look: String, horse: String, feet: Vector2, face: Vector2, moving: bool, fast: bool, t_ms: float, sc: float = 2.0) -> void:
+	var th := tex("chars/%s.png" % horse)
+	var tr := tex("chars/hr_%s.png" % look.substr(3))
+	if th == null or tr == null: return
+	var d := 0
+	if absf(face.x) > absf(face.y): d = 2 if face.x > 0 else 3
+	else: d = 0 if face.y >= 0 else 1
+	var blk := (2 if fast else 1) if moving else 0
+	var n: int = [2, 4, 6][blk]
+	var fr := int(t_ms / [420.0, 130.0, 85.0][blk]) % n
+	var o := feet + Vector2(-16.0 * sc, -41.0 * sc)
+	ci.draw_texture_rect_region(th, Rect2(o, Vector2(32, 48) * sc), Rect2(fr * 32, (blk * 4 + d) * 48, 32, 48))
+	ci.draw_texture_rect_region(tr, Rect2(o, Vector2(32, 32) * sc), Rect2(fr * 32, (blk * 4 + d) * 32, 32, 32))
+
+# Dani keeps her own art (walk frames car/cu/cs on her own sheet; left is mirrored)
+func dani(ci: CanvasItem, feet: Vector2, face: Vector2, moving: bool, t_ms: float, sc: float = 0.5) -> void:
+	var t := tex("dani_sheet.png")
+	if t == null or dani_rects.is_empty(): return
+	var key := "car0"
+	var flip := false
+	var n := 4
+	var pre := "car"
+	if absf(face.x) > absf(face.y):
+		pre = "cs"; n = 3; flip = face.x < 0.0
+	elif face.y < 0.0:
+		pre = "cu"; n = 2
+	var fr := int(t_ms / 140.0) % n if moving else 0
+	key = "%s%d" % [pre, fr]
+	var q: Array = dani_rects.get(key, dani_rects["car0"])
+	var sz := Vector2(q[2], q[3]) * sc
+	var org := Vector2(q[4], q[5]) * sc
+	if flip:
+		ci.draw_set_transform_matrix(base_xf * Transform2D(0.0, Vector2(-1, 1), 0.0, feet))
+		ci.draw_texture_rect_region(t, Rect2(-org, sz), Rect2(q[0], q[1], q[2], q[3]))
+		ci.draw_set_transform_matrix(base_xf)
+	else:
+		ci.draw_texture_rect_region(t, Rect2(feet - org, sz), Rect2(q[0], q[1], q[2], q[3]))
+
+# ---- fight sprites: monster sheets (side-on, facing right; blocks: 0 walk, 1 idle, 2 hurt, 3 death, 4 attack; one row each)
+var mon_info := {}
+
+func mon(ci: CanvasItem, key: String, feet: Vector2, face_x: float, state: String, prog: float, t_ms: float, tint: Color = Color.WHITE) -> bool:
+	if mon_info.is_empty():
+		mon_info = _json("res://art/mon.json")
+	if not mon_info.has(key): return false
+	var t := tex("mon/%s.png" % key)
+	if t == null: return false
+	var inf: Dictionary = mon_info[key]
+	var fw: int = int(inf.fw)
+	var fh: int = int(inf.fh)
+	var na: Array = inf.na
+	var blk := 0
+	var fr := 0
+	match state:
+		"wind":
+			blk = 4; fr = mini(int(prog * float(na[4])), int(na[4]) - 1)
+		"stun":
+			blk = 2; fr = int(t_ms / 120.0) % int(na[2])
+		"idle":
+			blk = 1; fr = int(t_ms / 200.0) % int(na[1])
+		_:
+			blk = 0; fr = int(t_ms / 110.0) % int(na[0])
+	var sc: float = float(inf.H5) / float(fh)
+	var sz := Vector2(fw, fh) * sc
+	ci.draw_set_transform_matrix(base_xf * Transform2D(0.0, Vector2(-1.0 if face_x < 0.0 else 1.0, 1.0), 0.0, feet))
+	ci.draw_texture_rect_region(t, Rect2(Vector2(-sz.x * 0.5, -sz.y + 4.0), sz), Rect2(fr * fw, blk * fh, fw, fh), tint)
+	ci.draw_set_transform_matrix(base_xf)
+	return true
+
+# hero with sword in the sheet (block 4 = sword swing, 10 frames), used by fights
+func hero_fight(ci: CanvasItem, feet: Vector2, face: Vector2, moving: bool, swing: float, t_ms: float, tint: Color = Color.WHITE, sc: float = 2.0) -> void:
+	var t := tex("chars/%s.png" % G.look_sheet())
+	if t == null: return
+	var d := 0
+	if absf(face.x) > absf(face.y): d = 2 if face.x > 0 else 3
+	else: d = 0 if face.y >= 0 else 1
+	var blk := 0 if moving else 1
+	var n := 6 if moving else 4
+	var fr := int(t_ms / 95.0) % n
+	if swing > 0.0:
+		blk = 4; fr = mini(int((1.0 - swing / 0.3) * 8.0), 7)
+	ci.draw_texture_rect_region(t, Rect2(feet + Vector2(-16.0 * sc, -29.0 * sc), Vector2(32, 32) * sc), Rect2(fr * 32, blk * 128 + d * 32, 32, 32), tint)
+
+
+# ---- totem hero sprites (web 'h5_*' sheets): block = 4 direction rows (down, up, right, left) per action: 0 walk, 1 idle, 2 hurt, 3 death, 4 sword
+var tot_info := {}
+func totem_key(i: int) -> String:
+	match i:
+		1: return "h5_knight%d" % clampi(1 + int(G.s.get("bosses", 0)), 1, 10)
+		2: return "h5_foxmage"
+		3: return "h5_warden"
+	return "h5_summoner"
+
+func totem_fight(ci: CanvasItem, feet: Vector2, face: Vector2, moving: bool, swing: float, t_ms: float, ti: int, tint: Color = Color.WHITE) -> bool:
+	if tot_info.is_empty(): tot_info = _json("res://art/tot.json")
+	var key := totem_key(ti)
+	if not tot_info.has(key): return false
+	var t := tex("tot/%s.png" % key)
+	if t == null: return false
+	var fw: int = int(tot_info[key].fw)
+	var fh: int = int(tot_info[key].fh)
+	var na: Array = tot_info[key].na
+	var d := 0
+	if absf(face.x) > absf(face.y): d = 2 if face.x > 0 else 3
+	else: d = 0 if face.y >= 0 else 1
+	var blk := 0 if moving else 1
+	var fr := int(t_ms / 95.0) % maxi(1, int(na[blk]))
+	if swing > 0.0:
+		blk = 4; fr = mini(int((1.0 - swing / 0.3) * float(na[4])), int(na[4]) - 1)
+	var sc := 2.0
+	var sz := Vector2(fw, fh) * sc
+	ci.draw_texture_rect_region(t, Rect2(feet + Vector2(-sz.x * 0.5, -sz.y + 3.0 * sc), sz), Rect2(fr * fw, (blk * 4 + d) * fh, fw, fh), tint)
+	return true
+
+# ---- farm animals (ranch sheets): blocks of 4 direction rows (down, up, right, left): 0 walk, 1 idle
+var an_info := {}
+
+# pack companions (Ninja Adventure animals): two-frame strip, sit then run, drawn facing right
+func pet_strip(ci: CanvasItem, key: String, feet: Vector2, face: Vector2, moving: bool, t_ms: float, sc: float, tint: Color) -> void:
+	var t := tex("an/%s.png" % key)
+	if t == null: return
+	var fw: int = t.get_width() / 2
+	var fh: int = t.get_height()
+	var k: float = sc * 1.5
+	var fr := (int(t_ms / 170.0) % 2) if moving else 0
+	var bob: float = absf(sin(t_ms / 110.0)) * 2.0 if moving else 0.0
+	var flip: bool = face.x < -0.1
+	var sz := Vector2(fw, fh) * k
+	var x0: float = feet.x - sz.x * 0.5
+	var r := Rect2(Vector2(x0, feet.y - sz.y + 2.0 * k - bob), sz)
+	if flip: r = Rect2(Vector2(x0 + sz.x, r.position.y), Vector2(-sz.x, sz.y))
+	ci.draw_texture_rect_region(t, r, Rect2(fr * fw, 0, fw, fh), tint)
+
+func animal(ci: CanvasItem, key: String, feet: Vector2, face: Vector2, moving: bool, t_ms: float, sc: float = 2.0, tint: Color = Color.WHITE, state: String = "") -> void:
+	if key.begins_with("pt_"):
+		pet_strip(ci, key, feet, face, moving, t_ms, sc, tint); return
+	if an_info.is_empty(): an_info = _json("res://art/an.json")
+	if not an_info.has(key): return
+	var t := tex("an/%s.png" % key)
+	if t == null: return
+	var fw: int = int(an_info[key].fw)
+	var na: Array = an_info[key].na
+	var d := 0
+	if absf(face.x) > absf(face.y): d = 2 if face.x > 0 else 3
+	else: d = 0 if face.y >= 0 else 1
+	var blk := 0 if moving else 1
+	if not moving and state == "eat" and na.size() > 2 and int(na[2]) > 1: blk = 2
+	elif not moving and state == "sleep" and na.size() > 3 and int(na[3]) > 1: blk = 3
+	var n := maxi(1, int(na[blk]))
+	var fr := int(t_ms / (200.0 if blk < 2 else 320.0)) % n
+	var sz := Vector2(fw, fw) * sc
+	ci.draw_texture_rect_region(t, Rect2(feet + Vector2(-sz.x * 0.5, -sz.y + 3.0 * sc), sz), Rect2(fr * fw, (blk * 4 + d) * fw, fw, fw), tint)
+
+# ---- UI skin: the web build's brass-on-teal identity (panel #0b1a1c, raised #122a2d, line #2a4a4d, brass #d8b05a, ink #f0e7d3)
+const UI_PANEL := Color("0b1a1c")
+const UI_HI := Color("122a2d")
+const UI_LINE := Color("2a4a4d")
+const UI_BRASS := Color("d8b05a")
+const UI_BRASS_INK := Color("1d1607")
+const UI_INK := Color("f0e7d3")
+const UI_MUTED := Color("9bb2ab")
+var _sb := {}
+
+func _box(key: String, bg: Color, border: Color, bw: int, rad: int) -> StyleBoxFlat:
+	if not _sb.has(key):
+		var s := StyleBoxFlat.new()
+		s.bg_color = bg; s.border_color = border
+		s.set_border_width_all(bw); s.set_corner_radius_all(rad)
+		s.anti_aliasing = false
+		_sb[key] = s
+	return _sb[key]
+
+# nine-patch frames from the Ninja Adventure UI theme, enlarged 3x with nearest filtering so the pixels stay crisp
+var _nine_cache := {}
+
+func _nine(key: String, file: String, m: Array, tint: Color, flat: bool = true) -> StyleBoxTexture:
+	if _nine_cache.has(key): return _nine_cache[key]
+	var img: Image = null
+	if ResourceLoader.exists("res://art/ui/" + file):
+		img = (load("res://art/ui/" + file) as Texture2D).get_image()
+	else:
+		img = Image.load_from_file("res://art/ui/" + file)
+	if img == null:
+		_nine_cache[key] = null; return null
+	if flat:
+		# the source interior has a baked light-top/dark-bottom shade that shows as a hard step when the centre is stretched, so flatten it to its average tone
+		var ix0: int = int(m[0]); var iy0: int = int(m[1]); var ix1: int = img.get_width() - int(m[2]); var iy1: int = img.get_height() - int(m[3])
+		var sum := Color(0, 0, 0, 0); var n := 0
+		for yy in range(iy0, iy1):
+			for xx in range(ix0, ix1):
+				sum += img.get_pixel(xx, yy); n += 1
+		# edge strips are stretched along their length too, so make each one uniform along that length (taken from its middle pixel)
+		var w: int = img.get_width(); var h: int = img.get_height()
+		var mx: int = (ix0 + ix1) / 2; var my: int = (iy0 + iy1) / 2
+		for xx in range(0, ix0):
+			var c1: Color = img.get_pixel(xx, my)
+			for yy in range(iy0, iy1): img.set_pixel(xx, yy, c1)
+		for xx in range(ix1, w):
+			var c2: Color = img.get_pixel(xx, my)
+			for yy in range(iy0, iy1): img.set_pixel(xx, yy, c2)
+		for yy in range(0, iy0):
+			var c3: Color = img.get_pixel(mx, yy)
+			for xx in range(ix0, ix1): img.set_pixel(xx, yy, c3)
+		for yy in range(iy1, h):
+			var c4: Color = img.get_pixel(mx, yy)
+			for xx in range(ix0, ix1): img.set_pixel(xx, yy, c4)
+		if n > 0:
+			var avg: Color = sum / float(n)
+			for yy in range(iy0, iy1):
+				for xx in range(ix0, ix1):
+					img.set_pixel(xx, yy, avg)
+	img.resize(img.get_width() * 3, img.get_height() * 3, Image.INTERPOLATE_NEAREST)
+	var sb := StyleBoxTexture.new()
+	sb.texture = ImageTexture.create_from_image(img)
+	sb.texture_margin_left = m[0] * 3; sb.texture_margin_top = m[1] * 3; sb.texture_margin_right = m[2] * 3; sb.texture_margin_bottom = m[3] * 3
+	sb.modulate_color = tint
+	_nine_cache[key] = sb
+	return sb
+
+func panel(ci: CanvasItem, r: Rect2, alpha: float = 0.94, brass: bool = true) -> void:
+	var nb := _nine("panel%d" % int(alpha * 100), "panel_dark.png", [6, 6, 6, 6], Color(0.62, 0.78, 0.8, clampf(alpha + 0.04, 0.0, 1.0)))
+	if nb != null:
+		ci.draw_style_box(nb, r); return
+	var s := _box("p%d%s" % [int(alpha * 100), brass], Color(UI_PANEL, alpha), UI_BRASS if brass else UI_LINE, 2, 10)
+	ci.draw_style_box(s, r)
+	if brass:
+		ci.draw_rect(Rect2(r.position + Vector2(6, 6), Vector2(4, 4)), UI_BRASS); ci.draw_rect(Rect2(r.position + Vector2(r.size.x - 10, 6), Vector2(4, 4)), UI_BRASS)
+		ci.draw_rect(Rect2(r.position + Vector2(6, r.size.y - 10), Vector2(4, 4)), UI_BRASS); ci.draw_rect(Rect2(r.end - Vector2(10, 10), Vector2(4, 4)), UI_BRASS)
+
+# list row / button: raised teal, or filled brass when selected
+func button(ci: CanvasItem, r: Rect2, selected: bool) -> void:
+	var nb := _nine("bsel", "btn_sel.png", [3, 3, 3, 4], Color.WHITE, false) if selected else _nine("bnorm", "panel_dark.png", [5, 5, 5, 5], Color(0.45, 0.6, 0.64, 1.0))
+	if nb != null:
+		ci.draw_style_box(nb, r); return
+	if selected: ci.draw_style_box(_box("bs", UI_BRASS, Color("8a6a2a"), 2, 8), r)
+	else: ci.draw_style_box(_box("bn", UI_HI, UI_LINE, 2, 8), r)
+
+# small brass tag (names, prompts)
+func tag(ci: CanvasItem, r: Rect2) -> void:
+	ci.draw_style_box(_box("tg", UI_BRASS, Color("8a6a2a"), 2, 6), r)
+
+# ---- mountain cliff with timber mine-door (ported from the web build's hand-drawn pixel cliff, mtn.js)
+var _mtn_tex: ImageTexture = null
+var _mtn_tex2: ImageTexture = null
+func _hf(x: float, w: float) -> float:
+	var d: float = minf(x, w - 1.0 - x)
+	var v: float = minf(52.0, 3.0 + d * 1.5)
+	if x > 84.0 and x < 160.0: v += 18.0 * pow(sin((x - 84.0) / 76.0 * PI), 1.4)
+	v += sin(x * 0.31) * 1.6 + sin(x * 0.11 + 2.0) * 2.2
+	return roundf(v)
+
+func mtn_cliff() -> Texture2D:
+	if _mtn_tex == null: _mtn_tex = _mtn_build(true)
+	return _mtn_tex
+
+# the same cliff without the mine door: a cut trail with steps climbing the rock to the mountain pass
+func mtn_trail() -> Texture2D:
+	if _mtn_tex2 == null: _mtn_tex2 = _mtn_build(false)
+	return _mtn_tex2
+
+func _mtn_build(door: bool) -> ImageTexture:
+	var w := 244; var h := 100; var b := 88
+	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	var rng := RandomNumberGenerator.new(); rng.seed = 77
+	var tops := PackedFloat32Array(); tops.resize(w)
+	var px := func(x: int, y: int, c: Color) -> void:
+		if x >= 0 and x < w and y >= 0 and y < h: img.set_pixel(x, y, c)
+	# far ridge
+	for x in range(10, w - 10):
+		var t := roundi(float(b) - (_hf(float(x), float(w)) + 9.0 + 5.0 * sin(float(x) * 0.07 + 1.0)))
+		for y in range(maxi(0, t), b):
+			px.call(x, y, Color("a9b7c2") if y < t + 2 else Color("8c9ba7"))
+	# cliff body
+	var pal := [Color("8a7866"), Color("7b6a58"), Color("6c5c4c"), Color("7f6e5c")]
+	for x in w:
+		var t2: int = b - int(_hf(float(x), float(w)))
+		tops[x] = float(t2)
+		for y in range(t2, b):
+			var yy := y + (2 if x > 120 else 0)
+			var band := yy / 7; var edge := yy % 7
+			var col: Color = pal[(band + (x >> 5)) % 4]
+			if edge == 0: col = Color("9a8874")
+			elif edge == 6: col = Color("4f4236")
+			if x < 4 or x > w - 5: col = Color("5b4d40")
+			px.call(x, y, col)
+	for i in 70:
+		var x3 := int(rng.randf() * float(w))
+		var y0 := int(tops[x3]) + 4 + int(rng.randf() * 40.0)
+		var l := 3 + int(rng.randf() * 5.0)
+		for k in l:
+			if y0 + k < b - 1: px.call(x3, y0 + k, Color("4a3e33"))
+		px.call(x3 + 1, y0, Color("9a8874"))
+	for i in 60:
+		var x4 := int(rng.randf() * float(w))
+		var y4 := int(tops[x4]) + 3 + int(rng.randf() * 48.0)
+		if y4 < b - 2:
+			px.call(x4, y4, Color("a89682")); px.call(x4 + 1, y4, Color("a89682"))
+	# grass lip
+	for x in w:
+		var t5 := int(tops[x])
+		px.call(x, t5 - 1, Color("58963d")); px.call(x, t5, Color("6fae4a")); px.call(x, t5 + 1, Color("6fae4a")); px.call(x, t5 + 2, Color("3f7a30"))
+		if rng.randf() < 0.35:
+			px.call(x, t5 + 3, Color("3f7a30"))
+			if rng.randf() < 0.4: px.call(x, t5 + 4, Color("58963d"))
+		if rng.randf() < 0.18: px.call(x, t5 - 2, Color("7fc055"))
+	# shrubs
+	for i in 16:
+		var sx := 6 + int(rng.randf() * float(w - 12))
+		var st := int(tops[sx]) - 2
+		for a in range(-2, 3):
+			for bb in range(0, 3 - int(absf(float(a)) / 2.0)):
+				px.call(sx + a, st - bb, Color("3f7a30") if bb == 0 else Color("58963d"))
+	var dx := 122; var dw := 30; var dh := 36; var top := b - dh
+	if not door:
+		var ty0: int = int(tops[dx]) + 2
+		for y in range(b - 1, ty0 - 1, -1):
+			var k: float = float(b - 1 - y) / float(b - 1 - ty0)
+			var half: int = int(9.0 - 3.0 * k)
+			for a in range(-half, half + 1):
+				var edge: bool = absi(a) >= half - 1
+				var col: Color = Color("4a3e33") if edge else (Color("b49a74") if ((y / 3) % 2 == 0) else Color("9a8260"))
+				px.call(dx + a + int(3.0 * sin(k * 5.0)), y, col)
+		for y in range(b - 1, ty0, -9):
+			var k2: float = float(b - 1 - y) / float(b - 1 - ty0)
+			var sx: int = dx + int(3.0 * sin(k2 * 5.0))
+			for yy in 5: px.call(sx - 10 - int(3.0 * k2), y - yy, Color("6b4a2a")); px.call(sx + 10 - int(-3.0 * k2) - 6, y - yy, Color("6b4a2a"))
+		for a in range(-8, 9):
+			for bb in 3: px.call(dx + a + int(3.0 * sin(5.0)), ty0 - 2 - bb, Color("2a2a30") if bb < 2 else Color("6b4a2a"))
+	if door:
+		# adit: stone arch + timber frame
+		for a in range(-3, dw + 3):
+			for bb in range(-5, 0):
+				px.call(dx - dw / 2 + a, top + bb, Color("5b4d40") if (a + bb) % 5 == 0 else Color("9a8874"))
+		for a in dw:
+			for bb in dh:
+				var g: float = 8.0 + roundf(10.0 * (1.0 - float(bb) / float(dh)))
+				px.call(dx - dw / 2 + a, top + bb, Color((g + 4.0) / 255.0, g / 255.0, (g - 2.0) / 255.0))
+		for bb in range(-2, dh):
+			for a in 4:
+				var fc1: Color = Color("8a6238") if a == 0 else (Color("4a3220") if a == 3 else Color("6b4a2a"))
+				px.call(dx - dw / 2 - 2 + a, top + bb, fc1)
+				px.call(dx + dw / 2 - 2 + a, top + bb, fc1)
+		for a in range(-2, dw + 2):
+			for bb in 4:
+				px.call(dx - dw / 2 + a, top - 3 + bb, Color("8a6238") if bb == 0 else (Color("4a3220") if bb == 3 else Color("6b4a2a")))
+		for s in [-1, 1]:
+			var lx: int = dx + s * (dw / 2 + 5)
+			for bb in 4: px.call(lx, top + 8 + bb, Color("3a2a1c"))
+			for a in range(-1, 2):
+				for bb in 3: px.call(lx + a, top + 12 + bb, Color("ffe08a") if bb == 1 else Color("ffb347"))
+		for a in range(0, dw, 6):
+			for bb in 3: px.call(dx - dw / 2 + a + 1, b - 1 - bb, Color("2a1d12"))
+		# rails
+		for y in range(b - 1, b + 6):
+			px.call(dx - 5, y, Color("7c8088")); px.call(dx + 5, y, Color("7c8088"))
+			if (y & 1) == 0:
+				for a in range(-7, 8): px.call(dx + a, y, Color("6b4a2a"))
+	# foot: boulders + grass tufts
+	for i in 12:
+		var bx := 4 + int(rng.randf() * float(w - 8))
+		if absi(bx - dx) < dw / 2 + 8: continue
+		var r := 2 + int(rng.randf() * 3.0)
+		for a in range(-r, r + 1):
+			for bb in r:
+				if float(a * a) / float(r * r) + float(bb * bb) / float(r * r) <= 1.0:
+					px.call(bx + a, b - 1 - bb, Color("a89682") if bb >= r - 1 else (Color("6c5c4c") if a > 0 else Color("8a7866")))
+	for x in w:
+		if rng.randf() < 0.6:
+			var hh := 1 + int(rng.randf() * 3.0)
+			for k in hh: px.call(x, b - 1 - k, Color("7fc055") if k == hh - 1 else Color("58963d"))
+	# ground shadow
+	for y in range(b, h):
+		var a2 := 0.28 * (1.0 - float(y - b) / float(h - b))
+		for x in range(2, w - 2):
+			var cur := img.get_pixel(x, y)
+			img.set_pixel(x, y, cur.lerp(Color(0.08, 0.12, 0.04), a2))
+	return ImageTexture.create_from_image(img)
+
+# soft ground ring and three orbiting motes in the colour of the hero's chosen element
+static func el_aura(ci: CanvasItem, feet: Vector2, c: Color, r: float = 20.0) -> void:
+	if c.a <= 0.0: return
+	var t: float = float(Time.get_ticks_msec()) / 1000.0
+	ci.draw_circle(feet + Vector2(0, 2), r + 8.0, Color(c, 0.09 + 0.03 * sin(t * 3.0)))
+	ci.draw_arc(feet + Vector2(0, 3), r, 0.0, TAU, 28, Color(c, 0.5), 2.0)
+	for k in 3:
+		var an: float = t * 1.7 + float(k) * TAU / 3.0
+		var pp: Vector2 = feet + Vector2(cos(an) * (r + 2.0), sin(an) * (r + 2.0) * 0.45 - 12.0 - 5.0 * sin(t * 2.0 + float(k)))
+		ci.draw_circle(pp, 2.6, Color(c, 0.9)); ci.draw_circle(pp, 5.0, Color(c, 0.2))

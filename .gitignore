@@ -1,0 +1,8 @@
+# Godot engine binaries are too big for git (over 100 MB); they ship in the zip / releases
+linux/
+windows/
+*.exe
+# Godot's generated cache
+.godot/
+*.import/
+project/shot*.png
