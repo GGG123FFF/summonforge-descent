@@ -138,6 +138,7 @@ var mode := "play"          # play / dlg / menu / cs
 var rng := RandomNumberGenerator.new()
 var frames := 0
 var shot := ""
+var shot_caps := {}   # labels already screenshotted for the "awaken" shot preset, keyed by name so capture is state-based, not frame-count based (real-time rendering speed varies run to run)
 var test_mode := false
 var toast_s := ""
 var toast_t := 0.0
@@ -163,6 +164,8 @@ var cs_t := 0.0
 var bars := 0.0
 var cam_over := false
 var cam_pos := Vector2(1000, 760)
+var shake_mag := 0.0   # screen-shake amplitude in px, decays on its own each frame
+func shake(m: float) -> void: shake_mag = maxf(shake_mag, m)
 var pan_from := Vector2.ZERO
 var pan_to := Vector2.ZERO
 var flash_t := 0.0
@@ -3641,6 +3644,9 @@ func run_cs(steps: Array) -> void:
 	cs = steps; cs_i = -1; mode = "cs"; cam_over = true; cam_pos = P.pos
 	cs_next()
 
+func s_d(idx: int) -> float:
+	return float(cs[idx].get("d", 1.0)) if idx >= 0 and idx < cs.size() else 1.0
+
 func cs_next() -> void:
 	cs_i += 1; cs_t = 0.0
 	if cs_i >= cs.size():
@@ -3670,6 +3676,7 @@ func cs_tick(dt: float) -> void:
 		"say":
 			dlg_c += dt * 40.0
 			if shot == "intro" and cs_t > 1.5: cs_next()
+			elif shot != "" and cs_t > 0.6: cs_next()
 			if Input.is_action_just_pressed("interact") or Input.is_action_just_pressed("attack") or Input.is_action_just_pressed("advance"):
 				var full := dlg_text().length()
 				if int(dlg_c) < full: dlg_c = float(full)
@@ -3818,8 +3825,17 @@ func awaken(i: int) -> void:
 	G.s.elems[i] = true
 	if first: G.s.elem_sel = i
 	var en: String = G.EL_NAME[i]
+	var col: Color = EL_COL[i]
+	var c: Vector2 = CIRCLES[i]
+	var ret: Vector2 = cam_pos
 	var steps: Array = [
-		{"t": "flash", "d": 0.8},
+		# the pillars catch light one after another, building to the moment the circle actually answers
+		{"t": "pan", "to": c, "d": 1.0},
+		{"t": "call", "f": func(): for k in pil_n(i): fx_burst(pillar_pos(c, k, pil_n(i)), col, 4, 30.0, 20.0)},
+		{"t": "wait", "d": 0.5},
+		{"t": "call", "f": func(): fx_burst(c, col, 26, 130.0, 90.0); shake(5.0); Sfx.play("levelup", 2.0)},
+		{"t": "flash", "d": 1.0},
+		{"t": "call", "f": func(): fx_burst(c, col, 14, 60.0, 50.0)},
 		{"t": "say", "who": "", "text": "The pillars answer in order. %s runs up your arm like warm water, and the last unburnt thread glows in your palm." % en},
 		{"t": "say", "who": "", "text": "%s is awake. Pick it with Q / R3 in a fight. Foes weak to it take more damage." % en},
 	]
@@ -3827,8 +3843,17 @@ func awaken(i: int) -> void:
 		G.s.ch1_done = true; G.s.chapter = 2
 		steps.append_array([
 			{"t": "say", "who": "Elder Ashe (far off)", "text": "That was the first answer in a hundred years. The Descent gate below the village will open for you now."},
+			# cut away to the gate itself tearing open, instead of just being told about it
+			{"t": "pan", "to": GATE + Vector2(0, -160), "d": 2.6},
+			{"t": "wait", "d": 0.3},
+			{"t": "call", "f": func(): shake(7.0); fx_burst(GATE + Vector2(-70, -20), Color("d8b05a"), 16, 90.0, 70.0); fx_burst(GATE + Vector2(70, -20), Color("d8b05a"), 16, 90.0, 70.0); Sfx.play("boom", 1.0)},
+			{"t": "flash", "d": 0.5},
+			{"t": "wait", "d": 0.5},
+			{"t": "call", "f": func(): fx_burst(GATE, Color(0.6, 0.75, 1.0), 20, 50.0, 110.0)},
+			{"t": "wait", "d": 1.1},
 			{"t": "say", "who": "Elder Ashe (far off)", "text": "Four guardians keep the floors: Aldric, Veyra, Thornmother and Vazgul. Go when you are ready, and come back to the lamps."},
-			{"t": "title", "text": "Chapter 1 complete|The Descent is open", "d": 4.0},
+			{"t": "pan", "to": ret, "d": 2.2},
+			{"t": "title", "text": "Chapter 1 complete|The Descent is open", "d": 4.5},
 		])
 	else:
 		steps.append({"t": "say", "who": "", "text": "Another circle answers. That makes %d of 4 awake." % G.s.elems.count(true)})
@@ -3987,6 +4012,19 @@ func _process(delta: float) -> void:
 			if frames in [20, 330, 520, 760, 1000, 1250]:
 				get_viewport().get_texture().get_image().save_png("res://shot_intro_%d.png" % frames)
 			if frames == 1260: get_tree().quit(0)
+		elif shot == "awaken":
+			var want := ""
+			if cs_i == 6 and cs_t > 0.1: want = "a0_say"
+			elif cs_i == 4 and cs_t > 0.4: want = "a_circleflash"
+			elif cs_i == 9 and cs_t > s_d(9) * 0.5: want = "b_pantogate"
+			elif cs_i == 12 and cs_t > 0.15: want = "c_gateflash"
+			elif cs_i == 15 and cs_t > 0.2: want = "d_gateglow"
+			elif cs_i == 17 and cs_t > s_d(17) * 0.5: want = "e_panback"
+			elif cs_i == 18 and cs_t > 1.0: want = "f_title"
+			if want != "" and not shot_caps.has(want):
+				shot_caps[want] = true
+				get_viewport().get_texture().get_image().save_png("res://shot_awaken_%s.png" % want)
+			if frames == 260 or shot_caps.size() >= 7: get_tree().quit(0)
 		elif frames == 12:
 			get_viewport().get_texture().get_image().save_png("res://shot_%s.png" % shot)
 			get_tree().quit(0)
@@ -3999,6 +4037,7 @@ func _process(delta: float) -> void:
 		save_t -= delta
 		if save_t <= 0.0: autosave()
 	fade = move_toward(fade, fade_to, delta * 1.2)
+	shake_mag = move_toward(shake_mag, 0.0, delta * 26.0)
 	if Inp.rb >= 0:
 		queue_redraw(); return
 	match mode:
@@ -4479,10 +4518,17 @@ func bag_text() -> String:
 # ---------------------------------------------------------------- drawing
 func _draw() -> void:
 	var o: Vector2 = cam.position - Vector2(640, 360) if cam != null else Vector2.ZERO
+	if shake_mag > 0.05:
+		o += Vector2(rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0)) * shake_mag
 	var f := ThemeDB.fallback_font
 	draw_world(o, f)
 	draw_atmosphere(o)
-	if mode != "cs": draw_hud(o, f)
+	# cutscenes still need draw_hud for their dialogue/title/flash/fade overlays (previously this whole
+	# function was skipped in "cs" mode, which meant every cutscene flash, title card and "say" line
+	# was silently invisible - the cutscene played out as a blank pause with only the camera moving).
+	# draw_hud() itself now hides the gameplay-only panels (status bar, hotbar, goal pill, etc.) while
+	# mode == "cs", so the cinematic reads clean with no HUD clutter.
+	draw_hud(o, f)
 
 var vig_tex: ImageTexture = null
 func draw_atmosphere(o: Vector2) -> void:
@@ -5484,20 +5530,21 @@ func draw_goal_arrow(o: Vector2, f: Font) -> void:
 	hs(f, o, at - d * 34.0 + Vector2(-40, 5), "%dm" % int(P.pos.distance_to(gp) / 32.0), 13, Art.UI_BRASS, HORIZONTAL_ALIGNMENT_CENTER, 80.0)
 
 func draw_hud(o: Vector2, f: Font) -> void:
-	draw_wild_hearts(o)
-	# status panel: date, time, money, energy
-	Art.panel(self, Rect2(o + Vector2(10, 10), Vector2(290, 96)), 0.86, false)
-	hs(f, o, Vector2(24, 40), clock_s(), 26, Art.UI_INK)
-	hs(f, o, Vector2(110, 26), "Day %d" % int(G.s.day), 13, Art.UI_MUTED)
-	hs(f, o, Vector2(110, 43), "%s %d  ·  %s%s" % [G.season_name(), (int(G.s.day) - 1) % 7 + 1, G.wx_name(), "  ·  FAIR" if G.is_fair() else ""], 13, Art.UI_BRASS if G.is_fair() else Art.UI_MUTED)
-	draw_circle(o + Vector2(32, 64), 8, Color("e8b84a")); draw_circle(o + Vector2(32, 64), 5, Color("c8922a"))
-	hs(f, o, Vector2(46, 70), "%d" % int(G.s.gold), 17, Art.UI_INK)
-	draw_colored_polygon(PackedVector2Array([o + Vector2(152, 56), o + Vector2(161, 62), o + Vector2(158, 72), o + Vector2(146, 72), o + Vector2(143, 62)]), Color("8a96a8"))
-	hs(f, o, Vector2(168, 70), "%d ore" % int(G.s.ore), 17, Art.UI_INK)
-	var ef: float = clampf(float(G.s.en) / float(G.max_en()), 0.0, 1.0)
-	draw_rect(Rect2(o + Vector2(24, 82), Vector2(262, 14)), Color(0, 0, 0, 0.55))
-	draw_rect(Rect2(o + Vector2(25, 83), Vector2(260.0 * ef, 12)), Color("6ad06a") if ef > 0.25 else Color("e05a4a"))
-	hs(f, o, Vector2(24, 94), "Energy %d / %d" % [int(G.s.en), G.max_en()], 11, Color(1, 1, 1, 0.9), HORIZONTAL_ALIGNMENT_CENTER, 262.0)
+	if mode != "cs":
+		draw_wild_hearts(o)
+		# status panel: date, time, money, energy
+		Art.panel(self, Rect2(o + Vector2(10, 10), Vector2(290, 96)), 0.86, false)
+		hs(f, o, Vector2(24, 40), clock_s(), 26, Art.UI_INK)
+		hs(f, o, Vector2(110, 26), "Day %d" % int(G.s.day), 13, Art.UI_MUTED)
+		hs(f, o, Vector2(110, 43), "%s %d  ·  %s%s" % [G.season_name(), (int(G.s.day) - 1) % 7 + 1, G.wx_name(), "  ·  FAIR" if G.is_fair() else ""], 13, Art.UI_BRASS if G.is_fair() else Art.UI_MUTED)
+		draw_circle(o + Vector2(32, 64), 8, Color("e8b84a")); draw_circle(o + Vector2(32, 64), 5, Color("c8922a"))
+		hs(f, o, Vector2(46, 70), "%d" % int(G.s.gold), 17, Art.UI_INK)
+		draw_colored_polygon(PackedVector2Array([o + Vector2(152, 56), o + Vector2(161, 62), o + Vector2(158, 72), o + Vector2(146, 72), o + Vector2(143, 62)]), Color("8a96a8"))
+		hs(f, o, Vector2(168, 70), "%d ore" % int(G.s.ore), 17, Art.UI_INK)
+		var ef: float = clampf(float(G.s.en) / float(G.max_en()), 0.0, 1.0)
+		draw_rect(Rect2(o + Vector2(24, 82), Vector2(262, 14)), Color(0, 0, 0, 0.55))
+		draw_rect(Rect2(o + Vector2(25, 83), Vector2(260.0 * ef, 12)), Color("6ad06a") if ef > 0.25 else Color("e05a4a"))
+		hs(f, o, Vector2(24, 94), "Energy %d / %d" % [int(G.s.en), G.max_en()], 11, Color(1, 1, 1, 0.9), HORIZONTAL_ALIGNMENT_CENTER, 262.0)
 	if mode == "play" and room == "": draw_hotbar(o, f); draw_toolbar(o, f)
 	var wxi: int = int(G.s.wx)
 	if wxi != 0:
@@ -5608,6 +5655,9 @@ func _setup_shot() -> void:
 			P.pos = POND + Vector2(0, -140); sync_herd(); start_fish(); fs.phase = "reel"; fs.cur = 0.4
 		"gate":
 			G.s.ch1_done = true; P.pos = GATE + Vector2(0, 120)
+		"awaken":
+			G.s.ch1_done = false; G.s.runes[0] = false; P.pos = CIRCLES[0] + Vector2(0, 150)
+			awaken(0)
 		"circle":
 			G.s.ch1_done = true; G.s.runes[0] = true; P.pos = CIRCLES[0] + Vector2(0, 150)
 		"circ1":
