@@ -89,7 +89,9 @@ func hero_act(ci: CanvasItem, sheet: String, feet: Vector2, face: Vector2, blk: 
 const ROD_GRIP := [Vector2(19, 20), Vector2(19, 10), Vector2(22, 18), Vector2(9, 18)]  # down/up/right/left, in 32x32 frame space
 const ROD_ANG := [-1.4, -1.75, -0.96, -2.18]  # base rod angle (radians) per direction, tip up and outward
 
-func rod(ci: CanvasItem, feet: Vector2, face: Vector2, phase: String, fr: int, t_ms: float, sc: float = 2.0) -> void:
+# shared geometry: the rod tip and the bobber it's currently holding, so the HUD layer (ripples,
+# the bite alert, the waiting panel) can anchor to the exact same point the rod line ends at
+func rod_points(feet: Vector2, face: Vector2, phase: String, fr: int, t_ms: float, sc: float = 2.0) -> Dictionary:
 	var d := 0
 	if absf(face.x) > absf(face.y): d = 2 if face.x > 0 else 3
 	else: d = 0 if face.y >= 0 else 1
@@ -99,13 +101,13 @@ func rod(ci: CanvasItem, feet: Vector2, face: Vector2, phase: String, fr: int, t
 	var rod_len := 11.0 * sc
 	var line_len := 15.0 * sc
 	var bob_wig := 0.0
-	var draw_line := true
+	var has_line := true
 	match phase:
 		"cast":
 			var p: float = clampf(float(fr) / 14.0, 0.0, 1.0)
 			ang = lerp(base_ang - 0.8, base_ang + 0.3, clampf(p * 1.4, 0.0, 1.0))
 			line_len = lerp(2.0, 17.0 * sc, p)
-			draw_line = p > 0.18
+			has_line = p > 0.18
 		"wait":
 			ang = base_ang + sin(t_ms / 650.0) * 0.04
 			bob_wig = sin(t_ms / 650.0) * 2.0
@@ -120,10 +122,16 @@ func rod(ci: CanvasItem, feet: Vector2, face: Vector2, phase: String, fr: int, t
 			line_len *= 0.2
 	var dirv := Vector2(cos(ang), sin(ang))
 	var tip: Vector2 = grip + dirv * rod_len
+	var bob: Vector2 = tip + dirv * line_len + Vector2(0, bob_wig)
+	return {"grip": grip, "tip": tip, "dir": dirv, "bob": bob, "has_line": has_line}
+
+func rod(ci: CanvasItem, feet: Vector2, face: Vector2, phase: String, fr: int, t_ms: float, sc: float = 2.0) -> void:
+	var pts := rod_points(feet, face, phase, fr, t_ms, sc)
+	var grip: Vector2 = pts.grip; var tip: Vector2 = pts.tip; var dirv: Vector2 = pts.dir
 	ci.draw_line(grip, tip, Color("6b4323"), 2.2)
 	ci.draw_line(grip + dirv * 2.5, tip, Color("9c6c3c"), 1.1)
-	if draw_line:
-		var bob: Vector2 = tip + dirv * line_len + Vector2(0, bob_wig)
+	if pts.has_line:
+		var bob: Vector2 = pts.bob
 		ci.draw_line(tip, bob, Color(0.92, 0.96, 1.0, 0.75), 1.0)
 		if phase != "cast" or fr >= 13:
 			ci.draw_circle(bob, 2.4, Color("c93c3c"))

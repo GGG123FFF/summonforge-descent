@@ -424,6 +424,9 @@ func _ready() -> void:
 	var p: Array = G.s.pos
 	P.pos = Vector2(p[0], p[1])
 	cam_pos = P.pos
+	cam.position = cam_for(cam_pos)   # set the real camera before the first frame renders, so a fresh
+	# load (Continue, or returning here from a fight/mine floor) never shows one frame drawn from
+	# the Camera2D's default (0,0), which reads as a big black void cut into the top-left of the screen
 	wh = wmax()
 	while wilds.size() < wild_cap(): wild_spawn()
 	forage_spawn()
@@ -5581,6 +5584,7 @@ func draw_dialogue(o: Vector2, f: Font) -> void:
 
 # ---------------------------------------------------------------- screenshot + tests
 func _setup_shot() -> void:
+	Inp.rb = -1   # screenshots never need the first-launch controller card
 	G.s.intro = true
 	G.s.time = 10.0
 	match shot:
@@ -7095,22 +7099,31 @@ func draw_fishing(o: Vector2, f: Font) -> void:
 	if fs.get("fair", false):
 		draw_timing(o, f, "RING TOSS   throw %d / 5" % [int(fs.round) + 1], "press Interact in the gold", Color("ffd060"), int(fs.got), 5)
 		return
-	var bob: Vector2 = POND + (P.pos - POND).normalized() * 98.0
-	draw_line(P.pos + Vector2(0, -20), bob, Color(1, 1, 1, 0.6), 1.5)
-	var dip: float = sin(Time.get_ticks_msec() * 0.01) * 4.0 if fs.phase == "bite" else sin(Time.get_ticks_msec() * 0.003) * 1.5
-	var rp: float = fmod(Time.get_ticks_msec() * 0.0006, 1.0)
+	# anchor every effect (ripples, bite bubble) to the actual rod tip's bobber, the same point
+	# Art.rod draws its line to in draw_me, instead of a second line/bobber guessed from the pond centre
+	var tms := float(Time.get_ticks_msec())
+	var feet: Vector2 = P.pos + Vector2(0, 8)
+	var rod_phase := "wait" if float(fs.t) >= 0.9 else "cast"
+	var fr9 := mini(int(float(fs.t) / 0.9 * 15.0), 14)
+	match String(fs.phase):
+		"wait": pass
+		"bite": rod_phase = "bite"
+		_: rod_phase = "reel"
+	var pts := Art.rod_points(feet, P.face, rod_phase, fr9, tms)
+	var bob: Vector2 = pts.bob
+	var dip: float = sin(tms * 0.01) * 4.0 if fs.phase == "bite" else sin(tms * 0.003) * 1.5
+	var rp: float = fmod(tms * 0.0006, 1.0)
 	draw_arc(bob + Vector2(0, 6), 8 + rp * 14, 0, TAU, 20, Color(1, 1, 1, 0.5 * (1.0 - rp)), 1.5)
 	if fs.phase == "bite":
-		draw_arc(bob + Vector2(0, 6), 6 + fmod(Time.get_ticks_msec() * 0.004, 1.0) * 20, 0, TAU, 20, Color(1, 0.4, 0.3, 0.7), 2.0)
-	draw_circle(bob + Vector2(0, dip), 5, Color("ff4a4a")); draw_circle(bob + Vector2(0, dip - 3), 3, Color.WHITE)
+		draw_arc(bob + Vector2(0, 6), 6 + fmod(tms * 0.004, 1.0) * 20, 0, TAU, 20, Color(1, 0.4, 0.3, 0.7), 2.0)
 	if fs.phase == "bite":
-		var bp := Rect2(bob + Vector2(-16, -52), Vector2(32, 34))
+		var bp := Rect2(bob + Vector2(-16, -52 + dip), Vector2(32, 34))
 		Art.panel(self, bp, 0.95, false)
 		draw_string(f, bp.position + Vector2(0, 28), "!", HORIZONTAL_ALIGNMENT_CENTER, 32, 30, Color("ff6a4a"))
 	if fs.phase == "wait":
 		var wp := Rect2(o + Vector2(440, 580), Vector2(400, 34))
 		Art.panel(self, wp, 0.85, false)
-		var dots := ".".repeat(1 + int(Time.get_ticks_msec() / 400) % 3)
+		var dots := ".".repeat(1 + int(tms / 400) % 3)
 		draw_string(f, wp.position + Vector2(0, 23), "Waiting for a bite" + dots, HORIZONTAL_ALIGNMENT_CENTER, wp.size.x, 15, Color(1, 1, 1, 0.85))
 	if fs.phase == "reel":
 		var sea: bool = bool(fs.get("sea", false))
