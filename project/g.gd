@@ -5,18 +5,25 @@ const CROPS := {
 	"potato": {"days": 3, "sell": 28, "seed": 10, "col": Color("c8a060"), "se": [0, 2]},
 	"glowcap": {"days": 3, "sell": 30, "seed": 12, "col": Color("60e0c0"), "se": [0, 1, 2, 3], "rg": true},
 	"ember": {"days": 4, "sell": 45, "seed": 18, "col": Color("ff7a3a"), "se": [0, 1, 2], "rg": true},
-	"pumpkin": {"days": 5, "sell": 60, "seed": 22, "col": Color("e8781a"), "se": [1, 2]},
+	"pumpkin": {"days": 5, "sell": 60, "seed": 22, "col": Color("e8781a"), "se": [1, 2], "giant": true},
 	"carrot": {"days": 2, "sell": 24, "seed": 8, "col": Color("f08a30"), "se": [0, 2]},
 	"wheat": {"days": 3, "sell": 26, "seed": 9, "col": Color("e0c860"), "se": [1, 2]},
 	"cucumber": {"days": 3, "sell": 36, "seed": 14, "col": Color("78c050"), "se": [0, 1]},
 	"sunflower": {"days": 4, "sell": 50, "seed": 18, "col": Color("f0d030"), "se": [1, 2]},
 	"chili": {"days": 4, "sell": 55, "seed": 20, "col": Color("d83020"), "se": [1], "rg": true},
-	"cauliflower": {"days": 5, "sell": 85, "seed": 28, "col": Color("f0f0e0"), "se": [0]},
+	"cauliflower": {"days": 5, "sell": 85, "seed": 28, "col": Color("f0f0e0"), "se": [0], "giant": true},
 	"grapes": {"days": 5, "sell": 95, "seed": 32, "col": Color("8858c0"), "se": [1, 2], "rg": true},
 	"pineapple": {"days": 6, "sell": 130, "seed": 45, "col": Color("f0b830"), "se": [1]},
 }
 const CROP_ORDER := ["turnip", "potato", "glowcap", "ember", "pumpkin", "carrot", "wheat", "cucumber", "sunflower", "chili", "cauliflower", "grapes", "pineapple"]
-const SEL_ORDER := ["turnip", "potato", "glowcap", "ember", "pumpkin", "carrot", "wheat", "cucumber", "sunflower", "chili", "cauliflower", "grapes", "pineapple", "scarecrow", "sprinkler"]
+const SEL_ORDER := ["turnip", "potato", "glowcap", "ember", "pumpkin", "carrot", "wheat", "cucumber", "sunflower", "chili", "cauliflower", "grapes", "pineapple", "scarecrow", "sprinkler", "fert_basic", "fert_quality", "fert_deluxe", "fert_retain"]
+
+# Fertilizers: applied to tilled soil before planting. One per plot.
+const FERTILIZERS := {
+	"fert_basic": {"n": "Basic Fertilizer", "cost": 20, "qboost": 0.02, "desc": "Slightly improves crop quality chance."},
+	"fert_quality": {"n": "Quality Fertilizer", "cost": 50, "qboost": 0.05, "desc": "Improves crop quality chance."},
+	"fert_deluxe": {"n": "Deluxe Fertilizer", "cost": 120, "qboost": 0.10, "desc": "Greatly improves crop quality chance."},
+	"fert_retain": {"n": "Retaining Fertilizer", "cost": 80, "qboost": 0.0, "retain": true, "desc": "Keeps soil watered overnight."}}
 
 # The player's own quickbar/bag slot order: starts as SEL_ORDER but the player can drag-swap
 # two slots (world.gd's quickbar), and that order is saved per-game. Self-heals if a save
@@ -141,7 +148,15 @@ func gh_buy() -> String:
 	s.gold -= GH_COST; s.flags["glasshouse"] = true
 	return "Glass panes rise over the old field. Crops there ignore the seasons!"
 const SEASONS := ["Spring", "Summer", "Autumn", "Winter"]
-const TOOL_NAMES := [["Hoe", "Copper hoe", "Iron hoe", "Gold hoe"], ["Watering can", "Copper can", "Iron can", "Gold can"]]
+# 6 tools × 5 tiers (0=Basic, 1=Copper, 2=Iron, 3=Gold, 4=Iridium)
+const TOOL_NAMES := [
+	["Hoe", "Copper hoe", "Iron hoe", "Gold hoe", "Iridium hoe"],
+	["Watering can", "Copper can", "Iron can", "Gold can", "Iridium can"],
+	["Sickle", "Copper sickle", "Iron sickle", "Gold sickle", "Iridium sickle"],
+	["Axe", "Copper axe", "Iron axe", "Gold axe", "Iridium axe"],
+	["Pickaxe", "Copper pickaxe", "Iron pickaxe", "Gold pickaxe", "Iridium pickaxe"],
+	["Fishing rod", "Copper rod", "Iron rod", "Gold rod", "Iridium rod"]
+]
 const FURN := {"rug": {"n": "Rug", "cost": 120, "c": 2}, "lamp": {"n": "Lamp", "cost": 90, "c": 2}, "table": {"n": "Table", "cost": 200, "c": 3}, "plant": {"n": "Potted plant", "cost": 60, "c": 1}, "bookcase": {"n": "Bookcase", "cost": 320, "c": 4}}
 const TOTEMS := [
 	{"n": "Tarot Summoner", "perk": "A spirit fights beside you. Fights pay +25% gold.", "tint": Color(0.9, 0.75, 1.0)},
@@ -298,7 +313,7 @@ func pet_day(news: Array) -> void:
 				news.append("%s brought you a gift: %s." % [p.name, item_name(String(PETS[p.k].gift))])
 
 
-const VERSION := "0.28.0"
+const VERSION := "0.28.1"
 const VERSION_DATE := "2 Dec 2026"
 # mine easter eggs by floor (found in the hidden chambers); EGGS holds what they say and give
 const MINE_EGGS := {2: "duck", 3: "frog", 4: "bell", 5: "ghost", 8: "cat", 9: "bat", 11: "totem", 13: "rock", 17: "bard", 21: "jon", 25: "map", 33: "dev", 42: "answer"}
@@ -472,7 +487,7 @@ func look_sheet() -> String:
 	return "hl_%s%d%d%d" % ["MF"[clampi(int(l[0]), 0, 1)], clampi(int(l[1]), 0, 3) + 1, clampi(int(l[2]), 0, 4), clampi(int(l[3]), 0, 3)]
 
 func ensure() -> void:
-	var d := {"xp": {}, "mail": [], "shipped": {}, "summary": {}, "forage": [], "fday": 0, "totem": 0, "cloud": false, "fpos": {}, "look": [0, 1, 0, 1], "en": 100.0, "tools": [0, 0], "q": {}, "wx": 0, "dani_t": 0, "house": 0, "furn": [], "decor": [], "bin": 0, "hv": 0, "ranch": 0}
+	var d := {"xp": {}, "mail": [], "shipped": {}, "summary": {}, "forage": [], "fday": 0, "totem": 0, "cloud": false, "fpos": {}, "look": [0, 1, 0, 1], "en": 100.0, "tools": [0, 0, 0, 0, 0, 0], "q": {}, "wx": 0, "dani_t": 0, "house": 0, "furn": [], "decor": [], "bin": 0, "hv": 0, "ranch": 0}
 	for k in d:
 		if not s.has(k): s[k] = d[k]
 	if s.dani and int(s.dani_t) < 1: s.dani_t = 1
@@ -525,7 +540,7 @@ func fresh() -> void:
 		"gold": 60, "day": 1, "time": 7.0, "seeds": {"turnip": 6, "potato": 2}, "crops": {}, "ore": 0, "plots": {},
 		"seed_sel": "turnip", "friend": {"ashe": 0, "marta": 0, "brann": 0, "wick": 0, "tolly": 0}, "talked": {}, "gifted": {}, "gave": {},
 		"bosses": 0, "descent_best": 0, "mine_best": 0, "arena_best": 0, "chapter": 1, "intro": false, "elems": [false, false, false, false], "elem_sel": 0,
-		"look": [0, 1, 0, 1], "totem": 0, "cloud": false, "fpos": {}, "en": 100.0, "tools": [0, 0], "q": {}, "wx": 0, "dani_t": 0, "house": 0, "furn": [], "decor": [], "bin": 0, "hv": 0, "dani": false, "herd": [{"k": "hen", "fed": false, "ready": false, "pet": false, "love": 0}], "feed": 5, "forge": 0, "plate": 0, "camp": 0, "bars": 0, "lantern": false, "pos": [1000.0, 760.0], "runes": [false, false, false, false, false, false], "ch1_done": false, "flags": {},
+		"look": [0, 1, 0, 1], "totem": 0, "cloud": false, "fpos": {}, "en": 100.0, "tools": [0, 0, 0, 0, 0, 0], "q": {}, "wx": 0, "dani_t": 0, "house": 0, "furn": [], "decor": [], "bin": 0, "hv": 0, "dani": false, "herd": [{"k": "hen", "fed": false, "ready": false, "pet": false, "love": 0}], "feed": 5, "forge": 0, "plate": 0, "camp": 0, "bars": 0, "lantern": false, "pos": [1000.0, 760.0], "runes": [false, false, false, false, false, false], "ch1_done": false, "flags": {},
 		"xp": {}, "mail": [{"who": "Elder Ashe", "text": "Welcome to Lanternrest, little thread. The farm is yours now. Plant what Marta sells, keep the rows watered, and come and see me in the village."}], "shipped": {}, "summary": {}, "forage": [], "fday": 0, "creative": false,
 	}
 
@@ -1317,9 +1332,9 @@ func crop_worth() -> int:
 		var n: int = int(s.crops[k])
 		t += n * item_sell(k)
 		if s.q.has(k):
-			var sv: int = int(s.q[k][0]); var gd: int = int(s.q[k][1])
-			gd = mini(gd, n); sv = mini(sv, n - gd)
-			t += int(float(item_sell(k)) * (0.25 * sv + 0.5 * gd))
+			var sv: int = int(s.q[k][0]); var gd: int = int(s.q[k][1]); var ir: int = int(s.q[k][2]) if s.q[k].size() > 2 else 0
+			ir = mini(ir, n); gd = mini(gd, n - ir); sv = mini(sv, n - ir - gd)
+			t += int(float(item_sell(k)) * (0.25 * sv + 0.5 * gd + 1.0 * ir))
 	return t
 
 # ---------------------------------------------------------------- animals
@@ -1448,6 +1463,35 @@ func dani_tier() -> int:
 func tool_cost(base: float, tier: int) -> float:
 	return base * (1.0 - 0.12 * tier)
 
+# Check if the crop at c is part of a 3x3 grid of the same mature giant-eligible crop.
+# The plot c can be at any position within the 3x3. Returns the crop name if giant crop formed, else empty string.
+func check_giant_crop(c: Vector2i) -> String:
+	var k := plot_key(c)
+	if not s.plots.has(k): return ""
+	var p: Dictionary = s.plots[k]
+	var crop: String = p.crop
+	if crop == "" or p.age < CROPS[crop].days: return ""
+	if not CROPS[crop].get("giant", false): return ""
+	# Check all 9 possible 3x3 grids that include plot c
+	# The top-left of the 3x3 can be at c + Vector2i(-1,-1) through c + Vector2i(0,0)
+	for gx in [-2, -1, 0]:
+		for gy in [-2, -1, 0]:
+			var all_mature := true
+			for dx in [0, 1, 2]:
+				for dy in [0, 1, 2]:
+					var qc := c + Vector2i(gx + dx, gy + dy)
+					var qk := plot_key(qc)
+					if not s.plots.has(qk):
+						all_mature = false
+						break
+					var qp: Dictionary = s.plots[qk]
+					if qp.crop != crop or qp.age < CROPS[crop].days:
+						all_mature = false
+						break
+				if not all_mature: break
+			if all_mature: return crop
+	return ""
+
 func plot_act(c: Vector2i) -> String:
 	# One contextual action per plot: till, plant, water, harvest. Returns a short message.
 	var k := plot_key(c)
@@ -1455,7 +1499,7 @@ func plot_act(c: Vector2i) -> String:
 	var can: int = int(s.tools[1])
 	if not s.plots.has(k):
 		if not spend(tool_cost(2.0, hoe)): return "Too tired. Sleep to recover."
-		s.plots[k] = {"crop": "", "age": 0, "wet": false}
+		s.plots[k] = {"crop": "", "age": 0, "wet": false, "fert": ""}
 		return "Tilled the soil."
 	var p: Dictionary = s.plots[k]
 	if p.get("sp", false): return "A sprinkler waters the soil around it each night."
@@ -1470,6 +1514,12 @@ func plot_act(c: Vector2i) -> String:
 			if not inv_take("seeds", "sprinkler"): return "No sprinklers. Buy one from Marta."
 			p["sp"] = true
 			return "Placed a sprinkler. It waters 8 plots around it every night."
+		if sel.begins_with("fert_"):
+			if not FERTILIZERS.has(sel): return "Unknown fertilizer."
+			if not inv_take("seeds", sel): return "Out of %s." % FERTILIZERS[sel].n
+			if p.get("fert", "") != "": return "This plot already has fertilizer."
+			p["fert"] = sel
+			return "Applied %s." % FERTILIZERS[sel].n
 		if not crop_ok(sel, k): return "%s will not grow in %s." % [sel.capitalize(), season_name()]
 		if not spend(0.8): return "Too tired. Sleep to recover."
 		if inv_take("seeds", sel):
@@ -1479,21 +1529,90 @@ func plot_act(c: Vector2i) -> String:
 	if p.age >= CROPS[p.crop].days:
 		if not spend(0.4): return "Too tired. Sleep to recover."
 		var c0: String = p.crop
+		# Check for giant crop (3x3 mature same crop)
+		var giant_crop: String = check_giant_crop(c)
+		if giant_crop != "":
+			# Find the top-left of the 3x3 grid to clear all 9 plots
+			var grid_tl: Vector2i = Vector2i(0, 0)
+			var found_grid := false
+			for gx in [-1, 0]:
+				for gy in [-1, 0]:
+					var all_mature := true
+					for dx in [0, 1, 2]:
+						for dy in [0, 1, 2]:
+							var qc := c + Vector2i(gx + dx, gy + dy)
+							var qk := plot_key(qc)
+							if not s.plots.has(qk):
+								all_mature = false
+								break
+							var qp: Dictionary = s.plots[qk]
+							if qp.crop != giant_crop or qp.age < CROPS[giant_crop].days:
+								all_mature = false
+								break
+						if not all_mature: break
+					if all_mature:
+						grid_tl = c + Vector2i(gx, gy)
+						found_grid = true
+						break
+				if found_grid: break
+			# Giant crop harvest: 15-21 items from 9 plots
+			var r := randf()
+			var count: int = 15 + int(r * 7)  # 15-21
+			for i in count: inv_add("crops", giant_crop)
+			s.hv = int(s.hv) + count
+			xp_add("farm", 3 * count + int(CROPS[giant_crop].sell) / 4)
+			var lv := farm_level()
+			# fertilizer quality boost (check center plot's fertilizer)
+			var center_c := grid_tl + Vector2i(1, 1)
+			var center_p: Dictionary = s.plots[plot_key(center_c)]
+			var fboost: float = 0.0
+			if center_p.has("fert") and FERTILIZERS.has(center_p.fert):
+				fboost = float(FERTILIZERS[center_p.fert].qboost)
+			var qr := randf()
+			var qn := ""
+			# iridium: 0.5% base + 0.5% per farm level + 1.5% per watering can tier + fertilizer
+			if qr < 0.005 + 0.005 * lv + 0.015 * can + fboost:
+				for i in count: add_q(giant_crop, 2); qn = " (iridium quality)"
+			# gold: 2% base + 1% per farm level + 3% per watering can tier + fertilizer
+			elif qr < 0.02 + 0.01 * lv + 0.03 * can + fboost:
+				for i in count: add_q(giant_crop, 1); qn = " (gold quality)"
+			# silver: 12% base + 3% per farm level + 4% per watering can tier + fertilizer
+			elif qr < 0.12 + 0.03 * lv + 0.04 * can + fboost:
+				for i in count: add_q(giant_crop, 0); qn = " (silver quality)"
+			# Clear all 9 plots of the grid
+			for dx in [0, 1, 2]:
+				for dy in [0, 1, 2]:
+					var qc := grid_tl + Vector2i(dx, dy)
+					var qk := plot_key(qc)
+					if s.plots.has(qk):
+						s.plots.erase(qk)
+						s.plots[qk] = {"crop": "", "age": 0, "wet": false, "fert": ""}
+			return "GIANT %s harvested! %d %s%s!" % [giant_crop.capitalize(), count, giant_crop, qn]
+		# Normal harvest
 		inv_add("crops", c0)
 		s.hv = int(s.hv) + 1
 		xp_add("farm", 3 + int(CROPS[c0].sell) / 4)
 		var lv := farm_level()
+		# fertilizer quality boost
+		var fboost: float = 0.0
+		if p.has("fert") and FERTILIZERS.has(p.fert):
+			fboost = float(FERTILIZERS[p.fert].qboost)
 		var r := randf()
 		var qn := ""
-		if r < 0.02 + 0.01 * lv + 0.03 * can:
+		# iridium: 0.5% base + 0.5% per farm level + 1.5% per watering can tier + fertilizer
+		if r < 0.005 + 0.005 * lv + 0.015 * can + fboost:
+			add_q(c0, 2); qn = " (iridium quality)"
+		# gold: 2% base + 1% per farm level + 3% per watering can tier + fertilizer
+		elif r < 0.02 + 0.01 * lv + 0.03 * can + fboost:
 			add_q(c0, 1); qn = " (gold quality)"
-		elif r < 0.12 + 0.03 * lv + 0.04 * can:
+		# silver: 12% base + 3% per farm level + 4% per watering can tier + fertilizer
+		elif r < 0.12 + 0.03 * lv + 0.04 * can + fboost:
 			add_q(c0, 0); qn = " (silver quality)"
 		if CROPS[c0].get("rg", false):
 			p.age = int(CROPS[c0].days / 2); p.wet = false
 			return "Harvested a %s%s! It regrows." % [c0, qn]
 		s.plots.erase(k)
-		s.plots[k] = {"crop": "", "age": 0, "wet": false}
+		s.plots[k] = {"crop": "", "age": 0, "wet": false, "fert": ""}
 		return "Harvested a %s%s!" % [c0, qn]
 	if not p.wet:
 		if not spend(tool_cost(1.2, can)): return "Too tired. Sleep to recover."
@@ -1506,7 +1625,7 @@ func plot_act(c: Vector2i) -> String:
 	return "Already watered. Growing."
 
 func add_q(crop: String, tier: int) -> void:
-	if not s.q.has(crop): s.q[crop] = [0, 0]
+	if not s.q.has(crop): s.q[crop] = [0, 0, 0]
 	s.q[crop][tier] = int(s.q[crop][tier]) + 1
 
 func tool_upgrade_cost(i: int) -> Array:
@@ -1534,6 +1653,11 @@ func new_day(slept_well: bool = true) -> void:
 				for dy in [-1, 0, 1]:
 					var q: Variant = s.plots.get("%d,%d" % [cx + dx, cy + dy])
 					if q != null and q.crop != "": q.wet = true
+	# retaining fertilizer keeps soil watered overnight
+	for k in s.plots:
+		var p: Dictionary = s.plots[k]
+		if p.get("fert", "") == "fert_retain" and p.crop != "":
+			p.wet = true
 	for k in s.plots:
 		var p: Dictionary = s.plots[k]
 		if p.get("sp", false): continue
@@ -1727,10 +1851,12 @@ const MACHINES := {"jar": {"n": "Preserves jar", "cost": 150, "ore": 1, "days": 
 	"keg": {"n": "Keg", "cost": 300, "ore": 2, "days": 2, "art": "fu_barrel", "sc": 1.6, "pre": "juice_", "word": "juice"},
 	"mill": {"n": "Mill", "cost": 500, "ore": 3, "days": 1, "art": "tf_mill", "sc": 0.9, "pre": "flour_", "word": "flour"},
 	"loom": {"n": "Loom", "cost": 450, "ore": 2, "days": 2, "art": "cr_wb1", "sc": 1.6, "pre": "cloth_", "word": "cloth", "ins": ["wool"]},
-	"press": {"n": "Cheese press", "cost": 400, "ore": 2, "days": 2, "art": "g_d_bench", "sc": 1.8, "pre": "cheese_", "word": "cheese", "ins": ["milk", "goat_milk"]}}
+	"press": {"n": "Cheese press", "cost": 400, "ore": 2, "days": 2, "art": "g_d_bench", "sc": 1.8, "pre": "cheese_", "word": "cheese", "ins": ["milk", "goat_milk"]},
+	"seedmaker": {"n": "Seed Maker", "cost": 250, "ore": 2, "days": 1, "art": "g_d_bench", "sc": 1.2, "pre": "seed_", "word": "seeds", "seed": true}}
 
 func machine_accepts(m: Dictionary, id: String) -> bool:
 	if m.has("ins"): return id in m.ins
+	if m.get("seed", false): return CROPS.has(id)  # Seed Maker accepts any crop
 	return CROPS.has(id)
 const EAT := {"egg": 20, "duck_egg": 25, "milk": 25, "goat_milk": 30, "cream": 35, "truffle": 30, "ostrich_egg": 40, "honey": 35}
 
@@ -1873,7 +1999,16 @@ func machine_take(i: int) -> String:
 	var d: Dictionary = s.decor[i]
 	var m: Dictionary = MACHINES[d.k]
 	if String(d.get("in", "")) == "" or int(d.get("days", 0)) > 0: return ""
-	var id: String = String(m.pre) + String(d["in"])
+	var input_crop: String = String(d["in"])
+	var id: String = String(m.pre) + input_crop
+	# Seed Maker: 1 crop → 1-3 seeds
+	if m.get("seed", false):
+		var r := randf()
+		var count: int = 1 + int(r * 3)  # 1-3 seeds
+		for n in count: inv_add("seeds", input_crop)
+		d["in"] = ""; d["days"] = 0
+		xp_add("farm", 8); stat_add("artisan")
+		return "You take out %d %s seed%s." % [count, input_crop, "" if count == 1 else "s"]
 	inv_add("crops", id)
 	d["in"] = ""; d["days"] = 0
 	xp_add("farm", 8); stat_add("artisan")

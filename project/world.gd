@@ -182,9 +182,17 @@ var fs: Dictionary = {}
 const TOOLS := ["auto", "hoe", "can", "sickle", "axe", "pick", "shovel", "net", "rod"]
 const TOOL_LBL := {"auto": "Auto (best tool for the job)", "hoe": "Hoe", "can": "Watering can", "sickle": "Sickle", "axe": "Axe", "pick": "Pickaxe", "shovel": "Shovel", "net": "Bug net", "rod": "Fishing rod"}
 # kind: [block, frames, seconds, hit point 0-1]
+# Layout: blocks 0=walk, 1=idle, 2+=actions. Each block = 4 direction rows × 32px
+# Frames per action defined here; character sheets must have these frames per direction.
 const ACTS := {"hoe": [5, 6, 0.5, 0.6], "water": [8, 8, 0.75, 0.5], "harvest": [6, 6, 0.45, 0.5], "plant": [15, 4, 0.35, 0.6],
-	"pick": [15, 4, 0.35, 0.6], "pet": [14, 3, 0.6, 0.5], "chop": [6, 6, 0.5, 0.6], "break": [5, 6, 0.5, 0.6], "catch": [13, 4, 0.8, 0.1], "dig": [7, 5, 0.55, 0.6], "swish": [5, 6, 0.45, 0.55]}
+	"pick": [15, 4, 0.35, 0.6], "pet": [14, 3, 0.6, 0.5], "chop": [6, 6, 0.5, 0.6], "break": [5, 6, 0.5, 0.6], "catch": [13, 4, 0.8, 0.1], "dig": [7, 5, 0.55, 0.6], "swish": [5, 6, 0.45, 0.55],
+	"sleep": [16, 4, 1.0, 0.5], "sickle": [17, 6, 0.45, 0.5], "axe": [18, 6, 0.5, 0.6], "pickaxe": [19, 6, 0.55, 0.6], "rod_cast": [20, 8, 0.8, 0.3]}
 var act: Dictionary = {}
+var charge_time: float = 0.0  # for tool charging (hold Interact)
+var charge_tool: String = ""   # tool being charged
+var radial_open: bool = false
+var radial_prev: bool = false
+var radial_sel: int = 0
 const BF_KINDS := ["cabbage", "monarch", "azure", "admiral", "morpho", "luna"]
 var bugs: Array = []        # butterflies on the farm: {pos, vel, k, t}
 var bug_day := -1
@@ -196,9 +204,10 @@ func tool_wp(k: String) -> String:
 	match k:
 		"hoe": return "hoe%d" % (int(G.s.tools[0]) + 1)
 		"can": return "can%d" % (int(G.s.tools[1]) + 1)
-		"sickle": return "sickle2"
-		"axe": return "axe2"
-		"pick": return "pick2"
+		"sickle": return "sickle%d" % (int(G.s.tools[2]) + 1)
+		"axe": return "axe%d" % (int(G.s.tools[3]) + 1)
+		"pick": return "pick%d" % (int(G.s.tools[4]) + 1)
+		"rod": return "rod%d" % (int(G.s.tools[5]) + 1)
 		"shovel": return "shovel2"
 		"net": return "net1"
 	return ""
@@ -207,10 +216,10 @@ func tool_icon(k: String) -> String:
 	match k:
 		"hoe": return "ti_hoe%d" % (int(G.s.tools[0]) + 1)
 		"can": return "ti_can%d" % (int(G.s.tools[1]) + 1)
-		"sickle": return "ti_sickle2"
-		"axe": return "ti_axe2"
-		"pick": return "ti_pick2"
-		"rod": return "ti_rod2"
+		"sickle": return "ti_sickle%d" % (int(G.s.tools[2]) + 1)
+		"axe": return "ti_axe%d" % (int(G.s.tools[3]) + 1)
+		"pick": return "ti_pick%d" % (int(G.s.tools[4]) + 1)
+		"rod": return "ti_rod%d" % (int(G.s.tools[5]) + 1)
 		"shovel": return "ti_shovel2"
 		"net": return "ti_net1"
 	return ""
@@ -268,13 +277,117 @@ func act_tick(dt: float) -> void:
 		if cb.is_valid(): cb.call()
 	if not act.is_empty() and act.t >= float(act.dur): act = {}
 
+# Tool charging: charged actions (hold Interact 0.5s)
+func do_charged_action(tool: String) -> void:
+	var cell := find_target()  # uses P.pos to find nearest interactable
+	if cell.is_empty(): return
+	var c: Vector2i = cell.cell
+	var tier: int = int(G.s.tools[{"hoe": 0, "can": 1, "sickle": 2, "axe": 3, "pick": 4, "rod": 5}[tool]])
+	var tier_ok: bool = tier >= 2  # Iron+ (tier 2) can charge
+	if not tier_ok:
+		toast("Needs %s tier 2 (Iron) or higher to charge." % G.TOOL_NAMES[{"hoe": 0, "can": 1, "sickle": 2, "axe": 3, "pick": 4, "rod": 5}[tool]][0], 1.8); return
+	
+	var pk := plot_kind(c)
+	var doit := func(): toast(G.plot_act(c), 1.4)
+	
+	match tool:
+		"hoe":
+			if pk == "till":
+				# Till 3x3 area
+				var count := 0
+				for dx in [-1, 0, 1]:
+					for dy in [-1, 0, 1]:
+						var qc := c + Vector2i(dx, dy)
+						if not G.s.plots.has(G.plot_key(qc)) and G.plot_ground_ok(qc):
+							if not G.spend(2.0): toast("Too tired.", 1.2); return
+							G.s.plots[G.plot_key(qc)] = {"crop": "", "age": 0, "wet": false, "fert": ""}
+							count += 1
+				if count > 0: toast("Charged hoe: tilled %d plots." % count, 2.0)
+			else:
+				doit.call()
+		"can":
+			if pk == "water":
+				# Water 3x3 area
+				var count := 0
+				for dx in [-1, 0, 1]:
+					for dy in [-1, 0, 1]:
+						var qc := c + Vector2i(dx, dy)
+						var qk := G.plot_key(qc)
+						if G.s.plots.has(qk) and G.s.plots[qk].crop != "" and not G.s.plots[qk].wet:
+							if not G.spend(1.2): toast("Too tired.", 1.2); return
+							G.s.plots[qk].wet = true
+							count += 1
+				if count > 0: toast("Charged can: watered %d plots." % count, 2.0)
+			else:
+				doit.call()
+		"sickle":
+			if pk == "harvest":
+				# Harvest 3x3 area
+				var count := 0
+				var crop_name := ""
+				for dx in [-1, 0, 1]:
+					for dy in [-1, 0, 1]:
+						var qc := c + Vector2i(dx, dy)
+						var qk := G.plot_key(qc)
+						if G.s.plots.has(qk) and G.s.plots[qk].crop != "" and int(G.s.plots[qk].age) >= int(G.CROPS[G.s.plots[qk].crop].days):
+							if crop_name == "": crop_name = G.s.plots[qk].crop
+							elif G.s.plots[qk].crop != crop_name: continue  # same crop only
+							G.plot_act(qc)
+							count += 1
+				if count > 0: toast("Charged sickle: harvested %d %s." % [count, crop_name], 2.0)
+			else:
+				doit.call()
+		"axe":
+			# Chop 3x3 trees/stumps
+			var count := 0
+			for dx in [-1, 0, 1]:
+				for dy in [-1, 0, 1]:
+					var qc := c + Vector2i(dx, dy)
+					# Check decor at this position
+					for di in G.s.decor.size():
+						var dc: Dictionary = G.s.decor[di]
+						if Vector2(dc.x, dc.y) == Vector2(qc.x * 48 + 640, qc.y * 48 + 540):
+							if dc.k in ["stump", "log", "log2", "pine2", "pine", "apple", "cherry", "pear"]:
+								if not G.spend(2.0): toast("Too tired.", 1.2); return
+								G.xp_add("forage", 3)
+								var drops := {"stump": "wood", "log": "wood", "log2": "wood", "pine2": "wood", "pine": "wood", "apple": "apple", "cherry": "cherry", "pear": "pear"}
+								G.inv_add("crops", drops.get(dc.k, "wood"))
+								G.s.decor.remove_at(di)
+								count += 1
+								break
+			if count > 0: toast("Charged axe: chopped %d." % count, 2.0)
+		"pick":
+			# Break 3x3 rocks
+			var count := 0
+			for dx in [-1, 0, 1]:
+				for dy in [-1, 0, 1]:
+					var qc := c + Vector2i(dx, dy)
+					for di in G.s.decor.size():
+						var dc: Dictionary = G.s.decor[di]
+						if Vector2(dc.x, dc.y) == Vector2(qc.x * 48 + 640, qc.y * 48 + 540):
+							if dc.k in ["boulder", "rock2", "rockb", "rockb2", "ore_rock"]:
+								if not G.spend(2.0): toast("Too tired.", 1.2); return
+								G.xp_add("mine", 5)
+								G.inv_add("crops", "stone")
+								if dc.k == "ore_rock" or dc.k == "rock2": G.inv_add("crops", "ore")
+								G.s.decor.remove_at(di)
+								count += 1
+								break
+			if count > 0: toast("Charged pick: broke %d rocks." % count, 2.0)
+		"rod":
+			# Cast further - handled in fishing logic
+			pass
+		_: doit.call()
+
 # what Interact on this plot would do (mirrors G.plot_act)
 func plot_kind(c: Vector2i) -> String:
 	var k := G.plot_key(c)
 	if not G.s.plots.has(k): return "till"
 	var p: Dictionary = G.s.plots[k]
 	if p.get("sp", false) or p.get("sc", false): return "none"
-	if p.crop == "": return "plant"
+	if p.crop == "":
+		if p.get("fert", "") != "": return "none"
+		return "plant"
 	if int(p.age) >= int(G.CROPS[p.crop].days): return "harvest"
 	if not p.wet: return "water"
 	return "none"
@@ -399,6 +512,11 @@ func draw_me(feet: Vector2, tms: float) -> void:
 		return
 	if w_sw > 0.0:
 		Art.hero_act(self, sh, feet, P.face, 4, clampi(int((1.0 - w_sw / 0.25) * 10.0), 0, 9)); return
+	if sleep_lump:
+		# Sleep animation: use block 16 (4 frames, 1s duration)
+		var fr := int(tms / 250.0) % 4
+		Art.hero_act(self, sh, feet, P.face, 16, fr)
+		return
 	Art.person(self, sh, feet, P.face, P.moving, tms)
 
 var soak := false
@@ -811,6 +929,9 @@ func plot_label(c: Vector2i) -> String:
 	var p: Dictionary = G.s.plots[k]
 	if p.get("sp", false): return "Sprinkler"
 	if p.get("sc", false): return "Scarecrow"
+	if p.get("fert", "") != "":
+		var fd: Dictionary = G.FERTILIZERS.get(p.fert, {})
+		return "%s applied" % fd.get("n", p.fert)
 	if p.crop == "":
 		if G.CROPS.has(G.s.seed_sel) and not (G.season() in G.CROPS[G.s.seed_sel].se): return "%s will not grow in %s" % [G.s.seed_sel, G.season_name()]
 		return "Place %s" % G.s.seed_sel if G.s.seed_sel == "sprinkler" else "Plant %s" % G.s.seed_sel
@@ -929,6 +1050,10 @@ func interact(t: Dictionary) -> void:
 			toast({"till": "This soil is already tilled.", "water": "This plot doesn't need water.", "harvest": "Nothing ready to cut here."}[want[tl]], 1.4); return
 		var cell: Vector2i = t.cell
 		var doit := func(): toast(G.plot_act(cell), 1.4)
+		# Start charging for tools that support it
+		if tl in ["hoe", "can", "sickle", "axe", "pick", "rod"]:
+			charge_time = 0.0
+			charge_tool = tl
 		match pk:
 			"till": start_act("hoe", tool_wp("hoe"), doit)
 			"water": start_act("water", tool_wp("can"), doit)
@@ -3360,15 +3485,38 @@ func paged_menu(title: String, items_fn: Callable, act: Callable, page: int = 0)
 
 func chest_menu() -> void:
 	open_menu("Storage chest   %d/%d stacks" % [G.s.get("chest", {}).size(), G.chest_cap()], [{"label": "Put things in", "id": "put"}, {"label": "Take things out", "id": "get"},
+		{"label": "Quick stack (move matching items)", "id": "quickstack"},
 		{"label": "Bigger chest (+30 stacks)  300g + 5 ore" if int(G.s.get("chest_up", 0)) < 3 else "Chest is at its biggest", "id": "up"}, {"label": "Close", "id": "no"}], func(a):
 		match a:
 			"put": call_deferred("paged_menu", "Put in the chest", func(): return chest_put_items(), func(i): toast(G.chest_put(i), 1.4))
 			"get": call_deferred("paged_menu", "Take from the chest", func(): return chest_get_items(), func(i): toast(G.chest_get(i), 1.4))
+			"quickstack": toast(G.chest_quick_stack(), 2.0)
 			"up":
 				if int(G.s.get("chest_up", 0)) >= 3: toast("It cannot get any bigger.", 1.4)
 				elif G.s.gold >= 300 and G.s.ore >= 5: G.s.gold -= 300; G.s.ore -= 5; G.s.chest_up = int(G.s.get("chest_up", 0)) + 1; G.save(); toast("Chest enlarged: %d stacks." % G.chest_cap(), 2.0)
 				else: toast("Needs 300g and 5 ore.", 1.6)
 		return false)
+
+func chest_quick_stack() -> String:
+	var ch: Dictionary = G.s.get("chest", {})
+	var moved := 0
+	var cap := G.chest_cap()
+	for k in G.s.crops:
+		var n: int = int(G.s.crops[k])
+		if n <= 0: continue
+		if ch.has(k):
+			var space: int = cap - ch.size()
+			if space <= 0: continue
+			var can_move: int = mini(n, space)
+			G.inv_take("crops", k, can_move)
+			ch[k] = int(ch[k]) + can_move
+			moved += can_move
+		elif ch.size() < cap:
+			G.inv_take("crops", k, n)
+			ch[k] = n
+			moved += n
+	G.s.chest = ch
+	return "Quick stacked %d items." % moved if moved > 0 else "Nothing to quick stack."
 
 func chest_put_items() -> Array:
 	var out: Array = []
@@ -3472,13 +3620,24 @@ func shop_age(k: String, sheet: String) -> void:
 
 func shop_seeds() -> void:
 	var its: Array = []
+	var current_season := G.season()
 	for c in G.CROP_ORDER:
-		its.append({"label": "%s seeds  %dg   (have %d)" % [c, G.CROPS[c].seed, int(G.s.seeds.get(c, 0))], "id": c})
+		if current_season in G.CROPS[c].se:
+			its.append({"label": "%s seeds  %dg   (have %d)" % [c, G.CROPS[c].seed, int(G.s.seeds.get(c, 0))], "id": c})
+		else:
+			its.append({"label": "%s seeds  %dg  (out of season)" % [c, G.CROPS[c].seed], "id": "__oos_" + c})
 	its.append({"label": "Scarecrow  %dg   (have %d)" % [G.SCARE_COST, int(G.s.seeds.get("scarecrow", 0))], "id": "scarecrow"})
 	its.append({"label": "Sprinkler  150g + 1 ore   (have %d)" % int(G.s.seeds.get("sprinkler", 0)), "id": "sprinkler"})
+	# Fertilizers (always available)
+	for f in ["fert_basic", "fert_quality", "fert_deluxe", "fert_retain"]:
+		var fd: Dictionary = G.FERTILIZERS[f]
+		its.append({"label": "%s  %dg   (have %d)" % [fd.n, fd.cost, int(G.s.seeds.get(f, 0))], "id": f})
 	its.append({"label": "Done", "id": "done"})
 	open_menu("Marta's stall   Gold: %d" % G.s.gold, its, func(c):
 		if c == "done": return false
+		if c.begins_with("__oos_"):
+			toast("%s seeds are out of season in %s." % [c.substr(6), G.season_name()], 2.0)
+			return true
 		if c == "scarecrow":
 			if G.s.gold >= G.SCARE_COST:
 				G.s.gold -= G.SCARE_COST; G.inv_add("seeds", "scarecrow"); G.s.seed_sel = "scarecrow"
@@ -3492,6 +3651,18 @@ func shop_seeds() -> void:
 			else: toast("A sprinkler costs 150g and 1 ore.", 1.8)
 			call_deferred("shop_seeds")
 			return false
+		if G.FERTILIZERS.has(c):
+			var fd: Dictionary = G.FERTILIZERS[c]
+			if G.s.gold >= int(fd.cost):
+				G.s.gold -= int(fd.cost); G.inv_add("seeds", c)
+				G.s.seed_sel = c
+				menu_title = "Marta's stall   Gold: %d" % G.s.gold
+				for it in menu_items:
+					if it.id == c: it.label = "%s  %dg   (have %d)" % [fd.n, fd.cost, int(G.s.seeds.get(c, 0))]
+				toast("Bought %s." % fd.n, 1.0)
+			else:
+				toast("Not enough gold.", 1.2)
+			return true
 		if G.s.gold >= int(G.CROPS[c].seed):
 			G.s.gold -= int(G.CROPS[c].seed); G.inv_add("seeds", c)
 			G.s.seed_sel = c
@@ -3511,8 +3682,12 @@ func smith_menu() -> void:
 		{"label": "Sell bars: %d x 70g = %dg" % [int(G.s.get("bars", 0)), int(G.s.get("bars", 0)) * 70], "id": "bars"},
 		{"label": ("Whetstone +5%% damage  %dg  (rank %d/5)" % [fc, G.s.forge]) if G.s.forge < 5 else "Whetstone (max)", "id": "forge"},
 		{"label": ("Riveted Plates +1 health  %dg  (rank %d/5)" % [pc, G.s.plate]) if G.s.plate < 5 else "Plates (max)", "id": "plate"},
-		{"label": ("%s  %dg + %d ore" % [G.TOOL_NAMES[0][mini(int(G.s.tools[0]) + 1, 3)], G.tool_upgrade_cost(0)[0], G.tool_upgrade_cost(0)[1]]) if int(G.s.tools[0]) < 3 else "Hoe (gold, max)", "id": "hoe"},
-		{"label": ("%s  %dg + %d ore" % [G.TOOL_NAMES[1][mini(int(G.s.tools[1]) + 1, 3)], G.tool_upgrade_cost(1)[0], G.tool_upgrade_cost(1)[1]]) if int(G.s.tools[1]) < 3 else "Watering can (gold, max)", "id": "can"},
+		{"label": ("%s  %dg + %d ore" % [G.TOOL_NAMES[0][mini(int(G.s.tools[0]) + 1, 4)], G.tool_upgrade_cost(0)[0], G.tool_upgrade_cost(0)[1]]) if int(G.s.tools[0]) < 4 else "Hoe (iridium, max)", "id": "hoe"},
+		{"label": ("%s  %dg + %d ore" % [G.TOOL_NAMES[1][mini(int(G.s.tools[1]) + 1, 4)], G.tool_upgrade_cost(1)[0], G.tool_upgrade_cost(1)[1]]) if int(G.s.tools[1]) < 4 else "Watering can (iridium, max)", "id": "can"},
+		{"label": ("%s  %dg + %d ore" % [G.TOOL_NAMES[2][mini(int(G.s.tools[2]) + 1, 4)], G.tool_upgrade_cost(2)[0], G.tool_upgrade_cost(2)[1]]) if int(G.s.tools[2]) < 4 else "Sickle (iridium, max)", "id": "sickle"},
+		{"label": ("%s  %dg + %d ore" % [G.TOOL_NAMES[3][mini(int(G.s.tools[3]) + 1, 4)], G.tool_upgrade_cost(3)[0], G.tool_upgrade_cost(3)[1]]) if int(G.s.tools[3]) < 4 else "Axe (iridium, max)", "id": "axe"},
+		{"label": ("%s  %dg + %d ore" % [G.TOOL_NAMES[4][mini(int(G.s.tools[4]) + 1, 4)], G.tool_upgrade_cost(4)[0], G.tool_upgrade_cost(4)[1]]) if int(G.s.tools[4]) < 4 else "Pickaxe (iridium, max)", "id": "pick"},
+		{"label": ("%s  %dg + %d ore" % [G.TOOL_NAMES[5][mini(int(G.s.tools[5]) + 1, 4)], G.tool_upgrade_cost(5)[0], G.tool_upgrade_cost(5)[1]]) if int(G.s.tools[5]) < 4 else "Fishing rod (iridium, max)", "id": "rod"},
 		{"label": "Crack a geode  %dg   (have %d)" % [G.GEODE_COST, G.crops_of("geode")], "id": "geode"},
 		{"label": "Done", "id": "done"}]
 	open_menu("Brann's forge   Gold: %d" % G.s.gold, its, func(a):
@@ -3530,14 +3705,14 @@ func smith_menu() -> void:
 			else: toast("Not enough gold.", 1.2)
 		elif a == "geode":
 			toast(G.geode_crack(), 3.0)
-		elif a == "hoe" or a == "can":
-			var ti := 0 if a == "hoe" else 1
-			if int(G.s.tools[ti]) >= 3: toast("Already the best.", 1.2)
+		elif a in ["hoe", "can", "sickle", "axe", "pick", "rod"]:
+			var tool_idx: int = {"hoe": 0, "can": 1, "sickle": 2, "axe": 3, "pick": 4, "rod": 5}[a]
+			if int(G.s.tools[tool_idx]) >= 4: toast("Already the best.", 1.2)
 			else:
-				var cst: Array = G.tool_upgrade_cost(ti)
+				var cst: Array = G.tool_upgrade_cost(tool_idx)
 				if G.s.gold >= int(cst[0]) and G.s.ore >= int(cst[1]):
-					G.s.gold -= int(cst[0]); G.s.ore -= int(cst[1]); G.s.tools[ti] = int(G.s.tools[ti]) + 1
-					toast("Now: %s." % G.TOOL_NAMES[ti][G.s.tools[ti]], 2.0)
+					G.s.gold -= int(cst[0]); G.s.ore -= int(cst[1]); G.s.tools[tool_idx] = int(G.s.tools[tool_idx]) + 1
+					toast("Now: %s." % G.TOOL_NAMES[tool_idx][G.s.tools[tool_idx]], 2.0)
 				else: toast("Needs %dg and %d ore." % [cst[0], cst[1]], 1.8)
 		else:
 			return false
@@ -3616,7 +3791,11 @@ func animal_act(i: int) -> void:
 
 # ---------------------------------------------------------------- fishing
 func start_fish(sea: bool = false) -> void:
-	fs = {"sea": sea, "phase": "wait", "t": 0.0, "wait": rng.randf_range(1.5, 4.0), "need": 1, "got": 0, "cur": 0.0, "zone": 0.5, "zw": 0.24 + 0.015 * G.skill("fish") + G.pstat("zone"), "fish": ""}
+	var rod_tier: int = int(G.s.tools[5])  # fishing rod tier (0-4)
+	# Rod tier affects: wait time (cast distance), zone width, and bite chance
+	var wait_mod: float = 1.0 - rod_tier * 0.15  # Iridium: 40% faster bite
+	var zone_bonus: float = rod_tier * 0.03  # +0.03 zone width per tier
+	fs = {"sea": sea, "phase": "wait", "t": 0.0, "wait": rng.randf_range(1.5, 4.0) * wait_mod, "need": 1, "got": 0, "cur": 0.0, "zone": 0.5, "zw": 0.24 + 0.015 * G.skill("fish") + G.pstat("zone") + zone_bonus, "fish": "", "rod_tier": rod_tier}
 	mode = "fish"; Sfx.play("splash")
 	toast("Cast! Wait for the bite, then press Interact.", 2.5)
 
@@ -4104,10 +4283,52 @@ func soak_tick() -> void:
 
 func _process(delta: float) -> void:
 	frames += 1
+	# Tool charging: track hold time for Interact
+	if mode == "play" and act.is_empty():
+		if Input.is_action_pressed("interact") or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+			if charge_tool != "":
+				charge_time += delta
+		elif charge_tool != "":
+			# Released - check if charged
+			if charge_time >= 0.5:  # 0.5s hold = charged
+				do_charged_action(charge_tool)
+			charge_time = 0.0
+			charge_tool = ""
+	
+	# Radial tool menu: hold Tab (keyboard) or D-pad Right (gamepad)
+	if mode == "play" and act.is_empty():
+		var tab_now: bool = Input.is_key_pressed(KEY_TAB)
+		var radial_pressed: bool = tab_now and not radial_prev
+		var radial_released: bool = radial_prev and not tab_now
+		radial_prev = tab_now
+		if radial_pressed:
+			radial_open = true
+			radial_sel = TOOLS.find(tool_now())
+		elif radial_released and radial_open:
+			radial_open = false
+			G.s.tool = TOOLS[radial_sel]
+			toast("Tool: %s" % TOOL_LBL[G.s.tool], 1.0)
+		# Navigation while open
+		if radial_open:
+			if Input.is_action_just_pressed("up"): radial_sel = (radial_sel - 1 + TOOLS.size()) % TOOLS.size(); Sfx.play("move", -4.0)
+			elif Input.is_action_just_pressed("down"): radial_sel = (radial_sel + 1) % TOOLS.size(); Sfx.play("move", -4.0)
+			elif Input.is_action_just_pressed("left"): radial_sel = (radial_sel - 1 + TOOLS.size()) % TOOLS.size(); Sfx.play("move", -4.0)
+			elif Input.is_action_just_pressed("right"): radial_sel = (radial_sel + 1) % TOOLS.size(); Sfx.play("move", -4.0)
+	
 	if frames % 60 == 0 and mode == "play" and not soak and shot == "":
 		var newly: Array = G.ach_check()
 		if not newly.is_empty():
 			toast("Achievement unlocked: %s" % ", ".join(newly), 4.0); Sfx.play("coin", -2.0); G.save()
+		# Time warnings at 22:00, 23:00, 23:30
+		var t: float = float(G.s.time)
+		var day_key := "warn_%d" % int(G.s.day)
+		if not G.s.has("time_warns"): G.s.time_warns = {}
+		if t >= 22.0 and t < 22.5 and not G.s.time_warns.get(day_key + "_22", false):
+			G.s.time_warns[day_key + "_22"] = true; toast("It's getting late (10 PM). Consider heading home.", 3.0)
+		elif t >= 23.0 and t < 23.5 and not G.s.time_warns.get(day_key + "_23", false):
+			G.s.time_warns[day_key + "_23"] = true; toast("Midnight approaches (11 PM). You'll pass out at 2 AM!", 3.0)
+		elif t >= 23.5 and not G.s.time_warns.get(day_key + "_2330", false):
+			G.s.time_warns[day_key + "_2330"] = true; toast("Half past midnight! Get to bed or you'll collapse.", 3.0)
 	if frames % 30 == 0 and mode == "play" and not soak and shot == "" and G.prof_due() != "":
 		prof_menu(G.prof_due())
 	if bool(G.s.get("creative", false)):
@@ -4646,6 +4867,19 @@ func _draw() -> void:
 		o += Vector2(rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0)) * shake_mag
 	var f := ThemeDB.fallback_font
 	draw_world(o, f)
+	# Sprinkler range preview when laying a sprinkler
+	if lay_k == "sprinkler" and mode == "play" and area_of(P.pos) == "farm":
+		var cell: Vector2i = cell_of(P.pos + P.face.normalized() * 36.0)
+		var ctr := Vector2(float(cell.x) * 32.0 + 16.0, float(cell.y) * 32.0 + 16.0)
+		var radius_px: float = 8.0 * 32.0  # 8 tiles in each direction = 256px
+		draw_circle(ctr - o, radius_px, Color(0.4, 0.7, 1.0, 0.15))
+		draw_circle(ctr - o, radius_px, Color(0.4, 0.7, 1.0, 0.35), 2.0)
+		# Draw the 17x17 tile grid (8 each side + center)
+		for dx in range(-8, 9):
+			for dy in range(-8, 9):
+				if dx * dx + dy * dy <= 64:  # 8^2 = 64
+					var tile_pos := Vector2(ctr.x + dx * 32.0, ctr.y + dy * 32.0) - o
+					draw_rect(Rect2(tile_pos - Vector2(16, 16), Vector2(32, 32)), Color(0.4, 0.7, 1.0, 0.08))
 	draw_atmosphere(o)
 	# cutscenes still need draw_hud for their dialogue/title/flash/fade overlays (previously this whole
 	# function was skipped in "cs" mode, which meant every cutscene flash, title card and "say" line
@@ -5460,6 +5694,8 @@ func draw_field(f: Font) -> void:
 		for cy in PROWS:
 			if not G.s.plots.has(G.plot_key(Vector2i(cx, cy))):
 				draw_rect(Rect2(PL + Vector2(cx, cy) * PS + Vector2(2, 2), Vector2(PS - 4, PS - 4)), Color(0.48, 0.66, 0.31, 0.6), false, 1.0)
+	# Track which plots are part of a drawn giant crop to avoid double-drawing
+	var drawn_giant: Array = []
 	for k in G.s.plots:
 		var xy: PackedStringArray = String(k).split(",")
 		var c := Vector2i(int(xy[0]), int(xy[1]))
@@ -5471,6 +5707,28 @@ func draw_field(f: Font) -> void:
 			var days: int = G.CROPS[p.crop].days
 			var stage: int = 3 if p.age >= days else mini(2, int(float(p.age) / float(days) * 3.0))
 			Art.piece_tl(self, "f_%s%d" % [p.crop, stage], rr.position, rr.size)
+			# Check for giant crop (draw effect on top-left of 3x3 grid to avoid duplicates)
+			if p.age >= days and G.CROPS[p.crop].get("giant", false):
+				var is_tl := true
+				for dx in [0, 1, 2]:
+					for dy in [0, 1, 2]:
+						var qc := c + Vector2i(dx, dy)
+						var qk := G.plot_key(qc)
+						if not G.s.plots.has(qk) or G.s.plots[qk].crop != p.crop or G.s.plots[qk].age < days:
+							is_tl = false
+				if is_tl and not drawn_giant.has(k):
+					drawn_giant.append(k)
+					# Draw giant crop visual: gold pulsing border around 3x3 area
+					var tms := float(Time.get_ticks_msec()) / 500.0
+					var pulse: float = 0.7 + 0.3 * absf(sin(tms))
+					var big_r := Rect2(PL + Vector2(c) * PS, Vector2(PS * 3, PS * 3))
+					draw_rect(big_r, Color(1.0, 0.85, 0.2, pulse), false, 3.0)
+					# Sparkle particles
+					for i in 8:
+						var ang := float(i) * TAU / 8.0 + tms * 2.0
+						var rad := 48.0 + 8.0 * sin(tms * 3.0 + float(i))
+						var spx := big_r.position + big_r.size * 0.5 + Vector2(cos(ang), sin(ang)) * rad
+						draw_circle(spx, 3.0, Color(1.0, 1.0, 0.6, pulse))
 	if G.gh_owned() and vis.intersects(Rect2(PL, Vector2(PCOLS, PROWS) * PS)):
 		draw_rect(Rect2(PL, Vector2(PCOLS, PROWS) * PS), Color(0.7, 0.9, 1.0, 0.10))
 		draw_rect(Rect2(PL, Vector2(PCOLS, PROWS) * PS), Color(0.85, 0.95, 1.0, 0.55), false, 3.0)
@@ -5640,6 +5898,45 @@ func toolbar_slot_at(p: Vector2) -> int:
 		if Rect2(Vector2(tx0 + i * TOOL_PITCH, HOTBAR_Y), Vector2(TOOL_PITCH - 6.0, 54)).has_point(p): return i
 	return -1
 
+# Radial tool menu (hold Tab / D-pad Right)
+func draw_radial_menu(o: Vector2, f: Font) -> void:
+	if not radial_open: return
+	var center := Vector2(640, 360)
+	var radius := 120.0
+	var n: int = TOOLS.size()
+	# Background ring
+	draw_circle(center, radius + 30.0, Color(0.05, 0.04, 0.06, 0.85))
+	draw_circle(center, radius + 30.0, Color(0.3, 0.28, 0.35, 0.5), false, 3.0)
+	# Tool slots
+	for i in n:
+		var angle := float(i) * TAU / float(n) - TAU / 4.0  # start at top
+		var pos := center + Vector2(cos(angle), sin(angle)) * radius
+		var sel: bool = i == radial_sel
+		var r := Rect2(pos - Vector2(44, 44), Vector2(88, 88))
+		# Slot background
+		draw_circle(pos, 50.0, Color(0.15, 0.13, 0.18, 0.9))
+		if sel: draw_circle(pos, 50.0, Color(0.6, 0.5, 0.8, 0.4))
+		draw_arc(pos, 50.0, 0.0, TAU, 48, Color(0.4, 0.35, 0.5, 0.6), 3.0 if sel else 1.5)
+		# Tool icon
+		var tk: String = TOOLS[i]
+		var icon_name := tool_icon(tk)
+		if G.atlas.has(icon_name):
+			Art.piece_tl(self, icon_name, pos - Vector2(24, 24), Vector2(48, 48))
+		# Tool label
+		var lbl: String = TOOL_LBL[tk]
+		hs(f, o, pos - o + Vector2(0, 60), lbl, 11, Art.UI_BRASS_INK if sel else Art.UI_INK, HORIZONTAL_ALIGNMENT_CENTER)
+		# Tier indicator
+		if tk in ["hoe", "can", "sickle", "axe", "pick", "rod"]:
+			var idx: int = {"hoe": 0, "can": 1, "sickle": 2, "axe": 3, "pick": 4, "rod": 5}[tk]
+			var tier: int = int(G.s.tools[idx])
+			var tier_names := ["Basic", "Copper", "Iron", "Gold", "Iridium"]
+			hs(f, o, pos - o + Vector2(0, 74), tier_names[tier], 9, Art.UI_MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	# Center: current tool
+	var cur_tk := tool_now()
+	var cur_lbl: String = "Current: " + TOOL_LBL[cur_tk]
+	hs(f, o, center - o + Vector2(0, -10), cur_lbl, 14, Art.UI_BRASS_INK, HORIZONTAL_ALIGNMENT_CENTER)
+	hs(f, o, center - o + Vector2(0, 10), "Release to select", 10, Art.UI_MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+
 func hb_pitch(n: int) -> float:
 	return 60.0 if n <= 9 else 50.0
 
@@ -5705,6 +6002,7 @@ func draw_hud(o: Vector2, f: Font) -> void:
 			Art.tag(self, Rect2(o + Vector2(228, 13), Vector2(64, 20)))
 			hs(f, o, Vector2(228, 27), "CREATIVE", 10, Art.UI_BRASS_INK, HORIZONTAL_ALIGNMENT_CENTER, 64.0)
 	if mode == "play" and room == "": draw_quickbar(o, f)
+	if mode == "play" and room == "": draw_radial_menu(o, f)
 	var wxi: int = int(G.s.wx)
 	if wxi != 0:
 		var tm: float = float(Time.get_ticks_msec()) / 1000.0
@@ -6072,10 +6370,10 @@ func run_tests() -> void:
 	G.s.plots["4,4"].wet = false
 	G.new_day()
 	check("sprinkler waters neighbours at night (crop grows)", G.s.plots["4,4"].age == 1)
-	G.s.tools = [2, 2]; G.s.plots["5,5"] = {"crop": "turnip", "age": 0, "wet": false}; G.s.plots["6,5"] = {"crop": "turnip", "age": 0, "wet": false}
+	G.s.tools = [2, 2, 0, 0, 0, 0]; G.s.plots["5,5"] = {"crop": "turnip", "age": 0, "wet": false}; G.s.plots["6,5"] = {"crop": "turnip", "age": 0, "wet": false}
 	G.plot_act(Vector2i(5, 5))
 	check("iron can waters the plot beside it", G.s.plots["6,5"].wet)
-	G.s.tools = [0, 0]
+	G.s.tools = [0, 0, 0, 0, 0, 0]
 	G.s.plots["7,7"] = {"crop": "glowcap", "age": 3, "wet": true}
 	G.plot_act(Vector2i(7, 7))
 	check("glowcap regrows after harvest", G.s.plots["7,7"].crop == "glowcap" and G.s.plots["7,7"].age == 1)
@@ -6177,6 +6475,20 @@ func run_tests() -> void:
 	check("save round-trip keeps state", G.s.gold == gg and G.s.runes[0])
 	Mus.set_zone("test", ["02"])
 	check("soundtrack loads and plays a rendered MIDI track", Mus.cur != null and Mus.cur_id == "02")
+	# tool tiers, fertilizer, giant crops
+	var _gq: Dictionary = G.s.duplicate(true)
+	check("six tools with five tiers each", G.TOOL_NAMES.size() == 6 and G.TOOL_NAMES[0].size() == 5 and G.s.tools.size() == 6)
+	G.s.plots = {}
+	for gx in 3:
+		for gy in 3: G.s.plots[G.plot_key(Vector2i(20 + gx, 20 + gy))] = {"crop": "pumpkin", "age": 99, "wet": false, "fert": ""}
+	check("nine ripe pumpkins in a square form a giant crop from any plot", G.check_giant_crop(Vector2i(22, 22)) == "pumpkin" and G.check_giant_crop(Vector2i(20, 20)) == "pumpkin")
+	G.s.plots.erase(G.plot_key(Vector2i(21, 21)))
+	check("a gap in the square means no giant crop", G.check_giant_crop(Vector2i(20, 20)) == "")
+	G.s.plots = {"3,3": {"crop": "", "age": 0, "wet": false, "fert": ""}}
+	G.s.seed_sel = "fert_quality"; G.s.seeds["fert_quality"] = 1
+	var _fm: String = G.plot_act(Vector2i(3, 3))
+	check("fertilizer is applied to bare soil and used up", G.s.plots["3,3"].fert == "fert_quality" and int(G.s.seeds.get("fert_quality", 0)) == 0)
+	G.s = _gq
 	# professions
 	var _gp: Dictionary = G.s.duplicate(true)
 	G.s.prof = {}; G.s.xp = {"farm": 30 * 25 + 100, "combat": 30 * 25 + 100}
@@ -6645,7 +6957,7 @@ func run_tests() -> void:
 	var ncrops := true
 	for nc in ["carrot", "wheat", "cucumber", "sunflower", "chili", "cauliflower", "grapes", "pineapple"]:
 		if not Art.atlas.has("f_%s0" % nc) or not Art.atlas.has("f_%s3" % nc) or not Art.atlas.has("f_i_%s" % nc): ncrops = false
-	check("eight new crops with growth stages and icons", ncrops and G.CROP_ORDER.size() == 13 and G.SEL_ORDER.size() == 15)
+	check("eight new crops with growth stages and icons", ncrops and G.CROP_ORDER.size() == 13 and G.SEL_ORDER.size() >= 15)
 	G.s.plots["2,2"] = {"crop": "", "age": 0, "wet": false}; G.s.seed_sel = "pineapple"; G.s.seeds["pineapple"] = 2
 	check("pineapple will not grow in winter without glass", G.season() == 3 and G.plot_act(Vector2i(2, 2)).contains("will not grow"))
 	check("the glasshouse costs gold and is bought once", G.gh_buy().contains("rise") and G.s.gold == 5000 and G.gh_buy().contains("already"))
