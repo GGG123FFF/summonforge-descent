@@ -1351,11 +1351,20 @@ func start_sleep_in_bed() -> void:
 		{"t": "wait", "d": 1.1},
 	])
 
+# Staying out past midnight: you are carried home, charged a fee and wake up tired.
+func collapse_now() -> void:
+	sleep_lump = false
+	var fee: int = G.collapse()
+	wake_up()
+	if not test_mode: toast("You collapsed in the open. Being carried home cost you %dg." % fee, 4.5)
+
 func sleep_now() -> void:
 	sleep_lump = false
-	var before: int = G.s.day
-	var ripe := 0
 	G.new_day()
+	wake_up()
+
+func wake_up() -> void:
+	var ripe := 0
 	for k in G.s.plots:
 		var p: Dictionary = G.s.plots[k]
 		if p.crop != "" and p.age >= G.CROPS[p.crop].days: ripe += 1
@@ -1623,6 +1632,42 @@ func prof_menu(k: String) -> void:
 	open_menu("%s level %d. Choose your profession" % [G.SKILL_N[k], G.skill(k)], items, func(i):
 		G.prof_choose(k, String(i)); Sfx.play("levelup"); toast("You are now a %s." % G.PROFS[i].n, 2.5)
 		return false)
+
+# One place for everything you are filling in, the way Stardew gathers its collections behind one tab.
+func collections_menu() -> void:
+	open_menu("Collections", [
+		{"label": "Achievements  (%d of %d)" % [G.ach_count(), G.ACHIEVEMENTS.size()], "id": "ach"},
+		{"label": "Curator's bundles  (%d of %d)" % [G.bundles_done(), G.BUNDLE_ORDER.size()], "id": "bun"},
+		{"label": "Museum finds  (%d of %d)" % [G.museum().size(), G.RELIC_ORDER.size()], "id": "mus"},
+		{"label": "The ledger", "id": "stats"},
+		{"label": "Back", "id": "b"}], func(a):
+		match a:
+			"ach": call_deferred("ach_menu")
+			"bun": call_deferred("bundle_list")
+			"mus": call_deferred("museum_pages")
+			"stats": call_deferred("stats_menu")
+		return false)
+
+func museum_pages() -> void:
+	paged_menu("Museum finds  (%d of %d)" % [G.museum().size(), G.RELIC_ORDER.size()], func():
+		var out: Array = []
+		for k in G.RELIC_ORDER:
+			out.append({"label": ("[x] %s" % G.item_name(k)) if G.museum().has(k) else ("[  ] %s  (not found yet)" % G.item_name(k)), "id": "x"})
+		return out, func(_c): pass)
+
+func stats_menu() -> void:
+	paged_menu("The ledger", func():
+		var c: Array = G.completion()
+		var out: Array = [{"label": "Overall completion: %d%%  (%d of %d)" % [int(round(float(c[0]) / float(c[1]) * 100.0)), int(c[0]), int(c[1])], "id": "x"},
+			{"label": "Days on the farm: %d" % int(G.s.day), "id": "x"},
+			{"label": "Gold in hand: %dg" % int(G.s.gold), "id": "x"},
+			{"label": "Deepest Descent floor: %d" % int(G.s.get("mine_best", 0)), "id": "x"},
+			{"label": "Best Arena run: %d waves" % int(G.s.get("arena_best", 0)), "id": "x"}]
+		for k in G.SKILLS:
+			out.append({"label": "%s: level %d%s" % [G.SKILL_N[k], G.skill(k), ("  (%s)" % G.prof_names(k)) if G.prof_names(k) != "" else ""], "id": "x"})
+		for r in G.STAT_ROWS:
+			out.append({"label": "%s: %d" % [r[0], G.stat(String(r[1]))], "id": "x"})
+		return out, func(_c): pass)
 
 func ach_menu() -> void:
 	paged_menu("Achievements  (%d of %d)" % [G.ach_count(), G.ACHIEVEMENTS.size()], func():
@@ -2063,7 +2108,7 @@ func forage_spawn() -> void:
 		if k != "berry" and G.season() in G.FORAGE[k].se: pool.append(k)
 	var out: Array = []
 	var r := RandomNumberGenerator.new(); r.seed = int(G.s.day) * 131 + 7
-	for i in 8:
+	for i in clampi(8 + int(roundf(G.luck() * 3.0)), 5, 11):
 		var z: Rect2 = FORAGE_ZONES[i % FORAGE_ZONES.size()]
 		for _t in 12:
 			var p := Vector2(r.randf_range(z.position.x, z.end.x), r.randf_range(z.position.y, z.end.y))
@@ -3885,7 +3930,8 @@ func fish_press() -> void:
 					G.inv_add("crops", fs.fish); G.fish_note(String(fs.fish))
 					G.xp_add("fish", 5 + G.item_sell(fs.fish) / 8)
 					var nm: String = fs.fish
-					fish_end("Caught a %s! (%dg)" % [nm, G.item_sell(nm)])
+					var tre: String = G.fish_treasure(rng, int(fs.get("rod_tier", 0)))
+					fish_end("Caught a %s! (%dg)%s" % [nm, G.item_sell(nm), "  Something came up with it: %s." % tre if tre != "" else ""])
 					start_act("catch", "rcatch1", Callable())
 				else:
 					fs.zone = rng.randf_range(0.15, 0.85); toast("Good! Again...", 1.0)
@@ -4370,9 +4416,9 @@ func _process(delta: float) -> void:
 		if t >= 22.0 and t < 22.5 and not G.s.time_warns.get(day_key + "_22", false):
 			G.s.time_warns[day_key + "_22"] = true; toast("It's getting late (10 PM). Consider heading home.", 3.0)
 		elif t >= 23.0 and t < 23.5 and not G.s.time_warns.get(day_key + "_23", false):
-			G.s.time_warns[day_key + "_23"] = true; toast("Midnight approaches (11 PM). You'll pass out at 2 AM!", 3.0)
+			G.s.time_warns[day_key + "_23"] = true; toast("11 PM. Be in bed by midnight or you will collapse where you stand.", 3.5)
 		elif t >= 23.5 and not G.s.time_warns.get(day_key + "_2330", false):
-			G.s.time_warns[day_key + "_2330"] = true; toast("Half past midnight! Get to bed or you'll collapse.", 3.0)
+			G.s.time_warns[day_key + "_2330"] = true; toast("Half past eleven. Get home now.", 3.0)
 	if frames % 30 == 0 and mode == "play" and not soak and shot == "" and G.prof_due() != "":
 		prof_menu(G.prof_due())
 	if bool(G.s.get("creative", false)):
@@ -4472,8 +4518,7 @@ func play_tick(dt: float) -> void:
 	G.s.time += dt / 60.0
 	if tb < 22.0 and float(G.s.time) >= 22.0: toast("It is getting late. Head home to bed before midnight.", 3.0)
 	if G.s.time >= 24.0:
-		toast("You fall asleep where you stand...", 3.0)
-		sleep_now(); return
+		collapse_now(); return
 	if not act.is_empty():
 		act_tick(dt); P.moving = false
 		return
@@ -4543,13 +4588,13 @@ func play_tick(dt: float) -> void:
 
 func pause_menu() -> void:
 	open_menu("Day %d  ·  %s  ·  %s" % [G.s.day, clock_s(), G.season_name()], [
-		{"label": "Resume", "id": "r"}, {"label": "Bag", "id": "bag"}, {"label": "Skills", "id": "skills"}, {"label": "Social", "id": "social"}, {"label": "Calendar", "id": "calendar"}, {"label": "Map", "id": "map"}, {"label": "Achievements  (%d/%d)" % [G.ach_count(), G.ACHIEVEMENTS.size()], "id": "ach"}, {"label": "Missions and journal%s" % (("  (%d ready!)" % G.missions_ready()) if G.missions_ready() > 0 else ""), "id": "next"},
+		{"label": "Resume", "id": "r"}, {"label": "Bag", "id": "bag"}, {"label": "Skills", "id": "skills"}, {"label": "Social", "id": "social"}, {"label": "Calendar", "id": "calendar"}, {"label": "Map", "id": "map"}, {"label": "Collections", "id": "coll"}, {"label": "Missions and journal%s" % (("  (%d ready!)" % G.missions_ready()) if G.missions_ready() > 0 else ""), "id": "next"},
 		{"label": "Totem: %s" % G.TOTEMS[int(G.s.get("totem", 0))].n, "id": "totem"}, {"label": "Farm editor (B)", "id": "editor"}, {"label": "Build on the farm", "id": "build"}, {"label": "Change look", "id": "look"},
 		{"label": "Game mode: %s" % ("Creative" if bool(G.s.get("creative", false)) else "Survival"), "id": "mode"},
 		{"label": "Options", "id": "opt"}, {"label": "Save and quit to title", "id": "quit"}], func(a):
 		match a:
 			"next": call_deferred("missions_menu")
-			"ach": call_deferred("ach_menu")
+			"coll": call_deferred("collections_menu")
 			"bag", "skills", "social", "calendar", "map": panel_kind = a; mode = "panel"; bag_sel = 0
 			"look": look_menu()
 			"build": build_menu()
@@ -4838,7 +4883,7 @@ func draw_summary(o: Vector2, f: Font) -> void:
 		if String(nw).begins_with("The shipping bin paid"): continue
 		hs(f, o, Vector2(300, y + 20), "·  " + String(nw), 15, Art.UI_INK, HORIZONTAL_ALIGNMENT_LEFT, 680.0); y += 26.0
 	if int(sm.get("ripe", 0)) > 0: hs(f, o, Vector2(300, y + 20), "·  %d crops are ready to harvest." % int(sm.ripe), 15, Art.UI_INK); y += 26.0
-	hs(f, o, Vector2(240, 600), "Day %d  ·  %s %d  ·  %s%s" % [int(G.s.day), G.season_name(), (int(G.s.day) - 1) % 7 + 1, G.wx_name(), "   ·   You have mail" if G.s.get("mail", []).size() > 0 else ""], 16, Art.UI_MUTED, HORIZONTAL_ALIGNMENT_CENTER, 800.0)
+	hs(f, o, Vector2(240, 600), "Day %d  ·  %s %d  ·  %s  ·  %s%s" % [int(G.s.day), G.season_name(), (int(G.s.day) - 1) % 7 + 1, G.wx_name(), G.luck_short(), "   ·   You have mail" if G.s.get("mail", []).size() > 0 else ""], 16, Art.UI_MUTED, HORIZONTAL_ALIGNMENT_CENTER, 800.0)
 	Art.tag(self, Rect2(o + Vector2(540, 614), Vector2(200, 28)))
 	hs(f, o, Vector2(540, 634), "A: start the day", 15, Art.UI_BRASS_INK, HORIZONTAL_ALIGNMENT_CENTER, 200.0)
 
@@ -6609,6 +6654,39 @@ func run_tests() -> void:
 	check("the rod never rolls shellfish", not G.fish_ok("crab", true) and not G.fish_ok("crayfish", false))
 	check("crabs and crayfish have a price", G.item_sell("crab") == 55 and G.item_sell("crayfish") == 28)
 	G.s = _gc
+	# the ledger
+	var _cc: Array = G.completion()
+	check("completion counts something and is never over 100%", int(_cc[1]) > 0 and int(_cc[0]) <= int(_cc[1]))
+	for sr in G.STAT_ROWS: check("ledger row reads a counter: " + String(sr[0]), G.stat(String(sr[1])) >= 0)
+	# daily luck, collapsing at midnight, fishing treasure
+	var _gl: Dictionary = G.s.duplicate(true)
+	var _l1: float = G.luck()
+	check("the day's luck is the same every time it is asked", is_equal_approx(_l1, G.luck()) and absf(_l1) <= 1.0)
+	G.s.day = int(G.s.day) + 1
+	check("and a new day rolls a new one", not is_equal_approx(_l1, G.luck()))
+	check("every luck band has a name", G.LUCK_NAMES.size() == 5 and G.LUCK_SHORT.size() == 5 and G.luck_name() != "")
+	var _bands: Dictionary = {}
+	for dd in 200:
+		G.s.day = dd + 1; _bands[G.luck_band()] = true
+	check("luck reaches good days and bad ones", _bands.size() >= 4)
+	G.s = _gl.duplicate(true)
+	G.s.gold = 4000; G.s.en = 10.0
+	var _fee: int = G.collapse()
+	check("collapsing charges a fee capped at 500g", _fee == 400 and int(G.s.gold) == 3600)
+	check("and you wake up tired, not refreshed", float(G.s.en) < float(G.max_en()) and float(G.s.en) > 0.0)
+	var _nj: String = "\n".join(PackedStringArray(G.s.summary.news))
+	check("the morning tells you what happened", _nj.contains("carried home"))
+	G.s = _gl.duplicate(true)
+	G.s.gold = 100
+	check("a near-empty purse is not emptied further than a tenth", G.collapse() == 10)
+	G.s = _gl.duplicate(true)
+	var _rt := RandomNumberGenerator.new(); _rt.seed = 4
+	var _hits := 0
+	for ti in 400:
+		if G.fish_treasure(_rt, 4) != "": _hits += 1
+	check("fishing sometimes turns up treasure, but not often", _hits > 10 and _hits < 200)
+	check("treasure is counted for the achievement", int(G.stat("fish_treasure")) == _hits)
+	G.s = _gl
 	# field and signposts
 	check("every fertilizer has a colour on the soil", FERT_TINT.size() == G.FERTILIZERS.size())
 	for fk in G.FERTILIZERS: check("fertilizer shows on the plot: " + fk, FERT_TINT.has(fk))

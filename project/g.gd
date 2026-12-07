@@ -88,7 +88,7 @@ func geode_crack() -> String:
 	var pool: Array = []
 	for k in RELIC_ORDER:
 		if not museum().has(k) and crops_of(k) == 0: pool.append(k)
-	if pool.is_empty() or r.randf() < 0.25: pool = RELIC_ORDER.duplicate()
+	if pool.is_empty() or r.randf() < 0.25 - 0.12 * luck(): pool = RELIC_ORDER.duplicate()
 	var got: String = pool[r.randi() % pool.size()]
 	inv_add("crops", got)
 	return "Cracked open: %s! The museum would love it." % item_name(got)
@@ -357,7 +357,7 @@ func pet_day(news: Array) -> void:
 				news.append("%s brought you a gift: %s." % [p.name, item_name(String(PETS[p.k].gift))])
 
 
-const VERSION := "0.28.4"
+const VERSION := "0.29.0"
 const VERSION_DATE := "2 Dec 2026"
 # mine easter eggs by floor (found in the hidden chambers); EGGS holds what they say and give
 const MINE_EGGS := {2: "duck", 3: "frog", 4: "bell", 5: "ghost", 8: "cat", 9: "bat", 11: "totem", 13: "rock", 17: "bard", 21: "jon", 25: "map", 33: "dev", 42: "answer"}
@@ -578,6 +578,32 @@ func roll_weather() -> int:
 		1: return 2 if x < 0.12 else (1 if x < 0.2 else 0)
 		2: return 1 if x < 0.3 else 0
 		_: return 3 if x < 0.4 else 0
+
+
+# ---- the day's luck: one roll per day, the same for everything that asks, reported in the
+# morning paper. Runs -1 (a bad day) to +1 (a very lucky one), like Stardew's daily fortune.
+# It nudges odds; it never decides an outcome on its own.
+const LUCK_NAMES := ["The spirits are furious today.", "The spirits are displeased.", "The spirits are neutral today.",
+	"The spirits are in good humour.", "The spirits are very pleased with you!"]
+func luck() -> float:
+	var r := RandomNumberGenerator.new()
+	r.seed = int(s.day) * 6271 + 991
+	return clampf(r.randfn(0.0, 0.42), -1.0, 1.0)
+
+func luck_band() -> int:
+	var l := luck()
+	if l < -0.45: return 0
+	if l < -0.12: return 1
+	if l < 0.12: return 2
+	if l < 0.45: return 3
+	return 4
+
+func luck_name() -> String:
+	return LUCK_NAMES[luck_band()]
+
+const LUCK_SHORT := ["Very unlucky", "Unlucky", "Ordinary luck", "Lucky", "Very lucky"]
+func luck_short() -> String:
+	return LUCK_SHORT[luck_band()]
 
 func fresh() -> void:
 	s = {
@@ -857,6 +883,7 @@ func mission_prog(m: Dictionary) -> Array:
 # ---- achievements ("trophies"): permanent, no gold attached (missions already pay gold); checked every
 # second or so while playing and announced with a toast. Stored as s.ach = {id: day unlocked}.
 const ACHIEVEMENTS := [
+	{"id": "a_fish3", "n": "Deep Pockets", "d": "Pull 10 treasures out of the water.", "kind": "stat", "key": "fish_treasure", "goal": 10},
 	{"id": "a_bun1", "n": "Hall Helper", "d": "Complete 3 Curator bundles.", "kind": "stat", "key": "bundles", "goal": 3},
 	{"id": "a_bun2", "n": "Hall of Plenty", "d": "Complete all 6 Curator bundles.", "kind": "stat", "key": "bundles", "goal": 6},
 	{"id": "a_h1", "n": "Green Thumb", "d": "Harvest 100 crops.", "kind": "stat", "key": "harvest", "goal": 100},
@@ -921,6 +948,34 @@ func ach_check() -> Array:
 func mission_visible(m: Dictionary) -> bool:
 	if m.get("need", "") == "ch1" and not bool(s.get("ch1_done", false)): return false
 	return true
+
+
+# ---- the ledger: everything the save has been counting, plus one overall completion figure.
+# Stardew puts a statistics page in its menu; this is the same idea, read straight off the counters.
+const STAT_ROWS := [
+	["Crops harvested", "harvest"], ["Fish caught", "fish"], ["Sea fish caught", "seafish"],
+	["Treasures pulled from the water", "fish_treasure"], ["Dishes cooked", "cooked"],
+	["Artisan goods made", "artisan"], ["Jars of honey", "honey"], ["Eggs collected", "eggs"],
+	["Monsters slain", "kills"], ["Gifts given", "gifts"], ["Odd jobs finished", "odd_jobs"],
+	["Guild contracts completed", "contracts"], ["Finds donated to the museum", "donated"],
+	["Bundles completed", "bundles"], ["Festivals attended", "festivals"], ["Crows chased off", "crows"],
+	["Wishes made at the well", "wishes"], ["Braziers lit", "braziers"]]
+
+func completion() -> Array:
+	var have := 0
+	var total := 0
+	have += museum().size(); total += RELIC_ORDER.size()
+	have += bundles_done(); total += BUNDLE_ORDER.size()
+	have += ach_count(); total += ACHIEVEMENTS.size()
+	for m in MISSIONS:
+		total += 1
+		if mission_done(m): have += 1
+	for k in SKILLS:
+		have += mini(skill(k), 10); total += 10
+	have += mini(int(s.get("mine_best", 0)), 40); total += 40
+	have += int(s.bosses); total += 4
+	have += s.runes.count(true); total += 6
+	return [have, total]
 
 func mission_done(m: Dictionary) -> bool:
 	var p := mission_prog(m)
@@ -1478,7 +1533,7 @@ func pot_collect(spot: String) -> Array:
 	s["pot_c"][spot] = []
 	return got
 func pot_catch(spot: String, r: RandomNumberGenerator) -> String:
-	if r.randf() < 0.5: return "crab" if spot == "sea" else "crayfish"
+	if r.randf() < 0.5 + 0.15 * luck(): return "crab" if spot == "sea" else "crayfish"
 	return fish_roll(r, spot == "sea")
 func pot_night() -> void:
 	var r := RandomNumberGenerator.new(); r.randomize()
@@ -1487,6 +1542,21 @@ func pot_night() -> void:
 		if not s["pot_c"].has(spot): s["pot_c"][spot] = []
 		for i in pot_n(spot):
 			if (s["pot_c"][spot] as Array).size() < POT_HOLD: s["pot_c"][spot].append(pot_catch(spot, r))
+
+
+# Something snagged on the line besides the fish. The odds rise with the day's luck, your rod and
+# your fishing skill - the same "there is more down there" pull Stardew's treasure chests give.
+const FISH_TREASURE := ["geode", "ancient_coin", "amber_shard", "glass_orb"]
+func fish_treasure(r: RandomNumberGenerator, rod_tier: int) -> String:
+	var chance: float = 0.05 + 0.025 * float(rod_tier) + 0.004 * float(skill("fish")) + 0.08 * luck()
+	if r.randf() > clampf(chance, 0.01, 0.35): return ""
+	if r.randf() < 0.45:
+		var coins: int = 40 + r.randi() % (60 + 20 * rod_tier)
+		s.gold += coins; stat_add("fish_treasure")
+		return "a waterlogged purse, %dg" % coins
+	var it: String = FISH_TREASURE[r.randi() % FISH_TREASURE.size()]
+	inv_add("crops", it); stat_add("fish_treasure")
+	return item_name(it)
 
 func fish_ok(k: String, sea: bool) -> bool:
 	if bool(FISH[k].get("pot", false)): return false
@@ -1712,6 +1782,16 @@ func tool_upgrade_cost(i: int) -> Array:
 func house_upgrade_cost() -> int:
 	return 500 if int(s.house) == 0 else 1800
 
+# Collapsing costs you: the doctor's fee comes out of your purse and you start the day tired.
+# Stardew charges for the same mistake; without a cost the midnight warnings mean nothing.
+const COLLAPSE_MAX_FEE := 500
+func collapse() -> int:
+	var fee: int = clampi(int(s.gold) / 10, 0, COLLAPSE_MAX_FEE)
+	s.gold -= fee
+	s["collapsed"] = true
+	new_day(false)
+	return fee
+
 func new_day(slept_well: bool = true) -> void:
 	var old_season := season()
 	s.day += 1
@@ -1797,7 +1877,9 @@ func new_day(slept_well: bool = true) -> void:
 	pet_day(news)
 	if fest_key() != "": news.append("Today is the %s! Find the stall on the village plaza." % FEST[fest_key()].n)
 	s.talked = {}; s.gifted = {}; s.gave = {}
-	s.en = float(max_en())
+	s.en = float(max_en()) * (0.55 if not slept_well else 1.0)
+	if not slept_well:
+		news.append("You were found asleep in the open and carried home. You wake up tired, and lighter in the purse.")
 	s["news"] = news
 	s.summary["news"] = news
 	day_mail()
@@ -2104,6 +2186,7 @@ func day_mail() -> void:
 		if int(BDAYS[id]) == nd:
 			var nm: String = "Dani" if id == "dani" else String(NPCS[id].n)
 			mail_add("Reminder", "Tomorrow is %s's birthday. Gifts count triple." % nm)
+	mail_add("Wick the hedge-witch", luck_name())
 	if (int(s.day) + 1) % 7 == 0: mail_add("Elder Ashe", "Tomorrow is the Lantern Fair. Gifts mean double, and the shipping bin pays a quarter more.")
 
 func set_flag(k: String) -> void:
