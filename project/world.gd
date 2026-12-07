@@ -43,8 +43,8 @@ const HOTBAR_Y := 646.0
 const PROPS := [
 	{"p": "a14_mailbox", "at": Vector2(500, 640), "s": 2.0, "n": ""},
 	{"p": "cr_chest", "at": Vector2(450, 722), "s": 1.7, "n": "Storage chest"},
-	{"p": "a14_fsign", "at": Vector2(1262, 1200), "s": 2.0, "n": "To Lanternrest Village"},
-	{"p": "a11_sign", "at": Vector2(1790, 720), "s": 1.2, "n": "The Lost Temple"},
+	{"p": "a13_post", "at": Vector2(1262, 1206), "s": 1.1, "n": ""},
+	{"p": "a13_post", "at": Vector2(1778, 726), "s": 1.1, "n": ""},
 	{"p": "a11_flowers", "at": Vector2(300, 700), "s": 1.0, "n": ""},
 	{"p": "a11_flowers", "at": Vector2(1560, 830), "s": 1.0, "n": ""},
 	{"p": "a11_fern", "at": Vector2(1850, 1100), "s": 1.0, "n": ""},
@@ -5057,12 +5057,17 @@ func draw_world(o: Vector2, f: Font) -> void:
 	# mountain face and mine door (web build's real hand-drawn cliff + timber adit, ported from mtn.js)
 	draw_range(vis)
 	draw_mine_mouth(vis)
-	for i in 26:
-		var bx := 60.0 + float(i) * 100.0 + hash_f(i, 9) * 40.0
-		if absf(bx - 1280.0) < 190.0: continue
-		var by := 296.0 + hash_f(i, 4) * 14.0
-		if vis.has_point(Vector2(bx, by)):
-			Art.piece(self, "a11_boulder" if i % 3 != 0 else "a11_pine", Vector2(bx, by), 1.5 if i % 3 != 0 else 1.0)
+	# the mountain meets the lawn behind a scattered treeline, so the join is never a bare straight edge
+	for i in 54:
+		var bx := 20.0 + float(i) * 48.0 + hash_f(i, 9) * 44.0
+		if absf(bx - 1280.0) < 200.0: continue
+		var hb := hash_f(i, 4)
+		var by := 288.0 + hb * 30.0
+		if not vis.has_point(Vector2(bx, by)): continue
+		if hash_f(i, 21) < 0.74:
+			Art.piece(self, "a11_pine", Vector2(bx, by), 1.0 + hb * 0.7)
+		else:
+			Art.piece(self, "a11_boulder", Vector2(bx, by + 6.0), 0.8 + hb * 0.5)
 	# farm: house, bin, field
 	Art.piece(self, "a4_bin", Vector2(560, 800), 2.6)
 	draw_string(f, Vector2(500, 722), "Shipping bin", HORIZONTAL_ALIGNMENT_CENTER, 120, 13, Color(1, 1, 1, 0.85))
@@ -5131,7 +5136,8 @@ func draw_world(o: Vector2, f: Font) -> void:
 		ds.append({"y": pr.at.y, "k": "bld", "b": pr})
 	if in_cinder(P.pos) or P.pos.y > 2000.0:
 		for pr in CINDER_PROPS: ds.append({"y": pr.at.y, "k": "bld", "b": pr})
-	if area_of(P.pos) == "temple" or P.pos.x > 1700.0:
+	# only once you are through the gate: from the farm side these columns stood above the treetops
+	if area_of(P.pos) == "temple":
 		for pr in TEMPLE_PROPS: ds.append({"y": pr.at.y, "k": "bld", "b": pr})
 	for t in trees:
 		if vis.has_point(t): ds.append({"y": t.y, "k": "tree", "p": t})
@@ -5305,10 +5311,13 @@ func draw_range(vis: Rect2) -> void:
 		var ph: float = 9.0 + 9.0 * hash_f(k + int(x0 / 8.0), 90)
 		var gcol: Color = Color("2f4d36") if k % 4 == 0 else Color("3a5f40")
 		draw_colored_polygon(PackedVector2Array([hp + Vector2(-5, 8), hp + Vector2(0, -ph), hp + Vector2(5, 8)]), gcol)
-	# fade the foot of the hills into the lawn
-	for gi in 24:
-		var ga: float = float(gi) / 23.0
-		draw_rect(Rect2(x0, 288.0 + float(gi), x1 - x0 + 8.0, 1.2), Color(0.33, 0.50, 0.09, ga * ga))
+	# fade the foot of the hills into the lawn over a long band so there is no seam to spot
+	for gi in 56:
+		var ga: float = float(gi) / 55.0
+		draw_rect(Rect2(x0, 262.0 + float(gi), x1 - x0 + 8.0, 1.2), Color(0.33, 0.50, 0.09, ga * ga * 0.95))
+	# a haze where the far ridges sit behind the near ones
+	for hz in 10:
+		draw_rect(Rect2(x0, 236.0 + float(hz) * 3.0, x1 - x0 + 8.0, 3.0), Color(0.80, 0.86, 0.88, 0.07 * (1.0 - float(hz) / 10.0)))
 
 # dense forest: the wall between the two areas and the world's edge. Trees stand on rows and never overhang the open ground.
 func draw_forest(r: Rect2, vis: Rect2, hedge_top: bool, hedge_bot: bool, ds: Array) -> void:
@@ -5484,6 +5493,15 @@ func draw_mine_mouth(vis: Rect2) -> void:
 	for fi2 in 10:
 		draw_rect(Rect2(cx - 300.0, 270.0 + float(fi2) * 3.0, 600, 3), Color(0, 0, 0, 0.03 + 0.012 * float(fi2)))
 	draw_rect(Rect2(cx - 300.0, 296.0, 600, 6), Color(0, 0, 0, 0.35))
+	# scree and scrub where the rock face meets the grass, so the cliff is planted rather than pasted on
+	for sc in 46:
+		var sx2: float = cx - 296.0 + float(sc) * 13.0 + hash_f(sc, 15) * 9.0
+		if absf(sx2 - cx) < 58.0: continue
+		var sy2: float = 294.0 + hash_f(sc, 6) * 18.0
+		var sr: float = 3.0 + hash_f(sc, 23) * 5.0
+		draw_circle(Vector2(sx2, sy2 + sr * 0.4), sr, Color(0.30, 0.25, 0.21, 0.85))
+		draw_circle(Vector2(sx2, sy2 + sr * 0.1), sr * 0.8, Color(0.46, 0.39, 0.33, 0.9))
+		if hash_f(sc, 31) > 0.62: Art.piece(self, "cl_tuftg", Vector2(sx2 + 6.0, sy2 + 14.0), 0.7, Color(0.72, 0.86, 0.66))
 	Art.piece(self, "cl_adit", MINE_DOOR + Vector2(0, -16), 1.9)
 	for rx in [-14.0, 14.0]:
 		draw_line(Vector2(cx + rx, 306), Vector2(cx + rx, 420), Color("7c8088"), 3.0)
@@ -5560,8 +5578,9 @@ func draw_temple_wall(vis: Rect2, f: Font, inside: bool, ds: Array) -> void:
 			for gty in range(int((TGATE_T.y - 48.0) / 32.0), int((TGATE_T.y + 64.0) / 32.0)):
 				draw_texture_rect_region(tm, Rect2(float(gtx) * 32.0, float(gty) * 32.0, 32, 32), Rect2(352 + 32 * ((gtx + gty) % 2), 1056 + 32 * (gty % 2), 32, 32), Color(1.15, 1.1, 1.3))
 	var gx: float = TWALL.position.x + 32.0
-	ds.append({"y": TGATE_T.y - 44.0, "k": "ftree", "nm": "tf_col", "p": Vector2(gx, TGATE_T.y - 44.0), "sc": 2.4, "mod": Color.WHITE})
-	ds.append({"y": TGATE_T.y + 172.0, "k": "ftree", "nm": "tf_col2", "p": Vector2(gx, TGATE_T.y + 172.0), "sc": 2.4, "mod": Color.WHITE})
+	if inside:
+		ds.append({"y": TGATE_T.y - 44.0, "k": "ftree", "nm": "tf_col", "p": Vector2(gx, TGATE_T.y - 44.0), "sc": 2.4, "mod": Color.WHITE})
+		ds.append({"y": TGATE_T.y + 172.0, "k": "ftree", "nm": "tf_col2", "p": Vector2(gx, TGATE_T.y + 172.0), "sc": 2.4, "mod": Color.WHITE})
 	draw_rect(Rect2(TWALL.position.x, TGATE_T.y - 64.0, TWALL.size.x, 128.0), Color(0.55, 0.9, 1.0, 0.06))
 	var tagx: float = TWALL.position.x - 204.0 if not inside else TWALL.end.x + 10.0
 	queue_tag(Rect2(tagx, TGATE_T.y - 110.0, 190, 24), Vector2(tagx, TGATE_T.y - 93.0), "To the Lost Temple" if not inside else "Back to the farm")
@@ -5733,6 +5752,34 @@ func draw_person(p: Vector2, body: Color, skin: Color, face: Vector2, walk: floa
 	if ribbon: draw_rect(Rect2(p + Vector2(-9, -30 + bob), Vector2(18, 5)), Color("ff7ab0"))
 	if label != "": draw_string(f, p + Vector2(-60, -38), label, HORIZONTAL_ALIGNMENT_CENTER, 120, 12, Color(1, 1, 1, 0.85))
 
+# Hoed earth, drawn per plot so every square reads on its own (the old tiled texture ran together
+# into one flat plank wall, and you could not tell a watered plot from a dry one at a glance).
+# Dry is warm brown, watered is much darker and cooler - the same read Stardew gives you.
+const SOIL_DRY := Color("7a5636")
+const SOIL_DRY_LO := Color("6a4829")
+const SOIL_WET := Color("41301f")
+const SOIL_WET_LO := Color("35261a")
+const FERT_TINT := {"fert_basic": Color(0.45, 0.30, 0.12, 0.30), "fert_quality": Color(0.25, 0.45, 0.65, 0.30),
+	"fert_deluxe": Color(0.60, 0.35, 0.70, 0.30), "fert_retain": Color(0.20, 0.55, 0.50, 0.30)}
+func draw_soil(rr: Rect2, wet: bool, fert: String) -> void:
+	# a dark rim under every plot so neighbouring squares are divided by earth, not by a strip of lawn
+	draw_rect(rr, Color(0.17, 0.11, 0.07, 0.92))
+	var inner := Rect2(rr.position + Vector2(2, 2), rr.size - Vector2(4, 4))
+	draw_rect(inner, SOIL_WET if wet else SOIL_DRY)
+	# three ploughed furrows across the square
+	var fy: float = inner.position.y + inner.size.y * 0.26
+	var step: float = inner.size.y * 0.24
+	for i in 3:
+		draw_rect(Rect2(inner.position.x + 4.0, fy + float(i) * step, inner.size.x - 8.0, 3.0), SOIL_WET_LO if wet else SOIL_DRY_LO)
+		draw_rect(Rect2(inner.position.x + 4.0, fy + float(i) * step - 1.0, inner.size.x - 8.0, 1.0), Color(1, 1, 1, 0.06))
+	# lit top lip and a shaded foot give the square some depth
+	draw_rect(Rect2(inner.position, Vector2(inner.size.x, 2)), Color(1, 1, 1, 0.14 if wet else 0.20))
+	draw_rect(Rect2(inner.position.x, inner.end.y - 2.0, inner.size.x, 2), Color(0, 0, 0, 0.28))
+	if wet:
+		draw_rect(inner, Color(0.35, 0.55, 0.75, 0.10))
+	if fert != "" and FERT_TINT.has(fert):
+		draw_rect(inner, FERT_TINT[fert], false, 2.0)
+
 func draw_field(f: Font) -> void:
 	var vis := Rect2(cam.position - Vector2(700, 420), Vector2(1400, 840))
 	for cx in PCOLS:
@@ -5747,7 +5794,7 @@ func draw_field(f: Font) -> void:
 		var rr := Rect2(PL + Vector2(c) * PS, Vector2(PS, PS))
 		if not vis.intersects(rr): continue
 		var p: Dictionary = G.s.plots[k]
-		Art.piece_tl(self, "f_soilw" if p.wet else "f_soil", rr.position, rr.size)
+		draw_soil(rr, bool(p.wet), String(p.get("fert", "")))
 		if p.crop != "":
 			var days: int = G.CROPS[p.crop].days
 			var stage: int = 3 if p.age >= days else mini(2, int(float(p.age) / float(days) * 3.0))
@@ -5777,14 +5824,25 @@ func draw_field(f: Font) -> void:
 	if G.gh_owned() and vis.intersects(Rect2(PL, Vector2(PCOLS, PROWS) * PS)):
 		draw_rect(Rect2(PL, Vector2(PCOLS, PROWS) * PS), Color(0.7, 0.9, 1.0, 0.10))
 		draw_rect(Rect2(PL, Vector2(PCOLS, PROWS) * PS), Color(0.85, 0.95, 1.0, 0.55), false, 3.0)
-	# hoe in hand: show the squares around you that can be tilled
-	if tool_now() == "hoe" and room == "" and mode == "play":
+	# what the tool in your hand would do, square by square, so planting and watering never read as
+	# the same action: amber to till, blue to water, green to plant the selected seed
+	if room == "" and mode == "play" and not soak:
+		var tn := tool_now()
 		var pc := Vector2i(int(floor((P.pos.x - PL.x) / PS)), int(floor((P.pos.y - PL.y) / PS)))
 		for dx in range(-3, 4):
 			for dy in range(-3, 4):
 				var c2 := pc + Vector2i(dx, dy)
-				if G.s.plots.has(G.plot_key(c2)) or not plot_ground_ok(c2): continue
-				draw_rect(Rect2(PL + Vector2(c2) * PS + Vector2(3, 3), Vector2(PS - 6, PS - 6)), Color(1, 1, 0.8, 0.4), false, 1.5)
+				var k2 := G.plot_key(c2)
+				var has: bool = G.s.plots.has(k2)
+				var mark := Color(0, 0, 0, 0)
+				if tn == "hoe" and not has and plot_ground_ok(c2):
+					mark = Color(1, 0.92, 0.72, 0.5)
+				elif tn == "can" and has and not bool(G.s.plots[k2].wet) and String(G.s.plots[k2].crop) != "":
+					mark = Color(0.55, 0.82, 1.0, 0.6)
+				elif tn == "auto" and has and String(G.s.plots[k2].crop) == "" and G.s.seed_sel != "" and int(G.s.seeds.get(G.s.seed_sel, 0)) > 0:
+					mark = Color(0.62, 1.0, 0.6, 0.5)
+				if mark.a <= 0.0: continue
+				draw_rect(Rect2(PL + Vector2(c2) * PS + Vector2(3, 3), Vector2(PS - 6, PS - 6)), mark, false, 2.0)
 
 # smoke drifting up from the smithy's chimney flue (near the right edge of the cl_smith sprite)
 func draw_smith_smoke(at: Vector2, sc: float) -> void:
@@ -6146,6 +6204,11 @@ func _setup_shot() -> void:
 			P.pos = Vector2(900, 780); P.face = Vector2.UP
 		"mine":
 			P.pos = Vector2(1280, 420)
+		"gate":
+			P.pos = Vector2(1240, 1180)
+		"temple":
+			G.s.ch1_done = true
+			P.pos = Vector2(2120, 800)
 		"pen":
 			G.s.herd.append({"k": "cow", "fed": true, "ready": true, "pet": false, "love": 0}); G.s.herd.append({"k": "sheep", "fed": false, "ready": false, "pet": false, "love": 0}); G.s.herd.append({"k": "pig", "fed": false, "ready": false, "pet": false, "love": 0})
 			G.s.ranch = 2; _build_solids()
@@ -6546,6 +6609,13 @@ func run_tests() -> void:
 	check("the rod never rolls shellfish", not G.fish_ok("crab", true) and not G.fish_ok("crayfish", false))
 	check("crabs and crayfish have a price", G.item_sell("crab") == 55 and G.item_sell("crayfish") == 28)
 	G.s = _gc
+	# field and signposts
+	check("every fertilizer has a colour on the soil", FERT_TINT.size() == G.FERTILIZERS.size())
+	for fk in G.FERTILIZERS: check("fertilizer shows on the plot: " + fk, FERT_TINT.has(fk))
+	check("watered soil is clearly darker than dry soil", SOIL_WET.get_luminance() < SOIL_DRY.get_luminance() - 0.1)
+	var _dup: Array = []
+	for pr2 in PROPS: if String(pr2.n) != "": _dup.append(String(pr2.n).to_lower())
+	check("no signpost repeats a wayfinding tag", not ("to lanternrest village" in _dup) and not ("the lost temple" in _dup))
 	# bundles
 	var _gb: Dictionary = G.s.duplicate(true)
 	G.s.bundles = {}; G.s.crops = {}; G.s.flags = {}
@@ -7735,6 +7805,17 @@ func draw_cliffs(vis: Rect2) -> void:
 		draw_rect(Rect2(768 + i, 352, 1, 128), Color(0, 0, 0, a))
 		draw_rect(Rect2(863 - i, 352, 1, 128), Color(0, 0, 0, a))
 	draw_rect(Rect2(768, 480, 96, 6), Color(0, 0, 0, 0.12))
+	# scrub banked against both ends and a grass fringe along the top, so the wall grows out of the
+	# slope rather than stopping dead in the middle of the lawn
+	for ex in [528.0, 544.0, 560.0, 1072.0, 1088.0, 1104.0]:
+		var eh: float = hash_f(int(ex), 5)
+		Art.piece(self, "a11_pine" if eh > 0.45 else "a11_boulder", Vector2(ex, 468.0 + eh * 18.0), 0.9 + eh * 0.6)
+	for gx2 in range(17, 34):
+		var gpx: float = float(gx2) * 32.0
+		if gpx >= 768.0 and gpx < 864.0: continue
+		if hash_f(gx2, 41) > 0.45: Art.piece(self, "cl_tuftg", Vector2(gpx + 16.0, 356.0), 0.75, Color(0.74, 0.88, 0.68))
+	for sfy in 8:
+		draw_rect(Rect2(544, 344.0 + float(sfy), 512, 1), Color(0.33, 0.50, 0.09, 0.5 * (1.0 - float(sfy) / 8.0)))
 
 func _tile_tint(nm: String, at: Vector2, tint: Color) -> void:
 	var a: Dictionary = Art.atlas[nm]
