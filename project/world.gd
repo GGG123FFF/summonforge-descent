@@ -74,21 +74,24 @@ const PROPS := [
 # buildings: piece, bottom-centre, scale, label
 const BUILD := [
 	{"p": "cl_house", "at": Vector2(370, 590), "s": 1.25, "n": "Your house"},
-	{"p": "tf_barn", "at": Vector2(500, 1110), "s": 2.0, "n": "", "id": "barn"},
-	{"p": "tf_silo", "at": Vector2(640, 1100), "s": 2.0, "n": "", "id": "silo"},
-	{"p": "tf_coop", "at": Vector2(780, 1100), "s": 2.0, "n": "", "id": "coop"},
-	{"p": "a9_mill", "at": Vector2(1100, 1100), "s": 2.0, "n": "", "id": "mill"},
+	# the farmyard: a barn with its silo tucked against it, the coop set forward, the stable back
+	# towards the paddocks and the mill out on its own by the south road. Nothing shares a line.
+	{"p": "tf_barn", "at": Vector2(430, 1086), "s": 2.0, "n": "", "id": "barn"},
+	{"p": "tf_silo", "at": Vector2(566, 1040), "s": 2.0, "n": "", "id": "silo"},
+	{"p": "tf_coop", "at": Vector2(742, 1128), "s": 2.0, "n": "", "id": "coop"},
+	{"p": "a9_mill", "at": Vector2(1150, 1166), "s": 2.0, "n": "", "id": "mill"},
 	{"p": "tf_green", "at": Vector2(1540, 620), "s": 2.0, "n": "", "id": "green"},
-	{"p": "tf_stable", "at": Vector2(935, 1100), "s": 2.0, "n": "", "id": "stable"},
-	{"p": "cl_store", "at": Vector2(690, 1640), "s": 0.72, "n": "Market"},
-	{"p": "cl_smith", "at": Vector2(1350, 1640), "s": 0.72, "n": "Smithy"},
-	{"p": "cl_hosp", "at": Vector2(2006, 1640), "s": 0.72, "n": "Healer"},
+	{"p": "tf_stable", "at": Vector2(990, 1030), "s": 2.0, "n": "", "id": "stable"},
+	# Lanternrest: the three shops step back from the square rather than standing in a rank
+	{"p": "cl_store", "at": Vector2(690, 1668), "s": 0.72, "n": "Market"},
+	{"p": "cl_smith", "at": Vector2(1350, 1672), "s": 0.72, "n": "Smithy"},
+	{"p": "cl_hosp", "at": Vector2(2006, 1664), "s": 0.72, "n": "Healer"},
 	{"p": "cl_hall", "at": Vector2(735, 2060), "s": 0.62, "n": "Elder's house"},
 	# townsfolk houses round the ring road
-	{"p": "cl_hs7", "at": Vector2(400, 1850), "s": 0.5, "n": ""}, {"p": "cl_hs8", "at": Vector2(400, 2070), "s": 0.5, "n": ""},
-	{"p": "cl_hs9", "at": Vector2(2190, 1860), "s": 0.55, "n": ""}, {"p": "cl_hs6", "at": Vector2(2190, 2080), "s": 0.5, "n": ""},
-	{"p": "cl_hs5", "at": Vector2(950, 1960), "s": 0.45, "n": ""}, {"p": "cl_hs7", "at": Vector2(1560, 2070), "s": 0.5, "n": ""},
-	{"p": "cl_hs9", "at": Vector2(960, 1625), "s": 0.5, "n": ""}, {"p": "cl_hs8", "at": Vector2(1600, 1625), "s": 0.5, "n": ""},
+	{"p": "cl_hs7", "at": Vector2(400, 1850), "s": 0.5, "n": ""}, {"p": "cl_hs8", "at": Vector2(392, 2082), "s": 0.5, "n": ""},
+	{"p": "cl_hs9", "at": Vector2(2206, 1868), "s": 0.55, "n": ""}, {"p": "cl_hs6", "at": Vector2(2170, 2086), "s": 0.5, "n": ""},
+	{"p": "cl_hs5", "at": Vector2(950, 1960), "s": 0.45, "n": ""}, {"p": "cl_hs7", "at": Vector2(1572, 2086), "s": 0.5, "n": ""},
+	{"p": "cl_hs9", "at": Vector2(975, 1612), "s": 0.5, "n": ""}, {"p": "cl_hs8", "at": Vector2(1640, 1596), "s": 0.5, "n": ""},
 ]
 
 const TEMPLE_PROPS := [
@@ -119,6 +122,12 @@ const TEMPLE_PROPS := [
 ]
 
 # where a building actually stands (farm buildings can be moved in the editor)
+# A farm building only exists once you have paid Brann to raise it: before that it is not drawn,
+# not solid, has no door and is not something the editor can pick up.
+func bld_up(b: Dictionary) -> bool:
+	var bid: String = String(b.get("id", ""))
+	return not G.FARM_BUILDS.has(bid) or G.has_build(bid)
+
 func bat(b: Dictionary) -> Vector2:
 	if b.has("id") and G.s.get("bpos", {}).has(String(b.id)):
 		var q: Array = G.s.bpos[String(b.id)]
@@ -256,6 +265,26 @@ func fx_burst(pos: Vector2, col: Color, n: int = 8, spd: float = 70.0, up: float
 		var a: float = rng.randf() * TAU
 		fx.append({"p": pos, "v": Vector2(cos(a), sin(a) * 0.5) * rng.randf_range(0.3, 1.0) * spd + Vector2(0, -up * rng.randf()), "t": 0.0, "life": rng.randf_range(0.3, 0.6), "c": col, "s": rng.randf_range(2.0, 4.0)})
 
+# A small label that rises and fades above you when something lands in your pack. Stardew does the
+# same thing, and it is the difference between a harvest that reads and one you have to go and check.
+var gets: Array = []
+func got(text: String, col: Color = Color(1, 1, 1)) -> void:
+	if soak or test_mode or shot != "": return
+	for q in gets: q.p.y -= 15.0
+	gets.append({"p": P.pos + Vector2(0, -46), "t": 0.0, "s": text, "c": col})
+	if gets.size() > 6: gets = gets.slice(gets.size() - 6)
+
+func gets_tick(dt: float) -> void:
+	for q in gets:
+		q.t += dt; q.p.y -= 26.0 * dt
+	gets = gets.filter(func(q): return q.t < 1.5)
+
+func draw_gets(f: Font) -> void:
+	for q in gets:
+		var a: float = clampf((1.5 - float(q.t)) / 0.5, 0.0, 1.0)
+		draw_string(f, q.p + Vector2(-80, 1), q.s, HORIZONTAL_ALIGNMENT_CENTER, 160, 14, Color(0, 0, 0, a * 0.55))
+		draw_string(f, q.p + Vector2(-80, 0), q.s, HORIZONTAL_ALIGNMENT_CENTER, 160, 14, Color(q.c.r, q.c.g, q.c.b, a))
+
 func fx_tick(dt: float) -> void:
 	for e in fx:
 		e.t += dt; e.p += e.v * dt; e.v.y += 160.0 * dt
@@ -288,7 +317,10 @@ func do_charged_action(tool: String) -> void:
 		toast("Needs %s tier 2 (Iron) or higher to charge." % G.TOOL_NAMES[{"hoe": 0, "can": 1, "sickle": 2, "axe": 3, "pick": 4, "rod": 5}[tool]][0], 1.8); return
 	
 	var pk := plot_kind(c)
-	var doit := func(): toast(G.plot_act(c), 1.4)
+	var doit := func():
+		var msg: String = G.plot_act(c)
+		if msg.begins_with("Harvested"): got(msg.trim_prefix("Harvested a ").trim_suffix("!").trim_suffix("! It regrows."), Color(0.70, 1.0, 0.62))
+		toast(msg, 1.4)
 	
 	match tool:
 		"hoe":
@@ -368,8 +400,8 @@ func do_charged_action(tool: String) -> void:
 							if dc.k in ["boulder", "rock2", "rockb", "rockb2", "ore_rock"]:
 								if not G.spend(2.0): toast("Too tired.", 1.2); return
 								G.xp_add("mine", 5)
-								G.inv_add("crops", "stone")
-								if dc.k == "ore_rock" or dc.k == "rock2": G.inv_add("crops", "ore")
+								G.inv_add("crops", "stone"); got("+1 Stone", Color(0.85, 0.85, 0.92))
+								if dc.k == "ore_rock" or dc.k == "rock2": G.inv_add("crops", "ore"); got("+1 Ore", Color(1.0, 0.88, 0.45))
 								G.s.decor.remove_at(di)
 								count += 1
 								break
@@ -416,7 +448,7 @@ func dig_up(i: int) -> void:
 			if G.season() in G.FORAGE[k].se: fk.append(k)
 		if fk.is_empty(): fk = ["berry"]
 		var f0: String = fk[rng.randi() % fk.size()]
-		G.inv_add("crops", f0); toast("Dug up some %s." % G.FORAGE[f0].n.to_lower(), 1.6)
+		G.inv_add("crops", f0); got("+1 %s" % G.FORAGE[f0].n, Color(0.70, 1.0, 0.62)); toast("Dug up some %s." % G.FORAGE[f0].n.to_lower(), 1.6)
 
 func bugs_tick(dt: float) -> void:
 	if room != "" or area_of(P.pos) != "farm": return
@@ -639,7 +671,7 @@ func _build_solids() -> void:
 			Rect2(pr.end.x - 4, pr.position.y, 8, pr.size.y),
 			Rect2(pr.position.x - 4, pr.position.y, 8, 72), Rect2(pr.position.x - 4, pr.position.y + 132, 8, 68)])
 	for b in BUILD:
-		solids.append(bld_rect(b, bat(b)))
+		if bld_up(b): solids.append(bld_rect(b, bat(b)))
 	rebuild_fences()
 	rounds = [[Vector2(1280, 1810), 30.0], [Vector2(1090, 1960), 46.0], [Vector2(1470, 1800), 46.0], [Vector2(1330, 1560), 46.0], [Vector2(1900, 2000), 110.0], [GATE + Vector2(-70, 0), 20.0], [GATE + Vector2(70, 0), 20.0]]
 	# trees: ring the wilds and edges, deterministic
@@ -921,6 +953,7 @@ func plot_ground_ok(c: Vector2i) -> bool:
 		elif dp.distance_to(ctr) < 40.0: return false
 	if Vector2(BIN).distance_to(ctr) < 70.0 or CHEST.distance_to(ctr) < 60.0 or HOUSE_DOOR.distance_to(ctr) < 80.0: return false
 	for b in BUILD:     # keep the stepping-stone paths in front of doors clear
+		if not bld_up(b): continue
 		var ba: Vector2 = bat(b)
 		if area_of(ba) == "farm" and absf(ctr.x - ba.x) < 46.0 and ctr.y > ba.y - 10.0 and ctr.y < ba.y + 170.0: return false
 	return true
@@ -960,7 +993,7 @@ func find_target() -> Dictionary:
 		list.append({"id": "door:" + rn, "pos": ROOM_DOORS[rn], "r": 60.0, "label": open_lbl})
 	for bb in BUILD:
 		var bid: String = String(bb.get("id", ""))
-		if bid == "barn" or bid == "stable":
+		if (bid == "barn" or bid == "stable") and bld_up(bb):
 			list.append({"id": "door:" + bid, "pos": bat(bb) + Vector2(0, 30), "r": 70.0, "label": "Go into the %s" % ROOMS[bid].n})
 	if G.fest_key() != "": list.append({"id": "vesper", "pos": FEST_POS + Vector2(140, 30), "r": 70.0, "label": "Vesper the travelling merchant"})
 	if G.fest_key() != "": list.append({"id": "fest", "pos": FEST_POS, "r": 90.0, "label": "%s stall%s" % [G.FEST[G.fest_key()].n, " (done)" if G.fest_done() else ""]})
@@ -1663,6 +1696,27 @@ func museum_pages() -> void:
 			out.append({"label": ("[x] %s" % G.item_name(k)) if G.museum().has(k) else ("[  ] %s  (not found yet)" % G.item_name(k)), "id": "x"})
 		return out, func(_c): pass)
 
+# Brann builds. Each one needs the one before it, so the farm fills out in an order you can follow.
+func raise_menu() -> void:
+	paged_menu("Brann the builder   Gold: %d   Ore: %d" % [int(G.s.gold), int(G.s.ore)], func():
+		var out: Array = []
+		for k in G.FARM_BUILD_ORDER:
+			var b: Dictionary = G.FARM_BUILDS[k]
+			if G.has_build(k):
+				out.append({"label": "%s  -  standing" % b.n, "id": "x"})
+			elif G.build_locked(k) != "":
+				out.append({"label": "%s  -  %s" % [b.n, G.build_locked(k)], "id": "x"})
+			else:
+				out.append({"label": "%s  %dg + %d ore  -  %s" % [b.n, int(b.gold), int(b.ore), b.d], "id": k})
+		return out, func(c):
+			if c == "x": return
+			toast(G.commission(String(c)), 3.5); G.save(); _build_solids())
+
+func _bld_by(id: String) -> Dictionary:
+	for b in BUILD:
+		if String(b.get("id", "")) == id: return b
+	return {}
+
 func stats_menu() -> void:
 	paged_menu("The ledger", func():
 		var c: Array = G.completion()
@@ -1875,7 +1929,7 @@ func ed_bmove() -> void:
 	if bmove.is_empty():
 		var best := {}; var bd := 120.0
 		for b in BUILD:
-			if not b.has("id"): continue
+			if not b.has("id") or not bld_up(b): continue
 			var at := bat(b)
 			var dd: float = minf(at.distance_to(ed_c), (at - Vector2(0, Art.piece_size(b.p).y * float(b.s) * 0.4)).distance_to(ed_c))
 			if dd < bd: bd = dd; best = b
@@ -2141,6 +2195,7 @@ func forage_pick(i: int) -> void:
 	var fo: Dictionary = G.s.forage[i]
 	var n := 2 if randf() < 0.05 * G.skill("forage") + G.pstat("dbl") else 1
 	G.inv_add("crops", fo.id, n)
+	got("+%d %s" % [n, G.FORAGE[fo.id].n], Color(0.70, 1.0, 0.62))
 	G.s.forage.remove_at(i)
 	G.xp_add("forage", 7)
 	toast("Found %s%s." % [G.FORAGE[fo.id].n.to_lower(), " x2" if n == 2 else ""], 1.4)
@@ -2154,6 +2209,7 @@ func bush_pick(i: int) -> void:
 	G.s.bush[str(i)] = int(G.s.day)
 	var n := 2 + randi() % 2 + G.skill("forage") / 3
 	G.inv_add("crops", "berry", n)
+	got("+%d berries" % n, Color(0.70, 1.0, 0.62))
 	G.xp_add("forage", 3)
 	toast("Picked %d wild berries." % n, 1.3)
 
@@ -2180,7 +2236,7 @@ var room_out := Vector2.ZERO
 var pet_pos := Vector2(1000, 800)
 var pet_face := Vector2.DOWN
 var pet_moving := false
-const ROOM_DOORS := {"market": Vector2(690, 1672), "smith": Vector2(1350, 1672), "healer": Vector2(1930, 1672), "elder": Vector2(690, 2092)}
+const ROOM_DOORS := {"market": Vector2(690, 1700), "smith": Vector2(1350, 1704), "healer": Vector2(1930, 1696), "elder": Vector2(690, 2092)}
 const ROOMS := {
 	"house": {"n": "your house", "fl": "ci_plank"},
 	"market": {"n": "market", "fl": "ci_brick", "npc": "marta", "np": Vector2(640, 345)},
@@ -3024,7 +3080,7 @@ func audit_points() -> Dictionary:
 	for i in CIRCLES.size(): pts["circle %d" % i] = CIRCLES[i] + Vector2(0, 100)
 	for pi in int(G.s.get("ranch", 0)) + 1: pts["paddock %d" % pi] = PENS[pi].get_center()
 	for b in BUILD:
-		if String(b.get("id", "")) != "": pts["building " + String(b.id)] = bat(b) + Vector2(0, 30)
+		if String(b.get("id", "")) != "" and bld_up(b): pts["building " + String(b.id)] = bat(b) + Vector2(0, 30)
 	return pts
 
 # every interaction a room offers must be reachable from the door: flood the room floor and collect the targets found
@@ -3414,7 +3470,7 @@ func npc_menu(id: String) -> void:
 	var n: Dictionary = G.NPCS[id]
 	var its: Array = [{"label": "Talk", "id": "talk"}, {"label": "Give a gift", "id": "gift"}, {"label": ("Request  (!)" if (not G.req_current(id).is_empty() and G.hearts(id) >= int(G.req_current(id).h)) else "Request"), "id": "req"}]
 	if n.role == "shop" and not is_rest_day(id): its.append({"label": "Buy seeds", "id": "shop"})
-	if n.role == "smith" and not is_rest_day(id): its.append({"label": "Smithy: ore and upgrades", "id": "smith"})
+	if n.role == "smith" and not is_rest_day(id): its.append({"label": "Smithy: ore and upgrades", "id": "smith"}); its.append({"label": "Commission a farm building", "id": "raise"}) 
 	if id == "ashe" and G.flag_get("land_peaks") and not G.s.get("cloud", false): its.append({"label": "Buy a Cloudwing  1800g", "id": "cloud"})
 	if id == "odo" and not G.ferry_fixed(): its.append({"label": "Mend the ferry  %dg" % G.FERRY_COST, "id": "mend"})
 	if id == "ashe" and G.c2_all() and not G.flag_get("c2_feast"): its.append({"label": "Host the village feast", "id": "feast"})
@@ -3429,6 +3485,7 @@ func npc_menu(id: String) -> void:
 			"talk": npc_talk(id)
 			"gift": npc_gift(id)
 			"req": npc_request(id)
+			"raise": call_deferred("raise_menu")
 			"feast": c2_feast()
 			"mend": toast(G.ferry_mend(), 3.0); G.save()
 			"job":
@@ -3935,7 +3992,7 @@ func fish_press() -> void:
 			if absf(fs.cur - fs.zone) <= fs.zw * 0.5:
 				fs.got += 1
 				if fs.got >= fs.need:
-					G.inv_add("crops", fs.fish); G.fish_note(String(fs.fish))
+					G.inv_add("crops", fs.fish); G.fish_note(String(fs.fish)); got("+1 %s" % G.item_name(String(fs.fish)), Color(0.62, 0.86, 1.0))
 					G.xp_add("fish", 5 + G.item_sell(fs.fish) / 8)
 					var nm: String = fs.fish
 					var tre: String = G.fish_treasure(rng, int(fs.get("rod_tier", 0)))
@@ -4512,7 +4569,7 @@ func cam_for(focus: Vector2) -> Vector2:
 	return Vector2(clampf(focus.x, 640.0, xmax), clampf(focus.y, 360.0, H - 360.0))
 
 func play_tick(dt: float) -> void:
-	fx_tick(dt)
+	fx_tick(dt); gets_tick(dt)
 	if last_gold >= 0 and int(G.s.gold) > last_gold: Sfx.play("coin", -4.0)
 	last_gold = int(G.s.gold)
 	if P.moving and act.is_empty():
@@ -5054,6 +5111,16 @@ func flush_tags(f: Font) -> void:
 		draw_string(f, q.pos, q.t, HORIZONTAL_ALIGNMENT_CENTER, q.w, 13, Art.UI_BRASS_INK)
 	tag_q.clear()
 
+# The forest wall is meant to be a real border: standing on the farm you should see trees, not the
+# roofs of Lanternrest showing through them (and the reverse walking back). Everything that belongs
+# to one side of the wall is skipped while you are on the other, so an area only exists once you are
+# in it. The forest band itself, and the player, always draw - they are what sells the border.
+const SIDE_KINDS := ["bld", "tree", "circle", "npc", "animal", "wild", "pet", "dani"]
+func side_of(y: float) -> int:
+	return 1 if y >= BAND_Y0 else 0
+func side_hidden(y: float) -> bool:
+	return side_of(y) != side_of(P.pos.y)
+
 func draw_world(o: Vector2, f: Font) -> void:
 	if room != "":
 		draw_room(f); return
@@ -5111,26 +5178,28 @@ func draw_world(o: Vector2, f: Font) -> void:
 		draw_line(seg[0], seg[1], kc, 6.0)
 		draw_line(seg[0] + Vector2(0, -2), seg[1] + Vector2(0, -2), kl, 2.0)
 	# mountain face and mine door (web build's real hand-drawn cliff + timber adit, ported from mtn.js)
-	draw_range(vis)
-	draw_mine_mouth(vis)
-	# the mountain meets the lawn behind a scattered treeline, so the join is never a bare straight edge
-	for i in 54:
-		var bx := 20.0 + float(i) * 48.0 + hash_f(i, 9) * 44.0
-		if absf(bx - 1280.0) < 200.0: continue
-		var hb := hash_f(i, 4)
-		var by := 288.0 + hb * 30.0
-		if not vis.has_point(Vector2(bx, by)): continue
-		if hash_f(i, 21) < 0.74:
-			Art.piece(self, "a11_pine", Vector2(bx, by), 1.0 + hb * 0.7)
-		else:
-			Art.piece(self, "a11_boulder", Vector2(bx, by + 6.0), 0.8 + hb * 0.5)
-	# farm: house, bin, field
-	Art.piece(self, "a4_bin", Vector2(560, 800), 2.6)
-	draw_string(f, Vector2(500, 722), "Shipping bin", HORIZONTAL_ALIGNMENT_CENTER, 120, 13, Color(1, 1, 1, 0.85))
-	draw_field(f)
-	draw_pen()
-	Art.piece(self, "a13_board", BOARD + Vector2(0, 30), 2.2)
-	draw_string(f, BOARD + Vector2(-80, 48), "Help Wanted", HORIZONTAL_ALIGNMENT_CENTER, 160, 14, Color(1, 1, 1, 0.9))
+	var on_farm: bool = side_of(P.pos.y) == 0
+	if on_farm:
+		draw_range(vis)
+		draw_mine_mouth(vis)
+		# the mountain meets the lawn behind a scattered treeline, so the join is never a bare straight edge
+		for i in 54:
+			var bx := 20.0 + float(i) * 48.0 + hash_f(i, 9) * 44.0
+			if absf(bx - 1280.0) < 200.0: continue
+			var hb := hash_f(i, 4)
+			var by := 288.0 + hb * 30.0
+			if not vis.has_point(Vector2(bx, by)): continue
+			if hash_f(i, 21) < 0.74:
+				Art.piece(self, "a11_pine", Vector2(bx, by), 1.0 + hb * 0.7)
+			else:
+				Art.piece(self, "a11_boulder", Vector2(bx, by + 6.0), 0.8 + hb * 0.5)
+		# farm: house, bin, field
+		Art.piece(self, "a4_bin", Vector2(560, 800), 2.6)
+		draw_string(f, Vector2(500, 722), "Shipping bin", HORIZONTAL_ALIGNMENT_CENTER, 120, 13, Color(1, 1, 1, 0.85))
+		draw_field(f)
+		draw_pen()
+		Art.piece(self, "a13_board", BOARD + Vector2(0, 30), 2.2)
+		draw_string(f, BOARD + Vector2(-80, 48), "Help Wanted", HORIZONTAL_ALIGNMENT_CENTER, 160, 14, Color(1, 1, 1, 0.9))
 	var dl: Array = G.s.decor.duplicate()
 	dl.sort_custom(func(a, b): return a.y < b.y)
 	for dc in dl:
@@ -5170,14 +5239,16 @@ func draw_world(o: Vector2, f: Font) -> void:
 	draw_museum_gate()
 	draw_festival()
 	draw_fx()
+	draw_gets(f)
 	draw_trail_glints()
 	# wilds / circles - queued too, so the forest can correctly overlap their edges
 	for i in 4: ds.append({"y": CIRCLES[i].y, "k": "circle", "i": i})
-	# village buildings
-	Art.piece(self, "cl_well", Vector2(1280, 1830), 1.0)
-	for fp in FOUNTAINS: draw_fountain(fp)
-	draw_string(f, Vector2(1230, 1860), "Well", HORIZONTAL_ALIGNMENT_CENTER, 100, 14, Color(1, 1, 1, 0.8))
-	draw_pond(f)
+	# village buildings: nothing of Lanternrest is drawn while you are still up on the farm
+	if not on_farm:
+		Art.piece(self, "cl_well", Vector2(1280, 1830), 1.0)
+		for fp in FOUNTAINS: draw_fountain(fp)
+		draw_string(f, Vector2(1230, 1860), "Well", HORIZONTAL_ALIGNMENT_CENTER, 100, 14, Color(1, 1, 1, 0.8))
+		draw_pond(f)
 	# gate
 	draw_rect(Rect2(GATE.x - 46, GATE.y - 96, 92, 100), Color("0c0814") if G.s.ch1_done else Color("2a2a34"))
 	Art.piece(self, "tf_secret", GATE + Vector2(0, 10), 2.6, Color.WHITE if G.s.ch1_done else Color(0.7, 0.7, 0.8))
@@ -5185,6 +5256,9 @@ func draw_world(o: Vector2, f: Font) -> void:
 	# drawables sorted by y
 	for b in BUILD:
 		if not bmove.is_empty() and b.get("id", "") == bmove.id: continue
+		if not bld_up(b):
+			if on_farm: draw_plot_marker(b, vis)
+			continue
 		ds.append({"y": bat(b).y, "k": "bld", "b": b, "at": bat(b)})
 	var migd: bool = int(G.s.get("farm_mig", 0)) >= 1
 	for pr in PROPS:
@@ -5207,6 +5281,7 @@ func draw_world(o: Vector2, f: Font) -> void:
 	if G.pet_active() >= 0: ds.append({"y": pet_pos.y, "k": "pet"})
 	ds.sort_custom(func(a, b): return a.y < b.y)
 	for d in ds:
+		if d.k in SIDE_KINDS and side_hidden(float(d.y)): continue
 		match d.k:
 			"tree": draw_tree(d.p)
 			"ftree": Art.piece(self, d.nm, d.p, d.sc, d.mod)
@@ -5852,9 +5927,11 @@ func draw_field(f: Font) -> void:
 		var p: Dictionary = G.s.plots[k]
 		draw_soil(rr, bool(p.wet), String(p.get("fert", "")))
 		if p.crop != "":
+			# a slow lean, offset per plot, so a planted field moves in the wind
+			var swy: float = sin(float(Time.get_ticks_msec()) / 900.0 + float(c.x) * 0.7 + float(c.y) * 1.3) * 1.6
 			var days: int = G.CROPS[p.crop].days
 			var stage: int = 3 if p.age >= days else mini(2, int(float(p.age) / float(days) * 3.0))
-			Art.piece_tl(self, "f_%s%d" % [p.crop, stage], rr.position, rr.size)
+			Art.piece_tl(self, "f_%s%d" % [p.crop, stage], rr.position + Vector2(swy * (0.4 + 0.3 * float(stage)), 0), rr.size)
 			# Check for giant crop (draw effect on top-left of 3x3 grid to avoid duplicates)
 			if p.age >= days and G.CROPS[p.crop].get("giant", false):
 				var is_tl := true
@@ -6262,6 +6339,14 @@ func _setup_shot() -> void:
 			P.pos = Vector2(1280, 420)
 		"gate":
 			P.pos = Vector2(1240, 1180)
+		"yard":
+			P.pos = Vector2(820, 1120)
+		"newfarm":
+			G.s.flags.erase("built_coop"); G.s.flags.erase("built_silo"); G.s.flags.erase("built_stable")
+			G.s.flags.erase("built_mill"); G.s.flags.erase("glasshouse")
+			_build_solids(); P.pos = Vector2(820, 1120)
+		"square":
+			P.pos = Vector2(1180, 1760)
 		"temple":
 			G.s.ch1_done = true
 			P.pos = Vector2(2120, 800)
@@ -6678,6 +6763,20 @@ func run_tests() -> void:
 	var _tut_all := ""
 	for ts in TUT_STEPS: _tut_all += String(ts[0]) + " " + String(ts[1]) + " "
 	check("the opening does not name the endgame", not _tut_all.contains("Last Calling"))
+	# the farm you build yourself
+	var _gbd: Dictionary = G.s.duplicate(true)
+	G.s.flags = {}; G.s.gold = 0; G.s.ore = 0
+	check("nothing but the house and the old barn stands on day one", not G.has_build("coop") and not G.has_build("silo") and not G.has_build("green"))
+	check("an unbuilt building is not drawn or solid", not bld_up(_bld_by("coop")))
+	check("you cannot afford it on day one", G.commission("coop").contains("costs"))
+	G.s.gold = 10000; G.s.ore = 100
+	check("the stable waits on the coop", G.commission("stable").contains("coop"))
+	check("Brann raises the coop", G.commission("coop").contains("coop") and G.has_build("coop"))
+	check("and it is solid once it is up", bld_up(_bld_by("coop")))
+	check("you cannot buy the same one twice", G.commission("coop").contains("already"))
+	for bk in G.FARM_BUILD_ORDER: G.commission(bk)
+	check("the whole steading can be raised in order", G.stat("built") == 5 and G.gh_owned())
+	G.s = _gbd; _build_solids()
 	# the ledger
 	var _cc: Array = G.completion()
 	check("completion counts something and is never over 100%", int(_cc[1]) > 0 and int(_cc[0]) <= int(_cc[1]))
@@ -7452,8 +7551,8 @@ func run_tests() -> void:
 	check("editor won't build on tilled soil", not ed_ok(plot_center(Vector2i(2, 2)), "pine"))
 	G.s.plots.erase(G.plot_key(Vector2i(2, 2)))
 	check("editor can now build inside the old field", ed_ok(plot_center(Vector2i(4, 3)) + Vector2(0, 14), "fern"))
-	# moving farm buildings in the editor
-	G.s.bpos = {}; _build_solids()
+	# moving farm buildings in the editor (commission it first: it does not exist until Brann builds it)
+	G.s.bpos = {}; G.set_flag(G.build_flag("silo")); _build_solids()
 	var silo_b: Dictionary = {}
 	for b in BUILD:
 		if b.get("id", "") == "silo": silo_b = b
@@ -7839,12 +7938,36 @@ func draw_fence_line(a: Vector2, b: Vector2) -> void:
 				Art.piece_tl(self, "fp_vseg", p + Vector2(-6, 0), Vector2(12, st.y))
 		Art.piece_tl(self, "fp_post", p + Vector2(-6, -34), Vector2(12, 50))
 
+# Ground pegged out for a building you have not paid for yet: four corner stakes and a string line,
+# so an empty farm reads as "not built" rather than "nothing here".
+func draw_plot_marker(b: Dictionary, vis: Rect2) -> void:
+	var at: Vector2 = bat(b)
+	if not vis.grow(120).has_point(at): return
+	var sz: Vector2 = Art.piece_size(b.p) * float(b.s)
+	var r := Rect2(at.x - sz.x * 0.45, at.y - sz.y * 0.42, sz.x * 0.9, sz.y * 0.42)
+	draw_rect(r, Color(0.42, 0.33, 0.22, 0.16))
+	var dash := Color(0.86, 0.80, 0.60, 0.55)
+	var step := 12.0
+	var xx: float = r.position.x
+	while xx < r.end.x:
+		draw_rect(Rect2(xx, r.position.y, minf(6.0, r.end.x - xx), 2), dash)
+		draw_rect(Rect2(xx, r.end.y - 2.0, minf(6.0, r.end.x - xx), 2), dash)
+		xx += step
+	var yy: float = r.position.y
+	while yy < r.end.y:
+		draw_rect(Rect2(r.position.x, yy, 2, minf(6.0, r.end.y - yy)), dash)
+		draw_rect(Rect2(r.end.x - 2.0, yy, 2, minf(6.0, r.end.y - yy)), dash)
+		yy += step
+	for cp in [r.position, Vector2(r.end.x, r.position.y), Vector2(r.position.x, r.end.y), r.end]:
+		draw_rect(Rect2(cp.x - 2.0, cp.y - 10.0, 4, 12), Color(0.45, 0.33, 0.20))
+		draw_rect(Rect2(cp.x - 3.0, cp.y - 12.0, 6, 3), Color(0.72, 0.60, 0.40))
+
 # flagstone stepping-stones from each door down to the nearest road, plus pebbles
 func draw_door_stones(vis: Rect2) -> void:
 	for bi in BUILD.size():
 		var b: Dictionary = BUILD[bi]
 		var at: Vector2 = bat(b)
-		if at.y < 500.0 or not vis.grow(120).has_point(at): continue
+		if not bld_up(b) or at.y < 500.0 or not vis.grow(120).has_point(at): continue
 		if is_dirt(cell_of(at + Vector2(0, 16))): continue
 		var y := at.y + 8.0
 		var k := 0

@@ -172,6 +172,40 @@ func dani_time() -> Dictionary:
 
 # Glasshouse: once bought, the starter field (12 x 7 plots) ignores the season
 const GH_COST := 4000
+
+# ---- the farm grows: you inherit the house and a tired old barn, and commission the rest from
+# Brann as you can afford it. Nothing stands on the farm on day one that you did not earn.
+const FARM_BUILDS := {
+	"coop": {"n": "Chicken coop", "gold": 600, "ore": 4, "d": "Room for hens, and somewhere to put the eggs."},
+	"silo": {"n": "Silo", "gold": 450, "ore": 6, "d": "Stores feed, so the animals eat without you buying it."},
+	"stable": {"n": "Stable", "gold": 1400, "ore": 10, "d": "Houses your companions, and a mount to ride.", "need": "coop"},
+	"mill": {"n": "Windmill", "gold": 1800, "ore": 12, "d": "Grinds wheat into flour for the kitchen.", "need": "silo"},
+	"green": {"n": "Greenhouse", "gold": 3500, "ore": 20, "d": "Grow anything, in any season.", "need": "mill", "flag": "glasshouse"},
+}
+const FARM_BUILD_ORDER := ["coop", "silo", "stable", "mill", "green"]
+
+func build_flag(k: String) -> String:
+	return String(FARM_BUILDS[k].get("flag", "built_" + k))
+
+func has_build(k: String) -> bool:
+	return flag_get(build_flag(k))
+
+func build_locked(k: String) -> String:
+	var b: Dictionary = FARM_BUILDS[k]
+	if b.has("need") and not has_build(String(b.need)): return "Brann wants the %s up first." % FARM_BUILDS[String(b.need)].n.to_lower()
+	return ""
+
+func commission(k: String) -> String:
+	if has_build(k): return "You already have one."
+	var lock := build_locked(k)
+	if lock != "": return lock
+	var b: Dictionary = FARM_BUILDS[k]
+	if int(s.gold) < int(b.gold) or int(s.ore) < int(b.ore): return "That costs %dg and %d ore." % [int(b.gold), int(b.ore)]
+	s.gold -= int(b.gold); s.ore -= int(b.ore)
+	set_flag(build_flag(k))
+	stat_add("built")
+	return "Brann will have the %s up by morning. (%dg and %d ore)" % [String(b.n).to_lower(), int(b.gold), int(b.ore)]
+
 func gh_owned() -> bool:
 	return flag_get("glasshouse")
 
@@ -357,7 +391,7 @@ func pet_day(news: Array) -> void:
 				news.append("%s brought you a gift: %s." % [p.name, item_name(String(PETS[p.k].gift))])
 
 
-const VERSION := "0.30.0"
+const VERSION := "0.31.0"
 const VERSION_DATE := "2 Dec 2026"
 # mine easter eggs by floor (found in the hidden chambers); EGGS holds what they say and give
 const MINE_EGGS := {2: "duck", 3: "frog", 4: "bell", 5: "ghost", 8: "cat", 9: "bat", 11: "totem", 13: "rock", 17: "bard", 21: "jon", 25: "map", 33: "dev", 42: "answer"}
@@ -885,6 +919,7 @@ func mission_prog(m: Dictionary) -> Array:
 # second or so while playing and announced with a toast. Stored as s.ach = {id: day unlocked}.
 const ACHIEVEMENTS := [
 	{"id": "a_fish3", "n": "Deep Pockets", "d": "Pull 10 treasures out of the water.", "kind": "stat", "key": "fish_treasure", "goal": 10},
+	{"id": "a_build", "n": "Steading", "d": "Commission all five farm buildings.", "kind": "stat", "key": "built", "goal": 5},
 	{"id": "a_bun1", "n": "Hall Helper", "d": "Complete 3 Curator bundles.", "kind": "stat", "key": "bundles", "goal": 3},
 	{"id": "a_bun2", "n": "Hall of Plenty", "d": "Complete all 6 Curator bundles.", "kind": "stat", "key": "bundles", "goal": 6},
 	{"id": "a_h1", "n": "Green Thumb", "d": "Harvest 100 crops.", "kind": "stat", "key": "harvest", "goal": 100},
