@@ -1219,7 +1219,7 @@ func interact(t: Dictionary) -> void:
 		if G.s.runes[i]:
 			say_lines([{"who": "", "text": "The %s circle hums quietly. %s is already awake in you." % [G.EL_NAME[i % 4], G.EL_NAME[i % 4]]}])
 		elif i >= 1 and i <= 3 and int(G.s.chapter) < i + 2:
-			say_lines([{"who": "", "text": "The %s circle is silent. It is not yet its turn. Finish the chapter first." % G.EL_NAME[i]}])
+			say_lines([{"who": "", "text": "The %s circle is silent. It is not its turn yet. Finish the chapter first." % G.EL_NAME[i]}])
 		else:
 			start_puzzle(i)
 	elif id == "dani":
@@ -1416,6 +1416,9 @@ func wake_up() -> void:
 	room = "house"; room_out = HOUSE_DOOR + Vector2(0, 40); P.pos = Vector2(400, 420); P.face = Vector2.DOWN
 	fade = 1.0; fade_to = 0.0
 	G.s.summary["ripe"] = ripe
+	if G.wedding_due():
+		G.wed()
+		if not test_mode: call_deferred("wedding_cs"); autosave(); return
 	if not test_mode:
 		panel_kind = "summary"; mode = "panel"
 	autosave()
@@ -1454,10 +1457,16 @@ func draw_sleep_lump(pos: Vector2, tms: float) -> void:
 func talk_dani() -> void:
 	if not G.is_jon():
 		talk_dani_work(); return
-	open_menu("Dani   (time together: %d)" % G.dani_bond(), [{"label": "Talk about the farm work", "id": "work"}, {"label": "Spend time together", "id": "time"}, {"label": "Leave", "id": "no"}], func(c):
+	var its: Array = [{"label": "Talk about the farm work", "id": "work"}]
+	if G.married(): its.append({"label": "Talk to your wife", "id": "spouse"})
+	else: its.append({"label": "Spend time together", "id": "time"})
+	if G.has_ring() and not G.married(): its.append({"label": "Ask her", "id": "ask"})
+	its.append({"label": "Leave", "id": "no"})
+	var ttl: String = "Dani" if G.married() else "Dani   (time together: %d)" % G.dani_bond()
+	open_menu(ttl, its, func(c):
 		if c == "work": call_deferred("talk_dani_work")
-		elif c == "time":
-			var r: Dictionary = G.dani_time()
+		elif c == "time" or c == "spouse" or c == "ask":
+			var r: Dictionary = G.spouse_line() if c == "spouse" else (G.propose() if c == "ask" else G.dani_time())
 			var ls: Array = []
 			for l in r.lines: ls.append({"who": l[0], "text": l[1]})
 			call_deferred("say_lines", ls); G.save()
@@ -1467,9 +1476,9 @@ func talk_dani_work() -> void:
 	var t: int = G.dani_tier()
 	var lines: Array = []
 	if t == 0:
-		lines = [{"who": "Dani", "text": "I keep to the meadow so I am not underfoot. Sorry about the rows earlier."}, {"who": "Dani", "text": "If you like, I can work the field for you. I start by watering every planted row each night."}]
+		lines = [{"who": "Dani", "text": "I keep to the meadow so I'm not underfoot. Sorry about the rows earlier."}, {"who": "Dani", "text": "If you like, I can work the field for you. I start by watering every planted row each night."}]
 	else:
-		lines = [{"who": "Dani", "text": "I am your %s. Wage %dg a day." % [G.DANI_TIERS[t - 1].n.to_lower(), G.DANI_TIERS[t - 1].wage]}]
+		lines = [{"who": "Dani", "text": "I'm your %s. Wage is %dg a day." % [G.DANI_TIERS[t - 1].n.to_lower(), G.DANI_TIERS[t - 1].wage]}]
 	if t >= 3:
 		say_lines(lines); return
 	say_lines(lines, func():
@@ -1478,7 +1487,7 @@ func talk_dani_work() -> void:
 			if i == "y":
 				if G.s.gold >= int(nt.cost):
 					G.s.gold -= int(nt.cost); G.s.dani = true; G.s.dani_t = t + 1
-					say_lines([{"who": "Dani", "text": ["Right. Every planted row, every night.", "I will bring in whatever is ripe, too.", "And I will put seeds in the empty rows. Seasons permitting."][t]}])
+					say_lines([{"who": "Dani", "text": ["Right. Every planted row, every night.", "I'll bring in whatever's ripe, too.", "And I will put seeds in the empty rows. Seasons permitting."][t]}])
 				else:
 					toast("Not enough gold (%dg)." % int(nt.cost))
 			return false))
@@ -3462,7 +3471,7 @@ func c2_feast() -> void:
 	G.s.gold += 400
 	G.save()
 	say_lines([{"who": "Elder Ashe", "text": "Tables in the square. Lanterns on every post. Marta brought pie, Wick brought soup, and for once Brann set the hammer down."},
-		{"who": "Tolly", "text": "I have not sat at a table this full since before the water took the harbour. Thank you."},
+		{"who": "Tolly", "text": "I haven't sat at a table this full since before the water took the harbour. Thank you."},
 		{"who": "Wick", "text": "We were all keeping the hearth lit alone. It is easier together."},
 		{"who": "", "text": "(The whole village is closer for it. +30 friendship with everyone, +400g from the feast fund.)"}])
 
@@ -3470,7 +3479,10 @@ func npc_menu(id: String) -> void:
 	var n: Dictionary = G.NPCS[id]
 	var its: Array = [{"label": "Talk", "id": "talk"}, {"label": "Give a gift", "id": "gift"}, {"label": ("Request  (!)" if (not G.req_current(id).is_empty() and G.hearts(id) >= int(G.req_current(id).h)) else "Request"), "id": "req"}]
 	if n.role == "shop" and not is_rest_day(id): its.append({"label": "Buy seeds", "id": "shop"})
-	if n.role == "smith" and not is_rest_day(id): its.append({"label": "Smithy: ore and upgrades", "id": "smith"}); its.append({"label": "Commission a farm building", "id": "raise"}) 
+	if n.role == "smith" and not is_rest_day(id):
+		its.append({"label": "Smithy: ore and upgrades", "id": "smith"})
+		its.append({"label": "Commission a farm building", "id": "raise"})
+		if G.ring_offer() != "": its.append({"label": G.ring_offer(), "id": "ring"})
 	if id == "ashe" and G.flag_get("land_peaks") and not G.s.get("cloud", false): its.append({"label": "Buy a Cloudwing  1800g", "id": "cloud"})
 	if id == "odo" and not G.ferry_fixed(): its.append({"label": "Mend the ferry  %dg" % G.FERRY_COST, "id": "mend"})
 	if id == "ashe" and G.c2_all() and not G.flag_get("c2_feast"): its.append({"label": "Host the village feast", "id": "feast"})
@@ -3486,6 +3498,7 @@ func npc_menu(id: String) -> void:
 			"gift": npc_gift(id)
 			"req": npc_request(id)
 			"raise": call_deferred("raise_menu")
+			"ring": toast(G.buy_ring(), 4.0); G.save()
 			"feast": c2_feast()
 			"mend": toast(G.ferry_mend(), 3.0); G.save()
 			"job":
@@ -3559,9 +3572,9 @@ func npc_request(id: String) -> void:
 
 const GIFT_LINES := {
 	"love": ["This is exactly what I would have picked. Thank you!", "Oh, I love this. You have good instincts.", "For me? This is wonderful!"],
-	"like": ["That is kind of you. I will enjoy it.", "Lovely, thank you.", "Oh, nice. Thank you."],
-	"neutral": ["Thank you. That is thoughtful.", "Oh. Well, thank you.", "I can find a use for that."],
-	"hate": ["Oh... thank you. I suppose.", "Hm. Not really my thing, but it is the thought.", "...Is this a joke?"]}
+	"like": ["That's kind of you. I'll enjoy it.", "Lovely, thank you.", "Oh, nice. Thank you."],
+	"neutral": ["Thank you. That's thoughtful of you.", "Oh. Well, thank you.", "I can find a use for that."],
+	"hate": ["Oh. Thank you. I suppose.", "Hm. Not really my thing, but it's the thought.", "...Is this a joke?"]}
 
 func gift_points(id: String, item: String) -> int:
 	var t := G.gift_taste(id, item)
@@ -3639,7 +3652,7 @@ func chest_menu() -> void:
 			"get": call_deferred("paged_menu", "Take from the chest", func(): return chest_get_items(), func(i): toast(G.chest_get(i), 1.4))
 			"quickstack": toast(G.chest_quick_stack(), 2.0)
 			"up":
-				if int(G.s.get("chest_up", 0)) >= 3: toast("It cannot get any bigger.", 1.4)
+				if int(G.s.get("chest_up", 0)) >= 3: toast("It won't go any bigger.", 1.4)
 				elif G.s.gold >= 300 and G.s.ore >= 5: G.s.gold -= 300; G.s.ore -= 5; G.s.chest_up = int(G.s.get("chest_up", 0)) + 1; G.save(); toast("Chest enlarged: %d stacks." % G.chest_cap(), 2.0)
 				else: toast("Needs 300g and 5 ore.", 1.6)
 		return false)
@@ -4115,6 +4128,24 @@ func name_menu() -> void:
 		if not G.s.intro: call_deferred("start_intro")
 		return false)
 
+# The wedding: the whole village turns out on the plaza, which is the only time they all stand still.
+func wedding_cs() -> void:
+	var plaza := Vector2(1180, 1760)
+	room = ""; P.pos = plaza + Vector2(0, 60); P.face = Vector2.UP
+	cam.position = cam_for(P.pos)
+	run_cs([
+		{"t": "flash", "d": 0.6},
+		{"t": "title", "text": "Lanternrest|The wedding", "d": 3.5},
+		{"t": "say", "who": "", "text": "Marta shut the shop. Brann washed. Odo came up from the harbour in a coat nobody knew he owned."},
+		{"t": "say", "who": "Elder Ashe", "text": "I have kept these lamps a long time. I have lit them for births, and for the other thing, and not often for this."},
+		{"t": "say", "who": "Elder Ashe", "text": "So you will forgive me if I take my time."},
+		{"t": "say", "who": "Dani", "text": "Take all the time you like. I have waited three days and a good deal longer than that."},
+		{"t": "say", "who": "", "text": "Wick cries. Wick cries at most things, but he cries properly at this one."},
+		{"t": "say", "who": "Elder Ashe", "text": "Then that is that. Go home, the pair of you. The field will keep till morning."},
+		{"t": "say", "who": "", "text": "Dani moves into the farmhouse. Breakfast is on the table from now on, and you have fifteen more in you than you did yesterday."},
+		{"t": "flash", "d": 0.5},
+	])
+
 func start_intro() -> void:
 	if G.hero_name() == "" and not test_mode and not soak:
 		call_deferred("name_menu"); return
@@ -4157,7 +4188,7 @@ func trail_find(i: int) -> void:
 	if G.flag_get("trail%d" % i):
 		say_lines([{"who": "", "text": "You have already found what was hidden here."}]); return
 	if i > 0 and not G.flag_get("trail%d" % (i - 1)):
-		say_lines([{"who": "", "text": "A faint glint, but you cannot make sense of it yet. Perhaps there is something to find elsewhere first."}]); return
+		say_lines([{"who": "", "text": "A faint glint, but it means nothing to you yet. There must be something else to find first."}]); return
 	G.set_flag("trail%d" % i)
 	var lines: Array = [{"who": "", "text": TRAIL_TXT[i]}]
 	if i == TRAIL.size() - 1:
@@ -6751,6 +6782,22 @@ func run_tests() -> void:
 	check("the rod never rolls shellfish", not G.fish_ok("crab", true) and not G.fish_ok("crayfish", false))
 	check("crabs and crayfish have a price", G.item_sell("crab") == 55 and G.item_sell("crayfish") == 28)
 	G.s = _gc
+	# register: villagers speak, they do not read out a manual. The stilted contraction-free voice
+	# was the loudest thing making the script read as machine-written, so it is held out by test.
+	var _stiff: Array = [" do not ", " does not ", " did not ", " is not ", " are not ", " I am ", " it is ", " you are ", " cannot ", " will not "]
+	var _said := ""
+	for nid3 in G.TALK:
+		for tier in G.TALK[nid3]:
+			for ln2 in tier: _said += " " + String(ln2) + " "
+	for nid4 in GREET:
+		for ln3 in GREET[nid4]: _said += " " + String(ln3) + " "
+	for ev in G.HEART_EVENTS.values():
+		for e2 in ev:
+			for l2 in e2.lines: _said += " " + String(l2[1]) + " "
+	for sp in G.SPOUSE_LINES: _said += " " + String(sp[1]) + " "
+	for st in _stiff:
+		check("villagers never say '%s'" % st.strip_edges(), not _said.to_lower().contains(st))
+
 	# writing: every villager can be talked to and greeted, and nobody dumps the plot on a stranger
 	for nid in G.NPCS:
 		check("has dialogue: " + nid, G.TALK.has(nid) and G.TALK[nid].size() == 5)
@@ -6763,6 +6810,39 @@ func run_tests() -> void:
 	var _tut_all := ""
 	for ts in TUT_STEPS: _tut_all += String(ts[0]) + " " + String(ts[1]) + " "
 	check("the opening does not name the endgame", not _tut_all.contains("Last Calling"))
+	# marriage: ring, proposal, wedding, married life
+	var _gm: Dictionary = G.s.duplicate(true)
+	G.s.flags = {}; G.s.hero_name = "Alex"; G.s.dani_bond = 20; G.s.house = 1; G.s.gold = 9999; G.s.ore = 99
+	check("the Dani story stays shut for anyone not called Jon", G.ring_offer() == "")
+	G.s.hero_name = "Jon"
+	G.s.dani_bond = 4
+	check("Brann will not forge a ring this early", G.ring_offer() == "")
+	G.s.dani_bond = 20; G.s.house = 0
+	check("nor while you still live in a one-room cottage", G.ring_offer() == "")
+	G.s.house = 1
+	check("but he will once you have a home and the time together", G.ring_offer() != "")
+	G.s.gold = 10; G.s.ore = 0
+	check("and he still wants paying", G.buy_ring().contains("ore") and not G.has_ring())
+	G.s.gold = 9999; G.s.ore = 99
+	var _g1: int = int(G.s.gold)
+	check("the ring costs gold and ore", G.buy_ring() != "" and G.has_ring() and int(G.s.gold) == _g1 - G.RING_GOLD)
+	check("Brann has nothing more to sell you", G.ring_offer() == "")
+	var _pr: Dictionary = G.propose()
+	check("she says yes and names the day", G.engaged() and not G.has_ring() and int(G.s.wed_day) == int(G.s.day) + G.WED_WAIT)
+	check("asking again just gets you counted down at", G.propose().lines[0][1].contains("Three days"))
+	check("the wedding is not due yet", not G.wedding_due())
+	G.s.day = int(G.s.wed_day)
+	check("and is due on the day", G.wedding_due())
+	var _en0: int = G.max_en()
+	G.wed()
+	check("married: no longer engaged, breakfast every morning", G.married() and not G.engaged() and G.flag_get("dani_home"))
+	check("and fifteen more energy in you", G.max_en() == _en0 + 15)
+	check("your wife has something to say", G.spouse_line().lines[0][0] == "Dani")
+	check("proposing to your wife is gently refused", G.propose().lines[0][1].contains("already"))
+	var _g2: int = int(G.s.gold)
+	G.s.day = int(G.s.anniv) + 28
+	check("the anniversary comes round once a year", G.spouse_line().lines[0][1].contains("A year") and int(G.s.gold) == _g2 + 500)
+	G.s = _gm
 	# the farm you build yourself
 	var _gbd: Dictionary = G.s.duplicate(true)
 	G.s.flags = {}; G.s.gold = 0; G.s.ore = 0
@@ -6820,7 +6900,7 @@ func run_tests() -> void:
 	# bundles
 	var _gb: Dictionary = G.s.duplicate(true)
 	G.s.bundles = {}; G.s.crops = {}; G.s.flags = {}
-	check("a bundle rejects items that do not belong", G.bundle_give("farm", "crab").contains("not belong"))
+	check("a bundle rejects items that do not belong", G.bundle_give("farm", "crab").contains("belong"))
 	check("a bundle needs the item in your pack", G.bundle_give("farm", "turnip").contains("do not have"))
 	for it in G.BUNDLES.farm.need: G.inv_add("crops", it)
 	var _g0: int = int(G.s.gold)
@@ -7258,7 +7338,7 @@ func run_tests() -> void:
 	G.fresh(); G.s.ch1_done = true; G.s.intro = true; G.s.crops = {}; mode = "play"; room = ""
 	G.s.decor = [{"k": "mill", "x": 0, "y": 0, "in": "", "days": 0}, {"k": "loom", "x": 10, "y": 0, "in": "", "days": 0}, {"k": "press", "x": 20, "y": 0, "in": "", "days": 0}]
 	G.inv_add("crops", "wheat", 2); G.inv_add("crops", "wool", 1); G.inv_add("crops", "milk", 1); G.inv_add("crops", "egg", 1)
-	check("mill takes crops only, loom wool only, press milk only", G.machine_put(0, "wheat").contains("Ready") and G.machine_put(1, "wheat").contains("does not") and G.machine_put(1, "wool").contains("Ready") and G.machine_put(2, "egg").contains("does not") and G.machine_put(2, "milk").contains("Ready"))
+	check("mill takes crops only, loom wool only, press milk only", G.machine_put(0, "wheat").contains("Ready") and G.machine_put(1, "wheat").contains("doesn't") and G.machine_put(1, "wool").contains("Ready") and G.machine_put(2, "egg").contains("doesn't") and G.machine_put(2, "milk").contains("Ready"))
 	for dd in G.s.decor: dd["days"] = 0
 	check("machines return named goods", G.machine_take(0).contains("wheat flour") and G.machine_take(1).contains("wool cloth") and G.machine_take(2).contains("milk cheese"))
 	check("artisan goods are worth more than the raw item", G.item_sell("flour_wheat") > G.item_sell("wheat") and G.item_sell("cloth_wool") > G.item_sell("wool") and G.item_sell("cheese_milk") > G.item_sell("milk"))

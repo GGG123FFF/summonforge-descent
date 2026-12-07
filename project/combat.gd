@@ -777,17 +777,37 @@ func do_egg(e: Dictionary) -> void:
 	if d.has("heal"): P.hp = P.maxhp
 	say(String(d.text), 5.0); burst(e.pos, Color("fff2a8"), 20)
 
+# Interact takes whatever you are actually standing closest to. It used to run down a fixed list,
+# so a chest that happened to generate beside a cart was opened when you meant to ride.
 func mine_interact() -> void:
-	for c in chests:
-		if not c.open and near_pos(c.pos): open_chest(c); return
-	for e in eggs:
-		if not e.done and near_pos(e.pos, 60.0): do_egg(e); return
-	for s in shrooms:
-		if not s.used and near_pos(s.pos):
-			s.used = true; P.hp = mini(P.maxhp, P.hp + 3); ftext(P.pos + Vector2(0, -50), "+3 health", Color("8affa0")); say("The glowing mushrooms mend your wounds.", 2.0); return
-	for k in carts.size():
-		if near_pos(carts[k].pos, 64.0) and carts.size() >= 2:
-			var o: Dictionary = carts[(k + 1) % carts.size()]
+	var bd: float = 1e9
+	var bk: String = ""
+	var bi: int = -1
+	for ci in chests.size():
+		if chests[ci].open or not near_pos(chests[ci].pos): continue
+		var d: float = P.pos.distance_to(chests[ci].pos)
+		if d < bd: bd = d; bk = "chest"; bi = ci
+	for ei in eggs.size():
+		if eggs[ei].done or not near_pos(eggs[ei].pos, 60.0): continue
+		var d2: float = P.pos.distance_to(eggs[ei].pos)
+		if d2 < bd: bd = d2; bk = "egg"; bi = ei
+	for si in shrooms.size():
+		if shrooms[si].used or not near_pos(shrooms[si].pos): continue
+		var d3: float = P.pos.distance_to(shrooms[si].pos)
+		if d3 < bd: bd = d3; bk = "shroom"; bi = si
+	if carts.size() >= 2:
+		for k in carts.size():
+			if not near_pos(carts[k].pos, 64.0): continue
+			var d4: float = P.pos.distance_to(carts[k].pos)
+			if d4 <= bd: bd = d4; bk = "cart"; bi = k
+	match bk:
+		"chest": open_chest(chests[bi]); return
+		"egg": do_egg(eggs[bi]); return
+		"shroom":
+			shrooms[bi].used = true; P.hp = mini(P.maxhp, P.hp + 3)
+			ftext(P.pos + Vector2(0, -50), "+3 health", Color("8affa0")); say("The glowing mushrooms mend your wounds.", 2.0); return
+		"cart":
+			var o: Dictionary = cart_far(bi)
 			P.pos = o.pos + Vector2(0, -30); seen_t = Vector2i(-99, -99); mine_reveal()
 			say("The cart rattles along the old rails to %s." % cart_name(o), 2.6); burst(P.pos, Color("ffd890"), 14); return
 	if near_pos(ladder, 70.0):
@@ -841,7 +861,7 @@ func draw_mine_things() -> void:
 	if near_pos(stairs, 70.0): draw_string(f, stairs + Vector2(-130, -44), ("Sealed: defeat the guardian" if boss_alive() else "A: descend to floor %d" % (ffloor + 1)), HORIZONTAL_ALIGNMENT_CENTER, 260, 14, Color("e8d8a8"))
 	if carts.size() >= 2:
 		for k in carts.size():
-			if near_pos(carts[k].pos, 64.0): draw_string(f, carts[k].pos + Vector2(-110, -40), "A: ride the cart to %s" % cart_name(carts[(k + 1) % carts.size()]), HORIZONTAL_ALIGNMENT_CENTER, 220, 14, Color("ffd890"))
+			if near_pos(carts[k].pos, 64.0): draw_string(f, carts[k].pos + Vector2(-110, -40), "A: ride the cart to %s" % cart_name(cart_far(k)), HORIZONTAL_ALIGNMENT_CENTER, 220, 14, Color("ffd890"))
 	for c in chests:
 		draw_circle(c.pos + Vector2(0, 14), 20, Color(0, 0, 0, 0.25))
 		Art.piece(self, "cr_chest" if not c.gold else "cr_chestL", c.pos + Vector2(0, 18), 1.5, Color(0.5, 0.5, 0.5) if c.open else Color.WHITE)
@@ -1347,6 +1367,17 @@ func tick(dt: float) -> void:
 	if state == "play" and fmode != "mine" and enemies.filter(func(e): return e.hp > 0.0).is_empty():
 		next_wave()
 	enemies = enemies.filter(func(e): return e.hp > 0.0)
+
+# the far end of the line: riding takes you to the yard furthest from this one, so a cart is always
+# worth taking even when two yards happen to be generated close together
+func cart_far(k: int) -> Dictionary:
+	var best: int = (k + 1) % carts.size()
+	var bd: float = -1.0
+	for j in carts.size():
+		if j == k: continue
+		var d: float = carts[k].pos.distance_to(carts[j].pos)
+		if d > bd: bd = d; best = j
+	return carts[best]
 
 func cart_name(c: Dictionary) -> String:
 	if bool(c.get("own", false)): return "your cart"
@@ -2221,6 +2252,21 @@ func run_tests() -> void:
 	check("every floor has at least two rail yards with carts", carts.size() >= 2)
 	var c0p: Vector2 = carts[0].pos; P.pos = c0p; mine_interact()
 	check("a cart carries you to the next rail yard", P.pos.distance_to(c0p) > 150.0 and is_seen(P.pos))
+	var ride_ok := true
+	for fl_c in range(2, 20):
+		G.start_fight("mine", fl_c); _reset()
+		if carts.size() < 2: continue
+		var sp: Vector2 = carts[0].pos
+		P.pos = sp; mine_interact()
+		if P.pos.distance_to(sp) < 150.0: ride_ok = false
+	check("standing on a cart always rides it, whatever else is nearby", ride_ok)
+	var yards_ok := true
+	for fl_try in range(2, 20):
+		G.start_fight("mine", fl_try); _reset()
+		if carts.size() < 2: continue
+		for ca in carts.size():
+			if carts[ca].pos.distance_to(cart_far(ca).pos) < 200.0: yards_ok = false
+	check("every cart ride takes you right across the floor", yards_ok)
 	G.s.cart_items = 2
 	var n0: int = carts.size()
 	P.pos = carts[0].pos + Vector2(0, -30)

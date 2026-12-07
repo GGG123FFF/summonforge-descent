@@ -130,7 +130,7 @@ func bundles_done() -> int:
 	return n
 
 func bundle_give(bid: String, item: String) -> String:
-	if not BUNDLES.has(bid) or not (item in BUNDLES[bid].need): return "That does not belong in this bundle."
+	if not BUNDLES.has(bid) or not (item in BUNDLES[bid].need): return "That doesn't belong in this bundle."
 	if item in bundle_got(bid): return "That slot is already filled."
 	if crops_of(item) <= 0: return "You do not have one."
 	take_any(item, 1)
@@ -161,14 +161,90 @@ func dani_bond() -> int:
 # one visit a day; returns {"lines": [...], "reward": ""} for the world to play
 func dani_time() -> Dictionary:
 	if not is_jon(): return {"lines": [["Dani", "Mind the rows, friend."]]}
-	if int(s.get("dani_day", -1)) == int(s.day): return {"lines": [["Dani", "We had our time today, Jon. Come find me tomorrow."]]}
+	if int(s.get("dani_day", -1)) == int(s.day): return {"lines": [["Dani", "We've had our hour today, Jon. Come and find me tomorrow."]]}
 	s.dani_day = int(s.day); s.dani_bond = dani_bond() + 1; stat_add("dani_time")
 	match dani_bond():
-		3: s.en = float(max_en()); return {"lines": [["", "Dani has packed a picnic and found the one dry spot by the stream."], ["Dani", "You work too hard, Jon. Eat. Sit. Look at the water."], ["", "Your energy is full."]]}
-		6: s.bonus_en = int(s.get("bonus_en", 0)) + 5; return {"lines": [["", "At the Lantern Fair Dani drags you into the dance, and you are terrible, and it is perfect."], ["Dani", "I knitted this while you were down in the mine. Do not lose it."], ["", "A warm scarf: +5 maximum energy."]]}
-		10: s.bonus_en = int(s.get("bonus_en", 0)) + 10; s.flags["dani_home"] = true; return {"lines": [["Dani", "I have been thinking about breakfast. Not just today. Every day."], ["Dani", "Come home to the table, Jon. I will have it ready."], ["", "Dani cooks every morning from now on: +10 maximum energy."]]}
-	var talk := ["Dani sits beside you at the edge of the field. 'Quiet days are my favourite days, Jon.'", "Dani laughs at something you said, and does not say what.", "'The meadow was lonely before you came.'", "Dani hums while you rest. You stay longer than you meant to."]
+		3: s.en = float(max_en()); return {"lines": [["", "Dani has packed a picnic and found the one dry spot by the stream."], ["Dani", "You work too hard, Jon. Eat. Sit. Look at the water for five minutes."], ["", "Your energy is full."]]}
+		6: s.bonus_en = int(s.get("bonus_en", 0)) + 5; return {"lines": [["", "At the Lantern Fair Dani drags you into the dance. You are terrible at it. She does not care in the slightest."], ["Dani", "I knitted this while you were down the mine. Don't lose it."], ["", "A warm scarf: +5 maximum energy."]]}
+		10: s.bonus_en = int(s.get("bonus_en", 0)) + 10; s.flags["dani_home"] = true; return {"lines": [["Dani", "I've been thinking about breakfast. Not today's. All of them."], ["Dani", "Come home to the table, Jon. It'll be ready."], ["", "Dani cooks every morning from now on: +10 maximum energy."]]}
+	var talk := ["Dani sits beside you at the edge of the field. 'Quiet days are my favourite days, Jon.'", "Dani laughs at something you said an hour ago and won't tell you which bit.", "'It was quiet in the meadow before you turned up. Quieter, anyway.'", "Dani hums while you rest. You stay longer than you meant to."]
 	return {"lines": [["", talk[dani_bond() % talk.size()]]]}
+
+
+# ---- Marriage. The courtship already runs on dani_bond; this is where it can go somewhere.
+# Brann forges the ring, Dani decides, and the wedding is three days later on the village plaza.
+# Like the rest of the Dani story this only opens for a hero called Jon.
+const RING_GOLD := 2000
+const RING_ORE := 15
+const RING_BOND := 12        # time together before Brann will take the commission
+const WED_WAIT := 3          # days between the proposal and the wedding
+
+func has_ring() -> bool:
+	return flag_get("ring")
+
+func married() -> bool:
+	return flag_get("married")
+
+func engaged() -> bool:
+	return int(s.get("wed_day", 0)) > 0 and not married()
+
+func ring_offer() -> String:
+	if not is_jon(): return ""
+	if married() or engaged() or has_ring(): return ""
+	if dani_bond() < RING_BOND: return ""
+	if int(s.get("house", 0)) < 1: return ""
+	return "Commission the ring  %dg + %d ore" % [RING_GOLD, RING_ORE]
+
+func buy_ring() -> String:
+	if ring_offer() == "": return "Brann has nothing for you today."
+	if int(s.gold) < RING_GOLD or int(s.ore) < RING_ORE: return "That is %dg and %d ore." % [RING_GOLD, RING_ORE]
+	s.gold -= RING_GOLD; s.ore -= RING_ORE
+	set_flag("ring")
+	return "Brann turns it over twice and says nothing for a while. 'Right. Give me till evening.'"
+
+func propose() -> Dictionary:
+	if married(): return {"lines": [["Dani", "You already did, Jon. It went well."]]}
+	if engaged(): return {"lines": [["Dani", "Three days. I have counted them twice."]]}
+	if not has_ring(): return {"lines": [["Dani", "You have something on your mind. Out with it, then."]]}
+	s["wed_day"] = int(s.day) + WED_WAIT
+	s.flags.erase("ring")
+	set_flag("engaged")
+	return {"lines": [["", "You hold out the ring. Dani looks at it, then at you, then back at it."],
+		["Dani", "You went to Brann for this. Brann, who cannot keep a secret to save his life."],
+		["Dani", "Half the village has known since Tuesday. They have been unbearable."],
+		["Dani", "Yes, obviously. Three days. Wear something that is not covered in soil."]]}
+
+# the wedding fires from new_day when the day arrives
+func wedding_due() -> bool:
+	return engaged() and int(s.day) >= int(s.get("wed_day", 0))
+
+func wed() -> void:
+	set_flag("married")
+	s.flags.erase("engaged")
+	s["wed_day"] = 0
+	s["anniv"] = int(s.day)
+	s.bonus_en = int(s.get("bonus_en", 0)) + 15
+	s.flags["dani_home"] = true
+	stat_add("wedding")
+
+const SPOUSE_LINES := [
+	["Dani", "Morning. There is tea in the pot and I have not touched your seeds."],
+	["Dani", "I moved the watering can. It was in the doorway and I am tired of finding it with my shins."],
+	["Dani", "Sit down for ten minutes. The field will still be there."],
+	["Dani", "Odo asked after you. I said you were underground. He said that explains the smell."],
+	["Dani", "I like this. The quiet, and you tramping mud through it."],
+	["Dani", "If you're going down again, take the good lamp. I mean it."],
+	["Dani", "Brann still brings up the ring. Every time. He is very proud of himself."],
+	["Dani", "I had a go at the far rows while you were out. Don't look too closely."]]
+
+func spouse_line() -> Dictionary:
+	if int(s.get("anniv", 0)) > 0 and int(s.day) > int(s.anniv) and (int(s.day) - int(s.anniv)) % 28 == 0:
+		s.gold += 500
+		return {"lines": [["Dani", "A year today. Near enough, anyway, I stopped counting properly in winter."],
+			["Dani", "I sold the scarf pattern to Marta. Half of that's yours, and don't argue."],
+			["", "A year of marriage. +500g."]]}
+	var i: int = (int(s.day) + int(s.get("dani_bond", 0))) % SPOUSE_LINES.size()
+	return {"lines": [SPOUSE_LINES[i]]}
 
 # Glasshouse: once bought, the starter field (12 x 7 plots) ignores the season
 const GH_COST := 4000
@@ -391,7 +467,7 @@ func pet_day(news: Array) -> void:
 				news.append("%s brought you a gift: %s." % [p.name, item_name(String(PETS[p.k].gift))])
 
 
-const VERSION := "0.31.0"
+const VERSION := "0.32.0"
 const VERSION_DATE := "2 Dec 2026"
 # mine easter eggs by floor (found in the hidden chambers); EGGS holds what they say and give
 const MINE_EGGS := {2: "duck", 3: "frog", 4: "bell", 5: "ghost", 8: "cat", 9: "bat", 11: "totem", 13: "rock", 17: "bard", 21: "jon", 25: "map", 33: "dev", 42: "answer"}
@@ -731,53 +807,53 @@ func gift_giftable(id: String) -> bool:
 # each event plays once, the first time you talk to the villager at that many hearts; "gold" and "seed" are rewards
 const HEART_EVENTS := {
 	"ashe": [
-		{"h": 2, "lines": [["Elder Ashe", "Sit a moment. The circles hum louder when someone listens."], ["Elder Ashe", "My mother tended these fields before the Descent. She never feared the dark below, only forgetting the light above."], ["", "Ashe presses a few coins into your hand."]], "gold": 60},
-		{"h": 5, "lines": [["Elder Ashe", "I have hidden something for years. A lantern seed, kept for whoever wakes the circles."], ["Elder Ashe", "Plant it where you feel safest. Not where it is most useful."]], "seed": ["glowcap", 4]},
-		{"h": 8, "lines": [["Elder Ashe", "You listen like she did. Whatever waits at the bottom, you will not meet it alone."], ["", "Ashe rests a hand on your shoulder. You feel steadier."]], "gold": 250}],
+		{"h": 2, "lines": [["Elder Ashe", "Sit a minute. The circles hum louder when somebody's listening, and I've nobody to listen with."], ["Elder Ashe", "My mother worked these fields before the Descent. She wasn't frightened of the dark down there. Only of us forgetting the light up here."], ["", "Ashe counts out some coins without looking at them."]], "gold": 60},
+		{"h": 5, "lines": [["Elder Ashe", "I've had this put by for years. A lantern seed, kept back for whoever woke the circles."], ["Elder Ashe", "Plant it where you feel safest. Not where it'd do most good. That's the whole instruction."]], "seed": ["glowcap", 4]},
+		{"h": 8, "lines": [["Elder Ashe", "You listen the way she did. I didn't expect to meet that twice."], ["Elder Ashe", "Whatever's waiting at the bottom, you'll not be meeting it on your own."], ["", "He puts a hand on your shoulder. You stand a bit straighter after."]], "gold": 250}],
 	"marta": [
-		{"h": 2, "lines": [["Marta Reed", "Be honest, is my stall too cluttered? Tolly says it looks like a magpie's nest."], ["Marta Reed", "Ha. Well. Customers find things. That is the point."], ["", "Marta slips you a little change for the laugh."]], "gold": 50},
-		{"h": 5, "lines": [["Marta Reed", "My first harvest here failed completely. I cried into a bucket of dead turnips."], ["Marta Reed", "So when you bring me a good crop, you are not just selling. You are giving me my courage back."]], "seed": ["pumpkin", 4]},
-		{"h": 8, "lines": [["Marta Reed", "Keep a stall long enough and you learn people. You are a good one, farmer."], ["", "Marta insists you take her best coin purse."]], "gold": 250}],
+		{"h": 2, "lines": [["Marta Reed", "Be honest. Is the stall too cluttered? Tolly says it looks like a magpie's nest."], ["Marta Reed", "Ha. Well. People find things. That's rather the point."], ["", "She slips you a bit of change off the counter."]], "gold": 50},
+		{"h": 5, "lines": [["Marta Reed", "My first harvest here failed. All of it. I sat down and cried into a bucket of dead turnips."], ["Marta Reed", "So when you bring me a good crop, you're not just selling me something. Take these."]], "seed": ["pumpkin", 4]},
+		{"h": 8, "lines": [["Marta Reed", "Keep a stall long enough and you learn to read people fast. Took me a week on you."], ["Marta Reed", "I was right, for once. Here, and don't make a thing of it."], ["", "She pushes her best coin purse across the counter."]], "gold": 250}],
 	"brann": [
-		{"h": 2, "lines": [["Brann the Smith", "Hm. You hold a hammer like it owes you money."], ["Brann the Smith", "Good. Steel respects that."], ["", "Brann tosses you a few coins for your trouble."]], "gold": 70},
-		{"h": 5, "lines": [["Brann the Smith", "My father forged the bell in the old temple. It cracked the day the circles went dark."], ["Brann the Smith", "I keep the broken piece. Reminds me what I am for."]], "seed": ["ember", 4]},
-		{"h": 8, "lines": [["Brann the Smith", "Take this. It is not a blade, but it is made with the same care."], ["", "Brann hands over a heavy pouch."]], "gold": 300}],
+		{"h": 2, "lines": [["Brann the Smith", "Hm. You hold a hammer like it owes you money."], ["Brann the Smith", "Good. Steel respects that."], ["", "He tosses a few coins at you without warning. You catch most of them."]], "gold": 70},
+		{"h": 5, "lines": [["Brann the Smith", "My father forged the bell in the old temple. It cracked the day the circles went dark."], ["Brann the Smith", "I kept the broken bit. Reminds me what I'm for. Take these, they're no use to me."]], "seed": ["ember", 4]},
+		{"h": 8, "lines": [["Brann the Smith", "Here. It's not a blade, but it's made the same way."], ["Brann the Smith", "Don't look at me like that. Take it and go."], ["", "The pouch is heavier than it has any right to be."]], "gold": 300}],
 	"wick": [
-		{"h": 2, "lines": [["Wick", "Do you know the butterflies only come out when the herbs are in flower? Everything is connected."], ["Wick", "I do talk a lot when I am nervous. Sorry."], ["", "Wick presses a small packet of coins on you."]], "gold": 60},
-		{"h": 5, "lines": [["Wick", "I sat up with a fever once and the mushrooms on the sill glowed. I decided right then to learn healing."], ["Wick", "Here. Seeds from that very window."]], "seed": ["glowcap", 5]},
-		{"h": 8, "lines": [["Wick", "You have mended more than the farm, you know. Thank you."], ["", "Wick presses a purse of herb money into your hands."]], "gold": 280}],
+		{"h": 2, "lines": [["Wick", "Did you know the butterflies only come out when the herbs are flowering? Everything's hitched to everything."], ["Wick", "Sorry. I talk when I'm nervous. You're not making me nervous, that's just the baseline."], ["", "He presses a small packet of coins on you and won't take it back."]], "gold": 60},
+		{"h": 5, "lines": [["Wick", "I sat up with a fever once and the mushrooms on the sill were glowing. I decided that night I'd learn to mend people."], ["Wick", "These are from that same window. Don't ask me why that matters to me, I couldn't tell you."]], "seed": ["glowcap", 5]},
+		{"h": 8, "lines": [["Wick", "You've mended more than the farm, you know."], ["Wick", "That's all I wanted to say. I rehearsed it and everything."], ["", "He hands over the herb money and looks at the floor."]], "gold": 280}],
 	"fenn": [
-		{"h": 2, "lines": [["Fenn", "A small thanks for the company. Collectors are lonely people."], ["", "Fenn passes you a few coins from the donation jar."]], "gold": 70},
-		{"h": 5, "lines": [["Fenn", "Take these. A traveller left them with me years ago and I never found a use."]], "seed": ["sunflower", 6]},
-		{"h": 8, "lines": [["Fenn", "You have been the museum's best friend. Please accept the curator's fund, with my thanks."], ["", "Fenn counts out a generous purse."]], "gold": 320}],
+		{"h": 2, "lines": [["Fenn", "A small thanks for the company. Collectors are lonely people and I'm no exception."], ["", "He takes a few coins out of the donation jar, which is mostly his own money anyway."]], "gold": 70},
+		{"h": 5, "lines": [["Fenn", "Take these. A traveller left them with me years back and I never found a use."], ["Fenn", "Everything here's waiting to be useful to somebody. Including me."]], "seed": ["sunflower", 6]},
+		{"h": 8, "lines": [["Fenn", "You've been the best friend this museum's had, and it's had forty years to find one."], ["Fenn", "The curator's fund exists for exactly this and has never once been spent."], ["", "He counts it out twice, to be certain."]], "gold": 320}],
 	"bree": [
-		{"h": 2, "lines": [["Bree", "Here. Treat money. Spend it on whoever you like. The companions first, ideally."], ["", "Bree pats your hand and gives you a few coins."]], "gold": 60},
-		{"h": 5, "lines": [["Bree", "A friend of mine in the hills sends these every year. Plant them somewhere sunny."]], "seed": ["wheat", 8]},
-		{"h": 8, "lines": [["Bree", "You are the reason this place feels alive. Take this, from every animal on the list."], ["", "Bree hands you a heavy little bag."]], "gold": 300}],
+		{"h": 2, "lines": [["Bree", "Here. Treat money. Spend it on whoever you like, though the companions would prefer it was them."], ["", "She pats your hand and the coins are already in it."]], "gold": 60},
+		{"h": 5, "lines": [["Bree", "A friend up in the hills sends me these every year and I've never once got round to planting them."], ["Bree", "Somewhere sunny. She'll ask."]], "seed": ["wheat", 8]},
+		{"h": 8, "lines": [["Bree", "This place feels alive again and I know exactly when that started."], ["Bree", "That's from every animal on the list. They clubbed together. I helped."], ["", "The little bag is surprisingly heavy."]], "gold": 300}],
 	"odo": [
-		{"h": 2, "lines": [["Odo", "Take this. My father said a coin spent on a good neighbour comes home with the tide."], ["", "Odo presses a few coins into your hand."]], "gold": 70},
-		{"h": 5, "lines": [["Odo", "The sea gives, and the sea takes. Here are seeds from a salt-garden my wife kept. Hardy things."]], "seed": ["potato", 6]},
-		{"h": 8, "lines": [["Odo", "You mended my ferry and my spirits both. Take this, with an old sailor's thanks."], ["", "Odo hands over a heavy purse."]], "gold": 300}],
+		{"h": 2, "lines": [["Odo", "Take it. My father reckoned a coin spent on a good neighbour comes back in with the tide."], ["Odo", "He was wrong about most things, but not that."], ["", "He presses a few coins into your hand."]], "gold": 70},
+		{"h": 5, "lines": [["Odo", "The sea gives and the sea takes. These are from a salt-garden my wife kept."], ["Odo", "Hardy things. They had to be."]], "seed": ["potato", 6]},
+		{"h": 8, "lines": [["Odo", "You mended my ferry and you mended me, and I'll only be saying this the once."], ["Odo", "Right. That's done. Don't look at me."], ["", "He hands over a heavy purse and goes to check a rope that doesn't need checking."]], "gold": 300}],
 	"wren": [
-		{"h": 2, "lines": [["Wren the Beekeeper", "Hold still. There. A bee on your shoulder means you are being considered."], ["Wren the Beekeeper", "Do not flap. Considered is good."], ["", "Wren presses a little coin into your hand for being patient."]], "gold": 60},
-		{"h": 5, "lines": [["Wren the Beekeeper", "My grandmother kept bees on the hill where the Forge now sits. She said they fled the day of the Calling."], ["Wren the Beekeeper", "I found one queen's line again. I want you to have a clutch of her seeds, the flowers she loved."]], "seed": ["pumpkin", 5]},
-		{"h": 8, "lines": [["Wren the Beekeeper", "You are good for the glade. The bees say so, and they are never wrong about the weather or about people."], ["", "Wren gives you a jar of the first honey of the year. It is worth a great deal more than gold."]], "gold": 250}],
+		{"h": 2, "lines": [["Wren the Beekeeper", "Hold still. There. A bee on your shoulder means you're being considered."], ["Wren the Beekeeper", "Don't flap. Considered is good."], ["", "She presses a coin into your hand, still watching the bee."]], "gold": 60},
+		{"h": 5, "lines": [["Wren the Beekeeper", "My grandmother kept bees on the hill where the Forge sits now. She said they left the day of the Calling."], ["Wren the Beekeeper", "I've found that queen's line again, after all this. I want you to have some."]], "seed": ["pumpkin", 5]},
+		{"h": 8, "lines": [["Wren the Beekeeper", "You're good for the glade. The bees say so, and they're never wrong about weather or people."], ["Wren the Beekeeper", "First honey of the year. Don't sell it on the same day I give it to you, I'll know."], ["", "The jar is worth a great deal more than she lets on."]], "gold": 250}],
 	"tolly": [
-		{"h": 2, "lines": [["Tolly the Diver", "I once swore a goldfin looked me in the eye and laughed."], ["Tolly the Diver", "Fish are smarter than they let on."], ["", "Tolly flicks you a coin for listening."]], "gold": 60},
-		{"h": 5, "lines": [["Tolly the Diver", "The deep pool glows at midnight. I have never told anyone that."], ["Tolly the Diver", "Take these. They grow well near the water."]], "seed": ["potato", 6]},
-		{"h": 8, "lines": [["Tolly the Diver", "You are the first person who did not ask me to stop talking about fish."], ["", "Tolly hands you a damp but heavy pouch."]], "gold": 300}]}
+		{"h": 2, "lines": [["Tolly the Diver", "I once swore blind a goldfin looked me in the eye and laughed."], ["Tolly the Diver", "Fish are cleverer than they let on. That one certainly was."], ["", "He flicks you a coin for listening, which nobody usually does."]], "gold": 60},
+		{"h": 5, "lines": [["Tolly the Diver", "The deep pool glows at midnight. I've never told a soul that, and now I've told you."], ["Tolly the Diver", "Take these. They do well near water."]], "seed": ["potato", 6]},
+		{"h": 8, "lines": [["Tolly the Diver", "You're the first person who's never once asked me to stop going on about fish."], ["Tolly the Diver", "That's a low bar and you cleared it for two years running."], ["", "He hands you a pouch. It's damp. Everything of his is damp."]], "gold": 300}]}
 
 # a chain of requests per villager: bring "n" of "item" (any quality), once each, unlocked in order by hearts
 const REQUESTS := {
 	"ashe": [{"h": 1, "item": "turnip", "n": 3, "text": "The offering bowl at the circles is empty. Could you bring three turnips?", "gold": 60, "pts": 10}, {"h": 4, "item": "mushroom", "n": 2, "text": "I need two wild mushrooms for the temple tea.", "gold": 120, "pts": 12}],
-	"marta": [{"h": 1, "item": "potato", "n": 3, "text": "I am short on potatoes for the stew. Three, please?", "gold": 60, "pts": 10}, {"h": 4, "item": "cream", "n": 1, "text": "A customer wants cream and I have none. Could you bring one?", "gold": 140, "pts": 12}],
-	"brann": [{"h": 1, "item": "ember", "n": 2, "text": "Ember fruit makes a good quench. Two, if you have them.", "gold": 80, "pts": 10}, {"h": 4, "item": "pike", "n": 1, "text": "I am craving pike. Catch me one?", "gold": 150, "pts": 12}],
+	"marta": [{"h": 1, "item": "potato", "n": 3, "text": "I'm short on potatoes for the stew. Three, if you can.", "gold": 60, "pts": 10}, {"h": 4, "item": "cream", "n": 1, "text": "A customer's after cream and I've none. Could you bring one?", "gold": 140, "pts": 12}],
+	"brann": [{"h": 1, "item": "ember", "n": 2, "text": "Ember fruit makes a good quench. Two, if you've got them.", "gold": 80, "pts": 10}, {"h": 4, "item": "pike", "n": 1, "text": "I've a craving for pike. Catch me one?", "gold": 150, "pts": 12}],
 	"wick": [{"h": 1, "item": "leek", "n": 2, "text": "Two wild leeks for a poultice. They grow in spring.", "gold": 60, "pts": 10}, {"h": 4, "item": "bf_monarch", "n": 1, "text": "A monarch butterfly for my notes. Only one!", "gold": 150, "pts": 12}],
-	"fenn": [{"h": 1, "item": "geode", "n": 2, "text": "Two geodes, if the rocks are generous. I can tell a good one by the sound, but only if I have one.", "gold": 90, "pts": 10}, {"h": 4, "item": "pearl", "n": 1, "text": "A pearl. For the sea case. I have an empty velvet cushion that is very patient.", "gold": 380, "pts": 14}],
-	"bree": [{"h": 1, "item": "egg", "n": 4, "text": "The parrot is off its food. Four eggs, scrambled, might fix the mood.", "gold": 60, "pts": 10}, {"h": 4, "item": "milk", "n": 2, "text": "The kitten needs warm milk and I am out. Two bottles please.", "gold": 150, "pts": 12}],
-	"odo": [{"h": 1, "item": "sardine", "n": 4, "text": "Supper is thin tonight. Four sardines from the pier would fix that.", "gold": 70, "pts": 10}, {"h": 4, "item": "squid", "n": 2, "text": "Two squid for the bait barrel, if you please. The big ones will not bite on anything less.", "gold": 190, "pts": 12}],
-	"wren": [{"h": 1, "item": "dandelion", "n": 3, "text": "The clover is thin this week. Could you find me three dandelions for the hive meadow?", "gold": 60, "pts": 10}, {"h": 4, "item": "honey", "n": 2, "text": "Two jars of honey for the village stall, and I am out of my own. Spare some?", "gold": 160, "pts": 12}],
-	"tolly": [{"h": 1, "item": "perch", "n": 2, "text": "Two perch for bait trading. Can you spare them?", "gold": 60, "pts": 10}, {"h": 4, "item": "salmon", "n": 1, "text": "Bring me a salmon and I will tell you where the big ones hide.", "gold": 150, "pts": 12}]}
+	"fenn": [{"h": 1, "item": "geode", "n": 2, "text": "Two geodes, if the rocks are feeling generous. I can tell a good one by the sound, but not without one in my hand.", "gold": 90, "pts": 10}, {"h": 4, "item": "pearl", "n": 1, "text": "A pearl. For the sea case. I have an empty velvet cushion that is very patient.", "gold": 380, "pts": 14}],
+	"bree": [{"h": 1, "item": "egg", "n": 4, "text": "The parrot is off its food. Four eggs, scrambled, might fix the mood.", "gold": 60, "pts": 10}, {"h": 4, "item": "milk", "n": 2, "text": "Kitten wants warm milk and I've run dry. Two bottles, please.", "gold": 150, "pts": 12}],
+	"odo": [{"h": 1, "item": "sardine", "n": 4, "text": "Supper is thin tonight. Four sardines from the pier would fix that.", "gold": 70, "pts": 10}, {"h": 4, "item": "squid", "n": 2, "text": "Two squid for the bait barrel. The big ones won't look at anything less.", "gold": 190, "pts": 12}],
+	"wren": [{"h": 1, "item": "dandelion", "n": 3, "text": "The clover is thin this week. Could you find me three dandelions for the hive meadow?", "gold": 60, "pts": 10}, {"h": 4, "item": "honey", "n": 2, "text": "Two jars of honey for the village stall. I've none of my own left, which is embarrassing.", "gold": 160, "pts": 12}],
+	"tolly": [{"h": 1, "item": "perch", "n": 2, "text": "Two perch for bait trading. Can you spare them?", "gold": 60, "pts": 10}, {"h": 4, "item": "salmon", "n": 1, "text": "Bring me a salmon and I'll tell you where the big ones sit.", "gold": 150, "pts": 12}]}
 
 func req_step(id: String) -> int:
 	return int(s.get("req", {}).get(id, 0))
@@ -818,7 +894,7 @@ func dish_can_cook(k: String) -> bool:
 
 func dish_cook(k: String) -> String:
 	if dish_unlocked(k) and dish_can_cook(k): stat_add("cooked")
-	if not dish_unlocked(k): return "You have not learned that recipe yet."
+	if not dish_unlocked(k): return "You haven't learned that recipe yet."
 	if not dish_can_cook(k): return "Missing ingredients."
 	for it in DISHES[k].need: take_any(it, int(DISHES[k].need[it]))
 	inv_add("crops", "dish_" + k)
@@ -875,7 +951,7 @@ const MISSIONS := [
 	{"id": "m_guild1", "n": "Guild Member", "d": "Finish 3 Adventurers' Guild contracts.", "kind": "stat", "key": "contracts", "goal": 3, "gold": 220, "need": "ch1"},
 	{"id": "m_guild2", "n": "Silver Badge", "d": "Finish 15 Guild contracts.", "kind": "stat", "key": "contracts", "goal": 15, "gold": 700, "need": "ch1"},
 	{"id": "m_c2marta", "n": "Quiet Hearth: Marta", "d": "Marta misses her mother's cooking. Give her a Pumpkin pie (3 hearts).", "kind": "flag", "key": "c2_marta", "gold": 150, "need": "ch1"},
-	{"id": "m_c2wick", "n": "Quiet Hearth: Wick", "d": "Wick has not eaten properly in weeks. Give him Glowcap soup (3 hearts).", "kind": "flag", "key": "c2_wick", "gold": 150, "need": "ch1"},
+	{"id": "m_c2wick", "n": "Quiet Hearth: Wick", "d": "Wick hasn't eaten properly in weeks. Take him some Glowcap soup (3 hearts).", "kind": "flag", "key": "c2_wick", "gold": 150, "need": "ch1"},
 	{"id": "m_c2tolly", "n": "Quiet Hearth: Tolly", "d": "Tolly longs for a sailor's supper. Give him Fisherman's stew (3 hearts).", "kind": "flag", "key": "c2_tolly", "gold": 150, "need": "ch1"},
 	{"id": "m_c2brann", "n": "Quiet Hearth: Brann", "d": "Brann works through every meal. Give him an Ember roast (3 hearts).", "kind": "flag", "key": "c2_brann", "gold": 150, "need": "ch1"},
 	{"id": "m_c2ashe", "n": "Quiet Hearth: Ashe", "d": "The elder has forgotten what a sweet is. Give her a Berry tart (3 hearts).", "kind": "flag", "key": "c2_ashe", "gold": 150, "need": "ch1"},
@@ -919,6 +995,7 @@ func mission_prog(m: Dictionary) -> Array:
 # second or so while playing and announced with a toast. Stored as s.ach = {id: day unlocked}.
 const ACHIEVEMENTS := [
 	{"id": "a_fish3", "n": "Deep Pockets", "d": "Pull 10 treasures out of the water.", "kind": "stat", "key": "fish_treasure", "goal": 10},
+	{"id": "a_wed", "n": "A Year of Mud", "d": "Marry Dani.", "kind": "stat", "key": "wedding", "goal": 1},
 	{"id": "a_build", "n": "Steading", "d": "Commission all five farm buildings.", "kind": "stat", "key": "built", "goal": 5},
 	{"id": "a_bun1", "n": "Hall Helper", "d": "Complete 3 Curator bundles.", "kind": "stat", "key": "bundles", "goal": 3},
 	{"id": "a_bun2", "n": "Hall of Plenty", "d": "Complete all 6 Curator bundles.", "kind": "stat", "key": "bundles", "goal": 6},
@@ -1893,7 +1970,7 @@ func new_day(slept_well: bool = true) -> void:
 							break
 				if m > 0: news.append("Dani planted %d rows." % m)
 		else:
-			news.append("Dani could not be paid (%dg) and stayed home." % wage)
+			news.append("Dani couldn't be paid (%dg) and stayed home." % wage)
 	# artisan machines
 	for d in s.decor:
 		if MACHINES.has(d.k) and String(d.get("in", "")) != "" and int(d.get("days", 0)) > 0:
@@ -2186,7 +2263,7 @@ func machine_put(i: int, crop: String) -> String:
 	var d: Dictionary = s.decor[i]
 	var m: Dictionary = MACHINES[d.k]
 	if String(d.get("in", "")) != "": return "It's busy."
-	if not machine_accepts(m, crop): return "That does not go in a %s." % m.n.to_lower()
+	if not machine_accepts(m, crop): return "That doesn't go in a %s." % m.n.to_lower()
 	if not inv_take("crops", crop): return "You have no %s." % crop
 	d["in"] = crop; d["days"] = int(m.days)
 	return "You put a %s in the %s. Ready in %d day%s." % [crop, m.n.to_lower(), int(m.days), "" if int(m.days) == 1 else "s"]
