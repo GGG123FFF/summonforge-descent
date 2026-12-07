@@ -357,7 +357,7 @@ func pet_day(news: Array) -> void:
 				news.append("%s brought you a gift: %s." % [p.name, item_name(String(PETS[p.k].gift))])
 
 
-const VERSION := "0.29.0"
+const VERSION := "0.30.0"
 const VERSION_DATE := "2 Dec 2026"
 # mine easter eggs by floor (found in the hidden chambers); EGGS holds what they say and give
 const MINE_EGGS := {2: "duck", 3: "frog", 4: "bell", 5: "ghost", 8: "cat", 9: "bat", 11: "totem", 13: "rock", 17: "bard", 21: "jon", 25: "map", 33: "dev", 42: "answer"}
@@ -451,64 +451,65 @@ const NPCS := {
 }
 const TALK := {
 	"fenn": [
-		["Every pebble tells a story. Most are boring stories, but the stones from the geodes? Those ones sing.", "Bring me finds and I will give them a pedestal. They deserve to be looked at."],
-		["Aldric fell, they say. I have no relic of his, only a sketch. The museum has room for sad things too.", "History is mostly people who did not tidy up. I am grateful to them."],
-		["The Rootvault is waking, and the dust is lifting off my shelves on its own. I am trying not to take it personally.", "If you find anything with a crack that glows, do tell me before you hit it with a pickaxe."],
-		["Fire below. The amber shard in my case has gone warm. I have stopped leaving the lamp on at night.", "Curating is mostly waiting for the world to bring you something interesting."],
-		["You have filled more of my pedestals than the last forty years of travellers. I mean it as the highest compliment.", "Come and sit. The coin has a good story, if you have an hour."]],
+		["Fenn. Curator, though there's not much to curate yet.", "Geodes are the thing. Brann cracks them, I display whatever falls out. Bring me one and I'll find it a pedestal."],
+		["Aldric fell, they say. I've no relic of his, only a sketch. The museum has room for sad things too.", "History's mostly people who didn't tidy up. I'm grateful to them."],
+		["The Rootvault's waking and the dust is lifting off my shelves on its own. I'm trying not to take it personally.", "If you find anything cracked that glows, tell me before you hit it with a pickaxe."],
+		["Fire below. The amber shard in my case has gone warm. I've stopped leaving the lamp on at night.", "Curating's mostly waiting for the world to bring you something interesting."],
+		["You've filled more of my pedestals than the last forty years of travellers put together. I mean that as the highest compliment.", "Come and sit. The coin's got a good story, if you've an hour."]],
 	"bree": [
-		["Animals know who is kind within a minute. People take years. It is a flaw in people.", "The stable is warm. Sit as long as you like. The hamsters will not mind."],
-		["Quiet in the stalls today. The animals felt the Cellars fall. They are very tactful about it.", "Pet them every day. It costs nothing and it is never wasted."],
-		["My dog sleeps by the door on bad nights. She knows the Rootvault is awake.", "Whatever is down there, you come back. The companions need you to."],
-		["The parrot started whistling the village tune. I did not teach it. I did not.", "A bird that has opinions about music is the best kind of bird."],
-		["You have made this the best stable the valley has seen. Keep the gifts coming, they are good luck.", "Come by for tea. No hurry. The kettle is always on."]],
+		["Mind the hamsters, they're under the bench and they go for ankles.", "Bree. Stablekeeper. If you get an animal, feed it before you pet it. They remember the order."],
+		["Quiet in the stalls today. They felt the Cellars fall. Very tactful about it, animals.", "Pet them every day. Costs nothing and it's never wasted."],
+		["My dog sleeps by the door on bad nights. She knows the Rootvault's awake.", "Whatever's down there, you come back. The companions need you to."],
+		["The parrot's started whistling the village tune. I didn't teach it. I did not.", "A bird with opinions about music is the best sort of bird."],
+		["You've made this the best stable the valley's seen. Keep the gifts coming, they're good luck.", "Come by for tea. No hurry. Kettle's always on."]],
 	"odo": [
-		["Forty years I have watched that lantern stay dark. The tide still comes in on time, which is more than I can say for the ferry.", "Mind the gulls. They pay no taxes and take a great deal."],
-		["Heard about the Cellars. The sea does not care about stone, but even I felt that one in my knees.", "A boat is a promise to come home. Remember that, friend."],
-		["The Rootvault stirs, the tide has turned strange. Fish are swimming in circles.", "When your work is done, come and fish with me. No hurry."],
-		["Fire below, and the water is warm at the pier tonight. Coincidence? I stopped believing in those.", "Sardines for supper, as ever. Join me."],
-		["Whatever you have done, the harbour feels lighter. The gulls have started singing.", "My door, my pier, my kettle, all yours."]],
+		["Odo. Harbour master, when there's a harbour worth mastering.", "Ferry's been broken two years and the gulls have got cocky. Don't feed them, whatever face they pull."],
+		["Heard about the Cellars. The sea doesn't care about stone, but even I felt that one in my knees.", "A boat's a promise to come home. Remember that."],
+		["The Rootvault stirs and the tide's gone strange. Fish are swimming in circles.", "When your work's done, come and fish with me. No hurry."],
+		["Fire below, and the water's warm at the pier tonight. Coincidence? I stopped believing in those.", "Sardines for supper, as ever. Join me."],
+		["Whatever you've done, the harbour feels lighter. Gulls have started singing.", "My door, my pier, my kettle. All yours."]],
 	"wren": [
-		["The bees do not care about the Calling. They care about clover. I find that restful.", "Mind the hives. Not because they sting, but because they have opinions."],
-		["Someone fell in the Cellars, I heard. The bees went quiet for an hour. They know things.", "Honey keeps. Grief does not, so eat the honey."],
-		["The Rootvault is waking and the glade is flowering early. I would not call that coincidence.", "Bring me news when the Thornmother is dealt with. The clover is nervous."],
-		["One floor of fire left, they say. The hives smell of smoke, faintly, even here.", "Whatever you do down there, do it kindly. The bees say so."],
-		["The bees have started humming in time with the lamps in the village. I stopped asking why.", "Come and sit when it is over. There is always room by the spring."]],
+		["Don't stand in front of the hives, stand beside them. They read a shadow as weather.", "Wren. Eleven colonies and forty thousand opinions, none of them mine."],
+		["Someone fell in the Cellars, I heard. The bees went quiet for an hour. They know things.", "Honey keeps. Grief doesn't, so eat the honey."],
+		["The vines below are flowering out of season. My girls came home confused and cross.", "If a flower ever looks back at you, walk away from it."],
+		["Fire below and the clover's early. Everything's out of step this year.", "Bring me a jar back when you can. I like knowing where it ends up."],
+		["Eleven colonies and not a cross word all season. That's you, somehow.", "Take a jar. Take two. I'm not short."]],
+	"pip": [
+		["Guildmaster Pip. Four members, counting the dog.", "Contracts on the board. Take what you fancy, bring proof, I pay the same day. That's the whole of it."],
+		["Aldric was guild once, years back. Never signed the book, mind, so officially he was nobody.", "Board's filling up. Word gets round when something's stirring."],
+		["Three new members this month and all of them want the deep contracts. I keep saying no.", "You I'd say yes to. That's not flattery, that's paperwork."],
+		["Rank's just a number I write down. But write it down I shall.", "There's a fire contract nobody will touch. Go on. You know you want to."],
+		["Guild's never had a season like it. I've had to buy a bigger book.", "Dog's named after you now. Hope that's all right."]],
 	"ashe": [
-		["I was apprentice to the Forgemaster, long before he was Vazgul. I cannot go back down. Someone has to keep the lamps lit, and I am very good at being useless.", "You carry the last unburnt thread, I can see it. Please be careful with it."],
-		["Aldric fell, then. I told him the door would hold. I did not tell him it would hold him too.", "The Cellars are next. Veyra was proud. Pride is how the Forge got her."],
-		["I will tell you something I have told no one. The night of the Calling I was in the furnace room. I held the door while he asked.", "I was wrong, and the Rootvault grew out of my being wrong."],
-		["Thornmother kept a seed from the Last Calling. She would not give it up. She was right not to.", "One floor of fire left. After that the Forge must decide what to do with you."],
-		["The card has no number because it was never meant to be a card. It is the way out. The Forge forgot there was one.", "Go as deep as you like. But come back to the lamps now and then. They like being remembered."],
-	],
+		["Settling in? The roof leaks over the pantry. Aldric never fixed it and nor will I.", "If you want me I'm usually by the lamps, or asleep. At my age they look much the same."],
+		["Aldric fell, then. I told him the door would hold. I didn't tell him it would hold him too.", "The Cellars are next. Veyra was proud. Pride's how the Forge got her."],
+		["I'll tell you something I've told nobody. The night of the Calling I was in the furnace room. I held the door while he asked.", "I was wrong, and the Rootvault grew out of my being wrong."],
+		["Thornmother kept a seed from the Last Calling. She wouldn't give it up. She was right not to.", "One floor of fire left. After that the Forge decides what to do with you."],
+		["The card's got no number because it was never meant to be a card. It's the way out. The Forge forgot there was one.", "Go as deep as you like. But come back to the lamps now and then. They like being remembered."]],
 	"marta": [
-		["Marta Reed. I mend nets and I buy things people find in holes. I do not ask what the things were before. Prices are fair; the lamp is lit."],
-		["A crown fragment? From Aldric? Keep it. It is worth more than gold to somebody I know.", "Drowned things come up the stair smelling of salt. They sell very well to the people who miss the sea."],
-		["I traded seeds with Thornmother once, years back. She grew me a pot of something yellow and it lived. Tell her I said it lived.", "Oh. You cannot tell her now. Well. It still lives."],
-		["Fire things pay poorly. Too much ash on everything. But I will take it. Somebody should."],
-		["Business is odd now. People come in just to say they are glad. I give them tea and a discount."],
-	],
+		["Marta Reed. I mend nets and I buy whatever people drag out of holes.", "I don't ask what it was before. Prices are fair and the lamp's lit, which is more than the last shop managed."],
+		["A crown fragment? From Aldric? Keep hold of that. It's worth more than gold to somebody I know.", "Drowned things come up the stair smelling of salt. They sell very well to people who miss the sea."],
+		["I traded seeds with Thornmother once, years back. She grew me a pot of something yellow and it lived. Tell her I said it lived.", "Oh. You can't tell her now, can you. Well. It still lives."],
+		["Fire things pay poorly. Too much ash on everything. But I'll take them. Somebody should."],
+		["Business is odd now. People come in just to say they're glad. I give them tea and a discount."]],
 	"brann": [
-		["I forged the Forgemaster's tongs. Cast iron, plain handle, nothing special. He used them for a hundred years and never once wore gloves.", "You are going to need armour that is not leather. I know. I have said it three times today."],
-		["Bone is just iron that gave up. Hit it where it is thinnest. That is advice from a man who is mostly arms."],
-		["The vines in the Rootvault go for the joints. Wear tight sleeves. Burn what you can. And do not trust anything with flowers on it."],
-		["Vazgul still wears my tongs on his belt. I would like them back, if you see them. Not for any reason. They fit my hand."],
-		["I made you a small thing. It is just a nail. Hold it when you are scared. That is all it does, and it works every time."],
-	],
+		["You're the new one at Aldric's place. Thought so. You've the look of someone who's seen the roof.", "Brann. Bring me ore and I'll make your tools worth carrying. Bring me nothing and I'll still talk."],
+		["Bone's just iron that gave up. Hit it where it's thinnest. That's advice from a man who's mostly arms."],
+		["Vines in the Rootvault go for the joints. Tight sleeves, burn what you can, and don't trust anything with flowers on it."],
+		["Vazgul still wears my tongs on his belt. I forged those. I'd like them back, if you see them. Not for any reason. They fit my hand."],
+		["Made you a small thing. It's just a nail. Hold it when you're frightened. That's all it does, and it works every time."]],
 	"wick": [
-		["I am Wick. I heal. It does not cost anything, because people who come back from down there should not owe anyone.", "I keep a drawing of a tall skeleton in a crown. He is my grandfather. I do not like to talk about it."],
-		["Grandfather... He is at rest? Oh. Thank you. I would have drawn you something but my hands are not working. Here, drink the tea."],
-		["I always thought the vines were angry. They are not. They are lost, like everything else. Drawing them helps."],
-		["The next floors are the last. I would like you to come back. That is all. Please come back."],
-		["I drew the card. Not what it looks like, because it does not look like anything. I drew what it felt like: warm, like a hand."],
-	],
+		["Wick. I patch people up and I don't charge, so don't start.", "There's a drawing pinned over the bench. You'll have questions about it. Not today."],
+		["Grandfather... he's at rest? Oh. Thank you. I'd have drawn you something but my hands aren't working. Here, drink the tea."],
+		["I always thought the vines were angry. They're not. They're lost, like everything else. Drawing them helps."],
+		["The next floors are the last. I'd like you to come back. That's all. Please come back."],
+		["I drew the card. Not what it looks like, because it doesn't look like anything. I drew what it felt like. Warm, like a hand."]],
 	"tolly": [
-		["I used to dive the cellars for dropped cards. Good money, cold work. I am not diving anymore. The water has opinions now.", "If you go down, the jellies drift but the sirens stay put. Kill the sirens first, or they will sing you into the wall."],
-		["Veyra is gone? She was my captain. She never let us off the ship even when the ship was a cellar. I will have some tea for her."],
-		["Beyond the Cellars it is all green. The plants down there remember being people too, I think. Be gentle with the ones that look sad."],
-		["Ember folk are loud and brave and bad at dodging. Use that."],
-		["I am going back to the water. Slowly. A foot at a time. It might forgive me."],
-	],
+		["You'll be wanting the pier. Mind the third plank, it's a liar.", "Tolly. I used to dive the cellars for dropped cards. Good money, cold work. Not anymore. Water's got opinions now."],
+		["Veyra's gone? She was my captain. Never let us off the ship even when the ship was a cellar. I'll have a drink for her."],
+		["Past the Cellars it's all green. Plants down there remember being people, I reckon. Be gentle with the ones that look sad."],
+		["Ember folk are loud and brave and rotten at dodging. Use that."],
+		["I'm going back to the water. Slowly. A foot at a time. It might forgive me."]],
 }
 
 var s := {}
@@ -820,7 +821,7 @@ const MISSIONS := [
 	{"id": "m_gift", "n": "Good Neighbour", "d": "Give 3 gifts to villagers.", "kind": "stat", "key": "gifts", "goal": 3, "gold": 100},
 	{"id": "m_cook", "n": "Hearth and Home", "d": "Cook 3 dishes in your kitchen.", "kind": "stat", "key": "cooked", "goal": 3, "gold": 100},
 	{"id": "m_help", "n": "Lend a Hand", "d": "Finish 2 villager requests.", "kind": "stat", "key": "requests", "goal": 2, "gold": 120},
-	{"id": "m_wake", "n": "The Last Calling", "d": "Wake the Ember circle in the Lost Temple.", "kind": "circles", "goal": 1, "gold": 150},
+	{"id": "m_wake", "n": "The Hum in the East", "d": "Find the Ember circle in the Lost Temple and stand in it.", "kind": "circles", "goal": 1, "gold": 150},
 	{"id": "m_mine5", "n": "Into the Dark", "d": "Reach floor 5 of the Old Mine.", "kind": "depth", "goal": 5, "gold": 200, "need": "ch1"},
 	{"id": "m_guard", "n": "The First Guardian", "d": "Defeat a mine guardian (every 10th floor).", "kind": "stat", "key": "guardians", "goal": 1, "gold": 400, "ore": 10, "need": "ch1"},
 	{"id": "m_friends", "n": "Three Hearts", "d": "Have 3 villagers at 3 hearts or more.", "kind": "friends", "goal": 3, "hearts": 3, "gold": 300},

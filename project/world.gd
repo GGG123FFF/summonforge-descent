@@ -807,12 +807,20 @@ func npc_init() -> void:
 var npc_day := -1
 var npc_greeted := {}     # id -> day greeted
 var npc_bub := {}         # id -> {"s": text, "t": seconds left}
+# Passing greetings, picked by how well they know you: a nod, then something friendlier, then
+# something that assumes you'll be back. Every villager needs an entry or the bubble code has
+# nothing to say for them.
 const GREET := {
-	"ashe": ["The lamps burn well tonight. Mind the stair.", "Ah, there you are, little thread."],
-	"marta": ["Morning! Seeds are fresh in.", "Back again? Tea's on."],
-	"brann": ["Hm. Good arms on you today.", "Come by when you've got ore."],
-	"wick": ["You look tired. Eat something.", "Careful down there, hm?"],
-	"tolly": ["Fish are biting!", "Water's calm today."],
+	"ashe": ["Evening. Mind the stair, it's worn.", "There you are. Lamps are behaving.", "Come up for tea when you've a minute. I'll pretend I wasn't waiting."],
+	"marta": ["Morning. Seed's fresh in.", "Back again? Kettle's on.", "I kept something by for you. Don't let on."],
+	"brann": ["Hm.", "Come by when you've ore.", "Good arms on you. I'll have the forge hot."],
+	"wick": ["You look tired. Eat something.", "Careful down there, won't you.", "I worry less when you've been in. Not none. Less."],
+	"tolly": ["Fish are biting.", "Water's calm today. Rare.", "Saved you the good spot on the pier."],
+	"fenn": ["Mind the cases.", "Found anything underground?", "The pedestals miss you when you're away. So do I, a bit."],
+	"bree": ["Watch your ankles.", "They've been asking after you. The animals, I mean.", "Door's open, kettle's on, dog's asleep on your chair."],
+	"odo": ["Don't feed the gulls.", "Tide's in. Or out. One of the two.", "Pier's yours whenever you like."],
+	"wren": ["Beside the hives, not in front.", "Clover's good this week.", "There's a jar with your name on it. Literally, I wrote it on."],
+	"pip": ["Board's up there.", "New contracts in, if you're keen.", "Dog's pleased to see you. So am I, but the dog's louder."],
 }
 
 func npc_greet_tick(id: String, n: Dictionary, dt: float) -> void:
@@ -820,10 +828,10 @@ func npc_greet_tick(id: String, n: Dictionary, dt: float) -> void:
 		npc_bub[id].t -= dt
 		if npc_bub[id].t <= 0.0: npc_bub.erase(id)
 	if room != "" or int(npc_greeted.get(id, -1)) == int(G.s.day): return
-	if P.pos.distance_to(n.pos) < 130.0 and G.hearts(id) >= 2:
+	if P.pos.distance_to(n.pos) < 130.0 and G.hearts(id) >= 2 and GREET.has(id):
 		npc_greeted[id] = int(G.s.day)
 		var lines: Array = GREET[id]
-		var txt: String = lines[0] if G.hearts(id) < 5 else lines[1]
+		var txt: String = lines[0] if G.hearts(id) < 4 else (lines[1] if G.hearts(id) < 8 else lines[2])
 		if G.is_bday(id): txt = "It's my birthday today!"
 		elif G.is_fair(): txt = "Happy Lantern Fair!"
 		npc_bub[id] = {"s": txt, "t": 4.0}
@@ -4059,16 +4067,19 @@ func start_intro() -> void:
 	var plaza := Vector2(1250, 1760)
 	run_cs([
 		{"t": "flash", "d": 0.6},
-		{"t": "title", "text": "SUMMONFORGE DESCENT|Chapter 1: The Last Calling", "d": 4.5},
-		{"t": "say", "who": "", "text": "A hundred years ago the Forge below the world went quiet. The Calling that fed it was never finished."},
-		{"t": "pan", "to": TGATE_F + Vector2(-60, -40), "d": 3.5},
-		{"t": "say", "who": "", "text": "Beyond that stone gate, in the Lost Temple, four circles still stand: Ember, Tide, Gale and Stone. They hum when the right person walks near."},
-		{"t": "pan", "to": FARM_GATE + Vector2(0, 60), "d": 3.5},
-		{"t": "say", "who": "", "text": "South, past the forest road, lies Lanternrest. Its lamps have burned for a hundred years, and somebody has always had to keep them lit."},
-		{"t": "pan", "to": home, "d": 3.5},
-		{"t": "say", "who": "", "text": "You came here to farm and be left alone. But you carry the last unburnt thread of the Calling, and the circles have started to answer."},
-		{"t": "say", "who": "Elder Ashe (far off)", "text": "East of your farm, through the stone gate. The Ember circle wakes first. Go and listen to it."},
-		{"t": "say", "who": "Elder Ashe (far off)", "text": "Until it answers, the mine and the Descent stay shut. The dark below is not kind to the unready. Till your fields and meet the village first."},
+		{"t": "title", "text": "SUMMONFORGE DESCENT|Chapter 1: A Bad Roof and Eleven Acres", "d": 4.0},
+		{"t": "say", "who": "", "text": "The deed came in a brown envelope with a key taped inside. Eleven acres, a house with a bad roof, and a field nobody's turned in forty years."},
+		{"t": "pan", "to": home, "d": 3.2},
+		{"t": "say", "who": "", "text": "You got in at dusk. The kettle works. The bed's damp. It'll do."},
+		{"t": "say", "who": "Elder Ashe", "text": "Saw your chimney going. Nobody's lit that one since Aldric had the place, so I came up to see who was mad enough."},
+		{"t": "say", "who": "Elder Ashe", "text": "Ashe. I keep the lamps in the village, which is a grand way of saying I carry oil about. Marta sells seed. Brann does anything iron."},
+		{"t": "pan", "to": FARM_GATE + Vector2(0, 60), "d": 3.2},
+		{"t": "say", "who": "Elder Ashe", "text": "Lanternrest's south, down the forest road. Small place. We'll all have opinions about you by Thursday."},
+		{"t": "pan", "to": TGATE_F + Vector2(-60, -40), "d": 3.2},
+		{"t": "say", "who": "Elder Ashe", "text": "East, past the stone gate, there's an old temple. Some evenings it hums. I've never liked the tune."},
+		{"t": "say", "who": "", "text": "He says it the way people say things they'd rather you didn't ask about."},
+		{"t": "say", "who": "Elder Ashe", "text": "Go and listen to it when you've the nerve. Nothing in this valley makes much sense until you do."},
+		{"t": "say", "who": "Elder Ashe", "text": "Not tonight, though. Turn a bit of that field first. Something in the ground beats something in your head."},
 		{"t": "flash", "d": 0.5},
 	])
 
@@ -4116,9 +4127,9 @@ func draw_trail_glints() -> void:
 
 func tutorial_offer() -> void:
 	if test_mode or soak: return
-	open_menu("Welcome to Lanternrest. Want a short tutorial?", [{"label": "Show me the basics", "id": "yes"}, {"label": "Skip the tutorial", "id": "no"}], func(i):
+	open_menu("Want a hand getting started?", [{"label": "Show me the basics", "id": "yes"}, {"label": "I will work it out", "id": "no"}], func(i):
 		if i == "yes": tut_start()
-		else: G.s.tut = "skipped"; toast("Skipped. You can replay it from the Pause menu.", 2.5)
+		else: G.s.tut = "skipped"; toast("Fair enough. It is in the Pause menu if you change your mind.", 2.5)
 		return false)
 
 # ---- skippable tutorial: a short checklist that advances as you do each thing
@@ -4129,19 +4140,19 @@ var tut_n := 0
 var tut_tool := ""
 
 const TUT_STEPS := [
-	["Move", "Walk around with WASD, the arrow keys or the left stick."],
-	["Tools", "Press Q or E (or click the toolbar) to change tool. Pick any tool other than Auto."],
-	["Till", "Stand by open grass with the Hoe, hold Interact (A / Space) to till a square."],
-	["Plant", "Tilled soil takes seeds. Open your pack with I / the pack tab to choose seeds, then Interact on soil."],
-	["Meet the village", "Walk through the gate to Lanternrest and talk to anyone (Interact). Friendships unlock gifts, events and requests."],
-	["The circle", "Go east to the Lost Temple and wake the Ember circle. That opens the mine and the Descent."]]
+	["Walk the place", "WASD, the arrow keys or the left stick. Have a look round before you decide what you've bought."],
+	["Pick up a tool", "Q and E cycle your tools, or click the bar at the bottom. Anything but Auto will do."],
+	["Break the ground", "Stand on open grass with the Hoe out and hold Interact (A / Space). Forty years of nothing comes up easier than you'd think."],
+	["Get something in", "Open your pack (I, or the pack tab), choose a seed, then Interact on the soil you turned."],
+	["Go and be seen", "South through the gate to Lanternrest. Talk to anyone (Interact). They'll have opinions either way, so you may as well pick which."],
+	["Listen to the hum", "East, past the stone gate, to the Lost Temple. Find the Ember circle and stand in it. Ashe won't say more than that."]]
 
 func tut_start() -> void:
 	tut = 0; G.s.tut = "running"; tut_pos = P.pos; tut_tool = tool_now(); tut_n = G.s.plots.size()
 
 func tut_skip() -> void:
 	if tut < 0: return
-	tut = -1; G.s.tut = "skipped"; toast("Tutorial skipped. Replay it any time from the Pause menu.", 2.5)
+	tut = -1; G.s.tut = "skipped"; toast("Skipped. It is in the Pause menu if you want it back.", 2.5)
 
 func tut_step_done() -> bool:
 	match tut:
@@ -4161,7 +4172,7 @@ func tut_tick() -> void:
 	if tut_step_done():
 		tut += 1
 		if tut >= TUT_STEPS.size():
-			tut = -1; G.s.tut = "done"; toast("Tutorial complete. Good luck, farmer.", 3.0)
+			tut = -1; G.s.tut = "done"; toast("That is the lot. The rest you will pick up as you go.", 3.0)
 		else: toast("Done! Next: %s" % TUT_STEPS[tut][0], 1.8)
 
 func draw_tutorial(o: Vector2, f: Font) -> void:
@@ -6299,6 +6310,7 @@ func _setup_shot() -> void:
 		"tut":
 			G.s.elems[1] = true; G.s.elem_sel = 1; P.pos = Vector2(900, 780); tut_start(); tut = 2
 		"intro":
+			G.s.hero_name = "Jon"
 			start_intro()
 		"npcs":
 			G.s.friend["ashe"] = 40; G.s.friend["marta"] = 40; G.s.time = 11.0; G.s.day = 11; P.pos = Vector2(1180, 1790); npc_init(); npcs["ashe"].pos = Vector2(1215, 1850); npcs["marta"].pos = Vector2(1170, 1850); npcs["ashe"].goal = "wellW"; npcs["marta"].goal = "wellW"; npcs["tolly"].pos = Vector2(1250, 1800); npc_greeted.clear(); npc_tick(0.1)
@@ -6654,6 +6666,18 @@ func run_tests() -> void:
 	check("the rod never rolls shellfish", not G.fish_ok("crab", true) and not G.fish_ok("crayfish", false))
 	check("crabs and crayfish have a price", G.item_sell("crab") == 55 and G.item_sell("crayfish") == 28)
 	G.s = _gc
+	# writing: every villager can be talked to and greeted, and nobody dumps the plot on a stranger
+	for nid in G.NPCS:
+		check("has dialogue: " + nid, G.TALK.has(nid) and G.TALK[nid].size() == 5)
+		check("has greetings: " + nid, GREET.has(nid) and GREET[nid].size() == 3)
+	var _spoil: Array = ["forge", "vazgul", "calling", "rootvault", "unburnt", "thread"]
+	for nid2 in G.TALK:
+		for ln in G.TALK[nid2][0]:
+			for sp in _spoil:
+				check("first meeting with %s keeps back '%s'" % [nid2, sp], not String(ln).to_lower().contains(sp))
+	var _tut_all := ""
+	for ts in TUT_STEPS: _tut_all += String(ts[0]) + " " + String(ts[1]) + " "
+	check("the opening does not name the endgame", not _tut_all.contains("Last Calling"))
 	# the ledger
 	var _cc: Array = G.completion()
 	check("completion counts something and is never over 100%", int(_cc[1]) > 0 and int(_cc[0]) <= int(_cc[1]))
