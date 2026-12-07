@@ -104,6 +104,48 @@ func museum_donate(id: String) -> String:
 	if n == 8 and not flag_get("mus8"): s.flags["mus8"] = true; s.gold += 1200; out += " The collection is complete! +1200g."
 	return out
 
+
+# ---- the Curator's bundles: hand over one of each listed item (any quality) to finish a bundle
+const BUNDLE_ORDER := ["farm", "rare", "pond", "sea", "forage", "pots"]
+const BUNDLES := {
+	"farm": {"n": "Farmer's Bundle", "gold": 250, "need": ["turnip", "potato", "carrot", "wheat", "cucumber"]},
+	"rare": {"n": "Rare Harvest Bundle", "gold": 500, "need": ["pumpkin", "glowcap", "ember", "grapes", "pineapple"]},
+	"pond": {"n": "Angler's Bundle", "gold": 300, "need": ["carp", "perch", "trout", "pike", "bass"]},
+	"sea": {"n": "Sea Bundle", "gold": 400, "need": ["sardine", "herring", "mackerel", "squid", "seabass"]},
+	"forage": {"n": "Forager's Bundle", "gold": 300, "need": ["leek", "spiceberry", "mushroom", "winterroot", "dandelion"]},
+	"pots": {"n": "Potter's Bundle", "gold": 350, "need": ["crayfish", "crab", "lobster", "eel", "tuna"]},
+}
+const BUNDLE_ALL_GOLD := 2500
+
+func bundle_got(bid: String) -> Array:
+	return s.get("bundles", {}).get(bid, [])
+
+func bundle_done(bid: String) -> bool:
+	return bundle_got(bid).size() >= (BUNDLES[bid].need as Array).size()
+
+func bundles_done() -> int:
+	var n := 0
+	for b in BUNDLE_ORDER:
+		if bundle_done(b): n += 1
+	return n
+
+func bundle_give(bid: String, item: String) -> String:
+	if not BUNDLES.has(bid) or not (item in BUNDLES[bid].need): return "That does not belong in this bundle."
+	if item in bundle_got(bid): return "That slot is already filled."
+	if crops_of(item) <= 0: return "You do not have one."
+	take_any(item, 1)
+	if not s.has("bundles"): s["bundles"] = {}
+	if not s["bundles"].has(bid): s["bundles"][bid] = []
+	s["bundles"][bid].append(item)
+	var out := "%s added. (%d/%d)" % [item_name(item), bundle_got(bid).size(), (BUNDLES[bid].need as Array).size()]
+	if bundle_done(bid):
+		s.gold += int(BUNDLES[bid].gold); stat_add("bundles")
+		out += " %s complete! +%dg." % [BUNDLES[bid].n, int(BUNDLES[bid].gold)]
+		if bundles_done() == BUNDLE_ORDER.size() and not flag_get("bundles_all"):
+			s.flags["bundles_all"] = true; s.gold += BUNDLE_ALL_GOLD
+			out += " The Hall of Plenty is full! +%dg." % BUNDLE_ALL_GOLD
+	return out
+
 # The hero's name. The Dani story (time together, three small scenes, breakfast every morning) only opens for a hero called Jon.
 const HERO_NAMES := ["Jon", "Alex", "Sam", "Robin", "Ash", "Morgan", "Kit", "Rowan"]
 
@@ -315,7 +357,7 @@ func pet_day(news: Array) -> void:
 				news.append("%s brought you a gift: %s." % [p.name, item_name(String(PETS[p.k].gift))])
 
 
-const VERSION := "0.28.2"
+const VERSION := "0.28.3"
 const VERSION_DATE := "2 Dec 2026"
 # mine easter eggs by floor (found in the hidden chambers); EGGS holds what they say and give
 const MINE_EGGS := {2: "duck", 3: "frog", 4: "bell", 5: "ghost", 8: "cat", 9: "bat", 11: "totem", 13: "rock", 17: "bard", 21: "jon", 25: "map", 33: "dev", 42: "answer"}
@@ -815,6 +857,8 @@ func mission_prog(m: Dictionary) -> Array:
 # ---- achievements ("trophies"): permanent, no gold attached (missions already pay gold); checked every
 # second or so while playing and announced with a toast. Stored as s.ach = {id: day unlocked}.
 const ACHIEVEMENTS := [
+	{"id": "a_bun1", "n": "Hall Helper", "d": "Complete 3 Curator bundles.", "kind": "stat", "key": "bundles", "goal": 3},
+	{"id": "a_bun2", "n": "Hall of Plenty", "d": "Complete all 6 Curator bundles.", "kind": "stat", "key": "bundles", "goal": 6},
 	{"id": "a_h1", "n": "Green Thumb", "d": "Harvest 100 crops.", "kind": "stat", "key": "harvest", "goal": 100},
 	{"id": "a_h2", "n": "Breadbasket", "d": "Harvest 500 crops.", "kind": "stat", "key": "harvest", "goal": 500},
 	{"id": "a_f1", "n": "Patient Angler", "d": "Catch 25 fish.", "kind": "stat", "key": "fish", "goal": 25},

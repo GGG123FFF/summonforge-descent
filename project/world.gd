@@ -3072,13 +3072,35 @@ func museum_interact(id: String) -> bool:
 	var its: Array = []
 	for k in G.RELIC_ORDER:
 		if G.crops_of(k) > 0 and not G.museum().has(k): its.append({"label": "Donate %s" % G.item_name(k), "id": k})
-	if its.is_empty():
-		call_deferred("say_lines", [{"who": "Curator", "text": "Bring me finds from geodes. Brann cracks them for a few coins. Eight pedestals wait. (%d/8 filled)" % G.museum().size()}]); return true
+	its.append({"label": "Bundles  (%d/%d complete)" % [G.bundles_done(), G.BUNDLE_ORDER.size()], "id": "bundles"})
 	its.append({"label": "Leave", "id": "no"})
-	open_menu("Curator's Hall   %d/8" % G.museum().size(), its, func(c):
-		if c != "no": toast(G.museum_donate(c), 3.5); G.save()
+	open_menu("Curator's Hall   finds %d/8" % G.museum().size(), its, func(c):
+		if c == "bundles": call_deferred("bundle_list")
+		elif c != "no": toast(G.museum_donate(c), 3.5); G.save()
 		return false)
 	return true
+
+func bundle_list() -> void:
+	var its: Array = []
+	for b in G.BUNDLE_ORDER:
+		its.append({"label": "%s  %d/%d  (%dg)%s" % [G.BUNDLES[b].n, G.bundle_got(b).size(), G.BUNDLES[b].need.size(), G.BUNDLES[b].gold, "  DONE" if G.bundle_done(b) else ""], "id": b})
+	its.append({"label": "Back", "id": "no"})
+	open_menu("Curator's bundles", its, func(c):
+		if c != "no": call_deferred("bundle_slots", String(c))
+		return false)
+
+func bundle_slots(bid: String) -> void:
+	var its: Array = []
+	for it in G.BUNDLES[bid].need:
+		if it in G.bundle_got(bid): its.append({"label": "[x] %s" % G.item_name(it), "id": "x"})
+		elif G.crops_of(it) > 0: its.append({"label": "Give %s  (you have %d)" % [G.item_name(it), G.crops_of(it)], "id": it})
+		else: its.append({"label": "[  ] %s  (need one)" % G.item_name(it), "id": "x"})
+	its.append({"label": "Back", "id": "no"})
+	open_menu("%s   %d/%d" % [G.BUNDLES[bid].n, G.bundle_got(bid).size(), G.BUNDLES[bid].need.size()], its, func(c):
+		if c == "no": call_deferred("bundle_list")
+		elif c != "x": toast(G.bundle_give(bid, String(c)), 3.5); G.save(); call_deferred("bundle_slots", bid)
+		else: call_deferred("bundle_slots", bid)
+		return false)
 
 func draw_harbour_gate() -> void:
 	if not Rect2(cam.position - Vector2(760, 440), Vector2(1520, 880)).has_point(HARBOUR_DOOR): return
@@ -6524,6 +6546,23 @@ func run_tests() -> void:
 	check("the rod never rolls shellfish", not G.fish_ok("crab", true) and not G.fish_ok("crayfish", false))
 	check("crabs and crayfish have a price", G.item_sell("crab") == 55 and G.item_sell("crayfish") == 28)
 	G.s = _gc
+	# bundles
+	var _gb: Dictionary = G.s.duplicate(true)
+	G.s.bundles = {}; G.s.crops = {}; G.s.flags = {}
+	check("a bundle rejects items that do not belong", G.bundle_give("farm", "crab").contains("not belong"))
+	check("a bundle needs the item in your pack", G.bundle_give("farm", "turnip").contains("do not have"))
+	for it in G.BUNDLES.farm.need: G.inv_add("crops", it)
+	var _g0: int = int(G.s.gold)
+	for it in G.BUNDLES.farm.need: G.bundle_give("farm", it)
+	check("finishing a bundle pays its gold and takes the items", G.bundle_done("farm") and int(G.s.gold) == _g0 + 250 and G.crops_of("turnip") == 0)
+	check("a filled slot cannot be filled twice", G.bundle_give("farm", "turnip").contains("already"))
+	for b in G.BUNDLE_ORDER:
+		for it in G.BUNDLES[b].need:
+			G.inv_add("crops", it); G.bundle_give(b, it)
+	check("all six bundles pay the Hall of Plenty bonus once", G.bundles_done() == 6 and G.flag_get("bundles_all"))
+	for b in G.BUNDLE_ORDER:
+		for it in G.BUNDLES[b].need: check("bundle item exists: " + it, G.item_sell(it) > 0 or G.RELIC_ORDER.has(it))
+	G.s = _gb
 	# professions
 	var _gp: Dictionary = G.s.duplicate(true)
 	G.s.prof = {}; G.s.xp = {"farm": 30 * 25 + 100, "combat": 30 * 25 + 100}
