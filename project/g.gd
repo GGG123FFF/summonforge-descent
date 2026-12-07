@@ -182,6 +182,8 @@ const FISH := {
 	"sardine": {"sell": 12, "w": 28.0, "rd": 1, "sea": true}, "herring": {"sell": 20, "w": 22.0, "rd": 1, "sea": true}, "mackerel": {"sell": 30, "w": 20.0, "rd": 1, "sea": true},
 	"squid": {"sell": 52, "w": 13.0, "rd": 2, "sea": true}, "seabass": {"sell": 70, "w": 10.0, "rd": 2, "sea": true}, "lobster": {"sell": 115, "w": 6.0, "rd": 2, "sea": true},
 	"tuna": {"sell": 160, "w": 4.0, "rd": 3, "sea": true}, "lanternfin": {"sell": 520, "w": 2.5, "rd": 3, "sea": true},
+	# caught only in crab pots, never by the rod
+	"crayfish": {"sell": 28, "w": 0.0, "rd": 1, "pot": true}, "crab": {"sell": 55, "w": 0.0, "rd": 1, "pot": true, "sea": true},
 }
 const ANIMALS := {
 	"hen": {"cost": 80, "prod": "egg", "sheet": "fr_hen_white", "sc": 3.0, "verb": "egg", "sp": "chicken"},
@@ -313,7 +315,7 @@ func pet_day(news: Array) -> void:
 				news.append("%s brought you a gift: %s." % [p.name, item_name(String(PETS[p.k].gift))])
 
 
-const VERSION := "0.28.1"
+const VERSION := "0.28.2"
 const VERSION_DATE := "2 Dec 2026"
 # mine easter eggs by floor (found in the hidden chambers); EGGS holds what they say and give
 const MINE_EGGS := {2: "duck", 3: "frog", 4: "bell", 5: "ghost", 8: "cat", 9: "bat", 11: "totem", 13: "rock", 17: "bard", 21: "jon", 25: "map", 33: "dev", 42: "answer"}
@@ -1412,7 +1414,38 @@ func hw_refresh() -> void:
 		list.append({"who": who[r.randi() % who.size()], "it": it, "n": n, "pay": int(unit * n * 1.5) + 25, "done": false})
 	s.hw = {"day": int(s.day), "list": list}
 
+# ---- crab pots: set at the pond or the sea, they fill overnight
+const POT_COST := 80
+const POT_MAX := 4
+const POT_HOLD := 10
+func pot_n(spot: String) -> int: return int(s.get("pot_n", {}).get(spot, 0))
+func pot_waiting(spot: String) -> int: return (s.get("pot_c", {}).get(spot, []) as Array).size()
+func pot_set(spot: String) -> String:
+	if pot_n(spot) >= POT_MAX: return "Only %d pots fit here." % POT_MAX
+	if not inv_take("seeds", "crab_pot"): return "No crab pots. Buy one from Marta."
+	if not s.has("pot_n"): s["pot_n"] = {}
+	s["pot_n"][spot] = pot_n(spot) + 1
+	return "Set a crab pot. Check back tomorrow."
+func pot_collect(spot: String) -> Array:
+	var got: Array = []
+	if not s.has("pot_c"): return got
+	for id in s["pot_c"].get(spot, []):
+		inv_add("crops", id); fish_note(id); got.append(id)
+	s["pot_c"][spot] = []
+	return got
+func pot_catch(spot: String, r: RandomNumberGenerator) -> String:
+	if r.randf() < 0.5: return "crab" if spot == "sea" else "crayfish"
+	return fish_roll(r, spot == "sea")
+func pot_night() -> void:
+	var r := RandomNumberGenerator.new(); r.randomize()
+	for spot in s.get("pot_n", {}):
+		if not s.has("pot_c"): s["pot_c"] = {}
+		if not s["pot_c"].has(spot): s["pot_c"][spot] = []
+		for i in pot_n(spot):
+			if (s["pot_c"][spot] as Array).size() < POT_HOLD: s["pot_c"][spot].append(pot_catch(spot, r))
+
 func fish_ok(k: String, sea: bool) -> bool:
+	if bool(FISH[k].get("pot", false)): return false
 	if bool(FISH[k].get("sea", false)) != sea: return false
 	if k == "lanternfin" and not flag_get("lantern_lit"): return false
 	return fish_in(k)
@@ -1664,6 +1697,7 @@ func new_day(slept_well: bool = true) -> void:
 		if p.crop != "" and (p.wet or dt >= 1 or wet_all) and p.age < CROPS[p.crop].days and int(s.wx) != 3:
 			p.age += 1
 		p.wet = false
+	pot_night()
 	crow_raid(news)
 	if is_jon() and flag_get("dani_home"): news.append("Dani left breakfast on the table.")
 	# season change: out-of-season crops wither

@@ -1186,7 +1186,7 @@ func interact(t: Dictionary) -> void:
 	elif id == "fish":
 		if tool_now() != "auto" and tool_now() != "rod": toast("Switch to the fishing rod or Auto (Q/E) to fish.", 1.6); return
 		P.face = (POND - P.pos).normalized()
-		start_fish()
+		fish_choice("pond", func(): start_fish())
 	elif id.begins_with("an:"):
 		var ai := int(id.substr(3))
 		start_act("pet", "", func(): animal_act(ai))
@@ -2665,10 +2665,25 @@ func isle_target(pp: Vector2) -> Dictionary:
 		if d <= t.r and d < bd: bd = d; best = t
 	return best
 
+func fish_choice(spot: String, cast: Callable) -> void:
+	if int(G.s.seeds.get("crab_pot", 0)) + G.pot_n(spot) == 0: cast.call(); return
+	var items: Array = [{"label": "Cast a line", "id": "cast"},
+		{"label": "Set a crab pot  (%d here, %d in pack)" % [G.pot_n(spot), int(G.s.seeds.get("crab_pot", 0))], "id": "set"},
+		{"label": "Lift the pots  (%d catches waiting)" % G.pot_waiting(spot), "id": "get"}, {"label": "Back", "id": "back"}]
+	open_menu("Fishing spot", items, func(c):
+		if c == "cast": call_deferred("_cast_after_menu", cast)
+		elif c == "set": toast(G.pot_set(spot), 2.2); G.save()
+		elif c == "get":
+			var got: Array = G.pot_collect(spot)
+			toast("Nothing in the pots yet." if got.is_empty() else "Hauled in: %s" % ", ".join(got), 3.0); G.save()
+		return false)
+
+func _cast_after_menu(cast: Callable) -> void: cast.call()
+
 func harbour_interact(id: String) -> bool:
 	if id == "hb:fish":
 		if tool_now() != "auto" and tool_now() != "rod": toast("Switch to the fishing rod or Auto (Q/E) to fish.", 1.6); return true
-		P.face = Vector2.UP; start_fish(true); return true
+		P.face = Vector2.UP; fish_choice("sea", func(): start_fish(true)); return true
 	if id == "hb:lantern":
 		toast("Dark. Cold. The lantern needs a keeper on Lantern Isle to relight it." if not G.flag_get("lantern_lit") else "It burns steadily, guiding boats home.", 3.0); return true
 	if id == "hb:ferry":
@@ -2685,7 +2700,7 @@ func isle_interact(id: String) -> bool:
 	if id == "is:boat": leave_room(); return true
 	if id == "is:fish":
 		if tool_now() != "auto" and tool_now() != "rod": toast("Switch to the fishing rod or Auto (Q/E) to fish.", 1.6); return true
-		P.face = Vector2.LEFT; start_fish(true); return true
+		P.face = Vector2.LEFT; fish_choice("sea", func(): start_fish(true)); return true
 	if id == "is:lantern": toast(G.lantern_light(), 3.5); G.save(); return true
 	if id == "is:chest": toast(G.isle_chest(), 3.5); G.save(); return true
 	return false
@@ -3628,6 +3643,7 @@ func shop_seeds() -> void:
 			its.append({"label": "%s seeds  %dg  (out of season)" % [c, G.CROPS[c].seed], "id": "__oos_" + c})
 	its.append({"label": "Scarecrow  %dg   (have %d)" % [G.SCARE_COST, int(G.s.seeds.get("scarecrow", 0))], "id": "scarecrow"})
 	its.append({"label": "Sprinkler  150g + 1 ore   (have %d)" % int(G.s.seeds.get("sprinkler", 0)), "id": "sprinkler"})
+	its.append({"label": "Crab pot  %dg   (have %d)" % [G.POT_COST, int(G.s.seeds.get("crab_pot", 0))], "id": "crab_pot"})
 	# Fertilizers (always available)
 	for f in ["fert_basic", "fert_quality", "fert_deluxe", "fert_retain"]:
 		var fd: Dictionary = G.FERTILIZERS[f]
@@ -3643,6 +3659,12 @@ func shop_seeds() -> void:
 				G.s.gold -= G.SCARE_COST; G.inv_add("seeds", "scarecrow"); G.s.seed_sel = "scarecrow"
 				toast("Bought a scarecrow. Select it with Q and place it on a tilled, empty plot.", 3.0)
 			else: toast("A scarecrow costs %dg." % G.SCARE_COST, 1.8)
+			return true
+		if c == "crab_pot":
+			if G.s.gold >= G.POT_COST:
+				G.s.gold -= G.POT_COST; G.inv_add("seeds", "crab_pot")
+				toast("Bought a crab pot. Set it at the pond or the pier.", 2.5)
+			else: toast("A crab pot costs %dg." % G.POT_COST, 1.8)
 			return true
 		if c == "sprinkler":
 			if G.s.gold >= 150 and G.s.ore >= 1:
@@ -4295,9 +4317,9 @@ func _process(delta: float) -> void:
 			charge_time = 0.0
 			charge_tool = ""
 	
-	# Radial tool menu: hold Tab (keyboard) or D-pad Right (gamepad)
+	# Radial tool menu: hold Tab (keyboard) or Select / View (gamepad), then move the stick or D-pad
 	if mode == "play" and act.is_empty():
-		var tab_now: bool = Input.is_key_pressed(KEY_TAB)
+		var tab_now: bool = Input.is_action_pressed("radial")
 		var radial_pressed: bool = tab_now and not radial_prev
 		var radial_released: bool = radial_prev and not tab_now
 		radial_prev = tab_now
@@ -4439,7 +4461,8 @@ func play_tick(dt: float) -> void:
 	if v.length() < 0.2:
 		v = Vector2.ZERO
 		var mp := get_viewport().get_mouse_position()
-		if not PILL.has_point(mp) and hotbar_slot_at(mp) < 0: v = Inp.move_vec(sp)
+		if not PILL.has_point(mp) and hotbar_slot_at(mp) < 0 and not radial_open: v = Inp.move_vec(sp)
+	if radial_open: v = Vector2.ZERO
 	P.moving = v.length() > 0.2
 	wild_actions(v)
 	if w_roll > 0.0:
@@ -6489,6 +6512,18 @@ func run_tests() -> void:
 	var _fm: String = G.plot_act(Vector2i(3, 3))
 	check("fertilizer is applied to bare soil and used up", G.s.plots["3,3"].fert == "fert_quality" and int(G.s.seeds.get("fert_quality", 0)) == 0)
 	G.s = _gq
+	check("tool wheel has a pad button and Tab", InputMap.has_action("radial") and InputMap.action_get_events("radial").size() >= 2)
+	# crab pots
+	var _gc: Dictionary = G.s.duplicate(true)
+	G.s.seeds = {"crab_pot": 2}; G.s.pot_n = {}; G.s.pot_c = {}
+	check("a crab pot can be set once bought", G.pot_set("pond") != "" and G.pot_n("pond") == 1 and int(G.s.seeds.crab_pot) == 1)
+	G.pot_night(); G.pot_night()
+	check("pots fill overnight with valid catches", G.pot_waiting("pond") == 2 and G.FISH.has(G.s.pot_c.pond[0]))
+	var _got: Array = G.pot_collect("pond")
+	check("lifting pots moves the catch to the pack", _got.size() == 2 and G.pot_waiting("pond") == 0)
+	check("the rod never rolls shellfish", not G.fish_ok("crab", true) and not G.fish_ok("crayfish", false))
+	check("crabs and crayfish have a price", G.item_sell("crab") == 55 and G.item_sell("crayfish") == 28)
+	G.s = _gc
 	# professions
 	var _gp: Dictionary = G.s.duplicate(true)
 	G.s.prof = {}; G.s.xp = {"farm": 30 * 25 + 100, "combat": 30 * 25 + 100}

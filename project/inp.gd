@@ -54,6 +54,8 @@ func _defaults() -> void:
 	_k("lock", KEY_T); _jb("lock", JOY_BUTTON_LEFT_STICK)
 	_k("elem", KEY_Q); _jb("elem", JOY_BUTTON_RIGHT_STICK)
 	_k("restart", KEY_R); _jb("restart", JOY_BUTTON_START)
+	# tool wheel: hold Tab, or the Select / View button on a pad
+	_k("radial", KEY_TAB); _jb("radial", JOY_BUTTON_BACK)
 	_k("interact", KEY_F); _k("interact", KEY_E); _jb("interact", JOY_BUTTON_A)
 	# "advance": moves dialogue and cutscenes on, so Enter, Space and a mouse click all work there too
 	_k("advance", KEY_ENTER); _k("advance", KEY_KP_ENTER); _k("advance", KEY_SPACE); _mb("advance", MOUSE_BUTTON_LEFT)
@@ -162,7 +164,7 @@ func _reset_defaults() -> void:
 	_defaults()
 
 const SHORT_ACT := {"attack": "Attack", "block": "Block / parry", "bow": "Bow / next tool", "lock": "Lock-on", "roll": "Dodge roll", "interact": "Interact / confirm",
-	"elem": "Next seed / element", "restart": "Menu", "up": "Move", "down": "Move", "left": "Move", "right": "Move"}
+	"elem": "Next seed / element", "restart": "Menu", "radial": "Tool wheel", "up": "Move", "down": "Move", "left": "Move", "right": "Move"}
 
 # what a pad button or trigger currently does, read from the live bindings so a custom layout shows correctly
 func act_for_btn(b: int) -> String:
@@ -259,7 +261,7 @@ func _draw_ov() -> void:
 
 # ---- controls page (title Options and in-game pause)
 const PAGE := [["Move", "up"], ["Interact / talk / confirm", "interact"], ["Attack (tap combo, hold = spin)", "attack"], ["Dodge roll", "roll"], ["Block / parry", "block"],
-	["Bow", "bow"], ["Lock-on", "lock"], ["Next element / next seed", "elem"], ["Menu", "restart"]]
+	["Bow", "bow"], ["Lock-on", "lock"], ["Next element / next seed", "elem"], ["Tool wheel (hold, then move)", "radial"], ["Menu", "restart"]]
 
 func short(ev: InputEvent) -> String:
 	if ev is InputEventKey:
