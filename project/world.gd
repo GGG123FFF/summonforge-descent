@@ -990,9 +990,11 @@ func plot_label(c: Vector2i) -> String:
 		var fd: Dictionary = G.FERTILIZERS.get(p.fert, {})
 		return "%s applied" % fd.get("n", p.fert)
 	if p.crop == "":
-		if G.CROPS.has(G.s.seed_sel) and not (G.season() in G.CROPS[G.s.seed_sel].se): return "%s will not grow in %s" % [G.s.seed_sel, G.season_name()]
-		return "Place %s" % G.s.seed_sel if G.s.seed_sel == "sprinkler" else "Plant %s" % G.s.seed_sel
-	if p.age >= G.CROPS[p.crop].days: return "Harvest %s" % p.crop
+		if G.CROPS.has(G.s.seed_sel) and not (G.season() in G.CROPS[G.s.seed_sel].se): return "%s will not grow in %s" % [G.seed_name(G.s.seed_sel), G.season_name()]
+		if G.s.seed_sel == "sprinkler" or G.s.seed_sel == "scarecrow": return "Place a %s" % G.seed_name(G.s.seed_sel).to_lower()
+		if G.FERTILIZERS.has(G.s.seed_sel): return "Spread %s" % G.seed_name(G.s.seed_sel).to_lower()
+		return "Plant %s" % G.seed_name(G.s.seed_sel).to_lower()
+	if p.age >= G.CROPS[p.crop].days: return "Harvest the %s" % p.crop
 	if not p.wet: return "Water the %s" % p.crop
 	return "%s is growing (%d/%d)" % [p.crop, p.age, G.CROPS[p.crop].days]
 
@@ -1215,7 +1217,8 @@ func interact(t: Dictionary) -> void:
 			return false)
 	elif id == "gate":
 		if not G.s.ch1_done:
-			say_lines([{"who": "", "text": "The gate is sealed. Something in the wilds, east of the farm, must wake first."}])
+			say_lines([{"who": "", "text": "The gate is sealed, and there is no keyhole in it."},
+				{"who": "", "text": "Ashe said it himself: east of the farm, past the stone gate, there is an old temple. Four circles stand in it. Wake the Ember circle and come back."}])
 		else:
 			var nxt2: int = int(G.s.descent_best) + 1
 			var gu: String = ""
@@ -1443,32 +1446,38 @@ func wake_up() -> void:
 # for the hero, so this reuses the player's own chosen outfit colour and the actual skin tone
 # sampled off their sheet (Art.skin_color), in the same spirit as Art.rod()'s procedural rod.
 func draw_sleep_lump(pos: Vector2, tms: float) -> void:
-	var bob: float = sin(tms / 900.0) * 1.6
+	# The bed sprite runs vertically with its pillow at the top, so the sleeper does too: head up
+	# at the pillow end, blanket down the mattress. It used to be drawn lying sideways across it.
+	var bob: float = sin(tms / 900.0) * 1.2
 	var p: Vector2 = pos + Vector2(0, bob)
 	var outfit: Color = [Color("3a6ea8"), Color("3a8a52"), Color("ab4040"), Color("7a4aa0"), Color("cf7aa8")][clampi(int(G.s.look[2]), 0, 4)]
 	var skin: Color = Art.skin_color(G.look_sheet())
-	draw_circle(pos + Vector2(0, 10), 24, Color(0, 0, 0, 0.16))
-	# body under the blanket, pulled up to the chin
-	draw_rect(Rect2(p + Vector2(-20, -14), Vector2(40, 16)), outfit)
-	draw_circle(p + Vector2(-20, -6), 8, outfit); draw_circle(p + Vector2(20, -6), 8, outfit)
-	draw_arc(p + Vector2(-20, -6), 8.2, PI * 0.5, PI * 1.5, 10, outfit.darkened(0.2), 1.4)
-	draw_arc(p + Vector2(20, -6), 8.2, -PI * 0.5, PI * 0.5, 10, outfit.darkened(0.2), 1.4)
-	# pillow
-	draw_rect(Rect2(p + Vector2(-32, -11), Vector2(18, 13)), Color("ece0c4"))
-	draw_circle(p + Vector2(-32, -4.5), 6.5, Color("ece0c4")); draw_circle(p + Vector2(-14, -4.5), 6.5, Color("ece0c4"))
-	# head peeking out, eyes shut, hat still on (the hero never takes it off)
-	var hp: Vector2 = p + Vector2(-24, -15)
-	draw_circle(hp, 7, skin)
-	draw_rect(Rect2(hp + Vector2(-4.5, -1), Vector2(3, 1)), Color("1c0a18"))
-	draw_rect(Rect2(hp + Vector2(1.5, -1), Vector2(3, 1)), Color("1c0a18"))
-	draw_colored_polygon(PackedVector2Array([hp + Vector2(-9, -3), hp + Vector2(9, -3), hp + Vector2(6, -10), hp + Vector2(-6, -10)]), Color("8a5a2a"))
-	draw_line(hp + Vector2(-9, -3), hp + Vector2(9, -3), Color("6a4418"), 2.0)
-	# a slow "Z Z Z" drifting up and fading, looping for as long as the lump is shown
+	draw_circle(pos + Vector2(0, 14), 20, Color(0, 0, 0, 0.14))
+	# pillow at the head of the bed
+	draw_rect(Rect2(p + Vector2(-15, -50), Vector2(30, 17)), Color("ece0c4"))
+	draw_circle(p + Vector2(-15, -41.5), 8.5, Color("ece0c4")); draw_circle(p + Vector2(15, -41.5), 8.5, Color("ece0c4"))
+	draw_rect(Rect2(p + Vector2(-15, -50), Vector2(30, 3)), Color("fbf3dd"))
+	# head on the pillow, eyes shut, hat still on
+	var hp: Vector2 = p + Vector2(0, -38)
+	draw_circle(hp, 8, skin)
+	draw_rect(Rect2(hp + Vector2(-5, 0), Vector2(3.4, 1.3)), Color("1c0a18"))
+	draw_rect(Rect2(hp + Vector2(1.6, 0), Vector2(3.4, 1.3)), Color("1c0a18"))
+	draw_colored_polygon(PackedVector2Array([hp + Vector2(-10, -3), hp + Vector2(10, -3), hp + Vector2(7, -11), hp + Vector2(-7, -11)]), Color("8a5a2a"))
+	draw_line(hp + Vector2(-10, -3), hp + Vector2(10, -3), Color("6a4418"), 2.0)
+	# the blanket down the mattress, tucked at the chin and turned back at the top
+	draw_rect(Rect2(p + Vector2(-16, -30), Vector2(32, 38)), outfit)
+	draw_circle(p + Vector2(-16, 6), 8.0, outfit); draw_circle(p + Vector2(16, 6), 8.0, outfit)
+	draw_rect(Rect2(p + Vector2(-16, -30), Vector2(32, 6)), Color("f2ead2"))
+	draw_rect(Rect2(p + Vector2(-16, -24), Vector2(32, 2)), outfit.darkened(0.25))
+	# two feet tenting the blanket at the far end
+	draw_circle(p + Vector2(-6, 4), 4.5, outfit.lightened(0.10))
+	draw_circle(p + Vector2(6, 4), 4.5, outfit.lightened(0.10))
+	# a slow "Z Z Z" drifting up from the pillow and fading
 	for i in 3:
 		var ph: float = fmod(tms / 1000.0 + float(i) * 0.6, 1.8)
 		var za: float = clampf(1.0 - ph / 1.8, 0.0, 1.0)
 		if za > 0.02:
-			draw_string(ThemeDB.fallback_font, hp + Vector2(10.0 + float(i) * 3.0, -18.0 - ph * 16.0), "Z", HORIZONTAL_ALIGNMENT_LEFT, -1, 12 + i * 2, Color(1, 1, 1, za))
+			draw_string(ThemeDB.fallback_font, hp + Vector2(12.0 + float(i) * 3.0, -14.0 - ph * 16.0), "Z", HORIZONTAL_ALIGNMENT_LEFT, -1, 12 + i * 2, Color(1, 1, 1, za))
 
 func talk_dani() -> void:
 	if not G.is_jon():
@@ -2348,6 +2357,8 @@ func room_pieces(r: String) -> Array:
 			a.append(["fu_rug_so", 640, 500, 3.0, false]); a.append(["fu_ctr_lt", 600, 400, 2.0, true]); a.append(["fu_ctr_lt", 680, 400, 2.0, true])
 			a.append(["fu_barrel", 960, 560, 2.0, true]); a.append(["fu_crate", 320, 560, 2.0, true]); a.append(["fu_cr_red", 360, 570, 2.0, false]); a.append(["fu_pl_flow", 990, 420, 2.0, false])
 			a.append(["a11_arch", 430, 420, 1.6, false])
+		"harbour":
+			G.s.ch1_done = true; enter_room("harbour"); P.pos = Vector2(640, 500)
 		"market":
 			a.append(["fu_shelf_toy", 380, 330, 2.0, true]); a.append(["fu_shelf_silv", 900, 330, 2.0, true]); a.append(["fu_potsh", 520, 320, 2.0, true]); a.append(["fu_jarsh", 760, 320, 2.0, true])
 			a.append(["fu_ctr_lt", 580, 390, 2.0, true]); a.append(["fu_ctr_lt", 700, 390, 2.0, true])
@@ -2775,6 +2786,74 @@ func water_cell(cx: int, cy: int, at: Vector2, sz: float = 32.0) -> void:
 	if t == null: return
 	draw_texture_rect_region(t, Rect2(at, Vector2(sz, sz)), Rect2(cx * 16, cy * 16, 16, 16))
 
+# Depth, swell and surf. The harbour was a flat cyan rectangle meeting flat sand along a hard
+# white line, which is what made it read as placeholder.
+func sea_dress(tms: float, isle: bool) -> void:
+	var shore: float = 430.0
+	# water darkens with distance from the shore
+	for b in 10:
+		var by: float = 140.0 + float(b) * ((shore - 140.0) / 10.0)
+		draw_rect(Rect2(256, by, 768, (shore - 140.0) / 10.0 + 1.0), Color(0.05, 0.16, 0.30, 0.26 * (1.0 - float(b) / 10.0)))
+	# long swell lines drifting shoreward
+	for s in 16:
+		var sp: float = fposmod(tms * (7.0 + hash_f(s, 3) * 5.0) + hash_f(s, 7) * 300.0, 300.0)
+		var sy: float = 150.0 + sp
+		if sy > shore - 14.0: continue
+		var sw: float = 90.0 + hash_f(s, 11) * 220.0
+		var sx: float = 260.0 + hash_f(s, 13) * 640.0
+		draw_rect(Rect2(sx, sy, minf(sw, 1020.0 - sx), 2.0), Color(1, 1, 1, 0.10 + 0.08 * (sp / 300.0)))
+	# glitter where the light catches the chop
+	for g in 44:
+		var ga: float = fposmod(tms * 1.6 + hash_f(g, 17) * 6.28, 6.28)
+		if sin(ga) < 0.6: continue
+		var gx: float = 262.0 + hash_f(g, 19) * 752.0
+		var gy: float = 146.0 + hash_f(g, 23) * (shore - 160.0)
+		draw_rect(Rect2(gx, gy, 3, 2), Color(1, 1, 1, 0.5 * sin(ga)))
+	if isle: return
+	# surf: three overlapping tongues of foam running up and sliding back
+	for f2 in 3:
+		var ph: float = fposmod(tms * 0.33 + float(f2) * 0.33, 1.0)
+		var run: float = sin(ph * PI) 
+		var fy: float = shore - 10.0 + run * 16.0
+		var fa: float = 0.46 * (1.0 - absf(ph - 0.5) * 1.2)
+		if fa <= 0.02: continue
+		for seg in 26:
+			var sx2: float = 256.0 + float(seg) * 30.0
+			var wob: float = sin(float(seg) * 0.7 + tms * 1.1 + float(f2)) * 3.0
+			draw_rect(Rect2(sx2, fy + wob, 31, 5.0 + run * 3.0), Color(1, 1, 1, fa))
+			draw_rect(Rect2(sx2, fy + wob + 5.0 + run * 3.0, 31, 2), Color(0.86, 0.94, 1.0, fa * 0.5))
+	# wet sand the surf has just left behind
+	draw_rect(Rect2(256, shore - 2.0, 768, 20), Color(0.52, 0.42, 0.28, 0.22))
+	# the beach itself: drift in the sand, then shells, pebbles, weed and marram up the back
+	for bx in 24:
+		for by in 7:
+			var bk: float = vnoise(float(bx) / 4.0 + 21.0, float(by) / 4.0 + 13.0)
+			draw_rect(Rect2(256.0 + float(bx) * 32.0, shore + float(by) * 32.0, 32, 32), Color(0.62, 0.50, 0.34, 0.10 * bk))
+	for d in 54:
+		var dp := Vector2(262.0 + hash_f(d, 61) * 752.0, shore + 10.0 + hash_f(d, 67) * 170.0)
+		var dk2: float = hash_f(d, 71)
+		if dk2 < 0.30:
+			draw_circle(dp + Vector2(0, 1), 2.0 + dk2 * 5.0, Color(0, 0, 0, 0.12))
+			draw_circle(dp, 2.0 + dk2 * 5.0, Color(0.56, 0.52, 0.47))
+		elif dk2 < 0.52:
+			# a shell: a pale fan with a few ribs
+			draw_circle(dp, 3.4, Color(0.94, 0.90, 0.82))
+			draw_rect(Rect2(dp.x - 3.0, dp.y - 1.0, 6, 1), Color(0.80, 0.72, 0.64))
+			draw_rect(Rect2(dp.x - 1.0, dp.y - 3.0, 1, 6), Color(0.80, 0.72, 0.64))
+		elif dk2 < 0.66:
+			for sg in 4:
+				var sq := dp + Vector2(float(sg) * 4.0 - 6.0, sin(float(sg) * 1.7) * 3.0)
+				draw_rect(Rect2(sq.x, sq.y, 5, 2), Color(0.26, 0.36, 0.22, 0.85))
+		elif dk2 > 0.90 and dp.y > shore + 110.0:
+			Art.piece(self, "cl_tuft", dp, 0.55, Color(0.90, 0.92, 0.70))
+	# gulls working the shallows
+	for gu in 3:
+		var ga2: float = tms * (0.22 + float(gu) * 0.06) + float(gu) * 2.1
+		var gp := Vector2(640.0 + cos(ga2) * (250.0 + float(gu) * 60.0), 230.0 + sin(ga2 * 1.7) * 48.0 + float(gu) * 22.0)
+		var fl: float = sin(tms * 3.4 + float(gu)) * 4.0
+		draw_line(gp + Vector2(-7, fl), gp, Color(0.96, 0.96, 0.98, 0.85), 2.0)
+		draw_line(gp, gp + Vector2(7, fl), Color(0.96, 0.96, 0.98, 0.85), 2.0)
+
 func draw_sea_back() -> void:
 	var tms := float(Time.get_ticks_msec()) / 1000.0
 	draw_rect(Rect2(0, 0, 1280, 720), Color("0a141c"))
@@ -2793,11 +2872,11 @@ func draw_sea_back() -> void:
 				if rip != null and int(hash_f(tx, ty) * 100.0) % 9 == 0:
 					var fr := int(tms * 3.0 + hash_f(tx, ty) * 8.0) % 4
 					draw_texture_rect_region(rip, Rect2(at, Vector2(32, 32)), Rect2(fr * 16, 0, 16, 16), Color(1, 1, 1, 0.3))
+	sea_dress(tms, isle)
 	if isle:
 		draw_arc(Vector2(640, 470), 140.0, 0, TAU, 40, Color(1, 1, 1, 0.0))
 	else:
-		# foam line along the beach, the pier, and the ferry moored beside it
-		draw_rect(Rect2(256, 424, 768, 8), Color(1, 1, 1, 0.55))
+		# the pier and the ferry moored beside it
 		var pl := Art.tex("hb_water.png")
 		for py in range(300, 440, 32):
 			for pxx in [608.0, 640.0]:
@@ -3475,10 +3554,13 @@ const FLOOR_HI := Color(1.08, 1.06, 1.02)
 func room_shadow(nm: String, at: Vector2, sc: float) -> void:
 	var sz: Vector2 = Art.piece_size(nm) * sc
 	if sz.x <= 0.0: return
-	var rw: float = clampf(sz.x * 0.46, 8.0, 70.0)
+	var rw: float = clampf(sz.x * 0.30, 6.0, 34.0)
+	# a flat ellipse hugging the base, not a soft ball the size of the object
 	for i in 3:
-		var k: float = 1.0 - float(i) / 3.0
-		draw_circle(at + Vector2(0, 1.0), rw * (0.6 + 0.4 * k), Color(0, 0, 0, 0.07))
+		var k: float = 1.0 - float(i) * 0.3
+		draw_set_transform(at + Vector2(0, 1.0), 0.0, Vector2(1.0, 0.32))
+		draw_circle(Vector2.ZERO, rw * k, Color(0, 0, 0, 0.09))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 func draw_room_light() -> void:
 	var h: float = fposmod(float(G.s.time), 24.0)
@@ -4561,11 +4643,11 @@ func _unhandled_input(ev: InputEvent) -> void:
 		if ev.physical_keycode == KEY_B and room == "" and area_of(P.pos) == "farm": ed_open(); return
 		if ev.physical_keycode == KEY_Q: cycle_tool(-1)
 		elif ev.physical_keycode == KEY_E: cycle_tool(1)
-	if ev is InputEventKey and ev.pressed and mode == "play":
+	if ev is InputEventKey and ev.pressed and mode == "play" and room == "":
 		var n: int = ev.physical_keycode - KEY_1
 		if n >= 0 and n < G.SEL_ORDER.size():
 			G.s.seed_sel = G.sel_order()[n]
-			toast("Seed: %s (x%d)" % [G.s.seed_sel, int(G.s.seeds.get(G.s.seed_sel, 0))], 1.2)
+			toast("%s  (x%d)" % [G.seed_name(G.s.seed_sel), int(G.s.seeds.get(G.s.seed_sel, 0))], 1.2)
 
 func soak_tick() -> void:
 	soak_n += 1
@@ -6759,6 +6841,8 @@ func _setup_shot() -> void:
 			room = "market"; P.pos = Vector2(640, 520)
 		"pass":
 			G.s.ch1_done = true; enter_pass(); P.pos = Vector2(640, 520)
+		"bed":
+			enter_room("house"); P.pos = Vector2(340, 300); P.face = Vector2.UP; sleep_lump = true
 		"houseroom":
 			room = "house"; P.pos = Vector2(640, 520)
 		"autumn":
@@ -7266,6 +7350,42 @@ func run_tests() -> void:
 	G.s.day = 24
 	check("winter is leaner", G.hive_yield(0) < 4)
 	G.s = _gh
+	# the way down to the Descent: the gate has to be reachable on foot and has to open
+	var _gd: Dictionary = G.s.duplicate(true)
+	G.s.ch1_done = true
+	var _walkable := true
+	var _probe := Vector2(1280.0, 2250.0)
+	for st in 60:
+		if blocked(_probe): _walkable = false; break
+		_probe.y += 20.0
+		if _probe.y >= GATE.y - 40.0: break
+	check("you can walk from the village down the cinder stair to the gate", _walkable)
+	check("you can stand within reach of the gate", not blocked(GATE + Vector2(0, 40)))
+	# chapter one gates the whole Descent, so the Ember circle has to be reachable and usable
+	G.s.runes = [false, false, false, false, false, false]
+	G.s.ch1_done = false
+	for ci2 in 4:
+		var cpos: Vector2 = CIRCLES[ci2]
+		# there must be somewhere you can actually stand that is also inside the interact radius,
+		# or chapter one can never be finished and the Descent gate stays shut for good
+		var reach := false
+		for ry in [-70, -40, 40, 70]:
+			for rx in [-70, -40, 0, 40, 70]:
+				var sp3: Vector2 = cpos + Vector2(rx, ry)
+				if not blocked(sp3) and sp3.distance_to(cpos) < 80.0:
+					P.pos = sp3
+					if String(find_target().get("id", "")).begins_with("rune"): reach = true
+		check("the %s circle can be reached and listened to" % ["Ember", "Tide", "Gale", "Stone"][ci2], reach)
+	G.s.ch1_done = true
+	P.pos = GATE + Vector2(0, 60)
+	var _tg: Dictionary = find_target()
+	check("the gate offers itself when you are stood at it", String(_tg.get("id", "")) == "gate")
+	check("and reads as open once chapter one is done", String(_tg.get("label", "")).contains("Descent"))
+	G.s.ch1_done = false
+	P.pos = GATE + Vector2(0, 60)
+	var _tg2: Dictionary = find_target()
+	check("before that it reads as sealed", String(_tg2.get("label", "")).contains("sealed"))
+	G.s = _gd
 	# the turf changes with the season
 	check("every season has a turf tint", SEASON_TURF.size() == 4)
 	check("autumn is warmer than it is blue", SEASON_TURF[2].r > SEASON_TURF[2].b)
