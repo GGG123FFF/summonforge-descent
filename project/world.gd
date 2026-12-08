@@ -2448,7 +2448,8 @@ func pass_interact(id: String) -> bool:
 		else: enter_guild()
 		return true
 	if id == "plook":
-		say_lines(["Lookout board: Hearthfield lies below, small as a quilt. Lanternrest's lamps are lit beyond the trees.", "Someone has scratched into the post: 'The mine breathes at night. Do not answer it.'"])
+		say_lines([{"who": "", "text": "Lookout board: Hearthfield lies below, small as a quilt. Lanternrest's lamps are lit beyond the trees."},
+			{"who": "", "text": "Someone has scratched into the post: 'The mine breathes at night. Do not answer it.'"}])
 		return true
 	if id.begins_with("pgoat:"):
 		toast(["The goat butts your hand and bleats.", "It chews your sleeve, thoughtfully.", "A proud little goat. It lets you scratch its horns."][rng.randi() % 3], 2.0)
@@ -3420,6 +3421,46 @@ func draw_camp_back() -> void:
 	if int(G.s.get("camp", 0)) < 1:
 		draw_rect(FR, Color(0, 0, 0, 0.28))
 
+# Interiors were flat: one repeated floor tile, no shadows, no sense of where the light came from,
+# and the room floating on pure black. These three give a room a lit middle and dark corners.
+const ROOM_R := Rect2(256, 140, 768, 480)
+const FLOOR_LO := Color(0.80, 0.76, 0.72)
+const FLOOR_HI := Color(1.08, 1.06, 1.02)
+
+func room_shadow(nm: String, at: Vector2, sc: float) -> void:
+	var sz: Vector2 = Art.piece_size(nm) * sc
+	if sz.x <= 0.0: return
+	var rw: float = clampf(sz.x * 0.46, 8.0, 70.0)
+	for i in 3:
+		var k: float = 1.0 - float(i) / 3.0
+		draw_circle(at + Vector2(0, 1.0), rw * (0.6 + 0.4 * k), Color(0, 0, 0, 0.07))
+
+func draw_room_light() -> void:
+	var h: float = fposmod(float(G.s.time), 24.0)
+	var day: float = clampf((h - 5.5) / 2.0, 0.0, 1.0) * clampf((20.5 - h) / 2.0, 0.0, 1.0)
+	# daylight falls through the windows onto the boards
+	if day > 0.05 and (room == "house" or room == "elder"):
+		for wx2 in [512.0, 832.0]:
+			for i in 7:
+				var k: float = float(i) / 6.0
+				var ww: float = 58.0 + k * 92.0
+				draw_rect(Rect2(wx2 - ww * 0.5, 236.0 + k * 150.0, ww, 26.0), Color(1.0, 0.94, 0.72, 0.055 * day * (1.0 - k * 0.6)))
+	# a warm pool in the middle of the room. Drawn as inset rectangles, not circles: a radius wide
+	# enough to light the room spilled out past the walls onto the black surround.
+	var wa: float = 0.045 + 0.06 * (1.0 - day)
+	for i in 5:
+		var inset: float = float(i) * 34.0
+		draw_rect(ROOM_R.grow(-inset), Color(1.0, 0.88, 0.62, wa * 0.5))
+	# corners fall away, more so at night
+	var edge: float = 0.20 + 0.26 * (1.0 - day)
+	for i in 16:
+		var k2: float = float(i) / 15.0
+		var g: float = float(i) * 5.0
+		draw_rect(Rect2(ROOM_R.position.x, ROOM_R.position.y + g, ROOM_R.size.x, 5), Color(0.05, 0.03, 0.02, edge * (1.0 - k2) * 0.5))
+		draw_rect(Rect2(ROOM_R.position.x, ROOM_R.end.y - g - 5.0, ROOM_R.size.x, 5), Color(0.05, 0.03, 0.02, edge * (1.0 - k2) * 0.5))
+		draw_rect(Rect2(ROOM_R.position.x + g, ROOM_R.position.y, 5, ROOM_R.size.y), Color(0.05, 0.03, 0.02, edge * (1.0 - k2) * 0.5))
+		draw_rect(Rect2(ROOM_R.end.x - g - 5.0, ROOM_R.position.y, 5, ROOM_R.size.y), Color(0.05, 0.03, 0.02, edge * (1.0 - k2) * 0.5))
+
 func draw_room(f: Font) -> void:
 	if room == "pass":
 		draw_pass(f); return
@@ -3432,17 +3473,27 @@ func draw_room(f: Font) -> void:
 		for ty in 15:
 			for tx in 24:
 				var at := Vector2(256 + tx * 32, 140 + ty * 32)
-				if ty < 4: Art.piece_tl(self, "ci_wt%d" % ty, at, Vector2(32, 32))
-				else: Art.piece_tl(self, rd.fl, at, Vector2(32, 32))
+				if ty < 4:
+					Art.piece_tl(self, "ci_wt%d" % ty, at, Vector2(32, 32))
+				else:
+					# boards and flags wear unevenly; a single repeated tile read as lino
+					var fk2: float = vnoise(float(tx) / 5.0 + 2.0, float(ty) / 5.0 + 6.0)
+					_tile_tint(String(rd.fl), at, FLOOR_LO.lerp(FLOOR_HI, fk2))
 	for wx in [480.0, 800.0]:
 		if room == "house" or room == "elder": Art.piece_tl(self, "fu_T_win", Vector2(wx, 172), Vector2(64, 64))
-	draw_rect(Rect2(604, 596, 72, 22), Color("5a3a1c")); draw_rect(Rect2(604, 596, 72, 22), Color("2a1a0a"), false, 2.0)
+	# the way out: a worn mat on a stone sill, rather than a brown box
+	draw_rect(Rect2(598, 592, 84, 30), Color("4a4036"))
+	draw_rect(Rect2(602, 596, 76, 22), Color("6a4a26"))
+	for mi in 6:
+		draw_rect(Rect2(606.0 + float(mi) * 12.0, 598, 7, 18), Color("7d5a30"))
+	draw_rect(Rect2(598, 592, 84, 30), Color("241a10"), false, 2.0)
 	draw_string(f, Vector2(540, 134), rd.n.capitalize(), HORIZONTAL_ALIGNMENT_CENTER, 200, 16, Color("f0e0c0"))
 	if room == "glade":
 		for hi2 in G.GLADE_HERBS:
 			if G.glade_herb_ready(hi2): Art.piece(self, String(G.FORAGE.get(G.glade_herb_item(hi2), {"icon": "tf_herb"}).icon), glade_herb_pos(hi2), 1.6)
 	var ds: Array = []
 	for d in room_pieces(room):
+		if float(d[2]) >= 300.0: room_shadow(String(d[0]), Vector2(d[1], d[2]), float(d[3]))
 		if d[3] >= 3.0: Art.piece(self, d[0], Vector2(d[1], d[2]), d[3])
 		else: ds.append({"y": float(d[2]), "k": "p", "d": d})
 	if rd.has("npc"): ds.append({"y": rd.np.y + 8.0, "k": "n"})
@@ -3477,6 +3528,7 @@ func draw_room(f: Font) -> void:
 				else:
 					draw_circle(P.pos + Vector2(0, 2), 12, Color(0, 0, 0, 0.22))
 					draw_me(P.pos + Vector2(0, 8), tms)
+	draw_room_light()
 
 # ---------------------------------------------------------------- npc menus
 func c2_feast() -> void:
@@ -4054,7 +4106,12 @@ func objective() -> String:
 
 # ---------------------------------------------------------------- dialogue / menu
 func say_lines(lines: Array, done: Callable = Callable()) -> void:
-	dlg = lines; dlg_i = 0; dlg_c = 0.0; dlg_done = done; mode = "dlg"
+	# a bare string is accepted as narration, so a call site that forgets the {who, text} shape
+	# reads out instead of throwing on dlg[i].text
+	var out: Array = []
+	for l in lines:
+		out.append(l if typeof(l) == TYPE_DICTIONARY else {"who": "", "text": String(l)})
+	dlg = out; dlg_i = 0; dlg_c = 0.0; dlg_done = done; mode = "dlg"
 
 func open_menu(title: String, items: Array, cb: Callable) -> void:
 	menu_title = title; menu_items = items; menu_sel = 0; menu_cb = cb; mode = "menu"; Sfx.play("open", -4.0)
@@ -5621,15 +5678,23 @@ func draw_range(vis: Rect2) -> void:
 	# sky: deep blue at the top fading to a warm haze at the horizon
 	for i in 20:
 		draw_rect(Rect2(x0, i * 15, x1 - x0, 16), Color("6f9bc4").lerp(Color("eaf0ee"), pow(float(i) / 19.0, 1.4)))
-	# a few drifting clouds
-	var tt: float = float(Time.get_ticks_msec()) * 0.004
-	for ci in 9:
-		var cxp: float = fposmod(float(ci) * 420.0 + hash_f(ci, 3) * 200.0 + tt, W + 400.0) - 200.0
-		if cxp < x0 - 120.0 or cxp > x1 + 120.0: continue
-		var cyp: float = 40.0 + hash_f(ci, 8) * 90.0
-		for k in 5:
-			draw_circle(Vector2(cxp + (k - 2) * 26.0, cyp + absf(k - 2) * 4.0), 16.0 - absf(k - 2) * 2.5, Color(1, 1, 1, 0.34))
-		draw_rect(Rect2(cxp - 56.0, cyp + 8.0, 112.0, 6.0), Color(1, 1, 1, 0.28))
+	# cloud banks: soft, layered and very slow. The old ones were five hard white circles with a bar
+	# under them, sliding past fast enough to pull the eye off the mountain.
+	var tt: float = float(Time.get_ticks_msec()) * 0.0009
+	for ci in 11:
+		var cxp: float = fposmod(float(ci) * 340.0 + hash_f(ci, 3) * 240.0 + tt, W + 500.0) - 250.0
+		if cxp < x0 - 200.0 or cxp > x1 + 200.0: continue
+		var cyp: float = 34.0 + hash_f(ci, 8) * 104.0
+		var csc: float = 0.7 + hash_f(ci, 12) * 0.8
+		var ca: float = 0.10 + hash_f(ci, 19) * 0.09
+		# three passes: a broad soft body, a brighter crown, then a flat shaded base
+		for lump in 9:
+			var lk: float = float(lump) / 8.0
+			var lx: float = cxp + (lk - 0.5) * 190.0 * csc
+			var lr: float = (16.0 + 26.0 * sin(lk * PI) + hash_f(ci * 7 + lump, 5) * 9.0) * csc
+			draw_circle(Vector2(lx, cyp + (1.0 - sin(lk * PI)) * 7.0), lr, Color(1, 1, 1, ca))
+			draw_circle(Vector2(lx, cyp - lr * 0.22), lr * 0.72, Color(1, 1, 1, ca * 0.9))
+		draw_rect(Rect2(cxp - 96.0 * csc, cyp + 10.0 * csc, 192.0 * csc, 7.0 * csc), Color(0.86, 0.90, 0.95, ca * 0.8))
 	var cols := [Color("b4c6d8"), Color("93a9c2"), Color("6f849e")]
 	var shade := [Color("c9d6e4"), Color("a5b9cf"), Color("5f7490")]
 	var bases := [250.0, 270.0, 290.0]
@@ -5827,7 +5892,12 @@ func draw_mine_mouth(vis: Rect2) -> void:
 	for ci in 75:
 		var px: float = floorf((cx - 300.0) / 8.0) * 8.0 + float(ci) * 8.0
 		var k: float = 1.0 - absf(px + 4.0 - cx) / 300.0
-		var top: float = 300.0 - (34.0 + 150.0 * pow(maxf(k, 0.0), 0.9)) + 14.0 * (_vn(px / 38.0, 7) - 0.5)
+		# a second shoulder off to one side, so the mass is not one symmetrical mound
+		var k2: float = 1.0 - absf(px + 4.0 - (cx + 168.0)) / 210.0
+		var k3: float = 1.0 - absf(px + 4.0 - (cx - 196.0)) / 180.0
+		var mass: float = 34.0 + 152.0 * pow(maxf(k, 0.0), 0.86) + 74.0 * pow(maxf(k2, 0.0), 1.3) + 56.0 * pow(maxf(k3, 0.0), 1.25)
+		# coarse steps and a fine crumble on the skyline
+		var top: float = 300.0 - mass + 20.0 * (_vn(px / 46.0, 7) - 0.5) + 9.0 * (_vn(px / 13.0, 23) - 0.5)
 		top = floorf(top / 2.0) * 2.0
 		var tx: int = int(floor(px / 32.0))
 		var sx: float = px - float(tx) * 32.0
@@ -5840,6 +5910,9 @@ func draw_mine_mouth(vis: Rect2) -> void:
 			var src_x: float = 224.0 + 32.0 * float(int(h * 977.0) % 4) + sx
 			var src_y: float = 32.0 + 32.0 * float(int(hash_f(ty, tx) * 977.0) % 3) + (yy - float(ty) * 32.0)
 			draw_texture_rect_region(tm, Rect2(px, yy, 8, rows), Rect2(src_x, src_y, 8, rows))
+			# the pack art is a warm pink-grey; cool it towards mountain stone and shade the depth
+			var shade_k: float = clampf((yy - top) / 190.0, 0.0, 1.0)
+			draw_rect(Rect2(px, yy, 8, rows), Color(0.34, 0.37, 0.46, 0.20 + 0.26 * shade_k))
 			yy = row_end; ty += 1
 		# lit crown edge and a dark underside to give the silhouette some weight
 		draw_rect(Rect2(px, top, 8, 2), Color(0.86, 0.74, 0.62, 0.55))
@@ -6588,6 +6661,12 @@ func _setup_shot() -> void:
 			G.s.wx = 2; G.s.time = 17.5; P.pos = Vector2(1180, 1760)
 		"snow":
 			G.s.wx = 3; G.s.day = 24; G.s.time = 11.0; P.pos = Vector2(1000, 760)
+		"market":
+			room = "market"; P.pos = Vector2(640, 520)
+		"pass":
+			G.s.ch1_done = true; room = "pass"; P.pos = Vector2(640, 520)
+		"houseroom":
+			room = "house"; P.pos = Vector2(640, 520)
 		"autumn":
 			G.s.wx = 0; G.s.day = 17; G.s.time = 11.0; P.pos = Vector2(1000, 760)
 		"temple":
@@ -7055,6 +7134,12 @@ func run_tests() -> void:
 	G.s.day = int(G.s.anniv) + 28
 	check("the anniversary comes round once a year", G.spouse_line().lines[0][1].contains("A year") and int(G.s.gold) == _g2 + 500)
 	G.s = _gm
+	# dialogue shapes: a bare string used to throw on dlg[i].text when the lookout board was read
+	say_lines(["plain narration", {"who": "Ashe", "text": "a proper line"}])
+	check("a bare string is accepted as narration", dlg.size() == 2 and String(dlg[0].who) == "" and String(dlg[0].text) == "plain narration")
+	check("and a dictionary line is left alone", String(dlg[1].who) == "Ashe")
+	check("the text of every queued line can be read", dlg_text() != "")
+	dlg = []; mode = "play"
 	# the turf changes with the season
 	check("every season has a turf tint", SEASON_TURF.size() == 4)
 	check("autumn is warmer than it is blue", SEASON_TURF[2].r > SEASON_TURF[2].b)
