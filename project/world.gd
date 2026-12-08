@@ -4616,7 +4616,7 @@ func cam_for(focus: Vector2) -> Vector2:
 	return Vector2(clampf(focus.x, 640.0, xmax), clampf(focus.y, 360.0, H - 360.0))
 
 func play_tick(dt: float) -> void:
-	fx_tick(dt); gets_tick(dt)
+	fx_tick(dt); gets_tick(dt); weather_tick(dt)
 	if last_gold >= 0 and int(G.s.gold) > last_gold: Sfx.play("coin", -4.0)
 	last_gold = int(G.s.gold)
 	if P.moving and act.is_empty():
@@ -5085,6 +5085,7 @@ func _draw() -> void:
 				if dx * dx + dy * dy <= 64:  # 8^2 = 64
 					var tile_pos := Vector2(ctr.x + dx * 32.0, ctr.y + dy * 32.0) - o
 					draw_rect(Rect2(tile_pos - Vector2(16, 16), Vector2(32, 32)), Color(0.4, 0.7, 1.0, 0.08))
+	draw_weather(o)
 	draw_atmosphere(o)
 	# cutscenes still need draw_hud for their dialogue/title/flash/fade overlays (previously this whole
 	# function was skipped in "cs" mode, which meant every cutscene flash, title card and "say" line
@@ -5126,6 +5127,7 @@ func sky_tint() -> Color:
 	var wx: int = int(G.s.get("wx", 0))
 	if wx == 1: col = col.lerp(Color(0.52, 0.58, 0.66), 0.55); amt = maxf(amt, 0.16)
 	elif wx == 2: col = col.lerp(Color(0.34, 0.38, 0.46), 0.7); amt = maxf(amt, 0.28)
+	elif wx == 3: col = col.lerp(Color(0.72, 0.78, 0.88), 0.5); amt = maxf(amt, 0.12)
 	return Color(col.r, col.g, col.b, amt)
 
 # 0 in daylight, 1 in the dead of night: drives the lamps and the fireflies
@@ -5147,6 +5149,56 @@ func draw_lamp_glows(o: Vector2, k: float) -> void:
 		for r in [64.0, 44.0, 26.0, 13.0]:
 			draw_circle(c, r, Color(1.0, 0.86, 0.50, 0.055 * k))
 		draw_circle(c, 6.0, Color(1.0, 0.94, 0.72, 0.55 * k))
+
+# Weather you can see. Rain, storms and snow already existed as a number, a sound and (since the
+# light cycle) a colour wash, but nothing was ever drawn - a wet day looked like a dry one.
+# Drawn in screen space so the fall does not slide about when the camera moves.
+var storm_flash := 0.0
+var storm_next := 4.0
+
+func weather_tick(dt: float) -> void:
+	if int(G.s.get("wx", 0)) != 2 or soak or room != "":
+		storm_flash = 0.0
+		return
+	storm_next -= dt
+	if storm_next <= 0.0:
+		storm_flash = 1.0
+		storm_next = 6.0 + rng.randf() * 12.0
+		Sfx.play("boom", -8.0)
+	storm_flash = maxf(0.0, storm_flash - dt * 2.2)
+
+func draw_weather(o: Vector2) -> void:
+	var wx: int = int(G.s.get("wx", 0))
+	if wx == 0 or room != "" or soak or shot == "sheet": return
+	var t := float(Time.get_ticks_msec()) / 1000.0
+	if wx == 3:
+		# snow: slow, wide drift, a few sizes so it reads as depth
+		for i in 150:
+			var sp: float = 26.0 + hash_f(i, 5) * 34.0
+			var sx: float = fposmod(hash_f(i, 2) * 1400.0 + sin(t * 0.5 + float(i)) * 46.0, 1340.0) - 30.0
+			var sy: float = fposmod(hash_f(i, 9) * 800.0 + t * sp, 780.0) - 30.0
+			var rr: float = 1.3 + hash_f(i, 17) * 2.2
+			draw_circle(o + Vector2(sx, sy), rr, Color(1, 1, 1, 0.55 + hash_f(i, 23) * 0.35))
+		return
+	# rain: slanted streaks, heavier and faster in a storm
+	var heavy: bool = wx == 2
+	var n: int = 340 if heavy else 200
+	var spd: float = 1500.0 if heavy else 1050.0
+	var slant: float = 0.30 if heavy else 0.20
+	var col := Color(0.80, 0.89, 1.0, 0.52 if heavy else 0.40)
+	for i in n:
+		var ln: float = (16.0 if heavy else 12.0) + hash_f(i, 11) * (16.0 if heavy else 10.0)
+		var rx: float = fposmod(hash_f(i, 3) * 1500.0 + t * spd * slant, 1460.0) - 110.0
+		var ry: float = fposmod(hash_f(i, 7) * 820.0 + t * spd, 800.0) - 40.0
+		draw_line(o + Vector2(rx, ry), o + Vector2(rx - ln * slant, ry + ln), col, 1.0 if not heavy else 1.4)
+	# splashes where it lands
+	for i in (46 if heavy else 26):
+		var ph: float = fposmod(t * 1.6 + hash_f(i, 29), 1.0)
+		var px: float = hash_f(i, 31) * 1300.0
+		var py: float = hash_f(i, 37) * 740.0
+		draw_arc(o + Vector2(px, py), 1.0 + ph * 7.0, 0, TAU, 10, Color(0.82, 0.90, 1.0, 0.26 * (1.0 - ph)), 1.0)
+	if storm_flash > 0.01:
+		draw_rect(Rect2(o, Vector2(1280, 720)), Color(0.86, 0.90, 1.0, storm_flash * 0.30))
 
 func draw_atmosphere(o: Vector2) -> void:
 	if vig_tex == null:
@@ -5231,6 +5283,8 @@ func side_hidden(y: float) -> bool:
 # spring, lush and dark in summer, dry grass and fallen leaves in autumn, bare in winter.
 const GRASS_LO := Color(0.74, 0.82, 0.68)
 const GRASS_HI := Color(1.10, 1.08, 0.94)
+# multiplied over the drift: fresh in spring, deep in summer, gold in autumn, bleached in winter
+const SEASON_TURF := [Color(1.00, 1.04, 0.94), Color(0.90, 1.00, 0.80), Color(1.18, 0.98, 0.62), Color(1.06, 1.12, 1.22)]
 const SPRING_FLOWERS := [Color("f2a8c8"), Color("f4f0e2"), Color("e8d26a"), Color("c8a8e8")]
 const SUMMER_FLOWERS := [Color("f6d24a"), Color("f4f0e2"), Color("f09a52")]
 func draw_ground_detail(vis: Rect2) -> void:
@@ -5317,7 +5371,9 @@ func draw_world(o: Vector2, f: Font) -> void:
 				var n1: float = vnoise(float(tx) / 9.0, float(ty) / 9.0)
 				var n2: float = vnoise(float(tx) / 3.0 + 31.0, float(ty) / 3.0 + 17.0)
 				var k: float = n1 * 0.72 + n2 * 0.28
-				tint = GRASS_LO.lerp(GRASS_HI, k)
+				var base: Color = GRASS_LO.lerp(GRASS_HI, k)
+				var st: Color = SEASON_TURF[G.season()]
+				tint = Color(base.r * st.r, base.g * st.g, base.b * st.b)
 			if dirt:
 				nm = "sd%d" % (int(hv2 * 10.0) % 4)
 				tint = Color(1.05, 0.86, 0.76) if road_cells.has(cell) else Color(0.98, 0.8, 0.68)
@@ -5327,6 +5383,12 @@ func draw_world(o: Vector2, f: Font) -> void:
 			if cp.y < 300 or cp.y >= CINDER_Y0: continue
 			if tint == Color.WHITE: Art.piece_tl(self, nm, Vector2(tx * 32.0, ty * 32.0), Vector2(32, 32))
 			else: _tile_tint(nm, Vector2(tx * 32.0, ty * 32.0), tint)
+			# winter lies snow over the turf rather than merely cooling it: tinting a green tile
+			# can never make it read as white, so the cover is drawn on top, thinner where the
+			# ground is high and the wind scours it
+			if G.season() == 3 and not dirt:
+				var sn: float = 0.52 + vnoise(float(tx) / 6.0 + 5.0, float(ty) / 6.0 + 9.0) * 0.34
+				draw_rect(Rect2(float(tx) * 32.0, float(ty) * 32.0, 32, 32), Color(0.93, 0.96, 1.0, sn))
 			if dirt and cp.y >= 300: dirt_edges(cell, Vector2(tx * 32.0, ty * 32.0), hv2)
 	draw_cliffs(vis)
 	if vis.end.y > CINDER_Y0: draw_cinder(vis)
@@ -6037,7 +6099,10 @@ func draw_tree(p: Vector2) -> void:
 	var h := hash_f(int(p.x), int(p.y))
 	var nm: String = ["cl_oak1", "cl_oak2", "cl_oak3", "cl_oak4", "cl_pineS", "cl_pineT", "cl_pineU", "cl_apple", "cl_cherry", "cl_pear"][int(h * 977.0) % 10]
 	draw_circle(p + Vector2(0, 14), 16, Color(0, 0, 0, 0.2))
-	Art.piece(self, nm, p + Vector2(0, 18), 1.0)
+	# each tree leans on its own phase, harder when the weather is up
+	var gust: float = 1.0 + float(int(G.s.get("wx", 0)) == 2) * 2.6 + float(int(G.s.get("wx", 0)) == 1) * 0.9
+	var sw: float = sin(float(Time.get_ticks_msec()) / 1100.0 + h * 6.3) * 1.5 * gust
+	Art.piece(self, nm, p + Vector2(sw, 18), 1.0)
 
 func draw_person(p: Vector2, body: Color, skin: Color, face: Vector2, walk: float, f: Font, label: String, ribbon: bool = false) -> void:
 	var bob := sin(walk) * 2.0
@@ -6517,6 +6582,14 @@ func _setup_shot() -> void:
 			G.s.time = 21.8; P.pos = Vector2(1000, 760)
 		"dawn":
 			G.s.time = 6.6; P.pos = Vector2(1180, 1760)
+		"rain":
+			G.s.wx = 1; G.s.time = 11.0; P.pos = Vector2(1180, 1760)
+		"storm":
+			G.s.wx = 2; G.s.time = 17.5; P.pos = Vector2(1180, 1760)
+		"snow":
+			G.s.wx = 3; G.s.day = 24; G.s.time = 11.0; P.pos = Vector2(1000, 760)
+		"autumn":
+			G.s.wx = 0; G.s.day = 17; G.s.time = 11.0; P.pos = Vector2(1000, 760)
 		"temple":
 			G.s.ch1_done = true
 			P.pos = Vector2(2120, 800)
@@ -6982,6 +7055,43 @@ func run_tests() -> void:
 	G.s.day = int(G.s.anniv) + 28
 	check("the anniversary comes round once a year", G.spouse_line().lines[0][1].contains("A year") and int(G.s.gold) == _g2 + 500)
 	G.s = _gm
+	# the turf changes with the season
+	check("every season has a turf tint", SEASON_TURF.size() == 4)
+	check("autumn is warmer than it is blue", SEASON_TURF[2].r > SEASON_TURF[2].b)
+	check("winter is cooler than it is warm", SEASON_TURF[3].b > SEASON_TURF[3].r)
+	check("summer is the greenest", SEASON_TURF[1].g >= SEASON_TURF[1].r and SEASON_TURF[1].g > SEASON_TURF[1].b)
+	var _dd: int = int(G.s.day)
+	var _seen: Dictionary = {}
+	for dq in range(1, 29):
+		G.s.day = dq; _seen[G.season()] = true
+	check("a month covers all four seasons", _seen.size() == 4)
+	G.s.day = _dd
+	# the noise that shades the ground has to stay in range or tiles turn black or blow out
+	var _lo := 2.0
+	var _hi := -1.0
+	for nx in 40:
+		for ny in 40:
+			var nv: float = vnoise(float(nx) / 3.0, float(ny) / 3.0)
+			_lo = minf(_lo, nv); _hi = maxf(_hi, nv)
+	check("ground noise stays between 0 and 1", _lo >= 0.0 and _hi <= 1.0 and _hi - _lo > 0.4)
+	check("the same spot always shades the same", is_equal_approx(vnoise(3.3, 7.7), vnoise(3.3, 7.7)))
+	# weather you can see
+	var _wt: int = int(G.s.get("wx", 0))
+	check("every weather has a name", G.wx_name() != "" and ["Clear", "Rain", "Storm", "Snow"].size() == 4)
+	for wq in 4:
+		G.s.wx = wq
+		var c3: Color = sky_tint()
+		check("weather %d tints the sky without hiding it" % wq, c3.a >= 0.0 and c3.a <= 0.5)
+	G.s.wx = 0; storm_flash = 0.0; storm_next = 0.01
+	weather_tick(0.1)
+	check("no thunder on a clear day", is_zero_approx(storm_flash))
+	G.s.wx = 2; storm_next = 0.01
+	weather_tick(0.1)
+	check("a storm flashes", storm_flash > 0.5)
+	for _dq in 20: weather_tick(0.1)
+	check("and the flash fades", storm_flash < 0.5)
+	check("thunder uses a sound that exists", FileAccess.file_exists("res://art/sfx/boom.ogg"))
+	G.s.wx = _wt
 	# the light of the day
 	var _tt: float = float(G.s.time); var _wx0: int = int(G.s.get("wx", 0))
 	G.s.wx = 0

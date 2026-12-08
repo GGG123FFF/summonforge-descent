@@ -51,6 +51,8 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--shot="): shot = a.substr(7)
 	if shot != "": Inp.rb = -1   # screenshots never need the first-launch controller card (see world.gd's _setup_shot)
+	for a2 in OS.get_cmdline_user_args():
+		if a2 == "--selftest": call_deferred("selftest"); return
 	if shot == "options": page = "options"
 	if shot == "update": page = "update"
 
@@ -73,8 +75,16 @@ func _unhandled_input(ev: InputEvent) -> void:
 		for i in its.size():
 			if row(i).has_point(ev.position): sel = i; go(its[i][1])
 
+# Rows tighten up as the list grows so a long menu still ends above the version line. At 58px a
+# fixed pitch ran the Options page off the bottom of the screen once Credits was added to it.
+const ROW_TOP := 330.0
+const ROW_BOT := 678.0
+func row_pitch() -> float:
+	return minf(58.0, (ROW_BOT - ROW_TOP) / maxf(1.0, float(items().size())))
+
 func row(i: int) -> Rect2:
-	return Rect2(470, 330 + i * 58, 340, 50)
+	var p := row_pitch()
+	return Rect2(470, ROW_TOP + float(i) * p, 340, maxf(32.0, p - 8.0))
 
 func go(id: String) -> void:
 	match id:
@@ -251,14 +261,16 @@ func _draw() -> void:
 	if page == "update": draw_update(f)
 	var its := items()
 	var head: String = {"main": "", "confirm": "Start a new game? Your current save will be replaced.", "options": "OPTIONS", "extras": "EXTRAS", "update": ""}[page]
-	var panel_r := Rect2(440, 300 - (40 if head != "" else 0), 400, 52 + its.size() * 58 + (40 if head != "" else 0))
+	var p_top: float = 300.0 - (40.0 if head != "" else 0.0)
+	var p_bot: float = (row(its.size() - 1).end.y + 18.0) if its.size() > 0 else 400.0
+	var panel_r := Rect2(440, p_top, 400, p_bot - p_top)
 	draw_rect(panel_r.grow(10), Color(0, 0, 0, 0.18))
 	Art.panel(self, panel_r, 0.92)
 	if head != "": draw_string(f, Vector2(450, 292), head, HORIZONTAL_ALIGNMENT_CENTER, 380, 15 if page == "confirm" else 18, Art.UI_BRASS)
 	for i in its.size():
 		var r := row(i)
 		Art.button(self, r, i == sel)
-		draw_string(f, r.position + Vector2(0, 32), its[i][0], HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 20, Art.UI_BRASS_INK if i == sel else Art.UI_INK)
+		draw_string(f, r.position + Vector2(0, r.size.y * 0.5 + 7.0), its[i][0], HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 20, Art.UI_BRASS_INK if i == sel else Art.UI_INK)
 		if i == sel:
 			var pulse: float = 0.7 + 0.3 * sin(t * 6.0)
 			draw_circle(r.position + Vector2(-16, 25), 2.2, Color(Art.UI_BRASS, pulse))
@@ -322,3 +334,33 @@ func konami_feed(ev: InputEvent) -> void:
 			secret_msg = "You found the old code! A little gift is waiting in your pocket: +77 gold."
 		else:
 			secret_msg = "You found the old code! Cloudwing nods approvingly."
+
+
+# ---- title-screen checks. The hub had no harness of its own, and the Options page quietly grew
+# past the bottom of the screen when Credits was added to it.
+var t_pass := 0
+var t_fail := 0
+func tcheck(name: String, ok: bool) -> void:
+	if ok: t_pass += 1; print("PASS  ", name)
+	else: t_fail += 1; print("FAIL  ", name)
+
+func selftest() -> void:
+	for pg in ["main", "options", "extras", "confirm", "update"]:
+		page = pg
+		var n: int = items().size()
+		tcheck("%s has rows" % pg, n > 0)
+		for i in n:
+			var r: Rect2 = row(i)
+			tcheck("%s row %d fits above the version line" % [pg, i], r.end.y <= 690.0)
+			tcheck("%s row %d is tall enough to read" % [pg, i], r.size.y >= 32.0)
+			tcheck("%s row %d starts on screen" % [pg, i], r.position.y >= 240.0)
+		for i in range(1, n):
+			tcheck("%s row %d does not overlap the one above" % [pg, i], row(i).position.y >= row(i - 1).end.y - 1.0)
+		tcheck("%s label is not empty" % pg, String(items()[0][0]).strip_edges() != "")
+	page = "options"
+	tcheck("a long menu tightens its rows", row_pitch() < 58.0)
+	page = "main"
+	tcheck("a short menu keeps the full pitch", row_pitch() <= 58.0 and row_pitch() > 40.0)
+	tcheck("credits text ships with the game", FileAccess.get_file_as_string("res://credits.txt").length() > 50)
+	print("hub selftest: %d pass, %d fail" % [t_pass, t_fail])
+	get_tree().quit()
