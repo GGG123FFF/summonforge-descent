@@ -717,6 +717,22 @@ func _zone_k(r: Rect2, p: Vector2) -> float:
 	var d: float = _edge_d(r.grow(48), p)
 	return clampf(d / 144.0, 0.0, 1.0)
 
+# Smooth value noise over the tile grid. The ground was five "grass variants" that are the same
+# flat green, so the whole valley read as one painted sheet; this gives the turf slow light and
+# dark drift the way real grass has it, before anything is scattered on top.
+func vnoise(x: float, y: float) -> float:
+	var xi := int(floor(x))
+	var yi := int(floor(y))
+	var fx: float = x - float(xi)
+	var fy: float = y - float(yi)
+	fx = fx * fx * (3.0 - 2.0 * fx)
+	fy = fy * fy * (3.0 - 2.0 * fy)
+	var a := hash_f(xi, yi)
+	var b := hash_f(xi + 1, yi)
+	var c := hash_f(xi, yi + 1)
+	var d := hash_f(xi + 1, yi + 1)
+	return lerp(lerp(a, b, fx), lerp(c, d, fx), fy)
+
 func hash_f(a: int, b: int) -> float:
 	return float(((a * 73856093) ^ (b * 19349663)) & 0xffff) / 65535.0
 
@@ -5078,6 +5094,60 @@ func _draw() -> void:
 	draw_hud(o, f)
 
 var vig_tex: ImageTexture = null
+# The light of the day. The world used to look identical at ten in the morning and eleven at
+# night; now it warms at dawn, goes gold through the late afternoon, and sinks to blue after dark,
+# with rain draining the colour out of all of it.
+const SKY_KEYS := [
+	[0.0,  Color(0.07, 0.10, 0.30), 0.46],
+	[5.0,  Color(0.10, 0.12, 0.32), 0.42],
+	[6.5,  Color(0.86, 0.46, 0.34), 0.22],
+	[8.0,  Color(1.00, 0.92, 0.70), 0.05],
+	[12.0, Color(1.00, 0.96, 0.82), 0.03],
+	[16.0, Color(1.00, 0.88, 0.60), 0.08],
+	[18.2, Color(0.98, 0.60, 0.30), 0.20],
+	[19.6, Color(0.42, 0.30, 0.46), 0.33],
+	[21.0, Color(0.09, 0.12, 0.33), 0.44],
+	[24.0, Color(0.07, 0.10, 0.30), 0.46]]
+
+func sky_tint() -> Color:
+	if soak or shot == "sheet": return Color(1, 1, 1, 0)
+	var h: float = fposmod(float(G.s.time), 24.0)
+	var col := Color(1, 1, 1)
+	var amt := 0.0
+	for i in range(SKY_KEYS.size() - 1):
+		var a: Array = SKY_KEYS[i]
+		var b: Array = SKY_KEYS[i + 1]
+		if h >= float(a[0]) and h <= float(b[0]):
+			var k: float = 0.0 if is_equal_approx(float(b[0]), float(a[0])) else (h - float(a[0])) / (float(b[0]) - float(a[0]))
+			col = (a[1] as Color).lerp(b[1] as Color, k)
+			amt = lerp(float(a[2]), float(b[2]), k)
+			break
+	# weather pulls the colour towards flat grey and deepens it
+	var wx: int = int(G.s.get("wx", 0))
+	if wx == 1: col = col.lerp(Color(0.52, 0.58, 0.66), 0.55); amt = maxf(amt, 0.16)
+	elif wx == 2: col = col.lerp(Color(0.34, 0.38, 0.46), 0.7); amt = maxf(amt, 0.28)
+	return Color(col.r, col.g, col.b, amt)
+
+# 0 in daylight, 1 in the dead of night: drives the lamps and the fireflies
+func night_k() -> float:
+	if soak: return 0.0
+	var h: float = fposmod(float(G.s.time), 24.0)
+	if h >= 7.0 and h <= 17.0: return 0.0
+	if h > 17.0 and h < 20.5: return clampf((h - 17.0) / 3.5, 0.0, 1.0)
+	if h > 5.0 and h < 7.0: return clampf((7.0 - h) / 2.0, 0.0, 1.0)
+	return 1.0
+
+func draw_lamp_glows(o: Vector2, k: float) -> void:
+	var seen := Rect2(o - Vector2(120, 120), Vector2(1520, 960))
+	for pr in PROPS:
+		if String(pr.p) != "cl_lamp": continue
+		var at: Vector2 = pr.at
+		if side_hidden(at.y) or not seen.has_point(at): continue
+		var c := at + Vector2(0, -34)
+		for r in [64.0, 44.0, 26.0, 13.0]:
+			draw_circle(c, r, Color(1.0, 0.86, 0.50, 0.055 * k))
+		draw_circle(c, 6.0, Color(1.0, 0.94, 0.72, 0.55 * k))
+
 func draw_atmosphere(o: Vector2) -> void:
 	if vig_tex == null:
 		var im := Image.create(128, 72, false, Image.FORMAT_RGBA8)
@@ -5088,13 +5158,17 @@ func draw_atmosphere(o: Vector2) -> void:
 		vig_tex = ImageTexture.create_from_image(im)
 	draw_texture_rect(vig_tex, Rect2(o, Vector2(1280, 720)), false)
 	if room == "":
-		draw_rect(Rect2(o, Vector2(1280, 720)), Color(1.0, 0.92, 0.7, 0.045))
+		# lamps come on before the light goes, so the village is lit rather than simply dark
+		var dk: float = night_k()
+		if dk > 0.02: draw_lamp_glows(o, dk)
+		var sky: Color = sky_tint()
+		if sky.a > 0.004: draw_rect(Rect2(o, Vector2(1280, 720)), sky)
 		var t := float(Time.get_ticks_msec()) / 1000.0
 		for i in 22:
 			var bx := fposmod(hash_f(i, 3) * 1400.0 + sin(t * 0.3 + float(i)) * 40.0, 1320.0)
 			var by := fposmod(hash_f(i, 8) * 800.0 + cos(t * 0.25 + float(i) * 1.7) * 30.0, 760.0)
 			var a := 0.25 + 0.35 * (0.5 + 0.5 * sin(t * 1.7 + float(i) * 2.3))
-			draw_circle(o + Vector2(bx - 20.0, by - 20.0), 2.0, Color(1.0, 0.95, 0.5, a))
+			draw_circle(o + Vector2(bx - 20.0, by - 20.0), 2.0, Color(1.0, 0.95, 0.5, a * (0.5 + dk)))
 
 # speech bubble (greeting) or a small activity cue (chatting dots, fishing line) over a villager
 func draw_npc_cue(id: String, np: Vector2, f: Font) -> void:
@@ -5152,6 +5226,68 @@ func side_of(y: float) -> int:
 func side_hidden(y: float) -> bool:
 	return side_of(y) != side_of(P.pos.y)
 
+# Tufts, wildflowers and pebbles scattered across the turf, clustered by the same noise that
+# shades it so detail gathers in patches instead of being sprinkled evenly. Seasonal: flowers in
+# spring, lush and dark in summer, dry grass and fallen leaves in autumn, bare in winter.
+const GRASS_LO := Color(0.74, 0.82, 0.68)
+const GRASS_HI := Color(1.10, 1.08, 0.94)
+const SPRING_FLOWERS := [Color("f2a8c8"), Color("f4f0e2"), Color("e8d26a"), Color("c8a8e8")]
+const SUMMER_FLOWERS := [Color("f6d24a"), Color("f4f0e2"), Color("f09a52")]
+func draw_ground_detail(vis: Rect2) -> void:
+	var se: int = G.season()
+	var x0 := int(vis.position.x / 48.0) - 1
+	var y0 := int(vis.position.y / 48.0) - 1
+	for gx in range(x0, x0 + 32):
+		for gy in range(y0, y0 + 20):
+			var p := Vector2(float(gx) * 48.0 + hash_f(gx, gy) * 46.0, float(gy) * 48.0 + hash_f(gy, gx + 7) * 46.0)
+			if p.y < 310.0 or p.y >= CINDER_Y0 or not vis.has_point(p): continue
+			var cell := Vector2i(int(p.x / 32.0), int(p.y / 32.0))
+			if is_dirt(cell) or G.s.plots.has(G.plot_key(Vector2i(int((p.x - PL.x) / PS), int((p.y - PL.y) / PS)))): continue
+			# clump density follows the broad meadow patches
+			var dens: float = vnoise(p.x / 300.0, p.y / 300.0)
+			var r := hash_f(gx * 3 + 1, gy * 5 + 2)
+			if r > 0.22 + dens * 0.5: continue
+			var kind := hash_f(gx + 11, gy + 23)
+			if se == 3:
+				if kind < 0.62: continue
+				draw_tuft(p, "cl_tuft", 0.5 + kind * 0.3, Color(0.86, 0.88, 0.92))
+			elif se == 2:
+				if kind < 0.45: draw_tuft(p, "cl_tuft", 0.55 + kind * 0.45, Color(1.0, 0.92, 0.72))
+				elif kind < 0.72: draw_leaf(p, kind)
+				else: draw_tuft(p, "cl_tuftg", 0.5 + kind * 0.3, Color(0.95, 0.82, 0.55))
+			else:
+				if kind < 0.52: draw_tuft(p, "cl_tuftg", 0.5 + kind * 0.5, Color(0.88, 1.0, 0.82) if se == 0 else Color(0.78, 0.95, 0.70))
+				elif kind < 0.80: draw_bloom(p, kind, se)
+				else: draw_pebble(p, kind)
+
+func draw_tuft(p: Vector2, nm: String, sc: float, col: Color) -> void:
+	Art.piece(self, nm, p, sc, col)
+
+func draw_bloom(p: Vector2, k: float, se: int) -> void:
+	var pal: Array = SPRING_FLOWERS if se == 0 else SUMMER_FLOWERS
+	var col: Color = pal[int(k * 97.0) % pal.size()]
+	var n: int = 2 + int(k * 31.0) % 3
+	for i in n:
+		var o := Vector2(sin(k * 40.0 + float(i) * 2.1) * 9.0, cos(k * 33.0 + float(i) * 1.7) * 5.0)
+		draw_rect(Rect2(p.x + o.x - 1.0, p.y + o.y - 1.0, 2, 5), Color(0.33, 0.50, 0.16))
+		draw_rect(Rect2(p.x + o.x - 2.0, p.y + o.y - 3.0, 4, 3), col)
+		draw_rect(Rect2(p.x + o.x - 1.0, p.y + o.y - 2.0, 2, 1), Color(1, 1, 1, 0.5))
+
+func draw_leaf(p: Vector2, k: float) -> void:
+	var cols := [Color("c8702e"), Color("b8502a"), Color("d89a3a"), Color("96421f")]
+	for i in 3:
+		var o := Vector2(sin(k * 51.0 + float(i) * 2.4) * 13.0, cos(k * 44.0 + float(i) * 1.9) * 7.0)
+		draw_rect(Rect2(p.x + o.x - 2.0, p.y + o.y - 1.0, 5, 3), cols[(int(k * 71.0) + i) % 4])
+
+func draw_pebble(p: Vector2, k: float) -> void:
+	var n: int = 1 + int(k * 23.0) % 3
+	for i in n:
+		var o := Vector2(sin(k * 61.0 + float(i) * 2.2) * 11.0, cos(k * 47.0 + float(i) * 1.5) * 6.0)
+		var rr: float = 2.0 + fmod(k * 13.0 + float(i), 2.0)
+		draw_circle(p + o + Vector2(0, 1), rr, Color(0, 0, 0, 0.16))
+		draw_circle(p + o, rr, Color(0.58, 0.55, 0.50))
+		draw_circle(p + o - Vector2(0, rr * 0.3), rr * 0.5, Color(0.72, 0.70, 0.64))
+
 func draw_world(o: Vector2, f: Font) -> void:
 	if room != "":
 		draw_room(f); return
@@ -5176,6 +5312,12 @@ func draw_world(o: Vector2, f: Font) -> void:
 			var tint := Color.WHITE
 			var cell := Vector2i(tx, ty)
 			var dirt := is_dirt(cell)
+			if not dirt:
+				# two octaves: broad meadow patches, and a finer wear pattern over the top
+				var n1: float = vnoise(float(tx) / 9.0, float(ty) / 9.0)
+				var n2: float = vnoise(float(tx) / 3.0 + 31.0, float(ty) / 3.0 + 17.0)
+				var k: float = n1 * 0.72 + n2 * 0.28
+				tint = GRASS_LO.lerp(GRASS_HI, k)
 			if dirt:
 				nm = "sd%d" % (int(hv2 * 10.0) % 4)
 				tint = Color(1.05, 0.86, 0.76) if road_cells.has(cell) else Color(0.98, 0.8, 0.68)
@@ -5183,22 +5325,15 @@ func draw_world(o: Vector2, f: Font) -> void:
 				var wk: float = maxf(_zone_k(Rect2(1800, 340, 760, 860), cp), _zone_k(Rect2(2270, 1260, 290, 760), cp))
 				if wk > 0.0: tint = Color.WHITE.lerp(Color(0.75, 0.9, 0.8), wk)
 			if cp.y < 300 or cp.y >= CINDER_Y0: continue
-			Art.piece_tl(self, nm, Vector2(tx * 32.0, ty * 32.0), Vector2(32, 32)) if tint == Color.WHITE else _tile_tint(nm, Vector2(tx * 32.0, ty * 32.0), tint)
+			if tint == Color.WHITE: Art.piece_tl(self, nm, Vector2(tx * 32.0, ty * 32.0), Vector2(32, 32))
+			else: _tile_tint(nm, Vector2(tx * 32.0, ty * 32.0), tint)
 			if dirt and cp.y >= 300: dirt_edges(cell, Vector2(tx * 32.0, ty * 32.0), hv2)
 	draw_cliffs(vis)
 	if vis.end.y > CINDER_Y0: draw_cinder(vis)
 	draw_gardens(vis)
 	draw_door_stones(vis)
 	if area_of(P.pos) == "temple": draw_temple_floor(vis)
-	# grass tufts
-	var x0 := int(vis.position.x / 64.0)
-	var y0 := int(vis.position.y / 64.0)
-	for gx in range(x0, x0 + 24):
-		for gy in range(y0, y0 + 15):
-			var hv := hash_f(gx, gy)
-			if hv < 0.4:
-				var p := Vector2(gx * 64.0 + hv * 150.0, gy * 64.0 + hash_f(gy, gx) * 60.0)
-				if p.y > 300 and vis.has_point(p): draw_line(p, p + Vector2(2, -6), Color(0, 0, 0, 0.12), 2.0)
+	draw_ground_detail(vis)
 	for pt in G.s.decor:
 		if G.LAY.has(pt.k) and G.LAY[pt.k].has("tile") and vis.has_point(Vector2(pt.x, pt.y)):
 			Art.piece_tl(self, G.LAY[pt.k].tile, Vector2(floor(float(pt.x) / 32.0) * 32.0, floor(float(pt.y) / 32.0) * 32.0), Vector2(32, 32))
@@ -5944,10 +6079,6 @@ func draw_soil(rr: Rect2, wet: bool, fert: String) -> void:
 
 func draw_field(f: Font) -> void:
 	var vis := Rect2(cam.position - Vector2(700, 420), Vector2(1400, 840))
-	for cx in PCOLS:
-		for cy in PROWS:
-			if not G.s.plots.has(G.plot_key(Vector2i(cx, cy))):
-				draw_rect(Rect2(PL + Vector2(cx, cy) * PS + Vector2(2, 2), Vector2(PS - 4, PS - 4)), Color(0.48, 0.66, 0.31, 0.6), false, 1.0)
 	# Track which plots are part of a drawn giant crop to avoid double-drawing
 	var drawn_giant: Array = []
 	for k in G.s.plots:
@@ -6378,6 +6509,14 @@ func _setup_shot() -> void:
 			_build_solids(); P.pos = Vector2(820, 1120)
 		"square":
 			P.pos = Vector2(1180, 1760)
+		"dusk":
+			G.s.time = 18.4; P.pos = Vector2(1180, 1760)
+		"night":
+			G.s.time = 21.8; P.pos = Vector2(1180, 1760)
+		"farmnight":
+			G.s.time = 21.8; P.pos = Vector2(1000, 760)
+		"dawn":
+			G.s.time = 6.6; P.pos = Vector2(1180, 1760)
 		"temple":
 			G.s.ch1_done = true
 			P.pos = Vector2(2120, 800)
@@ -6843,6 +6982,35 @@ func run_tests() -> void:
 	G.s.day = int(G.s.anniv) + 28
 	check("the anniversary comes round once a year", G.spouse_line().lines[0][1].contains("A year") and int(G.s.gold) == _g2 + 500)
 	G.s = _gm
+	# the light of the day
+	var _tt: float = float(G.s.time); var _wx0: int = int(G.s.get("wx", 0))
+	G.s.wx = 0
+	G.s.time = 12.0
+	check("noon is barely tinted at all", sky_tint().a < 0.06 and is_zero_approx(night_k()))
+	G.s.time = 22.0
+	var _nt: Color = sky_tint()
+	check("night is dark and blue", _nt.a > 0.35 and _nt.b > _nt.r and is_equal_approx(night_k(), 1.0))
+	G.s.time = 18.4
+	var _dt: Color = sky_tint()
+	check("dusk is warm, not blue", _dt.r > _dt.b and _dt.a > 0.1 and _dt.a < _nt.a)
+	G.s.time = 6.6
+	check("dawn is warm too", sky_tint().r > sky_tint().b)
+	G.s.time = 19.0
+	check("the lamps come up before the light goes", night_k() > 0.4 and night_k() < 1.0)
+	G.s.time = 12.0; G.s.wx = 2
+	check("a storm drains the colour out of noon", sky_tint().a > 0.2)
+	G.s.wx = _wx0; G.s.time = _tt
+	for h in 97:
+		G.s.time = float(h) * 0.25
+		var sc: Color = sky_tint()
+		check("the sky never turns opaque at %.2f" % G.s.time, sc.a <= 0.5 and night_k() >= 0.0 and night_k() <= 1.0)
+	G.s.time = _tt
+	var _lamps := 0
+	for pr3 in PROPS:
+		if String(pr3.p) == "cl_lamp":
+			_lamps += 1
+			check("lamps stand in the village", pr3.at.y >= BAND_Y0)
+	check("the village is lit", _lamps >= 8)
 	# the farm you build yourself
 	var _gbd: Dictionary = G.s.duplicate(true)
 	G.s.flags = {}; G.s.gold = 0; G.s.ore = 0
