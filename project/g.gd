@@ -467,7 +467,7 @@ func pet_day(news: Array) -> void:
 				news.append("%s brought you a gift: %s." % [p.name, item_name(String(PETS[p.k].gift))])
 
 
-const VERSION := "0.37.0"
+const VERSION := "0.38.0"
 const VERSION_DATE := "8 Dec 2026"
 # mine easter eggs by floor (found in the hidden chambers); EGGS holds what they say and give
 const MINE_EGGS := {2: "duck", 3: "frog", 4: "bell", 5: "ghost", 8: "cat", 9: "bat", 11: "totem", 13: "rock", 17: "bard", 21: "jon", 25: "map", 33: "dev", 42: "answer"}
@@ -995,6 +995,7 @@ func mission_prog(m: Dictionary) -> Array:
 # second or so while playing and announced with a toast. Stored as s.ach = {id: day unlocked}.
 const ACHIEVEMENTS := [
 	{"id": "a_fish3", "n": "Deep Pockets", "d": "Pull 10 treasures out of the water.", "kind": "stat", "key": "fish_treasure", "goal": 10},
+	{"id": "a_secrets", "n": "Turned Over", "d": "Dig up every secret in the valley.", "kind": "stat", "key": "secrets", "goal": 18},
 	{"id": "a_bees", "n": "Forty Thousand Opinions", "d": "Fill five hives in the glade.", "kind": "stat", "key": "hives_built", "goal": 5},
 	{"id": "a_wed", "n": "A Year of Mud", "d": "Marry Dani.", "kind": "stat", "key": "wedding", "goal": 1},
 	{"id": "a_build", "n": "Steading", "d": "Commission all five farm buildings.", "kind": "stat", "key": "built", "goal": 5},
@@ -1073,7 +1074,8 @@ const STAT_ROWS := [
 	["Monsters slain", "kills"], ["Gifts given", "gifts"], ["Odd jobs finished", "odd_jobs"],
 	["Guild contracts completed", "contracts"], ["Finds donated to the museum", "donated"],
 	["Bundles completed", "bundles"], ["Festivals attended", "festivals"], ["Crows chased off", "crows"],
-	["Wishes made at the well", "wishes"], ["Braziers lit", "braziers"]]
+	["Wishes made at the well", "wishes"], ["Braziers lit", "braziers"],
+	["Gathered in the wilds", "wild_picked"], ["Secrets turned over", "secrets"]]
 
 func completion() -> Array:
 	var have := 0
@@ -1087,6 +1089,7 @@ func completion() -> Array:
 	for k in SKILLS:
 		have += mini(skill(k), 10); total += 10
 	have += mini(int(s.get("mine_best", 0)), 40); total += 40
+	have += secrets_found(); total += secrets_total()
 	have += int(s.bosses); total += 4
 	have += s.runes.count(true); total += 6
 	return [have, total]
@@ -1320,6 +1323,164 @@ func fest_enter() -> String:
 			s.en = float(max_en()); fest_mark()
 			return "You hang a lantern and the whole village glows. Your strength returns. (+8 friendship with all)"
 	return ""
+
+
+# ---------------------------------------------------------------- The wider valley
+# Two places to walk out to, each with its own gathering and its own buried secrets. Nodes reset
+# daily like the glade's herbs; the secrets are found once and stay found.
+const WILDS := {
+	"fen": {"n": "The Hollow Fen", "nodes": 6, "items": ["reedmace", "bogbean", "marshcap", "fenglass"]},
+	"orchard": {"n": "The Old Orchard", "nodes": 6, "items": ["crabapple", "quince", "orchardmint", "bramblehoney"]}}
+
+const SECRETS := {
+	"fen": [
+		{"id": "fen_boat", "n": "the sunken boat", "item": "old_relic", "text": "A hull sticks out of the peat, keel up. Odo's name is burnt into the transom, and a much older name under it."},
+		{"id": "fen_stone", "n": "the leaning stone", "item": "ancient_coin", "text": "A standing stone, half swallowed. Coins have been pressed into the moss by people who wanted something."},
+		{"id": "fen_lamp", "n": "the drowned lamp", "item": "glass_orb", "text": "A lamp on a pole, still upright in four feet of water, still faintly warm. Ashe will want to hear about this one."}],
+	"orchard": [
+		{"id": "orc_cellar", "n": "the orchard cellar", "item": "clay_idol", "text": "Steps down to a door nobody has opened in forty years. Inside: shelves, jars, and something small and clay-coloured watching the stairs."},
+		{"id": "orc_hive", "n": "the wall hive", "item": "amber_shard", "text": "Bees have been living in the orchard wall since before you were born. The comb has gone hard as resin."},
+		{"id": "orc_grave", "n": "Aldric's bench", "item": "fossil_antler", "text": "A bench facing the best tree, worn in one spot. Under it, wrapped in oilcloth, something he meant to keep."}]}
+
+# ---- the valley's own secrets: twelve places across the overworld where something is buried.
+# Your companion picks one a day and will not shut up about it until you dig.
+const OSECRETS := [
+	{"id": "os_cairn", "n": "the fallen cairn", "where": "the top field, where the stones lean",
+		"text": "The cairn on the top field has been pulled apart and put back wrong. Under the bottom stone, a purse nobody came back for.",
+		"give": {"gold": 420}},
+	{"id": "os_scarecrow", "n": "the old scarecrow post", "where": "the farm's north hedge",
+		"text": "A post with no scarecrow on it, and a tin box wired to the back of it. Seeds, kept dry, kept for someone.",
+		"give": {"seeds": "ember", "n": 5}},
+	{"id": "os_pine", "n": "the hollow pine", "where": "the forest, off the east path",
+		"text": "One pine in the forest rings hollow. There is a hole at knee height, and an arm's length in, a wrapped bundle.",
+		"give": {"item": "old_relic"}},
+	{"id": "os_spring", "n": "the cold spring", "where": "the forest, by the water",
+		"text": "Water coming straight up out of the ground, clear and painfully cold. People have been dropping coins in it for a very long time.",
+		"give": {"item": "ancient_coin"}},
+	{"id": "os_boundary", "n": "the boundary stone", "where": "where the forest gives out",
+		"text": "A boundary stone with two farms' marks on it, one scratched out. Behind it, a slate with a tally and a name.",
+		"give": {"gold": 300, "item": "clay_idol"}},
+	{"id": "os_kiln", "n": "the collapsed kiln", "where": "the cinder flats",
+		"text": "A charcoal kiln, fallen in on itself. The fire went out mid-burn and whatever they were firing is still in there.",
+		"give": {"item": "glass_orb"}},
+	{"id": "os_ash", "n": "the ash pit", "where": "the cinder flats, downwind",
+		"text": "Ash a foot deep, and under it a layer that is not ash at all. Somebody smelted here, badly, and left in a hurry.",
+		"give": {"ore": 6, "gold": 160}},
+	{"id": "os_well", "n": "the dry well", "where": "behind the village",
+		"text": "A well that ran dry before Marta was born. Halfway down, a ledge, and on the ledge a bundle in oilcloth.",
+		"give": {"item": "amber_shard"}},
+	{"id": "os_shrine", "n": "the roadside shrine", "where": "the village square's quiet corner",
+		"text": "A shrine the size of a shoebox, built into a wall. Offerings behind the little door: dried flowers, a ring, forty years of small coins.",
+		"give": {"gold": 540}},
+	{"id": "os_nets", "n": "the net store", "where": "the harbour, under the walkway",
+		"text": "A hatch under the harbour boards, full of nets gone to lace. Wedged at the back, a crate stamped with a mark nobody uses now.",
+		"give": {"item": "fossil_antler"}},
+	{"id": "os_tide", "n": "the tide line", "where": "the harbour, where the sea gives things back",
+		"text": "Low tide, and the sea has handed back something it took. Glass, worn soft, and under the glass something that is not glass.",
+		"give": {"item": "geode", "n": 3, "gold": 120}},
+	{"id": "os_gate", "n": "the gate's foundation", "where": "at the descent gate itself",
+		"text": "A loose flag at the foot of the gate. Beneath it a hollow, lined with lead, and a thing somebody meant the gate never to have.",
+		"give": {"item": "ember_crystal"}}]
+
+func osecret_found(id: String) -> bool:
+	return flag_get("sec_" + id)
+
+func osecrets_found() -> int:
+	var n := 0
+	for o in OSECRETS:
+		if osecret_found(String(o.id)): n += 1
+	return n
+
+# which valley secret your companion is following today, or -1 if none are left
+func opet_scent() -> int:
+	if pet_active() < 0: return -1
+	var left: Array = []
+	for i in OSECRETS.size():
+		if not osecret_found(String(OSECRETS[i].id)): left.append(i)
+	if left.is_empty(): return -1
+	return int(left[(int(s.day) * 5 + 3) % left.size()])
+
+func osecret_dig(i: int) -> Dictionary:
+	if i < 0 or i >= OSECRETS.size(): return {"ok": false, "text": "Nothing here."}
+	var o: Dictionary = OSECRETS[i]
+	if osecret_found(String(o.id)): return {"ok": false, "text": "You have already turned this over."}
+	if not spend(6.0): return {"ok": false, "text": "Too tired to dig."}
+	set_flag("sec_" + String(o.id))
+	stat_add("secrets")
+	xp_add("forage", 20)
+	var g2: Dictionary = o.give
+	var won: Array = []
+	if g2.has("gold"):
+		s.gold += int(g2.gold); won.append("%dg" % int(g2.gold))
+	if g2.has("ore"):
+		s.ore += int(g2.ore); won.append("%d ore" % int(g2.ore))
+	if g2.has("seeds"):
+		var sn: int = int(g2.get("n", 1))
+		inv_add("seeds", String(g2.seeds), sn); won.append("%d %s seeds" % [sn, String(g2.seeds)])
+	if g2.has("item"):
+		var n2: int = int(g2.get("n", 1))
+		inv_add("crops", String(g2.item), n2)
+		won.append("%d %s" % [n2, item_name(String(g2.item))] if n2 > 1 else item_name(String(g2.item)))
+	return {"ok": true, "text": String(o.text), "n": String(o.n), "won": ", ".join(won)}
+
+func wild_open(k: String) -> bool:
+	return k == "orchard" or flag_get("ch1")  or bool(s.get("ch1_done", false))
+
+func wnode_ready(k: String, i: int) -> bool:
+	return int(s.get("wnode", {}).get("%s%d" % [k, i], -1)) != int(s.day)
+
+func wnode_item(k: String, i: int) -> String:
+	var pool: Array = []
+	for it in WILDS[k].items:
+		if (FORAGE[it].se as Array).has(season()): pool.append(it)
+	if pool.is_empty(): pool = [String(WILDS[k].items[0])]
+	return String(pool[(int(s.day) * 3 + i * 7) % pool.size()])
+
+func wnode_pick(k: String, i: int) -> String:
+	if not wnode_ready(k, i): return "Nothing left here today."
+	if not spend(2.0): return "Too tired to forage."
+	var it: String = wnode_item(k, i)
+	var n: int = 1 + (1 if randf() < 0.18 + pstat("dbl") else 0)
+	inv_add("crops", it, n)
+	if not s.has("wnode"): s["wnode"] = {}
+	s["wnode"]["%s%d" % [k, i]] = int(s.day)
+	xp_add("forage", 5)
+	stat_add("wild_picked", n)
+	return "Gathered %d %s." % [n, item_name(it).to_lower()]
+
+func secret_found(id: String) -> bool:
+	return flag_get("sec_" + id)
+
+func secrets_found() -> int:
+	var n := 0
+	for k in SECRETS:
+		for sx in SECRETS[k]:
+			if secret_found(String(sx.id)): n += 1
+	return n + osecrets_found()
+
+func secrets_total() -> int:
+	var n: int = OSECRETS.size()
+	for k in SECRETS: n += (SECRETS[k] as Array).size()
+	return n
+
+# which secret your companion is interested in today, if any are left here
+func pet_scent(k: String) -> int:
+	if pet_active() < 0 or not SECRETS.has(k): return -1
+	var left: Array = []
+	for i in (SECRETS[k] as Array).size():
+		if not secret_found(String(SECRETS[k][i].id)): left.append(i)
+	if left.is_empty(): return -1
+	return int(left[int(s.day) % left.size()])
+
+func secret_dig(k: String, i: int) -> Dictionary:
+	var sx: Dictionary = SECRETS[k][i]
+	if secret_found(String(sx.id)): return {"ok": false, "text": "You have already turned this over."}
+	if not spend(6.0): return {"ok": false, "text": "Too tired to dig."}
+	set_flag("sec_" + String(sx.id))
+	inv_add("crops", String(sx.item))
+	stat_add("secrets")
+	xp_add("forage", 15)
+	return {"ok": true, "text": String(sx.text), "item": String(sx.item), "n": String(sx.n)}
 
 # ---------------------------------------------------------------- Greenwood Glade: hives, herbs and a hidden spring
 const HIVE_COST := 150
@@ -2188,12 +2349,30 @@ const SKILLS := ["farm", "forage", "fish", "mine", "combat"]
 const SKILL_N := {"farm": "Farming", "forage": "Foraging", "fish": "Fishing", "mine": "Mining", "combat": "Combat"}
 const SKILL_PERK := {"farm": "Better crop quality, tilling and watering cost less energy", "forage": "Chance of double finds, berry bushes give more",
 	"fish": "Wider catch zone", "mine": "Chance of extra ore", "combat": "+1 health every 3 levels"}
+# the sprite a forage item wears while it is still growing in the world
+func forage_node(k: String) -> String:
+	if not FORAGE.has(k): return ""
+	var d: Dictionary = FORAGE[k]
+	return String(d.node) if d.has("node") else String(d.icon)
+
 const FORAGE := {
-	"leek": {"n": "Wild leek", "sell": 30, "en": 14, "se": [0], "icon": "tf_herb"}, "dandelion": {"n": "Dandelion", "sell": 22, "en": 8, "se": [0], "icon": "tf_flower"},
-	"spiceberry": {"n": "Spice berry", "sell": 40, "en": 12, "se": [1], "icon": "tf_spice"}, "sweetpea": {"n": "Sweet pea", "sell": 35, "en": 6, "se": [1], "icon": "tf_herb"},
-	"mushroom": {"n": "Wild mushroom", "sell": 45, "en": 16, "se": [2], "icon": "tf_shroom"}, "hazelnut": {"n": "Hazelnut", "sell": 50, "en": 10, "se": [2], "icon": "tf_nut"},
+	# "node" is the prop that sits in the grass; "icon" is the thing in your bag. Where they differ, the
+	# node is a plant you can read from across a clearing and the icon is the picked item.
+	"leek": {"n": "Wild leek", "sell": 30, "en": 14, "se": [0], "icon": "g_m_herb", "node": "g_n_herb"}, "dandelion": {"n": "Dandelion", "sell": 22, "en": 8, "se": [0], "icon": "tf_flower"},
+	"spiceberry": {"n": "Spice berry", "sell": 40, "en": 12, "se": [1], "icon": "tf_spice", "node": "g_n_berry2"}, "sweetpea": {"n": "Sweet pea", "sell": 35, "en": 6, "se": [1], "icon": "tf_flower", "node": "g_n_fibre0"},
+	"mushroom": {"n": "Wild mushroom", "sell": 45, "en": 16, "se": [2], "icon": "g_m_mushroom", "node": "g_n_mush0"}, "hazelnut": {"n": "Hazelnut", "sell": 50, "en": 10, "se": [2], "icon": "tf_nut", "node": "g_n_fibre2"},
 	"holly": {"n": "Holly", "sell": 40, "en": 6, "se": [3], "icon": "tf_holly"}, "winterroot": {"n": "Winter root", "sell": 55, "en": 18, "se": [3], "icon": "tf_root"},
-	"berry": {"n": "Wild berries", "sell": 18, "en": 10, "se": [0, 1, 2], "icon": "tf_berry"},
+	"berry": {"n": "Wild berries", "sell": 18, "en": 10, "se": [0, 1, 2], "icon": "g_m_berry", "node": "g_n_berry1"},
+	# the Hollow Fen, south of the stair: wet ground, standing water, things that like both
+	"reedmace": {"n": "Reedmace", "sell": 34, "en": 8, "se": [0, 1, 2, 3], "icon": "g_m_reed", "node": "g_n_reed"},
+	"bogbean": {"n": "Bogbean", "sell": 62, "en": 20, "se": [0, 1], "icon": "tf_flower", "node": "g_n_fibre0"},
+	"marshcap": {"n": "Marsh cap", "sell": 78, "en": 24, "se": [2, 3], "icon": "g_m_mushroom", "node": "g_n_mush1"},
+	"fenglass": {"n": "Fen glasswort", "sell": 48, "en": 12, "se": [1, 2], "icon": "g_m_fibre", "node": "g_n_herb"},
+	# the Old Orchard, gone wild behind the farm
+	"crabapple": {"n": "Crab apple", "sell": 28, "en": 12, "se": [2, 3], "icon": "g_m_berry", "node": "g_n_berry1"},
+	"quince": {"n": "Quince", "sell": 85, "en": 22, "se": [2], "icon": "g_i_turnip", "node": "g_n_fibre2"},
+	"orchardmint": {"n": "Orchard mint", "sell": 38, "en": 10, "se": [0, 1, 2], "icon": "g_m_herb", "node": "g_n_herb"},
+	"bramblehoney": {"n": "Wild comb", "sell": 110, "en": 30, "se": [1, 2], "icon": "g_m_sap", "node": "g_n_berry2"},
 	"bf_cabbage": {"n": "Cabbage white", "sell": 35, "en": 0, "se": [], "icon": "bfi_cabbage"}, "bf_monarch": {"n": "Monarch butterfly", "sell": 60, "en": 0, "se": [], "icon": "bfi_monarch"},
 	"bf_azure": {"n": "Azure butterfly", "sell": 75, "en": 0, "se": [], "icon": "bfi_azure"}, "bf_admiral": {"n": "Red admiral", "sell": 70, "en": 0, "se": [], "icon": "bfi_admiral"},
 	"bf_morpho": {"n": "Blue morpho", "sell": 140, "en": 0, "se": [], "icon": "bfi_morpho"}, "bf_luna": {"n": "Luna moth", "sell": 120, "en": 0, "se": [], "icon": "bfi_luna"},

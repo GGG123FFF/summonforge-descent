@@ -481,6 +481,26 @@ func net_swing(i: int) -> void:
 	G.inv_add("crops", "bf_" + String(b.k)); G.xp_add("forage", 6)
 	toast("Caught a %s! (%dg)" % [G.FORAGE["bf_" + String(b.k)].n.to_lower(), G.item_sell("bf_" + String(b.k))], 1.8)
 
+# the one place in the valley your companion is interested in today. It only shows once you
+# are close enough to see the dog working, so the valley still has to be walked.
+func draw_scent() -> void:
+	if room != "": return
+	var i: int = G.opet_scent()
+	if i < 0: return
+	var sp: Vector2 = OSPOTS[i]
+	var d: float = P.pos.distance_to(sp)
+	if d > 340.0: return
+	var tm := float(Time.get_ticks_msec()) / 1000.0
+	var a: float = clampf((340.0 - d) / 180.0, 0.0, 1.0)
+	draw_set_transform(sp, 0.0, Vector2(1.0, 0.5))
+	draw_circle(Vector2.ZERO, 26, Color(0.30, 0.22, 0.14, 0.40 * a))
+	draw_arc(Vector2.ZERO, 30.0 + 4.0 * sin(tm * 2.2), 0, TAU, 28, Color(0.95, 0.84, 0.52, 0.45 * a), 2.0)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	for c in 5:
+		var ca: float = tm * 1.4 + float(c) * 1.26
+		draw_circle(sp + Vector2(cos(ca) * 16.0, -4.0 + sin(ca * 1.3) * 7.0), 2.5, Color(0.44, 0.32, 0.20, 0.55 * a))
+	Art.piece(self, "tf_mound", sp + Vector2(0, 10), 1.6, Color(1, 1, 1, a))
+
 func draw_bugs() -> void:
 	if room != "" or area_of(P.pos) != "farm": return
 	var tm := float(Time.get_ticks_msec())
@@ -1055,6 +1075,13 @@ func find_target() -> Dictionary:
 	list.append({"id": "area:v", "pos": FARM_GATE, "r": 90.0, "label": "Walk down to Lanternrest village"})
 	list.append({"id": "area:f", "pos": VIL_GATE, "r": 90.0, "label": "Walk up to Hearthfield farm"})
 	list.append({"id": "gate", "pos": GATE, "r": 90.0, "label": "Descent gate" if G.s.ch1_done else "A sealed gate"})
+	var osc: int = G.opet_scent()
+	if osc >= 0 and pp.distance_to(OSPOTS[osc]) < 300.0:
+		var pn: String = String(G.pets()[G.pet_active()].name)
+		list.append({"id": "osec", "pos": OSPOTS[osc], "r": 62.0,
+			"label": "%s is digging at something here" % pn if tool_now() in ["auto", "shovel"] else "%s is digging here (needs the shovel)" % pn})
+	list.append({"id": "orchard", "pos": ORCHARD_DOOR, "r": 80.0, "label": "The Old Orchard"})
+	if G.wild_open("fen"): list.append({"id": "fen", "pos": FEN_DOOR, "r": 80.0, "label": "The Hollow Fen"})
 	var names := ["Ember", "Tide", "Gale", "Stone"]
 	for i in 4:
 		var done: bool = G.s.runes[i]
@@ -1091,6 +1118,7 @@ func interact(t: Dictionary) -> void:
 	if room == "pass" and pass_interact(id): return
 	if room == "camp" and camp_interact(id): return
 	if room == "guild" and guild_interact(id): return
+	if WILD_NODES.has(room) and wild_interact(id): return
 	if room == "glade" and glade_interact(id): return
 	if room == "harbour" and harbour_interact(id): return
 	if room == "museum" and museum_interact(id): return
@@ -1173,6 +1201,10 @@ func interact(t: Dictionary) -> void:
 		start_act("pick", "", func(): bush_pick(bi))
 	elif id.begins_with("deb:"):
 		debris_hit(int(id.substr(4)))
+	elif id == "osec":
+		if tool_now() != "auto" and tool_now() != "shovel": toast("Switch to the shovel or Auto (Q/E) to dig.", 1.5); return
+		var osd: int = G.opet_scent()
+		start_act("dig", tool_wp("shovel"), func(): osec_dig(osd))
 	elif id.begins_with("dig:"):
 		if tool_now() != "auto" and tool_now() != "shovel": toast("Switch to the shovel or Auto (Q/E) to dig.", 1.5); return
 		var dgi := int(id.substr(4))
@@ -1215,6 +1247,8 @@ func interact(t: Dictionary) -> void:
 		open_menu("The Old Mine: explore, find the stairs down, loot, climb out", its, func(i):
 			if i.begins_with("f"): go_fight("mine", int(i.substr(1)))
 			return false)
+	elif id == "orchard": enter_room("orchard")
+	elif id == "fen": enter_room("fen")
 	elif id == "gate":
 		if not G.s.ch1_done:
 			say_lines([{"who": "", "text": "The gate is sealed, and there is no keyhole in it."},
@@ -1673,7 +1707,8 @@ func wild_kill(m: Dictionary) -> void:
 # every room has its own tune; the pack tracks (n_*) suit the newer places, the supplied MIDI renders the original ones
 const ROOM_MUSIC := {"house": ["22"], "market": ["22"], "smith": ["22"], "healer": ["18"], "elder": ["28"], "pass": ["10"], "camp": ["10"],
 	"glade": ["n_peaceful", "n_sunny"], "barn": ["n_goodtime"], "stable": ["n_goodtime"], "guild": ["n_adventure"], "cellar": ["n_quiet"],
-	"museum": ["n_calmvillage"], "harbour": ["n_boat", "n_aquatic"], "isle": ["n_mystical"]}
+	"museum": ["n_calmvillage"], "harbour": ["n_boat", "n_aquatic"], "isle": ["n_mystical"],
+	"fen": ["n_mystical", "n_quiet"], "orchard": ["n_peaceful", "n_sunny"]}
 
 func world_music() -> void:
 	if room != "":
@@ -2254,7 +2289,7 @@ func draw_forage(f: Font) -> void:
 	for fo in G.s.get("forage", []):
 		var p := Vector2(fo.x, fo.y)
 		draw_circle(p + Vector2(0, 6), 10, Color(0, 0, 0, 0.18))
-		Art.piece(self, G.FORAGE[fo.id].icon, p + Vector2(0, 8 + sin(tm * 3.0 + fo.x) * 2.0), 0.9)
+		Art.piece(self, G.forage_node(String(fo.id)), p + Vector2(0, 8 + sin(tm * 3.0 + fo.x) * 2.0), 1.1)
 		if fmod(tm + fo.x * 0.01, 2.5) < 0.25: draw_circle(p + Vector2(10, -16), 2.5, Color(1, 1, 0.8, 0.9))
 
 func read_mail() -> void:
@@ -2286,6 +2321,8 @@ const ROOMS := {
 	"museum": {"n": "Curator's Hall", "fl": "ci_parq", "npc": "fenn", "np": Vector2(480, 480)},
 	"harbour": {"n": "Harbour Lantern", "fl": "ci_plank", "npc": "odo", "np": Vector2(520, 500)},
 	"isle": {"n": "Lantern Isle", "fl": "ci_plank"},
+	"fen": {"n": "The Hollow Fen", "fl": "ci_stone"},
+	"orchard": {"n": "The Old Orchard", "fl": "ci_plank"},
 }
 const HARBOUR_DOOR := Vector2(1700, 3280)
 const MUSEUM_DOOR := Vector2(1560, 1900)
@@ -2619,7 +2656,8 @@ func enter_room(r: String) -> void:
 	fade = 1.0; fade_to = 0.0
 	if r == "glade": G.s.flags["glade_found"] = true
 	if r == "harbour": G.s.flags["harbour_found"] = true
-	toast("You step inside the %s." % ROOMS[r].n, 1.5)
+	var rn: String = String(ROOMS[r].n)
+	toast("You step inside %s." % (rn if rn.begins_with("The ") or rn.begins_with("the ") else "the " + rn), 1.5)
 	autosave()
 
 func leave_room() -> void:
@@ -2631,7 +2669,7 @@ func leave_room() -> void:
 		room = "harbour"; P.pos = Vector2(560, 470); P.face = Vector2.DOWN
 		fade = 1.0; fade_to = 0.0
 		return
-	if room == "barn" or room == "stable" or room == "glade" or room == "harbour" or room == "museum":
+	if room == "barn" or room == "stable" or room == "glade" or room == "harbour" or room == "museum" or WILD_NODES.has(room):
 		var ob: Vector2 = room_out
 		room = ""; P.pos = ob; P.face = Vector2.DOWN
 		fade = 1.0; fade_to = 0.0
@@ -2660,6 +2698,15 @@ func room_target() -> Dictionary:
 	if room == "harbour": return harbour_target(pp)
 	if room == "museum": return museum_target(pp)
 	if room == "isle": return isle_target(pp)
+	if WILD_NODES.has(room):
+		var wl: Array = []
+		wild_targets(wl)
+		var wb := {}
+		var wd := 1e9
+		for t in wl:
+			var d: float = pp.distance_to(t.pos)
+			if d <= t.r and d < wd: wd = d; wb = t
+		return wb
 	var list: Array = [{"id": "r:out", "pos": Vector2(640, 596), "r": 60.0, "label": "Step outside"}]
 	if room == "house":
 		list.append({"id": "r:bed", "pos": Vector2(340, 392), "r": 90.0, "label": "Bed: sleep, upgrade, furniture"})
@@ -2689,6 +2736,17 @@ func enter_camp() -> void:
 # ---------------------------------------------------------------- the barn (upgrade and house animals) and the companion stable
 const GLADE_BANK := Vector2(690, 330)
 const GLADE_LO := Color(0.58, 0.74, 0.54)
+# Twelve places in the valley with something under them, in the same order as G.OSECRETS.
+# You will never find these by walking over them: your companion smells one out per day.
+const OSPOTS := [
+	Vector2(940, 330), Vector2(1550, 560), Vector2(2120, 700), Vector2(2420, 1500),
+	Vector2(2230, 1160), Vector2(900, 2620), Vector2(1640, 2760), Vector2(700, 2150),
+	Vector2(1900, 1760), Vector2(1780, 3140), Vector2(1600, 3300), Vector2(1210, 3230)]
+
+const FEN_LO := Color(0.34, 0.44, 0.34)
+const FEN_HI := Color(0.60, 0.68, 0.48)
+const ORCH_LO := Color(0.52, 0.68, 0.40)
+const ORCH_HI := Color(0.92, 1.00, 0.72)
 const GLADE_HI := Color(0.94, 1.04, 0.84)
 
 func glade_herb_pos(i: int) -> Vector2:
@@ -2727,6 +2785,207 @@ func glade_interact(id: String) -> bool:
 	if id.begins_with("gl:herb:"):
 		toast(G.glade_herb_pick(int(id.substr(8))), 1.8); return true
 	return false
+
+# ---------------------------------------------------------------- the wider valley
+# Node and secret positions inside the two new rooms. Laid out by hand so nothing lands on the
+# way out or on top of anything else.
+const WILD_NODES := {
+	"fen": [Vector2(380, 330), Vector2(560, 470), Vector2(820, 300), Vector2(930, 470), Vector2(430, 560), Vector2(760, 560)],
+	"orchard": [Vector2(300, 352), Vector2(470, 256), Vector2(620, 462), Vector2(890, 352), Vector2(386, 576), Vector2(884, 576)]}
+const WILD_SECRETS := {
+	"fen": [Vector2(320, 470), Vector2(1000, 330), Vector2(640, 250)],
+	"orchard": [Vector2(978, 468), Vector2(300, 262), Vector2(466, 506)]}
+
+# the gatherables, and the one spot your companion has decided is interesting today
+func draw_wild_room() -> void:
+	var k := wild_key()
+	if k == "": return
+	var tms := float(Time.get_ticks_msec()) / 1000.0
+	for i in WILD_NODES[k].size():
+		if not G.wnode_ready(k, i): continue
+		var np: Vector2 = WILD_NODES[k][i]
+		var it: String = G.wnode_item(k, i)
+		draw_circle(np + Vector2(0, 8), 13, Color(0, 0, 0, 0.18))
+		Art.piece(self, G.forage_node(it), np, 1.6)
+		var gl: float = 0.25 + 0.18 * sin(tms * 2.0 + float(i))
+		draw_circle(np + Vector2(0, -4), 15.0, Color(1.0, 0.96, 0.70, gl * 0.22))
+	var scent: int = G.pet_scent(k)
+	if scent < 0: return
+	if G.secret_found(String(G.SECRETS[k][scent].id)): return
+	var sp: Vector2 = WILD_SECRETS[k][scent]
+	# scuffed earth, and a ring that pulses so you can see it across the clearing
+	draw_circle(sp + Vector2(0, 4), 20.0, Color(0.30, 0.24, 0.16, 0.55))
+	for sc2 in 7:
+		var a2: float = float(sc2) * 0.9 + sin(tms) * 0.3
+		draw_rect(Rect2(sp.x + cos(a2) * 13.0, sp.y + 4.0 + sin(a2) * 5.0, 4, 3), Color(0.44, 0.34, 0.22))
+	var pr: float = 22.0 + 7.0 * sin(tms * 2.6)
+	draw_arc(sp + Vector2(0, 4), pr, 0, TAU, 28, Color(1.0, 0.88, 0.45, 0.45), 2.0)
+
+func wild_key() -> String:
+	return room if WILD_NODES.has(room) else ""
+
+func wild_targets(list: Array) -> void:
+	var k := wild_key()
+	if k == "": return
+	for i in WILD_NODES[k].size():
+		if G.wnode_ready(k, i):
+			list.append({"id": "w:node:%d" % i, "pos": WILD_NODES[k][i], "r": 56.0, "label": "Gather %s" % G.item_name(G.wnode_item(k, i)).to_lower()})
+	var scent: int = G.pet_scent(k)
+	for i in WILD_SECRETS[k].size():
+		if G.secret_found(String(G.SECRETS[k][i].id)): continue
+		if i != scent: continue
+		list.append({"id": "w:sec:%d" % i, "pos": WILD_SECRETS[k][i], "r": 62.0, "label": "Dig where %s is scratching" % G.pets()[G.pet_active()].name})
+	list.append({"id": "r:out", "pos": Vector2(640, 600), "r": 70.0, "label": "Leave"})
+
+# turning over whatever the companion smelled out in the valley today
+func osec_dig(i: int) -> void:
+	var r: Dictionary = G.osecret_dig(i)
+	if not bool(r.ok): toast(String(r.text), 2.0); return
+	var lines: Array = [{"who": "", "text": "%s will not leave it alone, so you dig, and find %s." % [String(G.pets()[G.pet_active()].name), String(r.n)]},
+		{"who": "", "text": String(r.text)}]
+	if String(r.get("won", "")) != "": lines.append({"who": "", "text": "(%s)" % String(r.won)})
+	var left: int = G.secrets_total() - G.secrets_found()
+	lines.append({"who": "", "text": ("That is every secret in the valley turned over." if left <= 0 else "%d place%s in the valley still keeping something." % [left, "" if left == 1 else "s"])})
+	say_lines(lines)
+	Sfx.play("secret", -3.0)
+	G.save()
+
+func wild_interact(id: String) -> bool:
+	var k := wild_key()
+	if k == "": return false
+	if id.begins_with("w:node:"):
+		toast(G.wnode_pick(k, int(id.substr(7))), 2.2); G.save(); return true
+	if id.begins_with("w:sec:"):
+		var r: Dictionary = G.secret_dig(k, int(id.substr(6)))
+		if not bool(r.ok): toast(String(r.text), 2.2); return true
+		say_lines([{"who": "", "text": "You dig where the ground sounds wrong, and find %s." % String(r.n)},
+			{"who": "", "text": String(r.text)},
+			{"who": "", "text": "(+1 %s)" % G.item_name(String(r.item))}])
+		Sfx.play("secret", -3.0); G.save(); return true
+	return false
+
+# which fen cells hold standing water. Cached: it never changes, and the gather spots are
+# forced dry so you are never asked to pick reedmace out of open water.
+var _fen_wet: Array = []
+func fen_wet() -> Array:
+	if not _fen_wet.is_empty(): return _fen_wet
+	for ty in 15:
+		var row: Array = []
+		for tx in 24:
+			row.append(vnoise(float(tx) / 3.4 + 5.0, float(ty) / 3.4 + 2.0) > 0.62)
+		_fen_wet.append(row)
+	var dry: Array = []
+	dry.append_array(WILD_NODES["fen"]); dry.append_array(WILD_SECRETS["fen"])
+	dry.append(Vector2(640, 600))
+	for d in dry:
+		var cx: int = int((float(d.x) - 256.0) / 32.0)
+		var cy: int = int((float(d.y) - 140.0) / 32.0)
+		for oy in range(cy - 1, cy + 2):
+			for ox in range(cx - 1, cx + 2):
+				if oy >= 0 and oy < 15 and ox >= 0 and ox < 24: _fen_wet[oy][ox] = false
+	return _fen_wet
+
+func fen_is_wet(tx: int, ty: int) -> bool:
+	if tx < 0 or tx > 23 or ty < 0 or ty > 14: return false
+	return bool(fen_wet()[ty][tx])
+
+# The Hollow Fen: standing water, peat hummocks, reeds and a low mist. Nothing stands up straight.
+func draw_fen_back() -> void:
+	var tms := float(Time.get_ticks_msec()) / 1000.0
+	var wet: Array = fen_wet()
+	draw_rect(Rect2(0, 0, 1280, 720), Color("0a1410"))
+	# peat first, everywhere, so the water has a bed to sit in
+	for ty in 15:
+		for tx in 24:
+			var at := Vector2(256 + tx * 32, 140 + ty * 32)
+			var dk: float = vnoise(float(tx) / 3.4 + 5.0, float(ty) / 3.4 + 2.0)
+			_tile_tint("gr%d" % (int(hash_f(tx * 3 + 7, ty * 5 + 1) * 977.0) % 5), at, FEN_LO.lerp(FEN_HI, dk))
+	# the bank: a mud lip drawn on the dry side of every waterline
+	for ty in 15:
+		for tx in 24:
+			if bool(wet[ty][tx]): continue
+			var at2 := Vector2(256 + tx * 32, 140 + ty * 32)
+			if fen_is_wet(tx, ty + 1): draw_rect(Rect2(at2.x, at2.y + 25, 32, 7), Color(0.26, 0.23, 0.16, 0.55))
+			if fen_is_wet(tx, ty - 1): draw_rect(Rect2(at2.x, at2.y, 32, 6), Color(0.26, 0.23, 0.16, 0.45))
+			if fen_is_wet(tx - 1, ty): draw_rect(Rect2(at2.x, at2.y, 6, 32), Color(0.26, 0.23, 0.16, 0.45))
+			if fen_is_wet(tx + 1, ty): draw_rect(Rect2(at2.x + 26, at2.y, 6, 32), Color(0.26, 0.23, 0.16, 0.45))
+	# then the water, with its own depth and a pale rim where it meets the peat
+	for ty in 15:
+		for tx in 24:
+			if not bool(wet[ty][tx]): continue
+			var at3 := Vector2(256 + tx * 32, 140 + ty * 32)
+			water_cell(1, 1, at3)
+			var deep: float = 0.0
+			for o in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				if fen_is_wet(tx + o.x, ty + o.y): deep += 0.25
+			draw_rect(Rect2(at3, Vector2(32, 32)), Color(0.10, 0.17, 0.16, 0.30 + deep * 0.26))
+			if deep < 1.0: draw_rect(Rect2(at3, Vector2(32, 32)), Color(0.58, 0.70, 0.62, 0.10))
+			# slow ripple, so the pools are not sheets of paint
+			var rr: float = sin(tms * 1.1 + float(tx) * 0.7 + float(ty) * 0.4)
+			if rr > 0.86: draw_rect(Rect2(at3.x + 6, at3.y + 12 + rr * 4.0, 20, 2), Color(0.76, 0.86, 0.82, 0.20))
+	draw_rect(Rect2(256, 140, 768, 90), Color(0.06, 0.12, 0.10, 0.6))
+	for i in 13:
+		Art.piece(self, "cl_pineT" if i % 3 == 0 else "a11_pine", Vector2(272.0 + float(i) * 60.0 + hash_f(i, 3) * 14.0, 212.0 + hash_f(i, 9) * 14.0), 0.9, Color(0.70, 0.78, 0.70))
+	# reeds, thicker at the waterline
+	for r in 110:
+		var rp := Vector2(264.0 + hash_f(r, 11) * 748.0, 240.0 + hash_f(r, 13) * 360.0)
+		var rtx: int = int((rp.x - 256.0) / 32.0)
+		var rty: int = int((rp.y - 140.0) / 32.0)
+		var edge: bool = not fen_is_wet(rtx, rty) and (fen_is_wet(rtx + 1, rty) or fen_is_wet(rtx - 1, rty) or fen_is_wet(rtx, rty + 1) or fen_is_wet(rtx, rty - 1))
+		if fen_is_wet(rtx, rty) and not edge and hash_f(r, 37) > 0.35: continue
+		var sway: float = sin(tms * 0.8 + hash_f(r, 17) * 6.3) * 2.0
+		if edge and hash_f(r, 41) > 0.45:
+			Art.piece(self, "g_n_reed", rp + Vector2(sway, 0), 0.8 + hash_f(r, 23) * 0.3, Color(0.78, 0.86, 0.62))
+		else:
+			Art.piece(self, "cl_tuft" if hash_f(r, 19) < 0.5 else "cl_tuftg", rp + Vector2(sway, 0), 0.55 + hash_f(r, 23) * 0.5, Color(0.80, 0.82, 0.56))
+	# mist lying in the hollows, kept inside the clearing
+	for m in 9:
+		var mx: float = 330.0 + fposmod(tms * 5.0 + float(m) * 140.0, 620.0)
+		var my: float = 300.0 + hash_f(m, 29) * 260.0
+		for lump in 6:
+			var lx: float = mx + float(lump) * 26.0 - 65.0
+			if lx < 296.0 or lx > 984.0: continue
+			draw_circle(Vector2(lx, my + sin(float(lump)) * 5.0), 30.0, Color(0.80, 0.88, 0.86, 0.045))
+	# will-o-the-wisps over the water
+	for q in 5:
+		var qa: float = tms * (0.3 + hash_f(q, 31) * 0.2) + float(q) * 1.9
+		var qp := Vector2(640.0 + cos(qa) * (190.0 + float(q) * 32.0), 380.0 + sin(qa * 1.6) * 90.0)
+		draw_circle(qp, 7.0, Color(0.60, 1.0, 0.80, 0.06))
+		draw_circle(qp, 2.4, Color(0.78, 1.0, 0.88, 0.55 + 0.3 * sin(tms * 2.2 + float(q))))
+
+# The Old Orchard: rows gone crooked, long grass, windfalls under every tree.
+func draw_orchard_back() -> void:
+	var tms := float(Time.get_ticks_msec()) / 1000.0
+	draw_rect(Rect2(0, 0, 1280, 720), Color("121a0c"))
+	for ty in 15:
+		for tx in 24:
+			var at := Vector2(256 + tx * 32, 140 + ty * 32)
+			var dk: float = vnoise(float(tx) / 4.5 + 9.0, float(ty) / 4.5 + 4.0)
+			_tile_tint("gr%d" % (int(hash_f(tx * 7 + 2, ty * 3 + 6) * 977.0) % 5), at, ORCH_LO.lerp(ORCH_HI, dk))
+	draw_rect(Rect2(256, 140, 768, 84), Color(0.07, 0.12, 0.05, 0.62))
+	# the old wall along the back
+	for bx in 24:
+		var wy: float = 212.0 + sin(float(bx) * 0.8) * 3.0
+		draw_rect(Rect2(256.0 + float(bx) * 32.0, wy, 32, 26), Color(0.44, 0.41, 0.35))
+		draw_rect(Rect2(256.0 + float(bx) * 32.0, wy, 32, 4), Color(0.60, 0.57, 0.50))
+		for st in 3:
+			draw_rect(Rect2(256.0 + float(bx) * 32.0 + float(st) * 11.0, wy + 6.0 + float(st % 2) * 9.0, 9, 7), Color(0.38, 0.36, 0.31))
+	# four crooked rows of fruit trees, each leaning its own way
+	for rowi in 3:
+		for ti in 5:
+			var tp := Vector2(340.0 + float(ti) * 155.0 + float(rowi) * 26.0, 300.0 + float(rowi) * 112.0)
+			var lean: float = sin(tms * 0.5 + hash_f(ti, rowi) * 6.3) * 2.0
+			draw_circle(tp + Vector2(0, 12), 20, Color(0, 0, 0, 0.18))
+			Art.piece(self, ["cl_apple", "cl_pear", "cl_cherry"][(ti + rowi) % 3], tp + Vector2(lean, 0), 1.25)
+			# windfalls in the grass
+			for wf in 3:
+				if hash_f(ti * 5 + wf, rowi) > 0.55: continue
+				var wp := tp + Vector2((hash_f(wf, ti) - 0.5) * 60.0, 14.0 + hash_f(wf, rowi) * 16.0)
+				draw_circle(wp + Vector2(0, 1), 3.0, Color(0, 0, 0, 0.18))
+				draw_circle(wp, 3.0, [Color("c23a2e"), Color("c8a232"), Color("8e2a3a")][(ti + wf) % 3])
+	for u in 46:
+		var up := Vector2(268.0 + hash_f(u, 37) * 744.0, 250.0 + hash_f(u, 41) * 350.0)
+		Art.piece(self, "cl_tuftg", up, 0.6 + hash_f(u, 43) * 0.5, Color(0.86, 0.94, 0.70))
 
 func draw_glade_back() -> void:
 	# Greenwood Glade was two flat green rectangles with a noise wash. It is the one place in the
@@ -2965,9 +3224,19 @@ func isle_interact(id: String) -> bool:
 	return false
 
 func pet_tick(dt: float) -> void:
-	if G.pet_active() < 0 or room != "":
+	if G.pet_active() < 0 or (room != "" and not WILD_NODES.has(room)):
 		pet_moving = false; return
 	var want: Vector2 = P.pos + Vector2(-34, 10)
+	# out in the wilds the companion goes and works at whatever it has smelled, and only comes
+	# back to heel once the ground has been turned over
+	if room == "":
+		var osi: int = G.opet_scent()
+		if osi >= 0 and P.pos.distance_to(OSPOTS[osi]) < 560.0: want = OSPOTS[osi] + Vector2(-18, 14)
+	if WILD_NODES.has(room):
+		var sk := wild_key()
+		var sc3: int = G.pet_scent(sk)
+		if sc3 >= 0 and not G.secret_found(String(G.SECRETS[sk][sc3].id)):
+			want = WILD_SECRETS[sk][sc3] + Vector2(-20, 14)
 	var d: Vector2 = want - pet_pos
 	if d.length() > 260.0: pet_pos = want; return
 	pet_moving = d.length() > 18.0
@@ -3306,6 +3575,20 @@ func draw_glade_gate() -> void:
 	if not Rect2(cam.position - Vector2(760, 440), Vector2(1520, 880)).has_point(GLADE_DOOR): return
 	Art.piece(self, "a11_arch", GLADE_DOOR + Vector2(0, -6), 1.6)
 
+func draw_wild_gates() -> void:
+	var vr := Rect2(cam.position - Vector2(760, 440), Vector2(1520, 880))
+	if vr.has_point(ORCHARD_DOOR):
+		Art.piece(self, "cl_apple", ORCHARD_DOOR + Vector2(-46, 8), 1.1)
+		Art.piece(self, "cl_pear", ORCHARD_DOOR + Vector2(46, 2), 1.1)
+		Art.piece(self, "a13_post", ORCHARD_DOOR + Vector2(0, 6), 0.9)
+		draw_string(ThemeDB.fallback_font, ORCHARD_DOOR + Vector2(-80, -58), "The Old Orchard", HORIZONTAL_ALIGNMENT_CENTER, 160, 13, Color("ffe08a"))
+	if G.wild_open("fen") and vr.has_point(FEN_DOOR):
+		for rd in 7:
+			var rp: Vector2 = FEN_DOOR + Vector2(-52.0 + float(rd) * 17.0, 10.0 + sin(float(rd)) * 6.0)
+			Art.piece(self, "cl_tuft", rp, 0.8, Color(0.78, 0.84, 0.56))
+		Art.piece(self, "a13_post", FEN_DOOR + Vector2(0, 6), 0.9)
+		draw_string(ThemeDB.fallback_font, FEN_DOOR + Vector2(-80, -58), "The Hollow Fen", HORIZONTAL_ALIGNMENT_CENTER, 160, 13, Color("ffe08a"))
+
 func draw_museum_gate() -> void:
 	if not Rect2(cam.position - Vector2(760, 440), Vector2(1520, 880)).has_point(MUSEUM_DOOR): return
 	Art.piece(self, "tf_statue", MUSEUM_DOOR + Vector2(0, -6), 1.4)
@@ -3594,6 +3877,8 @@ func draw_room(f: Font) -> void:
 	draw_rect(Rect2(0, 0, 1280, 720), Color("15110e"))
 	var rd: Dictionary = ROOMS[room]
 	if room == "camp": draw_camp_back()
+	elif room == "fen": draw_fen_back()
+	elif room == "orchard": draw_orchard_back()
 	elif room == "glade": draw_glade_back()
 	elif room == "harbour" or room == "isle": draw_sea_back()
 	else:
@@ -3617,7 +3902,8 @@ func draw_room(f: Font) -> void:
 	draw_string(f, Vector2(540, 134), rd.n.capitalize(), HORIZONTAL_ALIGNMENT_CENTER, 200, 16, Color("f0e0c0"))
 	if room == "glade":
 		for hi2 in G.GLADE_HERBS:
-			if G.glade_herb_ready(hi2): Art.piece(self, String(G.FORAGE.get(G.glade_herb_item(hi2), {"icon": "tf_herb"}).icon), glade_herb_pos(hi2), 1.6)
+			if G.glade_herb_ready(hi2): Art.piece(self, G.forage_node(String(G.glade_herb_item(hi2))), glade_herb_pos(hi2), 1.6)
+	if WILD_NODES.has(room): draw_wild_room()
 	var ds: Array = []
 	for d in room_pieces(room):
 		if float(d[2]) >= 300.0: room_shadow(String(d[0]), Vector2(d[1], d[2]), float(d[3]))
@@ -3629,6 +3915,7 @@ func draw_room(f: Font) -> void:
 			if int(G.s.herd[bi].get("pen", 0)) == 3: ds.append({"y": apos[bi].pos.y, "k": "banimal", "i": bi})
 	if room == "stable":
 		for si in G.pets().size(): ds.append({"y": stable_spot(si).y, "k": "spet", "i": si})
+	if WILD_NODES.has(room) and G.pet_active() >= 0: ds.append({"y": pet_pos.y, "k": "wpet"})
 	ds.append({"y": 9999.0 if sleep_lump else P.pos.y + 8.0, "k": "me"})
 	ds.sort_custom(func(a, b): return a.y < b.y)
 	var tms := float(Time.get_ticks_msec())
@@ -3646,6 +3933,11 @@ func draw_room(f: Font) -> void:
 				draw_circle(sps + Vector2(0, 2), 9, Color(0, 0, 0, 0.2))
 				Art.animal(self, String(sph.sh), sps + Vector2(0, 6), Vector2.DOWN, false, tms + e.i * 200.0, 1.7)
 				draw_string(f, sps + Vector2(-40, -36), String(sph.name) + ("  (with you)" if e.i == G.pet_active() else ""), HORIZONTAL_ALIGNMENT_CENTER, 120, 11, Color(1, 1, 1, 0.85))
+			"wpet":
+				var wph: Dictionary = G.pets()[G.pet_active()]
+				draw_circle(pet_pos + Vector2(0, 2), 9, Color(0, 0, 0, 0.2))
+				Art.animal(self, String(wph.sh), pet_pos + Vector2(0, 6), pet_face, pet_moving, tms, 1.5)
+				draw_string(f, pet_pos + Vector2(-40, -34), String(wph.name), HORIZONTAL_ALIGNMENT_CENTER, 80, 11, Color(1, 1, 1, 0.8))
 			"ghost": draw_place(f)
 			"p": Art.piece(self, e.d[0], Vector2(e.d[1], e.d[2]), e.d[3])
 			"n": Art.person(self, G.npc_sheet(String(rd.npc)), rd.np + Vector2(0, 8), Vector2.DOWN, false, tms)
@@ -4089,6 +4381,8 @@ func mount_mult() -> float:
 const FEST_POS := Vector2(1130, 1700)
 const RUINS_POS := Vector2(1280, 3170)
 const GLADE_DOOR := Vector2(230, 900)
+const ORCHARD_DOOR := Vector2(240, 1140)
+const FEN_DOOR := Vector2(900, 2470)
 const BARN_PEN := Rect2(330, 430, 640, 130)
 
 func pen_rect(pn: int) -> Rect2:
@@ -5188,8 +5482,10 @@ func draw_summary(o: Vector2, f: Font) -> void:
 	hs(f, o, Vector2(540, 634), "A: start the day", 15, Art.UI_BRASS_INK, HORIZONTAL_ALIGNMENT_CENTER, 200.0)
 
 func draw_map(o: Vector2, f: Font) -> void:
-	var sc := 0.2
-	var mr := Rect2(o + Vector2(640.0 - W * sc * 0.5, 50), Vector2(W * sc, H * sc))
+	# fit the whole valley plus its two legend lines inside the 720px screen: at the old fixed 0.2
+	# the map ran 30px off the bottom and the legend was never visible at all
+	var sc: float = minf(1140.0 / float(W), 560.0 / float(H))
+	var mr := Rect2(o + Vector2(640.0 - W * sc * 0.5, 44), Vector2(W * sc, H * sc))
 	Art.panel(self, mr.grow(14), 0.97)
 	var z := func(rr: Rect2, c: Color): draw_rect(Rect2(mr.position + rr.position * sc, rr.size * sc), c)
 	z.call(Rect2(0, 0, W, H), Color("4f7c38"))
@@ -5212,6 +5508,22 @@ func draw_map(o: Vector2, f: Font) -> void:
 	lab.call(ROOM_DOORS.healer, "Healer", Art.UI_INK)
 	lab.call(ROOM_DOORS.elder, "Elder", Art.UI_INK)
 	lab.call(BOARD, "Help Wanted", Art.UI_INK)
+	lab.call(ORCHARD_DOOR, "Old Orchard", Color("8ad06a"))
+	if G.wild_open("fen"): lab.call(FEN_DOOR, "Hollow Fen", Color("6ab0a0"))
+	lab.call(GLADE_DOOR, "Greenwood Glade", Color("8ad06a"))
+	lab.call(HARBOUR_DOOR, "Harbour", Color("6ab0d0"))
+	lab.call(MUSEUM_DOOR, "Curator's Hall", Art.UI_INK)
+	# secrets: a dug one is marked for good, today's scent pulses so you know where to take the dog
+	var scent: int = G.opet_scent()
+	for oi in OSPOTS.size():
+		var op: Vector2 = mr.position + OSPOTS[oi] * sc
+		if G.osecret_found(String(G.OSECRETS[oi].id)):
+			draw_arc(op, 5, 0, TAU, 12, Color("c8a048"), 2.0)
+			draw_line(op + Vector2(-3, -3), op + Vector2(3, 3), Color("c8a048"), 1.5)
+			draw_line(op + Vector2(3, -3), op + Vector2(-3, 3), Color("c8a048"), 1.5)
+		elif oi == scent:
+			var sp2: float = 6.0 + 3.0 * sin(float(Time.get_ticks_msec()) / 180.0)
+			draw_arc(op, sp2, 0, TAU, 16, Color("ffd06a"), 2.0)
 	for i in 4:
 		draw_arc(mr.position + CIRCLES[i] * sc, 12, 0, TAU, 16, EL_COL[i % 4] if G.s.runes[i] else Color(1, 1, 1, 0.35), 2.0)
 	var gp := objective_pos()
@@ -5220,7 +5532,11 @@ func draw_map(o: Vector2, f: Font) -> void:
 		draw_arc(mr.position + gp * sc, pulse, 0, TAU, 16, Art.UI_BRASS, 3.0)
 	var pp: Vector2 = room_out if room != "" else P.pos
 	draw_circle(mr.position + pp * sc, 6, Color.WHITE); draw_circle(mr.position + pp * sc, 4, Color("e0384a"))
-	draw_string(f, Vector2(mr.position.x, mr.end.y + 34), "You (red)   Goal (brass ring)   Rune circles glow when awake   Wilds: dark green", HORIZONTAL_ALIGNMENT_CENTER, mr.size.x, 13, Art.UI_MUTED)
+	draw_string(f, Vector2(mr.position.x, mr.end.y + 32), "You (red)   Goal (brass ring)   Rune circles glow when awake   Dug-up secret (gold cross)", HORIZONTAL_ALIGNMENT_CENTER, mr.size.x, 13, Art.UI_MUTED)
+	var sline: String = "Secrets turned over: %d of %d." % [G.secrets_found(), G.secrets_total()]
+	if G.pet_active() < 0: sline += "  A companion would sniff the rest out for you."
+	elif scent >= 0: sline += "  %s keeps pulling toward %s." % [String(G.pets()[G.pet_active()].name), String(G.OSECRETS[scent].where)]
+	draw_string(f, Vector2(mr.position.x, mr.end.y + 52), sline, HORIZONTAL_ALIGNMENT_CENTER, mr.size.x, 13, Art.UI_BRASS)
 func look_menu() -> void:
 	if not G.s.has("look"): G.s["look"] = [0, 1, 0, 1]
 	var l: Array = G.s.look
@@ -5630,6 +5946,7 @@ func draw_world(o: Vector2, f: Font) -> void:
 	if mode == "edit": draw_editor_world(f)
 	draw_forage(f)
 	draw_bugs()
+	draw_scent()
 	if G.s.get("mail", []).size() > 0:
 		var bb := float(Time.get_ticks_msec()) / 300.0
 		draw_circle(Vector2(500, 584 + sin(bb) * 3.0), 10, Art.UI_BRASS); draw_string(f, Vector2(494, 590 + sin(bb) * 3.0), "!", HORIZONTAL_ALIGNMENT_CENTER, 12, 16, Art.UI_BRASS_INK)
@@ -5651,6 +5968,7 @@ func draw_world(o: Vector2, f: Font) -> void:
 	draw_glade_gate()
 	draw_harbour_gate()
 	draw_museum_gate()
+	draw_wild_gates()
 	draw_festival()
 	draw_fx()
 	draw_gets(f)
@@ -6991,6 +7309,16 @@ func _setup_shot() -> void:
 			G.s.wx = 2; P.pos = Vector2(1000, 800); cam.position = cam_for(P.pos)
 		"seedshop":
 			G.s.ch1_done = true; G.s.flags["glasshouse"] = true; G.s.gold = 900; G.s.seeds["carrot"] = 3; shop_seeds()
+		"map":
+			G.s.ch1_done = true; G.s.pets = [{"k": "puppy", "sh": "pt_dog_brown", "name": "Biscuit", "love": 5}]; G.s.pet_on = 0
+			G.set_flag("sec_os_cairn"); G.set_flag("sec_os_well"); G.set_flag("sec_fen_boat")
+			P.pos = Vector2(1280, 1700); panel_kind = "map"; mode = "panel"
+		"fen":
+			G.s.ch1_done = true; G.s.pets = [{"k": "puppy", "sh": "pt_dog_brown", "name": "Biscuit", "love": 5}]; G.s.pet_on = 0
+			enter_room("fen"); P.pos = Vector2(640, 560); pet_pos = P.pos + Vector2(-54, 16)
+		"orchard":
+			G.s.pets = [{"k": "puppy", "sh": "pt_dog_brown", "name": "Biscuit", "love": 5}]; G.s.pet_on = 0
+			enter_room("orchard"); P.pos = Vector2(640, 560); pet_pos = P.pos + Vector2(-54, 16)
 		"harbour":
 			G.s.ch1_done = true; G.s.flags["ferry_fix"] = true; enter_room("harbour"); P.pos = Vector2(600, 480)
 		"isle":
@@ -8566,6 +8894,105 @@ func run_tests() -> void:
 	check("creative mode consumes no seeds", G.inv_take("seeds", "turnip") and int(G.s.seeds.turnip) == 0)
 	G.s.creative = false
 	check("survival mode is unaffected by the creative hooks", not G.spend(5.0) and not G.inv_take("seeds", "turnip"))
+
+	# ---- the two new wild areas and the valley's buried secrets
+	G.fresh(); G.s.creative = false; G.s.gold = 2000; G.s.ore = 10
+	check("the orchard is open from day one, the fen waits for chapter one", G.wild_open("orchard") and not G.wild_open("fen"))
+	G.s.ch1_done = true
+	check("finishing chapter one opens the fen", G.wild_open("fen"))
+	check("both wild areas are rooms with a tune and a floor", ROOMS.has("fen") and ROOMS.has("orchard") and ROOM_MUSIC.has("fen") and ROOM_MUSIC.has("orchard"))
+	check("you can walk up to both wild gates", not blocked(ORCHARD_DOOR) and not blocked(FEN_DOOR))
+	P.pos = ORCHARD_DOOR
+	check("the orchard gate offers its way in", String(find_target().get("id", "")) == "orchard")
+	P.pos = FEN_DOOR
+	check("the fen gate offers its way in", String(find_target().get("id", "")) == "fen")
+	for wkx in ["fen", "orchard"]:
+		P.pos = ORCHARD_DOOR if wkx == "orchard" else FEN_DOOR
+		enter_room(wkx); P.pos = WILD_NODES[wkx][0]
+		var wt: Dictionary = find_target()
+		check("%s: standing on a gather spot offers it" % wkx, String(wt.get("id", "")) == "w:node:0")
+		P.pos = Vector2(640, 600); leave_room()
+		check("%s: leaving puts you back outside, not in a crash" % wkx, room == "" and P.pos.distance_to(ORCHARD_DOOR if wkx == "orchard" else FEN_DOOR) < 40.0)
+	check("every wild area has six gather spots and three secrets", WILD_NODES.fen.size() == 6 and WILD_NODES.orchard.size() == 6 and WILD_SECRETS.fen.size() == 3 and WILD_SECRETS.orchard.size() == 3)
+	check("the gather tables line up with the data", G.WILDS.fen.nodes == WILD_NODES.fen.size() and G.SECRETS.orchard.size() == WILD_SECRETS.orchard.size())
+	# every new forage item carries a name, a price, a bag icon and a world sprite
+	var wild_art_ok := true
+	for wk in G.WILDS:
+		for wit in G.WILDS[wk].items:
+			if not G.FORAGE.has(wit): wild_art_ok = false; continue
+			if not Art.atlas.has(String(G.FORAGE[wit].icon)): wild_art_ok = false
+			if not Art.atlas.has(G.forage_node(String(wit))): wild_art_ok = false
+			if int(G.FORAGE[wit].sell) <= 0 or (G.FORAGE[wit].se as Array).is_empty(): wild_art_ok = false
+	check("wild forage has real art and real prices", wild_art_ok)
+	# gathering in the fen
+	enter_room("fen")
+	var fnode0: int = G.crop_total()
+	check("a fen gather spot starts ready", G.wnode_ready("fen", 0))
+	var picked: String = G.wnode_pick("fen", 0)
+	check("gathering takes the item and the spot rests until tomorrow", picked.begins_with("Gathered") and G.crop_total() > fnode0 and not G.wnode_ready("fen", 0))
+	check("a rested spot gives nothing twice in a day", G.wnode_pick("fen", 0).begins_with("Nothing"))
+	G.new_day(); check("gather spots come back the next morning", G.wnode_ready("fen", 0))
+	# the companion sniffs out the secrets, one a day
+	G.s.pets = [{"k": "puppy", "sh": "pt_dog_brown", "name": "Biscuit", "love": 5}]; G.s.pet_on = 0
+	check("with a companion the fen offers a scent to follow", G.pet_scent("fen") >= 0)
+	G.s.pet_on = -1
+	check("with no companion there is no scent", G.pet_scent("fen") < 0)
+	G.s.pet_on = 0
+	var sec0: int = G.secrets_found()
+	G.s.en = 100.0
+	var sdug: Dictionary = G.secret_dig("fen", 0)
+	check("digging a fen secret pays out and is remembered", bool(sdug.ok) and G.secrets_found() == sec0 + 1 and G.secret_found("fen_boat"))
+	check("the same secret cannot be dug twice", not bool(G.secret_dig("fen", 0).ok))
+	check("a dug secret drops out of the scent rotation", G.pet_scent("fen") != 0)
+	leave_room()
+	# the valley's own twelve
+	check("the valley has twelve secrets and a spot for each", G.OSECRETS.size() == 12 and OSPOTS.size() == G.OSECRETS.size())
+	var spots_ok := true
+	var spots_apart := true
+	for si in OSPOTS.size():
+		if blocked(OSPOTS[si]) or OSPOTS[si].x < 40.0 or OSPOTS[si].x > W - 40.0 or OSPOTS[si].y < 40.0 or OSPOTS[si].y > H - 40.0: spots_ok = false
+		for sj in range(si + 1, OSPOTS.size()):
+			if OSPOTS[si].distance_to(OSPOTS[sj]) < 200.0: spots_apart = false
+	check("every valley secret sits on ground you can stand on", spots_ok)
+	check("the valley secrets are spread out, not piled up", spots_apart)
+	var ids_ok := true
+	for ose in G.OSECRETS:
+		if String(ose.id) == "" or String(ose.n) == "" or String(ose.text).length() < 40: ids_ok = false
+		var gv: Dictionary = ose.give
+		if not (gv.has("gold") or gv.has("ore") or gv.has("item") or gv.has("seeds")): ids_ok = false
+		if gv.has("item") and not (G.FORAGE.has(String(gv.item)) or G.RELIC_ICON.has(String(gv.item)) or String(gv.item) == "geode"): ids_ok = false
+	check("every valley secret has a name, a story and a real reward", ids_ok)
+	var osc0: int = G.opet_scent()
+	check("the companion picks one valley secret a day", osc0 >= 0 and osc0 < 12)
+	G.s.pet_on = -1
+	check("no companion, no valley scent", G.opet_scent() < 0)
+	G.s.pet_on = 0
+	# standing on today's spot offers the dig, and only with a shovel in hand
+	P.pos = OSPOTS[osc0]; G.s.tool = "auto"
+	var ot: Dictionary = find_target()
+	check("the dig prompt appears where the companion is working", String(ot.get("id", "")) == "osec")
+	G.s.tool = "net"
+	check("without the shovel the prompt says so", String(find_target().get("label", "")).ends_with("(needs the shovel)"))
+	G.s.tool = "auto"
+	var vsg0: int = int(G.s.gold); var vso0: int = int(G.s.ore)
+	var vsc0: int = G.crop_total(); var vss0: int = int(G.s.seeds.get("ember", 0))
+	G.s.en = 100.0
+	var od: Dictionary = G.osecret_dig(osc0)
+	check("digging a valley secret pays something out", bool(od.ok) and (int(G.s.gold) > vsg0 or int(G.s.ore) > vso0 or G.crop_total() > vsc0 or int(G.s.seeds.get("ember", 0)) > vss0))
+	check("the valley secret is remembered and counted", G.osecret_found(String(G.OSECRETS[osc0].id)) and G.osecrets_found() >= 1)
+	check("it cannot be dug a second time", not bool(G.osecret_dig(osc0).ok))
+	check("today's scent has moved on", G.opet_scent() != osc0)
+	check("the ledger counts wild and valley secrets together", G.secrets_total() == 18 and G.secrets_found() >= 2)
+	# digging costs energy, so an exhausted farmer is sent home empty-handed
+	G.s.en = 0.0
+	var tired: Dictionary = G.osecret_dig(G.opet_scent())
+	check("too tired to dig says so and takes nothing", not bool(tired.ok) and String(tired.text).begins_with("Too tired"))
+	G.s.en = 100.0
+	# finding every one of them clears the achievement
+	for ose2 in G.OSECRETS: G.set_flag("sec_" + String(ose2.id))
+	for wk2 in G.SECRETS:
+		for wsx in G.SECRETS[wk2]: G.set_flag("sec_" + String(wsx.id))
+	check("with all eighteen found there is nothing left to smell", G.opet_scent() < 0 and G.pet_scent("fen") < 0 and G.secrets_found() == 18)
 
 func _ready_ui_stub() -> void:
 	mode = "play"
