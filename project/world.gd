@@ -21,6 +21,7 @@ const HOUSE_DOOR := Vector2(370, 620)
 const BOARD := Vector2(1120, 1740)
 const BIN := Vector2(560, 760)
 const CHEST := Vector2(450, 712)
+const BOWL := Vector2(306, 676)
 const MINE_DOOR := Vector2(1280, 330)
 const BAND_Y0 := 1290.0        # the forest wall between the farm (north) and the village (south)
 const BAND_Y1 := 1360.0
@@ -500,6 +501,33 @@ func draw_scent() -> void:
 		var ca: float = tm * 1.4 + float(c) * 1.26
 		draw_circle(sp + Vector2(cos(ca) * 16.0, -4.0 + sin(ca * 1.3) * 7.0), 2.5, Color(0.44, 0.32, 0.20, 0.55 * a))
 	Art.piece(self, "tf_mound", sp + Vector2(0, 10), 1.6, Color(1, 1, 1, a))
+
+# A stone water dish by the farmhouse door. No sprite in the atlas fits one, so it is drawn
+# here: chipped rim, water that catches the sky when it is full, dry grey stone when it is not.
+func draw_bowl() -> void:
+	if room != "" or G.pets().is_empty(): return
+	var full: bool = G.bowl_full()
+	var dry: int = G.bowl_dry_days()
+	var tms := float(Time.get_ticks_msec()) / 1000.0
+	draw_set_transform(BOWL + Vector2(1, 7), 0.0, Vector2(1.0, 0.44))
+	draw_circle(Vector2.ZERO, 17, Color(0, 0, 0, 0.26))
+	draw_set_transform(BOWL, 0.0, Vector2(1.0, 0.52))
+	draw_circle(Vector2(0, 2), 17, Color(0.30, 0.27, 0.23))      # the shaded underside
+	draw_circle(Vector2(0, -1), 17, Color(0.60, 0.57, 0.50))     # the rim, catching the light
+	draw_circle(Vector2(0, 1), 12, Color(0.24, 0.21, 0.18))      # the hollow
+	if full:
+		var w: Color = Color(0.26, 0.54, 0.74).lerp(sky_tint(), 0.25)
+		draw_circle(Vector2(0, 1), 11, w)
+		draw_circle(Vector2(0, 0.4), 11, w.lightened(0.16))
+		# a glint that slides across as the surface moves
+		draw_circle(Vector2(-4.0 + sin(tms * 0.8) * 2.5, -1.5), 3.4, Color(1, 1, 1, 0.42))
+		draw_circle(Vector2(4.0, 2.5), 1.8, Color(1, 1, 1, 0.20))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	# a dry bowl asks for attention; three days dry and it asks louder
+	if not full:
+		var a: float = 0.40 + 0.30 * sin(tms * 2.0)
+		var c: Color = Color(0.95, 0.80, 0.40, a) if dry < 2 else Color(0.95, 0.46, 0.38, a)
+		draw_arc(BOWL + Vector2(0, -2), 23.0, 0, TAU, 24, c, 2.0)
 
 func draw_bugs() -> void:
 	if room != "" or area_of(P.pos) != "farm": return
@@ -1046,6 +1074,9 @@ func find_target() -> Dictionary:
 	var tn := trail_near()
 	if tn >= 0 and (tn == 0 or G.flag_get("trail%d" % (tn - 1))): list.append({"id": "trail", "pos": TRAIL[tn], "r": 60.0, "label": "Something glints here"})
 	list.append({"id": "chest", "pos": CHEST + Vector2(0, 14), "r": 60.0, "label": "Storage chest (%d/%d)" % [G.s.get("chest", {}).size(), G.chest_cap()]})
+	if not G.pets().is_empty():
+		var dryn: int = G.bowl_dry_days()
+		list.append({"id": "bowl", "pos": BOWL, "r": 54.0, "label": "The water bowl is full" if G.bowl_full() else ("Fill the water bowl" if dryn < 2 else "Fill the water bowl (dry %d days)" % dryn)})
 	list.append({"id": "bin", "pos": BIN, "r": 70.0, "label": "Ship crops (%dg)" % G.crop_worth() if G.crop_total() > 0 else "Shipping bin"})
 	list.append({"id": "board", "pos": BOARD, "r": 80.0, "label": "Help Wanted board and calendar"})
 	var nmail: int = G.s.get("mail", []).size()
@@ -1201,6 +1232,8 @@ func interact(t: Dictionary) -> void:
 		start_act("pick", "", func(): bush_pick(bi))
 	elif id.begins_with("deb:"):
 		debris_hit(int(id.substr(4)))
+	elif id == "bowl":
+		toast(G.bowl_fill(), 2.0); G.save()
 	elif id == "osec":
 		if tool_now() != "auto" and tool_now() != "shovel": toast("Switch to the shovel or Auto (Q/E) to dig.", 1.5); return
 		var osd: int = G.opet_scent()
@@ -1798,6 +1831,14 @@ func stats_menu() -> void:
 			out.append({"label": "%s: level %d%s" % [G.SKILL_N[k], G.skill(k), ("  (%s)" % G.prof_names(k)) if G.prof_names(k) != "" else ""], "id": "x"})
 		for r in G.STAT_ROWS:
 			out.append({"label": "%s: %d" % [r[0], G.stat(String(r[1]))], "id": "x"})
+		if G.pets().is_empty():
+			out.append({"label": "Companions: none yet. Bree keeps them at the stable.", "id": "x"})
+		else:
+			out.append({"label": "The water bowl: %s" % ("filled today" if G.bowl_full() else "dry for %d day%s" % [G.bowl_dry_days() + 1, "" if G.bowl_dry_days() == 0 else "s"]), "id": "x"})
+			for pi in G.pets().size():
+				var pp2: Dictionary = G.pets()[pi]
+				var knack: String = String(G.PET_PERKS[pp2.k].n) if G.PET_PERKS.has(String(pp2.k)) else "brings " + G.item_name(String(G.PETS[pp2.k].gift)).to_lower()
+				out.append({"label": "%s the %s: %s (%d/%d), %s%s" % [String(pp2.name), String(pp2.k), G.pet_tier_name(int(pp2.love)), int(pp2.love), G.PET_LOVE_MAX, knack, "  - at heel" if pi == G.pet_active() else ""], "id": "x"})
 		return out, func(_c): pass)
 
 func ach_menu() -> void:
@@ -2239,7 +2280,8 @@ func forage_spawn() -> void:
 		if k != "berry" and G.season() in G.FORAGE[k].se: pool.append(k)
 	var out: Array = []
 	var r := RandomNumberGenerator.new(); r.seed = int(G.s.day) * 131 + 7
-	for i in clampi(8 + int(roundf(G.luck() * 3.0)), 5, 11):
+	var extra_f: int = int(roundf(4.0 * G.pet_power())) if G.pet_perk_is("hamster") else 0
+	for i in clampi(8 + int(roundf(G.luck() * 3.0)) + extra_f, 5, 15):
 		var z: Rect2 = FORAGE_ZONES[i % FORAGE_ZONES.size()]
 		for _t in 12:
 			var p := Vector2(r.randf_range(z.position.x, z.end.x), r.randf_range(z.position.y, z.end.y))
@@ -2252,7 +2294,8 @@ func forage_spawn() -> void:
 	if not G.s.has("bush"): G.s.bush = {}
 	# soft dirt mounds to dig with the shovel
 	var dg: Array = []
-	for i in 4:
+	var extra_d: int = int(roundf(3.0 * G.pet_power())) if G.pet_perk_is("puppy") else 0
+	for i in 4 + extra_d:
 		var z2: Rect2 = FORAGE_ZONES[(i * 3 + 1) % FORAGE_ZONES.size()]
 		for _t in 12:
 			var p2 := Vector2(r.randf_range(z2.position.x, z2.end.x), r.randf_range(z2.position.y, z2.end.y))
@@ -2277,6 +2320,7 @@ func bush_pick(i: int) -> void:
 	if not G.s.has("bush"): G.s.bush = {}
 	G.s.bush[str(i)] = int(G.s.day)
 	var n := 2 + randi() % 2 + G.skill("forage") / 3
+	if G.pet_perk_is("monkey"): n += 1 + int(roundf(2.0 * G.pet_power()))
 	G.inv_add("crops", "berry", n)
 	got("+%d berries" % n, Color(0.70, 1.0, 0.62))
 	G.xp_add("forage", 3)
@@ -2686,6 +2730,14 @@ func leave_room() -> void:
 	room = ""; P.pos = back
 	fade = 1.0; fade_to = 0.0
 
+# inside, the companion is still a companion: you can always reach down and make a fuss of it
+func room_pet_target(pp: Vector2, best: Dictionary) -> Dictionary:
+	if room == "stable" or not pet_follows(): return best
+	var d: float = pp.distance_to(pet_pos)
+	if d > 64.0: return best
+	if not best.is_empty() and pp.distance_to(best.pos) <= d: return best
+	return {"id": "petme", "pos": pet_pos, "r": 64.0, "label": "Pet %s" % String(G.pets()[G.pet_active()].name)}
+
 func room_target() -> Dictionary:
 	var pp: Vector2 = P.pos
 	if room == "pass": return pass_target(pp)
@@ -2706,7 +2758,7 @@ func room_target() -> Dictionary:
 		for t in wl:
 			var d: float = pp.distance_to(t.pos)
 			if d <= t.r and d < wd: wd = d; wb = t
-		return wb
+		return room_pet_target(pp, wb)
 	var list: Array = [{"id": "r:out", "pos": Vector2(640, 596), "r": 60.0, "label": "Step outside"}]
 	if room == "house":
 		list.append({"id": "r:bed", "pos": Vector2(340, 392), "r": 90.0, "label": "Bed: sleep, upgrade, furniture"})
@@ -2721,7 +2773,7 @@ func room_target() -> Dictionary:
 	for t in list:
 		var d: float = pp.distance_to(t.pos)
 		if d <= t.r and d < bd: bd = d; best = t
-	return best
+	return room_pet_target(pp, best)
 
 # ---------------------------------------------------------------- the miner's camp: a safe cave workshop (buy, then upgrade), a forge, a bench and the mine cart
 const CAMP_COST := [[600, 0], [1800, 30], [5000, 80]]
@@ -3223,8 +3275,15 @@ func isle_interact(id: String) -> bool:
 	if id == "is:chest": toast(G.isle_chest(), 3.5); G.save(); return true
 	return false
 
+# Shops, the guild and the museum are the only places that will not have an animal in them.
+# Everywhere else - your own house, the barn, the pass, the wilds - they come with you.
+const PET_NOT_WELCOME := ["market", "smith", "healer", "elder", "guild", "museum"]
+
+func pet_follows() -> bool:
+	return G.pet_active() >= 0 and not PET_NOT_WELCOME.has(room)
+
 func pet_tick(dt: float) -> void:
-	if G.pet_active() < 0 or (room != "" and not WILD_NODES.has(room)):
+	if not pet_follows():
 		pet_moving = false; return
 	var want: Vector2 = P.pos + Vector2(-34, 10)
 	# out in the wilds the companion goes and works at whatever it has smelled, and only comes
@@ -3313,24 +3372,59 @@ func stable_interact(id: String) -> bool:
 	if id.begins_with("s:pet:"):
 		var pi: int = int(id.substr(6))
 		var p: Dictionary = G.pets()[pi]
-		var its2: Array = [{"label": "Pet %s" % p.name, "id": "pet"}, {"label": ("%s is with you" % p.name) if pi == G.pet_active() else "Take %s along" % p.name, "id": "take"}, {"label": "Close", "id": "no"}]
-		open_menu("%s the %s   love %d   gift: %s%s" % [p.name, p.k, int(p.love), G.item_name(String(G.PETS[p.k].gift)), "" if int(p.love) >= 3 else " (at love 3)"], its2, func(c):
-			if c == "pet": toast(G.pet_pet(pi), 2.0)
+		var perk: String = ""
+		if G.PET_PERKS.has(String(p.k)): perk = "%s - %s" % [String(G.PET_PERKS[p.k].n), String(G.PET_PERKS[p.k].d)]
+		else: perk = "Brings you %s from the yard." % G.item_name(String(G.PETS[p.k].gift)).to_lower()
+		var its2: Array = [{"label": "Pet %s" % p.name, "id": "pet"}]
+		if pi == G.pet_active(): its2.append({"label": "Leave %s here in the straw" % p.name, "id": "stay"})
+		else: its2.append({"label": "Take %s along" % p.name, "id": "take"})
+		its2.append({"label": "Give %s a new name" % p.name, "id": "name"})
+		its2.append({"label": "Close", "id": "no"})
+		open_menu("%s the %s   %s (love %d/%d)   %s" % [p.name, p.k, G.pet_tier_name(int(p.love)), int(p.love), G.PET_LOVE_MAX, perk], its2, func(c):
+			if c == "pet": toast(G.pet_pet(pi), 2.2)
 			elif c == "take": G.s.pet_on = pi; pet_pos = P.pos + Vector2(0, 30); toast("%s trots after you." % p.name, 2.0)
+			elif c == "stay": G.s.pet_on = -1; toast("%s settles down in the straw." % p.name, 2.0)
+			elif c == "name": call_deferred("pet_name_menu", pi, "")
+			G.save()
 			return false)
 		return true
 	return false
+
+# Naming is a menu, not a keyboard, so it works the same on a pad. Names already taken are gone
+# from the list, so you never end up with two Biscuits.
+func pet_name_menu(pi: int, pending_sheet: String, pending_kind: String = "") -> void:
+	var free: Array = G.pet_names_free()
+	var its: Array = []
+	for n in free: its.append({"label": String(n), "id": "n:" + String(n)})
+	its.append({"label": "Back", "id": "back"})
+	var title: String = "What will you call them?"
+	if pending_sheet == "" and pi >= 0 and pi < G.pets().size(): title = "What do you call %s now?" % String(G.pets()[pi].name)
+	open_menu(title, its, func(c):
+		if c == "back":
+			if pending_sheet != "": call_deferred("stable_interact", "s:counter")
+			return false
+		var nm: String = c.substr(2)
+		if pending_sheet == "":
+			toast(G.pet_rename(pi, nm), 2.2)
+		else:
+			toast(G.pet_buy(pending_kind, pending_sheet, nm), 2.8)
+		G.save()
+		if pending_sheet != "": call_deferred("stable_interact", "s:counter")
+		return false)
 
 func stable_colour(k: String) -> void:
 	var cols: Dictionary = G.pet_cols(k)
 	var its: Array = []
 	for cn in cols: its.append({"label": "%s %s" % [cn, k], "id": "c:" + cols[cn]})
 	its.append({"label": "Back", "id": "back"})
-	open_menu("Pick your %s  %dg" % [k, int(G.PETS[k].cost)], its, func(c):
-		if c != "back":
-			var msg: String = G.pet_buy(k, c.substr(2))
-			toast(msg, 2.5); G.save()
-		call_deferred("stable_interact", "s:counter")
+	var knack: String = String(G.PET_PERKS[k].d) if G.PET_PERKS.has(k) else "Brings you %s from the yard." % G.item_name(String(G.PETS[k].gift)).to_lower()
+	open_menu("Pick your %s  %dg   %s" % [k, int(G.PETS[k].cost), knack], its, func(c):
+		if c == "back":
+			call_deferred("stable_interact", "s:counter")
+			return false
+		if int(G.s.gold) < int(G.PETS[k].cost):
+			toast("Not enough gold.", 2.0); call_deferred("stable_interact", "s:counter"); return false
+		call_deferred("pet_name_menu", -1, c.substr(2), k)
 		return false)
 
 # ---------------------------------------------------------------- the Adventurers' Guild: contracts, ranks, guildmaster Pip
@@ -3915,7 +4009,7 @@ func draw_room(f: Font) -> void:
 			if int(G.s.herd[bi].get("pen", 0)) == 3: ds.append({"y": apos[bi].pos.y, "k": "banimal", "i": bi})
 	if room == "stable":
 		for si in G.pets().size(): ds.append({"y": stable_spot(si).y, "k": "spet", "i": si})
-	if WILD_NODES.has(room) and G.pet_active() >= 0: ds.append({"y": pet_pos.y, "k": "wpet"})
+	if room != "" and pet_follows(): ds.append({"y": pet_pos.y, "k": "wpet"})
 	ds.append({"y": 9999.0 if sleep_lump else P.pos.y + 8.0, "k": "me"})
 	ds.sort_custom(func(a, b): return a.y < b.y)
 	var tms := float(Time.get_ticks_msec())
@@ -4450,8 +4544,9 @@ func start_fish(sea: bool = false) -> void:
 	var rod_tier: int = int(G.s.tools[5])  # fishing rod tier (0-4)
 	# Rod tier affects: wait time (cast distance), zone width, and bite chance
 	var wait_mod: float = 1.0 - rod_tier * 0.15  # Iridium: 40% faster bite
+	if G.pet_perk_is("parrot"): wait_mod *= 1.0 - 0.35 * G.pet_power()  # a lookout on your shoulder
 	var zone_bonus: float = rod_tier * 0.03  # +0.03 zone width per tier
-	fs = {"sea": sea, "phase": "wait", "t": 0.0, "wait": rng.randf_range(1.5, 4.0) * wait_mod, "need": 1, "got": 0, "cur": 0.0, "zone": 0.5, "zw": 0.24 + 0.015 * G.skill("fish") + G.pstat("zone") + zone_bonus, "fish": "", "rod_tier": rod_tier}
+	fs = {"sea": sea, "phase": "wait", "t": 0.0, "wait": rng.randf_range(1.5, 4.0) * wait_mod, "need": 1, "got": 0, "cur": 0.0, "zone": 0.5, "zw": 0.24 + 0.015 * G.skill("fish") + G.pstat("zone") + zone_bonus + (0.05 * G.pet_power() if G.pet_perk_is("parrot") else 0.0), "fish": "", "rod_tier": rod_tier}
 	mode = "fish"; Sfx.play("splash")
 	toast("Cast! Wait for the bite, then press Interact.", 2.5)
 
@@ -5947,6 +6042,7 @@ func draw_world(o: Vector2, f: Font) -> void:
 	draw_forage(f)
 	draw_bugs()
 	draw_scent()
+	draw_bowl()
 	if G.s.get("mail", []).size() > 0:
 		var bb := float(Time.get_ticks_msec()) / 300.0
 		draw_circle(Vector2(500, 584 + sin(bb) * 3.0), 10, Art.UI_BRASS); draw_string(f, Vector2(494, 590 + sin(bb) * 3.0), "!", HORIZONTAL_ALIGNMENT_CENTER, 12, 16, Art.UI_BRASS_INK)
@@ -7309,6 +7405,10 @@ func _setup_shot() -> void:
 			G.s.wx = 2; P.pos = Vector2(1000, 800); cam.position = cam_for(P.pos)
 		"seedshop":
 			G.s.ch1_done = true; G.s.flags["glasshouse"] = true; G.s.gold = 900; G.s.seeds["carrot"] = 3; shop_seeds()
+		"bowl":
+			G.s.gold = 9000; G.s.ch1_done = true
+			G.pet_buy("puppy", "pt_dog_golden", "Rook"); G.s.bowl_day = int(G.s.day)
+			P.pos = BOWL + Vector2(120, 70); pet_pos = BOWL + Vector2(-40, 30)
 		"map":
 			G.s.ch1_done = true; G.s.pets = [{"k": "puppy", "sh": "pt_dog_brown", "name": "Biscuit", "love": 5}]; G.s.pet_on = 0
 			G.set_flag("sec_os_cairn"); G.set_flag("sec_os_well"); G.set_flag("sec_fen_boat")
@@ -8222,9 +8322,17 @@ func run_tests() -> void:
 	check("stable holds four companions at most", G.pets().size() == 4 and G.pet_buy("calf", "x").contains("room for"))
 	var nws: Array = []
 	G.pet_day(nws)
-	check("a new companion has no gift before love 3", nws.is_empty())
-	G.pet_pet(0); G.pet_day(nws); G.pet_day(nws)
-	check("at love 3 the active companion brings a daily gift", nws.size() >= 1 and G.crops_of("egg") >= 1)
+	check("a new companion brings nothing while it is still wary", nws.is_empty() and int(G.pets()[0].love) == 1)
+	G.pets()[0].love = 10
+	var gifts := 0
+	for gd in 20:
+		G.s.day = gd + 2; G.s.bowl_day = gd + 2
+		var gn: Array = []
+		G.pet_day(gn)
+		if not gn.is_empty(): gifts += 1
+	check("a well-liked companion brings gifts most mornings", gifts >= 8 and G.crops_of("egg") >= 1)
+	check("love tops out rather than running away", int(G.pets()[0].love) == G.PET_LOVE_MAX)
+	G.s.day = 1; G.s.bowl_day = 1
 	check("petting is always allowed, love grows once a day", G.pet_pet(1).contains("nuzzles") and G.pet_pet(1).contains("once a day") and int(G.pets()[1].love) == 1)
 	check("companion mission completes", G.mission_done(G.mission_by("m_pet")))
 	G.s.pets = []; G.s.pet_on = -1; G.s.gold = 5000
@@ -8993,6 +9101,92 @@ func run_tests() -> void:
 	for wk2 in G.SECRETS:
 		for wsx in G.SECRETS[wk2]: G.set_flag("sec_" + String(wsx.id))
 	check("with all eighteen found there is nothing left to smell", G.opet_scent() < 0 and G.pet_scent("fen") < 0 and G.secrets_found() == 18)
+
+	# ---- companions: naming, the water bowl, love tiers and what each kind is good at
+	G.fresh(); G.s.gold = 9000; G.s.day = 5; room = ""
+	check("every pack companion has a knack with a name and a description", G.PET_PERKS.size() == 6 and G.PET_PERKS.keys().all(func(k): return G.PETS.has(k) and String(G.PET_PERKS[k].n) != "" and String(G.PET_PERKS[k].d).length() > 30))
+	check("love tiers run from wary to inseparable", G.PET_TIERS.size() == 5 and G.pet_tier_name(0) == "Wary" and G.pet_tier_name(G.PET_LOVE_MAX) == "Inseparable")
+	check("with nobody at heel no knack is in play", G.pet_power() == 0.0 and G.pet_perk() == "" and not G.pet_perk_is("puppy"))
+	check("you can name your companion when you adopt it", G.pet_buy("puppy", "pt_dog_golden", "Rook").contains("Rook") and String(G.pets()[0].name) == "Rook")
+	check("a name already taken is not offered again", not G.pet_names_free().has("Rook"))
+	check("you can rename one later", G.pet_rename(0, "Mabel").contains("Mabel") and String(G.pets()[0].name) == "Mabel")
+	check("a knack gets stronger as they warm to you", G.pet_power() > 0.0 and G.pet_perk_is("puppy"))
+	var pw_low: float = G.pet_power()
+	G.pets()[0].love = G.PET_LOVE_MAX
+	check("an inseparable companion is at full strength", G.pet_power() > pw_low and G.pet_power() == 1.0)
+	# the bowl
+	check("a new companion does not arrive to a dry bowl", G.bowl_full() and G.bowl_dry_days() == 0)
+	G.s.day = 6
+	check("the bowl needs filling again the next day", not G.bowl_full() and G.bowl_fill().contains("Mabel") and G.bowl_full())
+	check("filling it twice in a day does nothing", G.bowl_fill().contains("already full"))
+	G.s.day = 10   # four days later, nobody has filled it
+	var dryn2: Array = []
+	var love_before: int = int(G.pets()[0].love)
+	G.pet_day(dryn2)
+	check("a bowl left dry for days costs them heart", int(G.pets()[0].love) < love_before and dryn2.size() == 1 and String(dryn2[0]).contains("dry"))
+	G.s.bowl_day = 10; G.s.day = 10
+	var fed: Array = []
+	G.pets()[0].love = 10
+	G.pet_day(fed)
+	check("a filled bowl lets them grow again", int(G.pets()[0].love) == 11)
+	# the knacks, each measured against the same day with nobody at heel
+	G.s.pet_on = -1; G.s.fday = -1; forage_spawn()
+	var base_f: int = G.s.forage.size()
+	var base_d: int = G.s.digs.size()
+	G.s.pets = []; G.s.gold = 9000
+	G.pet_buy("hamster", "pt_hamster_cream", "Pepper"); G.pets()[0].love = G.PET_LOVE_MAX
+	G.s.fday = -1; forage_spawn()
+	check("a hamster at heel means more forage in the valley", G.s.forage.size() > base_f)
+	G.s.pets = []; G.s.pet_on = -1; G.pet_buy("puppy", "pt_dog_brown", "Rook"); G.pets()[0].love = G.PET_LOVE_MAX
+	G.s.fday = -1; forage_spawn()
+	check("a dog at heel turns up more soft ground", G.s.digs.size() > base_d)
+	G.s.pets = []; G.s.pet_on = -1; G.pet_buy("monkey", "pt_monkey_brown", "Clover"); G.pets()[0].love = G.PET_LOVE_MAX
+	G.s.crops = {}; G.s.bush = {}; bush_pick(0)
+	check("a monkey at heel shakes more out of the berry bushes", G.crops_of("berry") >= 4)
+	G.s.pets = []; G.s.pet_on = -1; G.pet_buy("parrot", "pt_parrot_blue", "Pike"); G.pets()[0].love = G.PET_LOVE_MAX
+	start_fish(false)
+	var pw: float = float(fs.wait); var pz: float = float(fs.zw)
+	mode = "play"; fs = {}
+	G.s.pet_on = -1
+	start_fish(false)
+	check("a parrot on your shoulder means a faster bite and a wider window", pw < float(fs.wait) and pz > float(fs.zw))
+	mode = "play"; fs = {}
+	# the cat in the field
+	G.fresh(); G.s.gold = 9000; G.s.day = 3; G.crows_enabled = true
+	for cx in 12: G.s.plots["%d,20" % cx] = {"crop": "turnip", "age": 1, "wet": false}
+	var raids_bare := 0
+	for rd2 in 24:
+		G.s.day = rd2 + 2
+		for cx2 in 12: G.s.plots["%d,20" % cx2] = {"crop": "turnip", "age": 1, "wet": false}
+		if G.crow_raid([]) > 0: raids_bare += 1
+	G.pet_buy("kitten", "pt_cat_ginger", "Nutmeg"); G.pets()[0].love = G.PET_LOVE_MAX
+	var raids_cat := 0
+	for rd3 in 24:
+		G.s.day = rd3 + 2
+		for cx3 in 12: G.s.plots["%d,20" % cx3] = {"crop": "turnip", "age": 1, "wet": false}
+		if G.crow_raid([]) > 0: raids_cat += 1
+	check("a cat at heel keeps the crows off more nights than not", raids_bare > 0 and raids_cat < raids_bare)
+	G.crows_enabled = false
+	# the racoon pays its own way
+	G.s.pets = []; G.s.pet_on = -1; G.s.gold = 1000
+	G.pet_buy("racoon", "pt_racoon_grey", "Tuppence"); G.pets()[0].love = G.PET_LOVE_MAX
+	G.s.day = 12; G.s.bowl_day = 12
+	var rcg0: int = int(G.s.gold)
+	var rnews: Array = []
+	G.pet_day(rnews)
+	check("a racoon leaves somebody else's money on the doorstep", int(G.s.gold) > rcg0 and rnews.any(func(l): return String(l).contains("doorstep")))
+	# the bowl and petting indoors
+	G.s.pets = []; G.s.pet_on = -1; G.s.gold = 9000; G.pet_buy("puppy", "pt_dog_brown", "Biscuit")
+	room = ""; P.pos = BOWL
+	check("the water bowl sits by the farmhouse door and can be reached", not blocked(BOWL) and String(find_target().get("id", "")) == "bowl")
+	G.s.pets = []; G.s.pet_on = -1
+	check("no companion, no bowl to trip over", P.pos.distance_to(BOWL) < 20.0 and String(find_target().get("id", "")) != "bowl")
+	G.s.gold = 9000; G.pet_buy("kitten", "pt_cat_tabby", "Sorrel")
+	room = "house"; pet_pos = Vector2(500, 500); P.pos = Vector2(500, 500)
+	check("your companion comes indoors and can be made a fuss of", pet_follows() and String(find_target().get("id", "")) == "petme")
+	room = "market"; P.pos = Vector2(640, 500); pet_pos = P.pos
+	check("shops are the one place they wait outside", not pet_follows())
+	room = ""
 
 func _ready_ui_stub() -> void:
 	mode = "play"

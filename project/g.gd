@@ -56,8 +56,14 @@ func crow_raid(news: Array, force: bool = false) -> int:
 	if planted.is_empty(): return 0
 	var r := RandomNumberGenerator.new(); r.seed = int(s.day) * 977 + 13
 	if not force and r.randf() > 0.4: return 0
+	# a cat at heel sits out in the field all night; some nights nothing gets in at all
+	var mouser: float = pet_power() if pet_perk_is("kitten") else 0.0
+	if mouser > 0.0 and not force and r.randf() < 0.25 + 0.45 * mouser:
+		news.append("%s spent the night in the field. Not a feather out of place." % String(pets()[pet_active()].name))
+		return 0
 	var lost := 0
 	var n: int = maxi(1, planted.size() / 10)
+	if mouser > 0.0: n = maxi(1, int(round(float(n) * (1.0 - 0.5 * mouser))))
 	for i in n:
 		var k: String = planted[r.randi() % planted.size()]
 		var xy2: PackedStringArray = k.split(",")
@@ -424,7 +430,22 @@ const PETS := {
 	"racoon": {"sp": "", "cost": 400, "gift": "trinket", "cols": {"Grey": "pt_racoon_grey"}},
 	"monkey": {"sp": "", "cost": 520, "gift": "banana", "cols": {"Brown": "pt_monkey_brown", "Grey": "pt_monkey_grey", "Black": "pt_monkey_black"}}}
 const PET_MAX := 4
-const PET_NAMES := ["Biscuit", "Pepper", "Nutmeg", "Clover", "Pudding", "Maple", "Juniper", "Toffee"]
+const PET_NAMES := ["Biscuit", "Pepper", "Nutmeg", "Clover", "Pudding", "Maple", "Juniper", "Toffee",
+	"Bramble", "Mabel", "Rook", "Tuppence", "Sorrel", "Pike", "Hazel", "Scrump"]
+
+# Each kind of companion is good at one thing, and only the one walking at your heel does it.
+# How well it works depends on how much it likes you.
+const PET_PERKS := {
+	"puppy": {"n": "Nose", "d": "Smells out what is buried. One of the valley's secrets a day, and more soft ground turned up each morning."},
+	"kitten": {"n": "Mouser", "d": "Sits in the field all night. Some mornings the crows do not come at all, and when they do they take less."},
+	"hamster": {"n": "Forager", "d": "Comes home with its cheeks full. More forage comes up around the valley."},
+	"parrot": {"n": "Lookout", "d": "Sees the fish before you feel it. The bite comes sooner and you get told what is down there."},
+	"racoon": {"n": "Magpie", "d": "Cannot leave small bright things alone. Leaves its takings on the doorstep."},
+	"monkey": {"n": "Climber", "d": "Goes up after what you cannot reach. The berry bushes give more."}}
+
+# love runs 0-20; the band it falls in decides how well the perk works and how often you get a gift
+const PET_TIERS := [[0, "Wary"], [3, "Warming"], [7, "Friendly"], [12, "Devoted"], [17, "Inseparable"]]
+const PET_LOVE_MAX := 20
 
 func pets() -> Array:
 	if not s.has("pets"): s.pets = []
@@ -438,36 +459,113 @@ func pet_active() -> int:
 	var i: int = int(s.get("pet_on", -1))
 	return i if i >= 0 and i < pets().size() else -1
 
-func pet_buy(k: String, sheet: String) -> String:
+func pet_tier(love: int) -> int:
+	var t := 0
+	for i in PET_TIERS.size():
+		if love >= int(PET_TIERS[i][0]): t = i
+	return t
+
+func pet_tier_name(love: int) -> String:
+	return String(PET_TIERS[pet_tier(love)][1])
+
+# 0.0 with nobody at heel, rising to 1.0 for a companion that would follow you into the sea
+func pet_power() -> float:
+	var i: int = pet_active()
+	if i < 0: return 0.0
+	return float(pet_tier(int(pets()[i].love)) + 1) / float(PET_TIERS.size())
+
+# the perk of whoever is at heel, or "" if that is nobody or the wrong animal for the job
+func pet_perk() -> String:
+	var i: int = pet_active()
+	if i < 0: return ""
+	return String(pets()[i].k)
+
+func pet_perk_is(k: String) -> bool:
+	return pet_perk() == k
+
+func pet_names_free() -> Array:
+	var used: Array = []
+	for p in pets(): used.append(String(p.name))
+	var out: Array = []
+	for n in PET_NAMES:
+		if not used.has(n): out.append(n)
+	return out
+
+func pet_buy(k: String, sheet: String, nm: String = "") -> String:
 	if pets().size() >= PET_MAX: return "The stable has room for %d companions." % PET_MAX
 	if int(s.gold) < int(PETS[k].cost): return "Not enough gold."
 	s.gold -= int(PETS[k].cost)
-	var nm: String = PET_NAMES[(pets().size() + int(s.get("pet_total", 0))) % PET_NAMES.size()]
+	if nm == "":
+		var free: Array = pet_names_free()
+		nm = String(free[0]) if not free.is_empty() else PET_NAMES[int(s.get("pet_total", 0)) % PET_NAMES.size()]
 	s.pet_total = int(s.get("pet_total", 0)) + 1
 	pets().append({"k": k, "sh": sheet, "love": 0, "petted": false, "name": nm})
 	if pet_active() < 0: s.pet_on = pets().size() - 1
+	# nobody arrives to a dry bowl on their first day
+	if int(s.get("bowl_day", -1)) < int(s.day): s.bowl_day = int(s.day)
 	stat_add("companions")
 	return "%s the %s is yours!" % [nm, k]
+
+func pet_rename(i: int, nm: String) -> String:
+	if i < 0 or i >= pets().size(): return ""
+	var was: String = String(pets()[i].name)
+	pets()[i].name = nm
+	return "%s answers to %s now." % [was, nm]
 
 func pet_pet(i: int) -> String:
 	var p: Dictionary = pets()[i]
 	Sfx.play("dog" if String(p.k) == "puppy" else ("bird" if String(p.k) == "parrot" else ("duck" if String(p.k) == "duckling" else "heal")), -3.0)
 	if p.petted: return "%s leans into your hand, happy as ever. (love only grows once a day)" % p.name
-	p.petted = true; p.love = int(p.love) + 1
-	return "%s nuzzles you. (love %d)" % [p.name, int(p.love)]
+	p.petted = true
+	p.love = mini(int(p.love) + 1, PET_LOVE_MAX)
+	return "%s nuzzles you. (%s, love %d/%d)" % [p.name, pet_tier_name(int(p.love)), int(p.love), PET_LOVE_MAX]
+
+# ---- the water bowl by the farmhouse door. Fill it every day and they thrive; forget it and
+# they stop gaining, and after three dry days they start losing heart. Exactly the chore
+# Stardew gets right: tiny, free, and easy to feel bad about missing.
+func bowl_full() -> bool:
+	return int(s.get("bowl_day", -1)) == int(s.day)
+
+func bowl_dry_days() -> int:
+	return maxi(0, int(s.day) - int(s.get("bowl_day", 0)) - 1)
+
+func bowl_fill() -> String:
+	if pets().is_empty(): return "Nothing to fill it for yet."
+	if bowl_full(): return "The bowl is already full to the brim."
+	s.bowl_day = int(s.day)
+	stat_add("bowl")
+	Sfx.play("water", -4.0)
+	var i: int = pet_active()
+	if i >= 0: return "You top up the water bowl. %s drinks half of it straight off." % String(pets()[i].name)
+	return "You top up the water bowl."
 
 func pet_day(news: Array) -> void:
+	var dry: int = bowl_dry_days()
 	for i in pets().size():
 		var p: Dictionary = pets()[i]
 		p.petted = false
-		if i == pet_active():
-			p.love = int(p.love) + 1
-			if int(p.love) >= 3:
-				inv_add("crops", String(PETS[p.k].gift))
-				news.append("%s brought you a gift: %s." % [p.name, item_name(String(PETS[p.k].gift))])
+		if i != pet_active(): continue
+		if dry >= 3:
+			p.love = maxi(0, int(p.love) - 1)
+			news.append("%s has been drinking out of puddles. The water bowl by the door has been dry %d days." % [String(p.name), dry])
+			continue
+		if dry >= 1:
+			news.append("%s nosed the empty water bowl at you this morning." % String(p.name))
+			continue
+		p.love = mini(int(p.love) + 1, PET_LOVE_MAX)
+		var tier: int = pet_tier(int(p.love))
+		# a gift, more often the more they like you: never at Wary, every morning at Inseparable
+		var r := RandomNumberGenerator.new(); r.seed = int(s.day) * 733 + i * 31
+		if tier >= 1 and r.randf() < 0.18 + 0.22 * float(tier):
+			inv_add("crops", String(PETS[p.k].gift))
+			news.append("%s brought you a gift: %s." % [p.name, item_name(String(PETS[p.k].gift))])
+		# the racoon's whole trick: it turns up with somebody else's money
+		if String(p.k) == "racoon" and tier >= 1:
+			var take: int = 20 + r.randi() % (40 + 30 * tier)
+			s.gold += take
+			news.append("%s left %dg on the doorstep. You decide not to ask." % [p.name, take])
 
-
-const VERSION := "0.38.0"
+const VERSION := "0.39.0"
 const VERSION_DATE := "8 Dec 2026"
 # mine easter eggs by floor (found in the hidden chambers); EGGS holds what they say and give
 const MINE_EGGS := {2: "duck", 3: "frog", 4: "bell", 5: "ghost", 8: "cat", 9: "bat", 11: "totem", 13: "rock", 17: "bard", 21: "jon", 25: "map", 33: "dev", 42: "answer"}
