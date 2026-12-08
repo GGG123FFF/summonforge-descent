@@ -324,7 +324,7 @@ const DECOR := {"fern": {"n": "Green tuft", "cost": 15, "p": "cl_tuft", "sc": 0.
 const LAY := {"fence": {"n": "Fence", "cost": 6, "p": "fp_post", "sc": 1.0, "solid": true}, "cobble": {"n": "Cobble path", "cost": 5, "p": "cl_cobble", "sc": 1.0, "tile": "cl_cobble"}, "dirt": {"n": "Brick path", "cost": 3, "p": "cl_cobbleR", "sc": 1.0, "tile": "cl_cobbleR"}}
 # laid piece by piece on a 32px grid (hold Interact while walking): fences block, paths are ground tiles
 const GRID := {"fence": {"n": "Fence", "cost": 6, "p": "fp_post", "sc": 1.0, "solid": true}, "cobble": {"n": "Cobble path", "cost": 5, "p": "cl_cobble", "sc": 1.0, "tile": "cl_cobble"}, "dirt": {"n": "Brick path", "cost": 3, "p": "cl_cobbleR", "sc": 1.0, "tile": "cl_cobbleR"}}
-const PRODUCTS := {"egg": {"sell": 22}, "wool": {"sell": 45}, "milk": {"sell": 55}, "truffle": {"sell": 70}, "duck_egg": {"sell": 35}, "goat_milk": {"sell": 65}, "cream": {"sell": 90}, "ostrich_egg": {"sell": 110}, "honey": {"sell": 85}, "bone": {"sell": 40}, "feather": {"sell": 35}, "bright_feather": {"sell": 75}, "trinket": {"sell": 60}, "banana": {"sell": 50}, "pearl": {"sell": 300}, "geode": {"sell": 30}, "ancient_coin": {"sell": 120}, "amber_shard": {"sell": 90}, "glass_orb": {"sell": 100}, "fossil_antler": {"sell": 140}, "old_relic": {"sell": 200}, "ember_crystal": {"sell": 160}, "blight_gem": {"sell": 180}, "clay_idol": {"sell": 80}}
+const PRODUCTS := {"egg": {"sell": 22}, "wool": {"sell": 45}, "milk": {"sell": 55}, "truffle": {"sell": 70}, "duck_egg": {"sell": 35}, "goat_milk": {"sell": 65}, "cream": {"sell": 90}, "ostrich_egg": {"sell": 110}, "honey": {"sell": 85}, "honey_clover": {"sell": 150}, "honey_meadow": {"sell": 185}, "honey_heather": {"sell": 230}, "honey_frost": {"sell": 300}, "bone": {"sell": 40}, "feather": {"sell": 35}, "bright_feather": {"sell": 75}, "trinket": {"sell": 60}, "banana": {"sell": 50}, "pearl": {"sell": 300}, "geode": {"sell": 30}, "ancient_coin": {"sell": 120}, "amber_shard": {"sell": 90}, "glass_orb": {"sell": 100}, "fossil_antler": {"sell": 140}, "old_relic": {"sell": 200}, "ember_crystal": {"sell": 160}, "blight_gem": {"sell": 180}, "clay_idol": {"sell": 80}}
 const FISH := {
 	"minnow": {"sell": 10, "w": 30.0, "rd": 1}, "carp": {"sell": 22, "w": 22.0, "rd": 1}, "perch": {"sell": 32, "w": 18.0, "rd": 1},
 	"trout": {"sell": 48, "w": 14.0, "rd": 2}, "pike": {"sell": 72, "w": 9.0, "rd": 2}, "goldfin": {"sell": 400, "w": 1.2, "rd": 3},
@@ -467,7 +467,7 @@ func pet_day(news: Array) -> void:
 				news.append("%s brought you a gift: %s." % [p.name, item_name(String(PETS[p.k].gift))])
 
 
-const VERSION := "0.35.0"
+const VERSION := "0.36.0"
 const VERSION_DATE := "8 Dec 2026"
 # mine easter eggs by floor (found in the hidden chambers); EGGS holds what they say and give
 const MINE_EGGS := {2: "duck", 3: "frog", 4: "bell", 5: "ghost", 8: "cat", 9: "bat", 11: "totem", 13: "rock", 17: "bard", 21: "jon", 25: "map", 33: "dev", 42: "answer"}
@@ -995,6 +995,7 @@ func mission_prog(m: Dictionary) -> Array:
 # second or so while playing and announced with a toast. Stored as s.ach = {id: day unlocked}.
 const ACHIEVEMENTS := [
 	{"id": "a_fish3", "n": "Deep Pockets", "d": "Pull 10 treasures out of the water.", "kind": "stat", "key": "fish_treasure", "goal": 10},
+	{"id": "a_bees", "n": "Forty Thousand Opinions", "d": "Fill five hives in the glade.", "kind": "stat", "key": "hives_built", "goal": 5},
 	{"id": "a_wed", "n": "A Year of Mud", "d": "Marry Dani.", "kind": "stat", "key": "wedding", "goal": 1},
 	{"id": "a_build", "n": "Steading", "d": "Commission all five farm buildings.", "kind": "stat", "key": "built", "goal": 5},
 	{"id": "a_bun1", "n": "Hall Helper", "d": "Complete 3 Curator bundles.", "kind": "stat", "key": "bundles", "goal": 3},
@@ -1322,13 +1323,54 @@ func fest_enter() -> String:
 
 # ---------------------------------------------------------------- Greenwood Glade: hives, herbs and a hidden spring
 const HIVE_COST := 150
+const HIVE_FRAME_COST := 220     # a framed hive: easier to work, one more jar
 const GLADE_HERBS := 3
+const HIVES := 5
+const BANK_COST := 180           # the wildflower bank the whole glade forages from
+
+# Honey takes the flavour of whatever is in bloom, so each season fills a different jar. This is
+# what gives a hive somewhere to go: the glade pays differently across the year, and the bank
+# and a framed hive stack on top of it.
+const HONEYS := {
+	"honey_clover": {"n": "Clover honey", "sell": 55, "se": 0},
+	"honey_meadow": {"n": "Meadow honey", "sell": 70, "se": 1},
+	"honey_heather": {"n": "Heather honey", "sell": 95, "se": 2},
+	"honey_frost": {"n": "Frost honey", "sell": 130, "se": 3}}
+
+func honey_of(se: int = -1) -> String:
+	var q: int = season() if se < 0 else se
+	for k in HONEYS:
+		if int(HONEYS[k].se) == q: return k
+	return "honey_clover"
 
 func hive_built(i: int) -> bool:
 	return bool(s.get("hives", {}).get(str(i), false))
 
+func hive_framed(i: int) -> bool:
+	return bool(s.get("hive_fr", {}).get(str(i), false))
+
 func hive_ready(i: int) -> bool:
 	return hive_built(i) and int(s.get("hive_day", {}).get(str(i), -1)) != int(s.day)
+
+func bank_built() -> bool:
+	return flag_get("bee_bank")
+
+func bank_tended() -> bool:
+	return int(s.get("bank_day", -1)) == int(s.day)
+
+func bank_build() -> String:
+	if bank_built(): return "The wildflower bank is already sown."
+	if int(s.gold) < BANK_COST: return "Sowing the bank costs %dg." % BANK_COST
+	s.gold -= BANK_COST; set_flag("bee_bank")
+	return "You sow the bank with clover and vetch. Tend it each morning and the hives will notice."
+
+func bank_tend() -> String:
+	if not bank_built(): return "There is nothing sown here yet."
+	if bank_tended(): return "You have already weeded the bank today."
+	if not spend(4.0): return "Too tired to work the bank."
+	s["bank_day"] = int(s.day)
+	xp_add("forage", 4)
+	return "You weed and water the bank. The bees are busy on it already."
 
 func hive_build(i: int) -> String:
 	if hive_built(i): return "Already installed."
@@ -1336,18 +1378,54 @@ func hive_build(i: int) -> String:
 	s.gold -= HIVE_COST
 	if not s.has("hives"): s.hives = {}
 	s.hives[str(i)] = true
+	stat_add("hives_built")
 	if not s.has("hive_day"): s.hive_day = {}
 	s.hive_day[str(i)] = int(s.day)
 	return "Hive installed. Bees will have honey from tomorrow."
 
+func hive_frame(i: int) -> String:
+	if not hive_built(i): return "There is no hive here yet."
+	if hive_framed(i): return "This one is already framed."
+	if int(s.gold) < HIVE_FRAME_COST: return "Framing a hive costs %dg." % HIVE_FRAME_COST
+	s.gold -= HIVE_FRAME_COST
+	if not s.has("hive_fr"): s.hive_fr = {}
+	s.hive_fr[str(i)] = true
+	return "Framed. You will get a jar more out of this one."
+
+# what a single hive would give right now, and why
+func hive_yield(i: int) -> int:
+	var n: int = 1 if season() == 3 else 2
+	if hive_framed(i): n += 1
+	if bank_tended(): n += 1
+	if hearts("wren") >= 6: n += 1
+	return n
+
+# the chance of a speciality jar: nothing from a bare hive, better once it is framed and the
+# bank is in flower, and better again on a lucky day
+func hive_special_odds(i: int) -> float:
+	var c := 0.0
+	if hive_framed(i): c += 0.25
+	if bank_tended(): c += 0.25
+	if hearts("wren") >= 6: c += 0.10
+	# luck tilts a chance you have already earned; it never conjures one out of a bare hive
+	if c <= 0.0: return 0.0
+	return clampf(c + 0.08 * luck(), 0.02, 0.75)
+
 func hive_collect(i: int) -> String:
 	if not hive_ready(i): return "The bees are still working."
-	var n: int = 1 if season() == 3 else 2
+	var n: int = hive_yield(i)
 	inv_add("crops", "honey", n)
 	stat_add("honey", n)
 	s.hive_day[str(i)] = int(s.day)
 	xp_add("farm", 3)
-	return "Collected %d honey." % n
+	var out := "Collected %d honey." % n
+	var r := RandomNumberGenerator.new(); r.seed = int(s.day) * 331 + i * 17
+	if r.randf() < hive_special_odds(i):
+		var hk: String = honey_of()
+		inv_add("crops", hk)
+		stat_add("honey_special")
+		out += " One comb came out pure: a jar of %s." % String(HONEYS[hk].n).to_lower()
+	return out
 
 func glade_herb_ready(i: int) -> bool:
 	return int(s.get("glade_herb", {}).get(str(i), -1)) != int(s.day)
@@ -2226,7 +2304,17 @@ func xp_add(k: String, n: int) -> void:
 	var after := skill(k)
 	if after > before: Sfx.play("levelup"); msgs.append("%s level %d! %s." % [SKILL_N[k], after, SKILL_PERK[k]])
 
+# a seed, fertilizer or placeable by its proper name rather than its id
+func seed_name(id: String) -> String:
+	if FERTILIZERS.has(id): return String(FERTILIZERS[id].n)
+	if id == "scarecrow": return "Scarecrow"
+	if id == "sprinkler": return "Sprinkler"
+	if id == "crab_pot": return "Crab pot"
+	if CROPS.has(id): return "%s seeds" % String(id).capitalize()
+	return String(id).capitalize()
+
 func item_name(id: String) -> String:
+	if HONEYS.has(id): return String(HONEYS[id].n)
 	if id.begins_with("dish_") and DISHES.has(id.substr(5)): return String(DISHES[id.substr(5)].n)
 	if FORAGE.has(id): return FORAGE[id].n
 	for m in MACHINES.values():

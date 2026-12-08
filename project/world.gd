@@ -2334,7 +2334,7 @@ func room_pieces(r: String) -> Array:
 			a.append(["dp_cm_cartB", 930, 584, 1.5, false])
 		"glade":
 			a.append(["a11_oak", 330, 350, 2.0, true]); a.append(["a11_birch", 460, 340, 2.0, true]); a.append(["a11_pine", 800, 340, 2.0, true]); a.append(["a11_oak", 960, 360, 2.0, true])
-			for hi in 3: a.append(["a12_hive%d" % (2 if G.hive_ready(hi) else (1 if G.hive_built(hi) else 0)), 440 + hi * 110, 450, 1.8, true])
+			for hi in G.HIVES: a.append(["a12_hive%d" % (2 if G.hive_ready(hi) else (1 if G.hive_built(hi) else 0)), 356 + hi * 98, 450 + (18 if hi % 2 == 1 else 0), 1.8, true])
 			a.append(["tf_fnt%d" % (1 if int(G.s.get("spring_day", -1)) == int(G.s.day) else 0), 870, 470, 1.6, true])
 			a.append(["a11_log", 330, 570, 1.6, false]); a.append(["a11_flowers", 980, 560, 1.6, false])
 		"barn":
@@ -2676,6 +2676,10 @@ func enter_camp() -> void:
 	toast("A lamplit cave workshop, hollowed out of the mountain.", 2.2)
 
 # ---------------------------------------------------------------- the barn (upgrade and house animals) and the companion stable
+const GLADE_BANK := Vector2(690, 330)
+const GLADE_LO := Color(0.58, 0.74, 0.54)
+const GLADE_HI := Color(0.94, 1.04, 0.84)
+
 func glade_herb_pos(i: int) -> Vector2:
 	return [Vector2(400, 540), Vector2(640, 530), Vector2(900, 550)][clampi(i, 0, 2)]
 
@@ -2684,9 +2688,11 @@ func glade_target(pp: Vector2) -> Dictionary:
 		{"id": "r:out", "pos": Vector2(640, 596), "r": 60.0, "label": "Follow the deer path back to the farm"},
 		{"id": "npc:wren", "pos": Vector2(720, 400), "r": 90.0, "label": "Talk to Wren the Beekeeper"},
 		{"id": "gl:spring", "pos": Vector2(870, 510), "r": 90.0, "label": "Hidden spring: drink" if int(G.s.get("spring_day", -1)) != int(G.s.day) else "Hidden spring (drunk today)"}]
-	for i in 3:
-		var lbl: String = "Collect honey" if G.hive_ready(i) else ("Beehive (bees at work)" if G.hive_built(i) else "Install a beehive (%dg)" % G.HIVE_COST)
-		list.append({"id": "gl:hive:%d" % i, "pos": Vector2(440 + i * 110, 490), "r": 70.0, "label": lbl})
+	for i in G.HIVES:
+		var lbl: String = ("Collect honey (%d)" % G.hive_yield(i)) if G.hive_ready(i) else ("Beehive (bees at work)" if G.hive_built(i) else "Install a beehive (%dg)" % G.HIVE_COST)
+		list.append({"id": "gl:hive:%d" % i, "pos": Vector2(356 + i * 98, 490 + (18 if i % 2 == 1 else 0)), "r": 62.0, "label": lbl})
+	var blbl: String = ("Sow a wildflower bank (%dg)" % G.BANK_COST) if not G.bank_built() else ("The bank is tended for today" if G.bank_tended() else "Weed and water the bank")
+	list.append({"id": "gl:bank", "pos": GLADE_BANK, "r": 76.0, "label": blbl})
 	for i in G.GLADE_HERBS:
 		if G.glade_herb_ready(i): list.append({"id": "gl:herb:%d" % i, "pos": glade_herb_pos(i), "r": 56.0, "label": "Gather %s" % G.item_name(G.glade_herb_item(i)).to_lower()})
 	var best := {}
@@ -2698,26 +2704,65 @@ func glade_target(pp: Vector2) -> Dictionary:
 
 func glade_interact(id: String) -> bool:
 	if id == "gl:spring": toast(G.glade_spring(), 3.0); G.save(); return true
+	if id == "gl:bank":
+		toast(G.bank_build() if not G.bank_built() else G.bank_tend(), 2.6); G.save(); return true
 	if id.begins_with("gl:hive:"):
 		var hi: int = int(id.substr(8))
-		if G.hive_built(hi): toast(G.hive_collect(hi), 2.0)
-		else: toast(G.hive_build(hi), 2.5)
+		if not G.hive_built(hi): toast(G.hive_build(hi), 2.5)
+		elif G.hive_ready(hi): toast(G.hive_collect(hi), 3.0)
+		elif not G.hive_framed(hi): toast(G.hive_frame(hi), 2.6)
+		else: toast("The bees are still working.", 1.8)
 		G.save(); return true
 	if id.begins_with("gl:herb:"):
 		toast(G.glade_herb_pick(int(id.substr(8))), 1.8); return true
 	return false
 
 func draw_glade_back() -> void:
+	# Greenwood Glade was two flat green rectangles with a noise wash. It is the one place in the
+	# game that is meant to feel like a clearing in old woodland, so it gets real turf, a canopy
+	# edge, dappled light through the leaves and bees working whatever is in flower.
 	draw_rect(Rect2(0, 0, 1280, 720), Color("0c1a10"))
-	draw_rect(Rect2(256, 140, 768, 480), Color("3f7a3a"))
+	var tms := float(Time.get_ticks_msec()) / 1000.0
 	for ty in 15:
 		for tx in 24:
-			var h := hash_f(tx, ty)
 			var at := Vector2(256 + tx * 32, 140 + ty * 32)
-			draw_rect(Rect2(at, Vector2(32, 32)), Color(0.20 + h * 0.08, 0.46 + h * 0.10, 0.22 + h * 0.06, 0.55))
-	draw_rect(Rect2(256, 140, 768, 150), Color(0.04, 0.12, 0.05, 0.45))
-	draw_rect(Rect2(610, 430, 60, 190), Color("8a6a40", 0.55))
-	var tms := float(Time.get_ticks_msec()) / 1000.0
+			var dk: float = vnoise(float(tx) / 5.0 + 3.0, float(ty) / 5.0 + 8.0) * 0.72 + vnoise(float(tx) / 1.8, float(ty) / 1.8) * 0.28
+			_tile_tint("gr%d" % (int(hash_f(tx * 5 + 1, ty * 3 + 2) * 977.0) % 5), at, GLADE_LO.lerp(GLADE_HI, dk))
+	# the clearing is ringed by trees: a dark canopy band at the back and trunks down both sides
+	draw_rect(Rect2(256, 140, 768, 96), Color(0.05, 0.14, 0.07, 0.72))
+	for i in 15:
+		var tx2: float = 268.0 + float(i) * 52.0 + hash_f(i, 5) * 18.0
+		Art.piece(self, "cl_oak%d" % (1 + int(hash_f(i, 9) * 4.0) % 4), Vector2(tx2, 214.0 + hash_f(i, 3) * 16.0), 1.15)
+	for sdy in 7:
+		var syy: float = 262.0 + float(sdy) * 46.0 + hash_f(sdy, 11) * 20.0
+		Art.piece(self, "cl_pineT", Vector2(276.0 + hash_f(sdy, 2) * 14.0, syy), 1.0)
+		Art.piece(self, "cl_pineS", Vector2(1004.0 - hash_f(sdy, 7) * 14.0, syy + 22.0), 1.0)
+	# undergrowth round the edges so the grass does not just stop at the trees
+	for u in 40:
+		var up := Vector2(272.0 + hash_f(u, 13) * 736.0, 250.0 + hash_f(u, 17) * 350.0)
+		if up.x > 330.0 and up.x < 950.0 and up.y > 300.0: continue
+		Art.piece(self, "cl_tuftg" if hash_f(u, 23) < 0.7 else "a11_fern", up, 0.8 + hash_f(u, 29) * 0.5, Color(0.80, 0.95, 0.76))
+	# the wildflower bank, once it is sown: a drift of colour the bees work over
+	if G.bank_built():
+		for bf in 54:
+			var bp := GLADE_BANK + Vector2((hash_f(bf, 31) - 0.5) * 230.0, (hash_f(bf, 37) - 0.5) * 86.0)
+			var bc: Color = [Color("e8a0c8"), Color("f0ead2"), Color("e6cc5c"), Color("b89ae0")][int(hash_f(bf, 41) * 97.0) % 4]
+			if not G.bank_tended(): bc = bc.lerp(Color(0.45, 0.48, 0.38), 0.45)
+			draw_rect(Rect2(bp.x - 1.0, bp.y - 1.0, 2, 6), Color(0.28, 0.44, 0.18))
+			draw_rect(Rect2(bp.x - 2.5, bp.y - 3.5, 5, 4), bc)
+		if G.bank_tended():
+			for be in 9:
+				var ba: float = tms * (0.9 + hash_f(be, 3) * 0.7) + float(be)
+				var bq := GLADE_BANK + Vector2(cos(ba) * (60.0 + hash_f(be, 5) * 50.0), sin(ba * 1.3) * 26.0)
+				draw_rect(Rect2(bq.x - 2.0, bq.y - 1.5, 4, 3), Color("f0d24a"))
+				draw_rect(Rect2(bq.x - 2.0, bq.y - 1.5, 2, 3), Color("3a2c12"))
+	# dappled light through the canopy, drifting as the leaves move
+	for d in 22:
+		var dx: float = 300.0 + hash_f(d, 43) * 690.0 + sin(tms * 0.25 + float(d)) * 11.0
+		var dy: float = 250.0 + hash_f(d, 47) * 340.0 + cos(tms * 0.21 + float(d) * 1.4) * 8.0
+		var dr: float = 16.0 + hash_f(d, 53) * 26.0
+		draw_circle(Vector2(dx, dy), dr, Color(1.0, 0.98, 0.76, 0.045))
+		draw_circle(Vector2(dx, dy), dr * 0.55, Color(1.0, 0.98, 0.78, 0.05))
 	for k in 7:
 		var fp := Vector2(400.0 + float(k) * 85.0 + sin(tms * 0.6 + float(k)) * 30.0, 330.0 + float(k % 3) * 70.0 + cos(tms * 0.5 + float(k)) * 12.0)
 		draw_circle(fp, 2.2, Color(1, 0.95, 0.5, 0.55 + 0.3 * sin(tms * 3.0 + float(k))))
@@ -4734,15 +4779,16 @@ func play_tick(dt: float) -> void:
 	if Input.is_action_just_pressed("bow"): cycle_tool(1)
 	if Input.is_action_just_pressed("block") and room == "" and area_of(P.pos) != "temple" and not WILD.has_point(P.pos) and act.is_empty(): cycle_tool(-1)
 	bugs_tick(dt)
-	# seeds
-	if Input.is_action_just_pressed("elem"):
+	# seeds: only out on the farm. On the mountain pass this was toasting "Seed: fert_quality (x0)"
+	# at you, which is where Jon's stray message about seed quality came from.
+	if Input.is_action_just_pressed("elem") and room == "":
 		var ord: Array = G.sel_order()
 		var i: int = ord.find(G.s.seed_sel)
 		for k in ord.size():
 			i = (i + 1) % ord.size()
 			if int(G.s.seeds.get(ord[i], 0)) > 0 or k == ord.size() - 1: break
 		G.s.seed_sel = ord[i]
-		toast("Seed: %s (x%d)" % [G.s.seed_sel, int(G.s.seeds.get(G.s.seed_sel, 0))], 1.2)
+		toast("%s  (x%d)" % [G.seed_name(G.s.seed_sel), int(G.s.seeds.get(G.s.seed_sel, 0))], 1.2)
 	herd_tick(dt)
 	pet_tick(dt)
 	wild_tick(dt)
@@ -5479,6 +5525,7 @@ func draw_world(o: Vector2, f: Font) -> void:
 			else:
 				Art.piece(self, "a11_boulder", Vector2(bx, by + 6.0), 0.8 + hb * 0.5)
 		# farm: house, bin, field
+		draw_circle(Vector2(560, 802), 30.0, Color(0, 0, 0, 0.20))
 		Art.piece(self, "a4_bin", Vector2(560, 800), 2.6)
 		draw_string(f, Vector2(500, 722), "Shipping bin", HORIZONTAL_ALIGNMENT_CENTER, 120, 13, Color(1, 1, 1, 0.85))
 		draw_field(f)
@@ -5942,8 +5989,10 @@ func draw_mine_mouth(vis: Rect2) -> void:
 	Art.piece(self, "dp_cm_brk1", Vector2(cx + 100, 372), 1.0)
 	Art.piece(self, "cl_lamp", Vector2(cx - 62, 336), 1.0)
 	Art.piece(self, "cl_lamp", Vector2(cx + 62, 336), 1.0)
-	Art.piece(self, "dp_crates", Vector2(cx + 128, 352), 1.0)
-	Art.piece(self, "dp_barrel", Vector2(cx + 150, 372), 1.0)
+	for sh in [[Vector2(cx + 132, 356), 30.0], [Vector2(cx + 160, 378), 20.0], [Vector2(cx - 92, 386), 24.0]]:
+		draw_circle(sh[0] + Vector2(0, 2), float(sh[1]), Color(0, 0, 0, 0.20))
+	Art.piece(self, "dp_crates", Vector2(cx + 132, 356), 1.35)
+	Art.piece(self, "dp_barrel", Vector2(cx + 160, 378), 1.35)
 	Art.piece(self, "cl_silver", Vector2(cx - 132, 410), 0.9)
 	Art.piece(self, "cl_gold", Vector2(cx - 112, 420), 0.8)
 	# lantern glow on the apron
@@ -6025,6 +6074,25 @@ func draw_temple_wall(vis: Rect2, f: Font, inside: bool, ds: Array) -> void:
 		var mr: Rect2 = TEMPLE.intersection(vis)
 		if mr.size.x > 0.0: draw_rect(mr, Color(0.35, 0.25, 0.6, 0.08 + 0.03 * sin(tmm * 6.0)))
 
+const ROCK_LO := Color(0.66, 0.64, 0.62)
+const ROCK_HI := Color(1.16, 1.10, 1.02)
+
+# A stacked trail cairn. The pass used a signpost sprite as its waymarker, which read as the
+# mountain being covered in identical road signs.
+func draw_cairn(p: Vector2, sc: float) -> void:
+	var h := hash_f(int(p.x), int(p.y))
+	draw_circle(p + Vector2(0, 2), 11.0 * sc, Color(0, 0, 0, 0.22))
+	var n: int = 3 + int(h * 7.0) % 2
+	var yy: float = p.y
+	for i in n:
+		var k: float = 1.0 - float(i) / float(n)
+		var rw: float = (11.0 - float(i) * 2.2) * sc
+		var rh: float = (7.0 - float(i) * 0.9) * sc
+		var ox: float = (hash_f(int(p.x) + i, i) - 0.5) * 4.0 * sc
+		draw_rect(Rect2(p.x + ox - rw, yy - rh, rw * 2.0, rh), Color(0.44, 0.42, 0.40).lerp(Color(0.60, 0.58, 0.54), k))
+		draw_rect(Rect2(p.x + ox - rw, yy - rh, rw * 2.0, 2.0 * sc), Color(0.72, 0.70, 0.66))
+		yy -= rh + 1.0 * sc
+
 func draw_pass(f: Font) -> void:
 	var tm := float(Time.get_ticks_msec())
 	for i in 18:
@@ -6057,8 +6125,15 @@ func draw_pass(f: Font) -> void:
 		while float(gy * 32) < PASS_H and float(gy * 32) < vy1:
 			if float(gy * 32 + 32) > vy0:
 				var rr: int = 0 if row == 0 else (1 + (row + gx) % 2)
-				var tint: Color = Color(1.05, 1.0, 0.96)
-				_tile_tint("cfM%d_%d" % [rr, (gx + row / 3) % 4], Vector2(float(gx) * 32.0, float(gy) * 32.0), tint)
+				# the variant was picked by a regular (gx + row/3) % 4 pattern and tinted flat, so the
+				# whole mountainside read as one repeated tile in a grid. Pick by hash and drift it.
+				var hvv: float = hash_f(gx * 7 + 3, gy * 11 + 5)
+				var dk: float = vnoise(float(gx) / 5.0 + 11.0, float(gy) / 5.0 + 3.0) * 0.7 + vnoise(float(gx) / 1.7, float(gy) / 1.7) * 0.3
+				var tint: Color = ROCK_LO.lerp(ROCK_HI, dk)
+				_tile_tint("cfM%d_%d" % [rr, int(hvv * 977.0) % 4], Vector2(float(gx) * 32.0, float(gy) * 32.0), tint)
+				# occasional damp seams and lichen so the face is not uniform
+				if hvv > 0.93: draw_rect(Rect2(float(gx) * 32.0, float(gy) * 32.0, 32, 32), Color(0.38, 0.46, 0.30, 0.16))
+				elif hvv < 0.05: draw_rect(Rect2(float(gx) * 32.0, float(gy) * 32.0, 32, 32), Color(0.20, 0.22, 0.28, 0.18))
 			gy += 1; row += 1
 	for p in [Vector2(90, 330), Vector2(210, 290), Vector2(1160, 300), Vector2(1220, 360)]:
 		Art.piece(self, "a11_pine", p, 0.9)
@@ -6072,6 +6147,19 @@ func draw_pass(f: Font) -> void:
 		draw_line(PASS_PTS[i], PASS_PTS[i + 1], Color("b49a74"), PASS_HW * 2.0)
 	for p in PASS_PTS: if absf(p.y - camy) < 700.0: draw_circle(p, PASS_HW, Color("b49a74"))
 	var ns: int = PASS_PTS.size() - 1
+	# gravel spilling off the edges, so the trail is worn into the rock rather than stamped on it
+	for i in 420:
+		var ei: int = i % ns
+		var side: float = 1.0 if i % 2 == 0 else -1.0
+		var ta: Vector2 = PASS_PTS[ei]
+		var tb: Vector2 = PASS_PTS[ei + 1]
+		var tp: Vector2 = ta.lerp(tb, hash_f(i, 13))
+		if absf(tp.y - camy) > 400.0: continue
+		var nrm: Vector2 = (tb - ta).normalized().orthogonal() * side
+		var sp2: Vector2 = tp + nrm * (PASS_HW + 1.0 + hash_f(i, 17) * 15.0)
+		var sr2: float = 1.5 + hash_f(i, 21) * 3.0
+		draw_circle(sp2 + Vector2(0, 1), sr2, Color(0.26, 0.22, 0.18, 0.5))
+		draw_circle(sp2, sr2, Color(0.70, 0.63, 0.49, 0.75))
 	for i in 260:
 		var si: int = i % ns
 		var q: Vector2 = PASS_PTS[si].lerp(PASS_PTS[si + 1], hash_f(i, 3)) + Vector2(hash_f(i, 8) - 0.5, hash_f(i, 9) - 0.5) * 80.0
@@ -6083,8 +6171,12 @@ func draw_pass(f: Font) -> void:
 		var a: Vector2 = PASS_PTS[i]
 		if absf(a.y - camy) > 460.0: continue
 		var dir: Vector2 = (PASS_PTS[i + 1] - a).normalized().orthogonal()
-		behind.append(["a11_post", a + dir * (PASS_HW + 6.0), 0.9])
+		# flat stones edge the whole trail; a cairn marks every fifth bend, sides alternating
 		behind.append(["a13_stoneA", a - dir * (PASS_HW + 8.0), 0.8])
+		if i % 3 == 1: behind.append(["a13_stoneB", a + dir * (PASS_HW + 7.0), 0.9])
+		if i % 5 == 2: behind.append(["cairn", a + dir * (PASS_HW + 10.0) * (1.0 if (i / 5) % 2 == 0 else -1.0), 1.0])
+	# one signpost, at the bottom of the climb where it is actually useful
+	if ns > 1: behind.append(["a13_post", PASS_PTS[0] + Vector2(PASS_HW + 26.0, -6.0), 1.0])
 	for gx in range(0, 13):
 		for gy in range(int(maxf(vy0, 330.0) / 96.0), int(minf(vy1, PASS_H - 60.0) / 96.0) + 1):
 			var hv: float = hash_f(gx * 3 + 1, gy * 5 + 2)
@@ -6119,6 +6211,8 @@ func draw_pass(f: Font) -> void:
 			if absf(e[1].y - camy) > 460.0: continue
 			if e[0] == "goat":
 				Art.animal(self, e[3].k, e[1], e[3].dir, e[3].mv, tm, 2.0)
+			elif e[0] == "cairn":
+				draw_cairn(e[1], float(e[2]))
 			else:
 				Art.piece(self, e[0], e[1], float(e[2]))
 				if e.size() > 3 and e[3] == "ore":
@@ -6664,7 +6758,7 @@ func _setup_shot() -> void:
 		"market":
 			room = "market"; P.pos = Vector2(640, 520)
 		"pass":
-			G.s.ch1_done = true; room = "pass"; P.pos = Vector2(640, 520)
+			G.s.ch1_done = true; enter_pass(); P.pos = Vector2(640, 520)
 		"houseroom":
 			room = "house"; P.pos = Vector2(640, 520)
 		"autumn":
@@ -7140,6 +7234,38 @@ func run_tests() -> void:
 	check("and a dictionary line is left alone", String(dlg[1].who) == "Ashe")
 	check("the text of every queued line can be read", dlg_text() != "")
 	dlg = []; mode = "play"
+	# beekeeping
+	var _gh: Dictionary = G.s.duplicate(true)
+	G.s.flags = {}; G.s.hives = {}; G.s.hive_fr = {}; G.s.hive_day = {}; G.s.crops = {}; G.s.hearts = {}
+	G.s.day = 8; G.s.gold = 5000
+	check("five hive stands in the glade", G.HIVES == 5)
+	check("a bare hive gives two jars in a growing season", G.hive_build(0) != "" and G.hive_yield(0) == 2)
+	G.s.day = 9
+	check("and nothing until the bees have had a day", G.hive_ready(0))
+	check("framing a hive is worth a jar", G.hive_frame(0) != "" and G.hive_framed(0) and G.hive_yield(0) == 3)
+	check("you cannot frame it twice", G.hive_frame(0).contains("already"))
+	check("a bare hive, with no bank and no frame, never yields a speciality jar", is_zero_approx(G.hive_special_odds(4)))
+	check("the bank has to be sown before it can be tended", G.bank_tend().contains("nothing sown"))
+	G.s.en = 100.0
+	check("sowing the bank costs gold", G.bank_build() != "" and G.bank_built())
+	check("tending it takes a morning", G.bank_tend() != "" and G.bank_tended())
+	check("a tended bank is another jar from every hive", G.hive_yield(0) == 4)
+	check("and it only pays once a day", G.bank_tend().contains("already"))
+	var _hb: int = int(G.stat("honey"))
+	var _msg: String = G.hive_collect(0)
+	check("collecting gives plain honey, which the recipes still want", G.crops_of("honey") > 0 and int(G.stat("honey")) > _hb)
+	check("and the hive rests until tomorrow", not G.hive_ready(0) and G.hive_collect(0).contains("still working"))
+	check("every season has its own speciality jar", G.HONEYS.size() == 4)
+	var _ss: Dictionary = {}
+	for sq in 4: _ss[G.honey_of(sq)] = true
+	check("and each season names a different one", _ss.size() == 4)
+	for hk2 in G.HONEYS: check("speciality jar sells well: " + hk2, G.item_sell(hk2) > G.item_sell("honey"))
+	check("a tended bank lifts even an unframed hive", G.hive_special_odds(4) > 0.1)
+	check("a framed hive on a tended bank often does", G.hive_special_odds(0) > 0.3)
+	check("but never always", G.hive_special_odds(0) <= 0.75)
+	G.s.day = 24
+	check("winter is leaner", G.hive_yield(0) < 4)
+	G.s = _gh
 	# the turf changes with the season
 	check("every season has a turf tint", SEASON_TURF.size() == 4)
 	check("autumn is warmer than it is blue", SEASON_TURF[2].r > SEASON_TURF[2].b)
