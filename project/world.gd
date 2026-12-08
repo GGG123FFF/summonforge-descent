@@ -1358,7 +1358,7 @@ func board_menu() -> void:
 	its.append({"label": "Collections: %d / %d" % [G.s.get("col", {}).size(), G.collection_ids().size()], "id": "col"})
 	its.append({"label": "Calendar", "id": "cal"})
 	its.append({"label": "Done", "id": "done"})
-	open_menu("Help Wanted   %s %d%s" % [G.season_name(), (int(G.s.day) - 1) % 7 + 1, "   LANTERN FAIR today" if G.is_fair() else ""], its, func(c):
+	open_menu("Help Wanted   %s %d%s" % [G.season_name(), G.day_of_season(), "   LANTERN FAIR today" if G.is_fair() else ""], its, func(c):
 		if c == "done": return false
 		if c == "cal": panel_kind = "calendar"; mode = "panel"; return true
 		if c == "rad": call_deferred("rad_menu"); return false
@@ -4280,12 +4280,22 @@ func chest_get_items() -> Array:
 func kitchen_menu() -> void:
 	paged_menu("Kitchen and workbench   ore %d" % G.s.ore, func():
 		var out: Array = []
+		# what you can cook right now first, then what you know but are short of, then the locked ones
+		var ready: Array = []
+		var short: Array = []
+		var shut: Array = []
 		for k in G.DISHES:
 			var d: Dictionary = G.DISHES[k]
 			var need := ""
 			for it in d.need: need += "%d %s, " % [int(d.need[it]), G.item_name(it).to_lower()]
-			if not G.dish_unlocked(k): out.append({"label": "%s: needs %s at %d hearts" % [d.n, String(d.unlock[0]).capitalize(), int(d.unlock[1])], "id": "x"})
-			else: out.append({"label": "Cook %s  (%s) +%d energy" % [d.n, need.trim_suffix(", ").strip_edges(), int(d.en)], "id": "c:" + k})
+			need = need.trim_suffix(", ").strip_edges()
+			if not G.dish_unlocked(k):
+				shut.append({"label": "%s - learned at %s" % [d.n, G.dish_why(k)], "id": "x"})
+			elif not G.dish_can_cook(k):
+				short.append({"label": "%s  (%s) - short of something" % [d.n, need], "id": "x"})
+			else:
+				ready.append({"label": "Cook %s  (%s) +%d energy" % [d.n, need, int(d.en)], "id": "c:" + k})
+		out.append_array(ready); out.append_array(short); out.append_array(shut)
 		out.append({"label": "Craft sprinkler  3 ore, 40g", "id": "sprinkler"})
 		out.append({"label": "Craft animal feed x10  (2 turnips)", "id": "feed"})
 		out.append({"label": "Craft a mine cart  (4 ore, 80g)  have %d" % int(G.s.get("cart_items", 0)), "id": "mcart"})
@@ -5518,7 +5528,7 @@ func draw_social(o: Vector2, f: Font) -> void:
 		Art.person(self, G.npc_sheet(id), r.position + Vector2(44, 66), Vector2.DOWN, false, 0.0)
 		draw_string(f, r.position + Vector2(90, 30), G.NPCS[id].n, HORIZONTAL_ALIGNMENT_LEFT, 260, 19, Art.UI_INK)
 		var bd: int = int(G.BDAYS.get(id, 0))
-		draw_string(f, r.position + Vector2(90, 56), "Birthday: %s %d" % [G.SEASONS[(bd - 1) / 7], (bd - 1) % 7 + 1] if bd > 0 else "", HORIZONTAL_ALIGNMENT_LEFT, 260, 14, Art.UI_MUTED)
+		draw_string(f, r.position + Vector2(90, 56), "Birthday: %s %d" % [G.SEASONS[(bd - 1) / G.SEASON_DAYS], (bd - 1) % G.SEASON_DAYS + 1] if bd > 0 else "", HORIZONTAL_ALIGNMENT_LEFT, 260, 14, Art.UI_MUTED)
 		var h: int = G.hearts(id)
 		for k in 10:
 			var hc := r.position + Vector2(380 + k * 26, 30)
@@ -5529,23 +5539,28 @@ func draw_social(o: Vector2, f: Font) -> void:
 
 func draw_calendar(o: Vector2, f: Font) -> void:
 	Art.panel(self, Rect2(o + Vector2(190, 90), Vector2(900, 540)), 0.97)
-	var doy: int = (int(G.s.day) - 1) % 28 + 1
-	hs(f, o, Vector2(190, 128), "Year %d   ·   Today: %s %d" % [(int(G.s.day) - 1) / 28 + 1, G.season_name(), (doy - 1) % 7 + 1], 18, Art.UI_INK, HORIZONTAL_ALIGNMENT_CENTER, 900.0)
+	# fourteen days a season now, so the grid is fourteen across rather than seven
+	var doy: int = G.day_of_year()
+	hs(f, o, Vector2(190, 124), "Year %d   ·   Today: %s %d" % [G.year_of(), G.season_name(), G.day_of_season()], 18, Art.UI_INK, HORIZONTAL_ALIGNMENT_CENTER, 900.0)
+	var cw := 58.0
+	var ch := 112.0
 	for se in 4:
-		hs(f, o, Vector2(214, 196 + se * 104), G.SEASONS[se], 17, Art.UI_BRASS)
-		for d in 7:
-			var dn: int = se * 7 + d + 1
-			var r := Rect2(o + Vector2(330 + d * 104, 152 + se * 104), Vector2(96, 96))
+		hs(f, o, Vector2(206, 206 + se * ch), G.SEASONS[se], 15, Art.UI_BRASS)
+		for d in G.SEASON_DAYS:
+			var dn: int = se * G.SEASON_DAYS + d + 1
+			var r := Rect2(o + Vector2(286 + float(d) * cw, 160 + se * ch), Vector2(cw - 4.0, ch - 16.0))
 			Art.button(self, r, dn == doy)
 			var col: Color = Art.UI_BRASS_INK if dn == doy else Art.UI_INK
-			draw_string(f, r.position + Vector2(8, 20), str(d + 1), HORIZONTAL_ALIGNMENT_LEFT, 40, 16, col)
+			draw_string(f, r.position + Vector2(5, 17), str(d + 1), HORIZONTAL_ALIGNMENT_LEFT, 40, 14, col)
 			var line := ""
-			if d == 6: line = "Lantern Fair"
+			if dn % 7 == 0: line = "Fair"
+			if d + 1 == G.FEST_DAY: line = String(G.FEST[["plant", "derby", "harvest", "lantern"][se]].n).split(" ")[0]
 			for id in G.BDAYS:
 				if int(G.BDAYS[id]) == dn:
-					line = ("Dani" if id == "dani" else String(G.NPCS[id].n).split(" ")[0]) + "'s birthday"
-					if id != "dani": Art.person(self, "npc_" + id, r.position + Vector2(70, 70), Vector2.DOWN, false, 0.0, 1.0)
-			if line != "": draw_multiline_string(f, r.position + Vector2(6, 78), line, HORIZONTAL_ALIGNMENT_LEFT, 84, 11, 2, col)
+					line = ("Dani" if id == "dani" else String(G.NPCS[id].n).split(" ")[0]) + "'s"
+					if id != "dani": Art.person(self, "npc_" + id, r.position + Vector2(27, 68), Vector2.DOWN, false, 0.0, 0.8)
+			if line != "": draw_multiline_string(f, r.position + Vector2(4, 88), line, HORIZONTAL_ALIGNMENT_LEFT, cw - 10.0, 10, 2, col)
+	hs(f, o, Vector2(190, 614), "Lantern Fair every seventh day   ·   a festival on day %d of each season   ·   birthdays marked" % G.FEST_DAY, 13, Art.UI_MUTED, HORIZONTAL_ALIGNMENT_CENTER, 900.0)
 
 func draw_summary(o: Vector2, f: Font) -> void:
 	var sm: Dictionary = G.s.get("summary", {})
@@ -5572,7 +5587,7 @@ func draw_summary(o: Vector2, f: Font) -> void:
 		if String(nw).begins_with("The shipping bin paid"): continue
 		hs(f, o, Vector2(300, y + 20), "·  " + String(nw), 15, Art.UI_INK, HORIZONTAL_ALIGNMENT_LEFT, 680.0); y += 26.0
 	if int(sm.get("ripe", 0)) > 0: hs(f, o, Vector2(300, y + 20), "·  %d crops are ready to harvest." % int(sm.ripe), 15, Art.UI_INK); y += 26.0
-	hs(f, o, Vector2(240, 600), "Day %d  ·  %s %d  ·  %s  ·  %s%s" % [int(G.s.day), G.season_name(), (int(G.s.day) - 1) % 7 + 1, G.wx_name(), G.luck_short(), "   ·   You have mail" if G.s.get("mail", []).size() > 0 else ""], 16, Art.UI_MUTED, HORIZONTAL_ALIGNMENT_CENTER, 800.0)
+	hs(f, o, Vector2(240, 600), "Day %d  ·  %s %d  ·  %s  ·  %s%s" % [int(G.s.day), G.season_name(), G.day_of_season(), G.wx_name(), G.luck_short(), "   ·   You have mail" if G.s.get("mail", []).size() > 0 else ""], 16, Art.UI_MUTED, HORIZONTAL_ALIGNMENT_CENTER, 800.0)
 	Art.tag(self, Rect2(o + Vector2(540, 614), Vector2(200, 28)))
 	hs(f, o, Vector2(540, 634), "A: start the day", 15, Art.UI_BRASS_INK, HORIZONTAL_ALIGNMENT_CENTER, 200.0)
 
@@ -7115,7 +7130,7 @@ func draw_hud(o: Vector2, f: Font) -> void:
 		Art.panel(self, Rect2(o + Vector2(10, 10), Vector2(290, 96)), 0.86, false)
 		hs(f, o, Vector2(24, 40), clock_s(), 26, Art.UI_INK)
 		hs(f, o, Vector2(110, 26), "Day %d" % int(G.s.day), 13, Art.UI_MUTED)
-		hs(f, o, Vector2(110, 43), "%s %d  ·  %s%s" % [G.season_name(), (int(G.s.day) - 1) % 7 + 1, G.wx_name(), "  ·  FAIR" if G.is_fair() else ""], 13, Art.UI_BRASS if G.is_fair() else Art.UI_MUTED)
+		hs(f, o, Vector2(110, 43), "%s %d  ·  %s%s" % [G.season_name(), G.day_of_season(), G.wx_name(), "  ·  FAIR" if G.is_fair() else ""], 13, Art.UI_BRASS if G.is_fair() else Art.UI_MUTED)
 		draw_circle(o + Vector2(32, 64), 8, Color("e8b84a")); draw_circle(o + Vector2(32, 64), 5, Color("c8922a"))
 		hs(f, o, Vector2(46, 70), "%d" % int(G.s.gold), 17, Art.UI_INK)
 		draw_colored_polygon(PackedVector2Array([o + Vector2(152, 56), o + Vector2(161, 62), o + Vector2(158, 72), o + Vector2(146, 72), o + Vector2(143, 62)]), Color("8a96a8"))
@@ -7409,6 +7424,9 @@ func _setup_shot() -> void:
 			G.s.gold = 9000; G.s.ch1_done = true
 			G.pet_buy("puppy", "pt_dog_golden", "Rook"); G.s.bowl_day = int(G.s.day)
 			P.pos = BOWL + Vector2(120, 70); pet_pos = BOWL + Vector2(-40, 30)
+		"cal":
+			G.s.ch1_done = true; G.s.day = 19; G.s.dani = true
+			panel_kind = "calendar"; mode = "panel"
 		"map":
 			G.s.ch1_done = true; G.s.pets = [{"k": "puppy", "sh": "pt_dog_brown", "name": "Biscuit", "love": 5}]; G.s.pet_on = 0
 			G.set_flag("sec_os_cairn"); G.set_flag("sec_os_well"); G.set_flag("sec_fen_boat")
@@ -7528,16 +7546,16 @@ func run_tests() -> void:
 	G.s.en = 0.0
 	check("too tired at 0 energy", G.plot_act(Vector2i(2, 2)).begins_with("Too tired"))
 	G.s.en = 100.0
-	G.s.day = 22   # winter
+	G.s.day = G.SEASON_DAYS * 3 + 1   # winter
 	G.s.seed_sel = "pumpkin"; G.s.seeds["pumpkin"] = 2
 	check("pumpkin refuses winter", G.plot_act(fc).contains("will not grow"))
 	G.s.day = 1; G.s.seed_sel = "pumpkin"
 	check("pumpkin refuses spring", G.plot_act(fc).contains("will not grow"))
-	G.s.day = 8; G.plot_act(fc)
+	G.s.day = G.SEASON_DAYS + 1; G.plot_act(fc)
 	check("pumpkin plants in summer", G.s.plots[G.plot_key(fc)].crop == "pumpkin")
-	G.s.day = 14; G.new_day()
+	G.s.day = G.SEASON_DAYS * 2; G.new_day()
 	check("pumpkin withers when autumn... still ok", G.s.plots[G.plot_key(fc)].crop == "pumpkin")
-	G.s.day = 21; G.new_day()
+	G.s.day = G.SEASON_DAYS * 3; G.new_day()
 	check("season change to winter withers pumpkin", G.s.plots[G.plot_key(fc)].crop == "")
 	G.fresh(); G.s.gold = 5000; G.s.seeds["sprinkler"] = 1; G.s.seed_sel = "turnip"
 	G.plot_act(Vector2i(3, 3)); G.plot_act(Vector2i(4, 3)); G.plot_act(Vector2i(4, 4))
@@ -7608,15 +7626,16 @@ func run_tests() -> void:
 	check("floor 25 guardian counts", G.s.bosses == 5 and G.BOSSES.size() == 8)
 	G.fresh()
 	# village depth
-	G.fresh(); G.s.day = 5
-	check("Dani's birthday is day 5", G.is_bday("dani") and not G.is_bday("tolly"))
+	G.fresh(); G.s.day = int(G.BDAYS.dani)
+	check("Dani's birthday falls on her day and nobody else's", G.is_bday("dani") and not G.is_bday("tolly"))
+	check("every birthday has its own day inside the year", G.BDAYS.values().size() == 10 and G.BDAYS.values().map(func(b): return int(b)).max() <= G.YEAR_DAYS)
 	G.s.day = 14
 	check("last day of season is the fair", G.is_fair())
 	G.s.day = 1; G.hw_refresh()
 	check("help wanted has 3 requests", G.s.hw.list.size() == 3)
 	G.inv_add("crops", "turnip"); G.inv_add("crops", "pumpkin")
 	check("collection counts new items", G.s.col.size() == 2)
-	G.s.day = 22
+	G.s.day = G.SEASON_DAYS * 3 + 1
 	var seen2 := {}
 	var rr := RandomNumberGenerator.new(); rr.seed = 3
 	for i3 in 300: seen2[G.fish_roll(rr)] = true
@@ -7737,7 +7756,7 @@ func run_tests() -> void:
 	check("your wife has something to say", G.spouse_line().lines[0][0] == "Dani")
 	check("proposing to your wife is gently refused", G.propose().lines[0][1].contains("already"))
 	var _g2: int = int(G.s.gold)
-	G.s.day = int(G.s.anniv) + 28
+	G.s.day = int(G.s.anniv) + G.YEAR_DAYS
 	check("the anniversary comes round once a year", G.spouse_line().lines[0][1].contains("A year") and int(G.s.gold) == _g2 + 500)
 	G.s = _gm
 	# dialogue shapes: a bare string used to throw on dlg[i].text when the lookout board was read
@@ -7821,9 +7840,15 @@ func run_tests() -> void:
 	check("summer is the greenest", SEASON_TURF[1].g >= SEASON_TURF[1].r and SEASON_TURF[1].g > SEASON_TURF[1].b)
 	var _dd: int = int(G.s.day)
 	var _seen: Dictionary = {}
-	for dq in range(1, 29):
+	for dq in range(1, G.YEAR_DAYS + 1):
 		G.s.day = dq; _seen[G.season()] = true
-	check("a month covers all four seasons", _seen.size() == 4)
+	check("a year covers all four seasons", _seen.size() == 4 and G.YEAR_DAYS == 56)
+	G.s.day = 1
+	check("the first day of the year is spring day one of year one", G.season() == 0 and G.day_of_season() == 1 and G.year_of() == 1)
+	G.s.day = G.YEAR_DAYS
+	check("the last day of the year is winter day fourteen", G.season() == 3 and G.day_of_season() == G.SEASON_DAYS and G.year_of() == 1)
+	G.s.day = G.YEAR_DAYS + 1
+	check("the year rolls over", G.season() == 0 and G.day_of_season() == 1 and G.year_of() == 2)
 	G.s.day = _dd
 	# the noise that shades the ground has to stay in range or tiles turn black or blow out
 	var _lo := 2.0
@@ -8423,7 +8448,7 @@ func run_tests() -> void:
 	check("Fenn and Bree are complete villagers", vok and G.gift_taste("fenn", "old_relic") == "love" and G.gift_taste("bree", "milk") == "love")
 	G.fresh(); G.s.ch1_done = true; G.s.intro = true; G.s.crops = {}; G.s.chest = {}; mode = "play"; room = ""; _build_solids()
 	# glasshouse and new crops
-	G.fresh(); G.s.ch1_done = true; G.s.intro = true; G.s.gold = 9000; G.s.day = 22; G.s.crops = {}; mode = "play"; room = ""
+	G.fresh(); G.s.ch1_done = true; G.s.intro = true; G.s.gold = 9000; G.s.day = G.SEASON_DAYS * 3 + 1; G.s.crops = {}; mode = "play"; room = ""
 	var ncrops := true
 	for nc in ["carrot", "wheat", "cucumber", "sunflower", "chili", "cauliflower", "grapes", "pineapple"]:
 		if not Art.atlas.has("f_%s0" % nc) or not Art.atlas.has("f_%s3" % nc) or not Art.atlas.has("f_i_%s" % nc): ncrops = false
@@ -8476,7 +8501,7 @@ func run_tests() -> void:
 	check("five misses pay nothing", G.s.gold == 80 and mode == "play")
 	check("prize table rises with hits", G.fair_prize(2) < G.fair_prize(3) and G.fair_prize(3) < G.fair_prize(5) and G.fair_prize(1) == 0)
 	# travelling merchant
-	G.s.day = 4; G.s.gold = 1000; G.inv_add("crops", "pearl", 2); G.inv_add("crops", "carp", 1)
+	G.s.day = G.FEST_DAY; G.s.gold = 1000; G.inv_add("crops", "pearl", 2); G.inv_add("crops", "carp", 1)
 	P.pos = FEST_POS + Vector2(140, 40)
 	check("Vesper appears on fair days", G.fest_key() != "" and find_target().get("id", "") == "vesper")
 	var vg: int = int(G.s.gold)
@@ -8503,26 +8528,28 @@ func run_tests() -> void:
 	G.fresh(); G.s.ch1_done = true; G.s.intro = true; G.s.crops = {}; G.s.chest = {}; mode = "play"; room = ""; _build_solids()
 	# festivals
 	G.fresh(); G.s.ch1_done = true; G.s.intro = true; G.s.gold = 0
-	G.s.day = 4
-	check("day 4 of spring is the Planting Festival", G.fest_key() == "plant")
+	G.s.day = G.FEST_DAY
+	check("the Planting Festival falls on day %d of spring" % G.FEST_DAY, G.fest_key() == "plant" and G.day_of_season() == G.FEST_DAY)
 	G.fest_enter()
 	check("planting festival gives seeds and friendship once", int(G.s.seeds.get("pumpkin", 0)) == 2 and G.fest_done() and G.fest_enter().contains("already"))
-	G.s.day = 11
-	check("summer day 4 is the Fishing Derby", G.fest_key() == "derby")
+	G.s.day = G.SEASON_DAYS + G.FEST_DAY
+	check("the Fishing Derby falls on the same day of summer", G.fest_key() == "derby")
 	check("derby needs a catch from today", G.fest_enter().contains("caught today"))
 	G.fish_note("perch")
 	var fprize: String = G.fest_enter()
 	check("a derby catch wins a prize", G.s.gold >= 80 and fprize.contains("Prize"))
-	G.s.day = 18
-	check("autumn day 4 is the Harvest Fair", G.fest_key() == "harvest")
+	G.s.day = G.SEASON_DAYS * 2 + G.FEST_DAY
+	check("the Harvest Fair falls on the same day of autumn", G.fest_key() == "harvest")
 	check("harvest fair needs a crop", G.fest_enter().contains("Bring your best"))
-	G.s.day = 19; G.s.day = 18; G.s.fest_done = {}
+	G.s.day = G.SEASON_DAYS * 2 + G.FEST_DAY; G.s.fest_done = {}
 	G.inv_add("crops", "pumpkin")
 	var g0b: int = G.s.gold
 	G.fest_enter()
 	check("a crop wins a harvest prize", G.s.gold > g0b)
-	G.s.day = 25; G.s.time = 12.0
-	check("winter day 4 is Lantern Night", G.fest_key() == "lantern")
+	G.s.day = G.SEASON_DAYS * 3 + G.FEST_DAY; G.s.time = 12.0
+	check("Lantern Night falls on the same day of winter", G.fest_key() == "lantern")
+	check("no festival on any other day of the season", G.FEST.size() == 4 and (func(): G.s.day = G.SEASON_DAYS * 3 + G.FEST_DAY + 1; return G.fest_key() == "").call())
+	G.s.day = G.SEASON_DAYS * 3 + G.FEST_DAY
 	check("lantern night waits for the evening", G.fest_enter().contains("6pm") and not G.fest_done())
 	G.s.time = 19.0
 	G.fest_enter()
@@ -9187,6 +9214,74 @@ func run_tests() -> void:
 	room = "market"; P.pos = Vector2(640, 500); pet_pos = P.pos
 	check("shops are the one place they wait outside", not pet_follows())
 	room = ""
+
+	# ---- fourteen-day seasons, the bigger kitchen and the wider fish table
+	G.fresh()
+	check("a season is fourteen days and a year is four of them", G.SEASON_DAYS == 14 and G.YEAR_DAYS == 56)
+	var cadence_ok := true
+	for ck2 in G.CROPS:
+		var harvests: int = G.SEASON_DAYS / int(G.CROPS[ck2].days)
+		if harvests < 2 or harvests > 7: cadence_ok = false
+	check("every crop fits its season between two and seven times", cadence_ok)
+	var bd_ok := true
+	var bd_seen: Array = []
+	for bid in G.BDAYS:
+		var bdv: int = int(G.BDAYS[bid])
+		if bdv < 1 or bdv > G.YEAR_DAYS or bd_seen.has(bdv): bd_ok = false
+		if (bdv - 1) % G.SEASON_DAYS + 1 == G.FEST_DAY: bd_ok = false
+		bd_seen.append(bdv)
+	check("every birthday has its own day and none lands on a festival", bd_ok and bd_seen.size() == 10)
+	var fests: Array = []
+	for fd in range(1, G.YEAR_DAYS + 1):
+		G.s.day = fd
+		if G.fest_key() != "": fests.append(G.fest_key())
+	check("exactly four festivals a year, one a season", fests.size() == 4 and fests == ["plant", "derby", "harvest", "lantern"])
+	var fairs := 0
+	for fd2 in range(1, G.YEAR_DAYS + 1):
+		G.s.day = fd2
+		if G.is_fair(): fairs += 1
+	check("eight Lantern Fairs a year, two a season", fairs == 8)
+	G.s.day = 1
+	# the kitchen
+	check("the kitchen has grown past twenty recipes", G.DISHES.size() >= 22)
+	var dish_ok := true
+	var dish_free := 0
+	for dk in G.DISHES:
+		var dd: Dictionary = G.DISHES[dk]
+		if String(dd.n) == "" or int(dd.en) <= 0 or int(dd.sell) <= 0 or (dd.need as Dictionary).is_empty(): dish_ok = false
+		for ing in dd.need:
+			if int(dd.need[ing]) <= 0: dish_ok = false
+			# every ingredient must be something that actually exists in the game
+			var known: bool = G.CROPS.has(ing) or G.FORAGE.has(ing) or G.FISH.has(ing) or G.HONEYS.has(ing)
+			if not known:
+				for mk in G.MACHINES.values():
+					if ing.begins_with(String(mk.pre)): known = true
+			if not known and ing in ["egg", "duck_egg", "ostrich_egg", "milk", "goat_milk", "wool", "truffle"]: known = true
+			if not known: dish_ok = false; print("  unknown ingredient: %s in %s" % [ing, dk])
+		if not dd.has("unlock") and not dd.has("lvl"): dish_free += 1
+	check("every recipe has a name, energy, a price and ingredients that exist", dish_ok)
+	check("four recipes are known from the first day", dish_free == 4)
+	check("a recipe gated on a skill explains itself without crashing", G.dish_why("feast").contains("Combat") and not G.dish_unlocked("feast"))
+	G.s.xp = {"combat": 5000}
+	check("reaching the level teaches the recipe", G.skill("combat") >= 8 and G.dish_unlocked("feast"))
+	check("a recipe gated on hearts still explains itself", G.dish_why("gratin").contains("hearts") and G.dish_why("gratin").contains("Marta"))
+	check("a recipe with no gate needs no explaining", G.dish_why("stew") == "")
+	# the fish
+	check("the fish table has grown by a dozen, to thirty-five", G.FISH.size() == 35)
+	var fish_ok := true
+	var by_season := [0, 0, 0, 0]
+	for fk in G.FISH:
+		var fv: Dictionary = G.FISH[fk]
+		if int(fv.sell) <= 0 or int(fv.rd) < 1 or int(fv.rd) > 3: fish_ok = false
+		if not bool(fv.get("pot", false)) and float(fv.w) <= 0.0: fish_ok = false
+		var se4: Array = fv.get("se", [0, 1, 2, 3])
+		for sv9 in se4: by_season[int(sv9)] += 1
+	check("every fish has a price, a rarity and a weight that makes sense", fish_ok)
+	check("every season has at least fifteen fish in it", by_season.min() >= 15)
+	var rolled := {}
+	var rr9 := RandomNumberGenerator.new(); rr9.seed = 11
+	for _i9 in 600: rolled[G.fish_roll(rr9)] = true
+	check("the new river fish actually turn up in spring", rolled.size() >= 8 and rolled.keys().any(func(fk2): return fk2 in ["roach", "rudd", "mirrorcarp"]))
 
 func _ready_ui_stub() -> void:
 	mode = "play"

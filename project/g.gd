@@ -244,7 +244,7 @@ const SPOUSE_LINES := [
 	["Dani", "I had a go at the far rows while you were out. Don't look too closely."]]
 
 func spouse_line() -> Dictionary:
-	if int(s.get("anniv", 0)) > 0 and int(s.day) > int(s.anniv) and (int(s.day) - int(s.anniv)) % 28 == 0:
+	if int(s.get("anniv", 0)) > 0 and int(s.day) > int(s.anniv) and (int(s.day) - int(s.anniv)) % YEAR_DAYS == 0:
 		s.gold += 500
 		return {"lines": [["Dani", "A year today. Near enough, anyway, I stopped counting properly in winter."],
 			["Dani", "I sold the scarf pattern to Marta. Half of that's yours, and don't argue."],
@@ -342,6 +342,17 @@ const FISH := {
 	"tuna": {"sell": 160, "w": 4.0, "rd": 3, "sea": true}, "lanternfin": {"sell": 520, "w": 2.5, "rd": 3, "sea": true},
 	# caught only in crab pots, never by the rod
 	"crayfish": {"sell": 28, "w": 0.0, "rd": 1, "pot": true}, "crab": {"sell": 55, "w": 0.0, "rd": 1, "pot": true, "sea": true},
+	# twelve more, spread across the seasons so every one of them has a week where it is worth going out
+	"roach": {"sell": 16, "w": 24.0, "rd": 1, "se": [0, 1]}, "rudd": {"sell": 26, "w": 18.0, "rd": 1, "se": [0, 3]},
+	"gudgeon": {"sell": 34, "w": 15.0, "rd": 1, "se": [1, 2]}, "tench": {"sell": 58, "w": 11.0, "rd": 2, "se": [1, 2]},
+	"grayling": {"sell": 78, "w": 8.0, "rd": 2, "se": [2]}, "burbot": {"sell": 96, "w": 6.0, "rd": 2, "se": [3]},
+	"mirrorcarp": {"sell": 210, "w": 3.0, "rd": 3, "se": [0, 1, 2]}, "mooneye": {"sell": 340, "w": 1.8, "rd": 3, "se": [3]},
+	"pollack": {"sell": 36, "w": 18.0, "rd": 1, "sea": true, "se": [0, 3]},
+	"gurnard": {"sell": 64, "w": 11.0, "rd": 2, "sea": true, "se": [1, 2]},
+	"halibut": {"sell": 125, "w": 5.0, "rd": 2, "sea": true, "se": [2, 3]},
+	"anglerfish": {"sell": 430, "w": 1.6, "rd": 3, "sea": true, "se": [3]},
+	"prawn": {"sell": 40, "w": 0.0, "rd": 1, "pot": true, "sea": true},
+	"whelk": {"sell": 22, "w": 0.0, "rd": 1, "pot": true, "sea": true},
 }
 const ANIMALS := {
 	"hen": {"cost": 80, "prod": "egg", "sheet": "fr_hen_white", "sc": 3.0, "verb": "egg", "sp": "chicken"},
@@ -565,7 +576,7 @@ func pet_day(news: Array) -> void:
 			s.gold += take
 			news.append("%s left %dg on the doorstep. You decide not to ask." % [p.name, take])
 
-const VERSION := "0.39.0"
+const VERSION := "0.40.0"
 const VERSION_DATE := "8 Dec 2026"
 # mine easter eggs by floor (found in the hidden chambers); EGGS holds what they say and give
 const MINE_EGGS := {2: "duck", 3: "frog", 4: "bell", 5: "ghost", 8: "cat", 9: "bat", 11: "totem", 13: "rock", 17: "bard", 21: "jon", 25: "map", 33: "dev", 42: "answer"}
@@ -748,8 +759,24 @@ func ensure() -> void:
 	if not s.has("cloud"): s.cloud = false
 	if not s.has("fpos"): s.fpos = {}
 
+# A season is fourteen days and a year is four of them. It used to be seven, which meant a
+# five-day crop was planted once and the season was over before you felt it turn; at fourteen
+# the existing crop times land where Stardew's do - a turnip seven times a season, a
+# cauliflower twice. The week stays seven days, so there are two Lantern Fairs a season.
+const SEASON_DAYS := 14
+const YEAR_DAYS := SEASON_DAYS * 4
+
 func season() -> int:
-	return ((int(s.day) - 1) / 7) % 4
+	return ((int(s.day) - 1) / SEASON_DAYS) % 4
+
+func day_of_season() -> int:
+	return (int(s.day) - 1) % SEASON_DAYS + 1
+
+func day_of_year() -> int:
+	return (int(s.day) - 1) % YEAR_DAYS + 1
+
+func year_of() -> int:
+	return (int(s.day) - 1) / YEAR_DAYS + 1
 
 func season_name() -> String:
 	return SEASONS[season()]
@@ -972,18 +999,50 @@ func take_any(item: String, n: int) -> void:
 
 # ---------------------------------------------------------------- kitchen, workbench and storage chest
 # dishes live in the crops dict as "dish_<id>"; "unlock" is [villager, hearts]
+# The kitchen. "unlock" is [villager, hearts]; "lvl" is [skill, level]; a dish with neither is
+# known from the start. Energy and price both climb with how much trouble the dish is.
 const DISHES := {
+	# the plain ones, known from day one
 	"stew": {"n": "Hearty stew", "need": {"potato": 1, "turnip": 1}, "en": 70, "sell": 90},
+	"mash": {"n": "Buttered mash", "need": {"potato": 2, "milk": 1}, "en": 75, "sell": 95},
+	"eggs": {"n": "Fried eggs and leek", "need": {"egg": 2, "leek": 1}, "en": 60, "sell": 80},
+	"salad": {"n": "Spring salad", "need": {"dandelion": 1, "cucumber": 1, "sweetpea": 1}, "en": 45, "sell": 75},
+	# villagers teach you the rest
 	"pie": {"n": "Pumpkin pie", "need": {"pumpkin": 1, "egg": 1}, "en": 90, "sell": 160, "unlock": ["marta", 2]},
 	"soup": {"n": "Glowcap soup", "need": {"glowcap": 1, "milk": 1}, "en": 100, "sell": 150, "unlock": ["wick", 2]},
 	"fishstew": {"n": "Fisherman's stew", "need": {"perch": 1, "potato": 1}, "en": 80, "sell": 110, "unlock": ["tolly", 2]},
 	"roast": {"n": "Ember roast", "need": {"ember": 2}, "en": 60, "sell": 120, "unlock": ["brann", 2]},
-	"honeycake": {"n": "Honey cake", "need": {"honey": 1, "egg": 1}, "en": 95, "sell": 170, "unlock": ["wren", 2]},
-	"tart": {"n": "Berry tart", "need": {"berry": 3, "egg": 1}, "en": 55, "sell": 85, "unlock": ["ashe", 2]}}
+	"honeycake": {"n": "Honey cake", "need": {"honey_clover": 1, "egg": 1}, "en": 95, "sell": 170, "unlock": ["wren", 2]},
+	"tart": {"n": "Berry tart", "need": {"berry": 3, "egg": 1}, "en": 55, "sell": 85, "unlock": ["ashe", 2]},
+	"bread": {"n": "Hearth loaf", "need": {"flour_wheat": 1, "milk": 1}, "en": 85, "sell": 125, "unlock": ["marta", 4]},
+	"chowder": {"n": "Harbour chowder", "need": {"crab": 1, "potato": 1, "milk": 1}, "en": 120, "sell": 230, "unlock": ["odo", 3]},
+	"gratin": {"n": "Cauliflower gratin", "need": {"cauliflower": 1, "cheese_milk": 1}, "en": 115, "sell": 240, "unlock": ["marta", 6]},
+	"relish": {"n": "Chilli relish", "need": {"chili": 2, "cucumber": 1}, "en": 50, "sell": 140, "unlock": ["brann", 4]},
+	"smoked": {"n": "Smoked eel", "need": {"eel": 1, "winterroot": 1}, "en": 130, "sell": 260, "unlock": ["tolly", 5]},
+	"tea": {"n": "Orchard mint tea", "need": {"orchardmint": 2, "honey_meadow": 1}, "en": 70, "sell": 150, "unlock": ["wick", 4]},
+	"crumble": {"n": "Crab apple crumble", "need": {"crabapple": 3, "flour_wheat": 1}, "en": 100, "sell": 190, "unlock": ["bree", 3]},
+	"terrine": {"n": "Fen terrine", "need": {"marshcap": 1, "bogbean": 1, "egg": 1}, "en": 140, "sell": 300, "unlock": ["fenn", 4]},
+	# these you work out yourself, once you are good enough at something
+	"skewers": {"n": "Grilled skewers", "need": {"mushroom": 2, "hazelnut": 1}, "en": 90, "sell": 160, "lvl": ["forage", 4]},
+	"quincepot": {"n": "Quince in honey", "need": {"quince": 1, "honey_heather": 1}, "en": 125, "sell": 330, "lvl": ["forage", 7]},
+	"platter": {"n": "Fisherman's platter", "need": {"seabass": 1, "squid": 1, "chili": 1}, "en": 150, "sell": 340, "lvl": ["fish", 6]},
+	"ration": {"n": "Miner's ration", "need": {"cheese_milk": 1, "ember": 1, "wheat": 2}, "en": 160, "sell": 280, "lvl": ["mine", 5]},
+	"feast": {"n": "Lantern feast", "need": {"truffle": 1, "lanternfin": 1, "flour_wheat": 2, "cheese_milk": 1}, "en": 220, "sell": 900, "lvl": ["combat", 8]}}
 
 func dish_unlocked(k: String) -> bool:
+	var lv: Array = DISHES[k].get("lvl", [])
+	if not lv.is_empty(): return skill(String(lv[0])) >= int(lv[1])
 	var u: Array = DISHES[k].get("unlock", [])
 	return u.is_empty() or hearts(String(u[0])) >= int(u[1])
+
+# how a locked recipe explains itself on the kitchen list
+func dish_why(k: String) -> String:
+	var lv: Array = DISHES[k].get("lvl", [])
+	if not lv.is_empty(): return "%s level %d" % [SKILL_N[String(lv[0])], int(lv[1])]
+	var u: Array = DISHES[k].get("unlock", [])
+	if u.is_empty(): return ""
+	var nm: String = "Dani" if String(u[0]) == "dani" else String(NPCS[String(u[0])].n)
+	return "%d hearts with %s" % [int(u[1]), nm]
 
 func dish_can_cook(k: String) -> bool:
 	for it in DISHES[k].need:
@@ -1121,7 +1180,7 @@ const ACHIEVEMENTS := [
 	{"id": "a_ar", "n": "Arena Champion", "d": "Hold all ten waves of the Summonforge Arena.", "kind": "arena", "goal": 10},
 	{"id": "a_he", "n": "Best Friends", "d": "Reach 10 hearts with any villager.", "kind": "hearts", "goal": 10},
 	{"id": "a_go", "n": "Well Off", "d": "Hold 5,000 gold at once.", "kind": "gold", "goal": 5000},
-	{"id": "a_yr", "n": "A Full Year", "d": "Live through a whole 28-day year.", "kind": "day", "goal": 29},
+	{"id": "a_yr", "n": "A Full Year", "d": "Live through a whole fifty-six day year.", "kind": "day", "goal": 57},
 ]
 
 func ach_prog(a: Dictionary) -> Array:
@@ -1343,8 +1402,9 @@ func ruins_open() -> String:
 # ---------------------------------------------------------------- seasonal festivals: day 4 of every season, a stall on the village plaza
 const FEST := {"plant": {"n": "Planting Festival", "season": 0}, "derby": {"n": "Fishing Derby", "season": 1}, "harvest": {"n": "Harvest Fair", "season": 2}, "lantern": {"n": "Lantern Night", "season": 3}}
 
+const FEST_DAY := 11
 func fest_key() -> String:
-	if (int(s.day) - 1) % 7 + 1 != 4: return ""
+	if day_of_season() != FEST_DAY: return ""
 	return ["plant", "derby", "harvest", "lantern"][season()]
 
 # Vesper the travelling merchant sets up beside the fair stall: pays 50% extra for sea treasures, sells mystery sacks
@@ -1919,11 +1979,11 @@ func collect_animal(i: int) -> String:
 func fish_in(k: String) -> bool:
 	return not FISH[k].has("se") or season() in FISH[k].se
 
-const BDAYS := {"dani": 5, "tolly": 9, "ashe": 12, "wick": 16, "marta": 19, "brann": 24, "wren": 21, "odo": 26, "fenn": 11, "bree": 17}
+const BDAYS := {"dani": 9, "fenn": 13, "tolly": 17, "ashe": 21, "bree": 26, "wick": 30, "marta": 35, "wren": 41, "brann": 45, "odo": 50}
 var msgs: Array = []
 
 func is_bday(id: String) -> bool:
-	return BDAYS.has(id) and (int(s.day) - 1) % 28 + 1 == int(BDAYS[id])
+	return BDAYS.has(id) and day_of_year() == int(BDAYS[id])
 
 func is_fair() -> bool:
 	return int(s.day) % 7 == 0
@@ -2659,7 +2719,7 @@ func mail_add(from: String, text: String) -> void:
 func day_mail() -> void:
 	var tm := weather_for(int(s.day) + 1)
 	mail_add("Lanternrest Herald", "Tomorrow's weather: %s.%s" % [["clear skies", "rain (your crops water themselves)", "storms", "snow"][tm], " Stay off the hills." if tm == 2 else ""])
-	var nd: int = (int(s.day)) % 28 + 1
+	var nd: int = int(s.day) % YEAR_DAYS + 1
 	for id in BDAYS:
 		if int(BDAYS[id]) == nd:
 			var nm: String = "Dani" if id == "dani" else String(NPCS[id].n)
