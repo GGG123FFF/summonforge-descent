@@ -145,7 +145,30 @@ func ver_gt(a: String, b: String) -> bool:
 func zip_path() -> String:
 	return OS.get_user_data_dir() + "/update_download.zip"
 
+# Where the update writes. In an exported build res:// lives inside the .pck and is not writable,
+# so the files would go nowhere (or next to the exe, where the running game never reads them).
+# Probe it before downloading rather than failing at the end of a 57MB transfer.
+func upd_target() -> String:
+	return ProjectSettings.globalize_path("res://")
+
+func upd_writable() -> bool:
+	var probe: String = upd_target().path_join(".update_probe")
+	var fh := FileAccess.open(probe, FileAccess.WRITE)
+	if fh == null: return false
+	fh.store_8(1); fh.close()
+	DirAccess.remove_absolute(probe)
+	return true
+
+func upd_why() -> String:
+	if OS.has_feature("editor"): return ""
+	if not upd_writable():
+		return "This copy cannot update itself: %s is not writable. That happens with an exported build, where the game files live inside the .pck. Download the zip and replace the folder by hand." % upd_target()
+	return ""
+
 func start_install() -> void:
+	var why := upd_why()
+	if why != "":
+		upd_state = "error"; upd_msg = why; return
 	upd_state = "downloading"; upd_pct = 0.0
 	http_zip.download_file = zip_path()
 	var url := "https://github.com/%s/archive/refs/heads/%s.zip" % [UPD_REPO, UPD_BRANCH]
@@ -162,24 +185,36 @@ func _on_zip_done(result: int, code: int, _headers: PackedStringArray, _body: Pa
 	if zr.open(zip_path()) != OK:
 		upd_state = "error"; upd_msg = "Could not open the downloaded update."
 		return
-	var root_dir := ProjectSettings.globalize_path("res://")
+	var root_dir := upd_target()
 	var applied := 0
+	var failed := 0
+	var seen := 0
+	var first_fail := ""
 	for path in zr.get_files():
 		if path.ends_with("/"): continue
 		var idx := path.find("/project/")
 		if idx < 0: continue
 		var rel: String = path.substr(idx + "/project/".length())
 		if rel == "": continue
+		seen += 1
 		var dest: String = root_dir.path_join(rel)
 		DirAccess.make_dir_recursive_absolute(dest.get_base_dir())
 		var fh := FileAccess.open(dest, FileAccess.WRITE)
-		if fh != null: fh.store_buffer(zr.read_file(path)); fh.close(); applied += 1
+		if fh == null:
+			failed += 1
+			if first_fail == "": first_fail = "%s (error %d)" % [dest, FileAccess.get_open_error()]
+			continue
+		fh.store_buffer(zr.read_file(path)); fh.close(); applied += 1
 	zr.close()
 	DirAccess.remove_absolute(zip_path())
-	if applied > 0:
-		upd_state = "done"; upd_msg = "Updated to v%s. Restart the game to play it." % upd_remote_ver
+	if applied > 0 and failed == 0:
+		upd_state = "done"; upd_msg = "Updated to v%s (%d files). Restart the game to play it." % [upd_remote_ver, applied]
+	elif applied > 0:
+		upd_state = "done"; upd_msg = "Updated to v%s, but %d of %d files could not be written. First: %s" % [upd_remote_ver, failed, seen, first_fail]
+	elif seen == 0:
+		upd_state = "error"; upd_msg = "The download had no project files in it. The repo layout may have changed."
 	else:
-		upd_state = "error"; upd_msg = "The update downloaded but no files could be applied."
+		upd_state = "error"; upd_msg = "Could not write any of the %d files into %s. First: %s" % [seen, root_dir, first_fail]
 
 func _process(d: float) -> void:
 	t += d
@@ -298,7 +333,7 @@ func draw_credits(f: Font) -> void:
 	draw_string(f, Vector2(240, 574), "Press any button to go back", HORIZONTAL_ALIGNMENT_CENTER, 800, 13, Art.UI_MUTED)
 
 func draw_update(f: Font) -> void:
-	var r := Rect2(190, 150, 900, 140)
+	var r := Rect2(190, 150, 900, 196)
 	draw_rect(r.grow(10), Color(0, 0, 0, 0.18))
 	Art.panel(self, r, 0.94)
 	draw_string(f, Vector2(190, 182), "UPDATING THE GAME", HORIZONTAL_ALIGNMENT_CENTER, 900, 20, Art.UI_BRASS)
@@ -314,8 +349,25 @@ func draw_update(f: Font) -> void:
 		"extracting": status = "Installing update files..."
 		"done": status = upd_msg; col = Art.UI_BRASS
 		_: status = upd_msg; col = Color("e08a5a")
-	draw_string(f, Vector2(190, 242), status, HORIZONTAL_ALIGNMENT_CENTER, 900, 17, col)
-	draw_string(f, Vector2(190, 268), "Needs an internet connection. Your saves are kept either way.", HORIZONTAL_ALIGNMENT_CENTER, 900, 12, Art.UI_MUTED)
+	# long diagnostics need wrapping, or the useful half of the message runs off the panel
+	var y := 242.0
+	for line in wrap_text(f, status, 860.0, 17):
+		draw_string(f, Vector2(190, y), line, HORIZONTAL_ALIGNMENT_CENTER, 900, 17, col)
+		y += 22.0
+	draw_string(f, Vector2(190, y + 8.0), "Installs into: %s" % upd_target(), HORIZONTAL_ALIGNMENT_CENTER, 900, 11, Art.UI_MUTED)
+	draw_string(f, Vector2(190, y + 26.0), "Needs an internet connection. Your saves are kept either way.", HORIZONTAL_ALIGNMENT_CENTER, 900, 12, Art.UI_MUTED)
+
+func wrap_text(f: Font, s: String, w: float, sz: int) -> Array:
+	var out: Array = []
+	var line := ""
+	for word in s.split(" "):
+		var t2: String = word if line == "" else line + " " + word
+		if f.get_string_size(t2, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x > w and line != "":
+			out.append(line); line = word
+		else:
+			line = t2
+	if line != "": out.append(line)
+	return out
 
 func konami_feed(ev: InputEvent) -> void:
 	var k := ""
@@ -362,5 +414,15 @@ func selftest() -> void:
 	page = "main"
 	tcheck("a short menu keeps the full pitch", row_pitch() <= 58.0 and row_pitch() > 40.0)
 	tcheck("credits text ships with the game", FileAccess.get_file_as_string("res://credits.txt").length() > 50)
+	tcheck("a newer version is offered", ver_gt("0.36.0", "0.35.0") and ver_gt("1.0.0", "0.99.9"))
+	tcheck("the same version is not", not ver_gt("0.36.0", "0.36.0"))
+	tcheck("an older one is not", not ver_gt("0.35.0", "0.36.0"))
+	tcheck("a shorter version string still compares", ver_gt("0.36", "0.35.9") and not ver_gt("0.35", "0.35.0"))
+	for zp in ["summonforge-descent-main/project/g.gd", "repo-main/project/art/sfx/coin.ogg"]:
+		var zi: int = zp.find("/project/")
+		tcheck("zip entry maps to a file: " + zp, zi > 0 and zp.substr(zi + 9) != "")
+	tcheck("a zip entry outside project/ is skipped", "repo-main/README.md".find("/project/") < 0)
+	tcheck("the update target is a real path", upd_target() != "")
+	tcheck("long update messages wrap", wrap_text(ThemeDB.fallback_font, "word ".repeat(60), 860.0, 17).size() > 1)
 	print("hub selftest: %d pass, %d fail" % [t_pass, t_fail])
 	get_tree().quit()
