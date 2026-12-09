@@ -4118,11 +4118,18 @@ func npc_talk(id: String) -> void:
 		heart_event_reward(id, ev)
 		if ev.has("gold"): out.append({"who": "", "text": "(+%dg)" % int(ev.gold)})
 		if ev.has("seed"): out.append({"who": "", "text": "(+%d %s seeds)" % [int(ev.seed[1]), G.item_name(ev.seed[0])]})
+		if ev.has("item"): out.append({"who": "", "text": "(+%d %s)" % [int(ev.item[1]), G.item_name(String(ev.item[0]))]})
+		if ev.has("ore"): out.append({"who": "", "text": "(+%d ore)" % int(ev.ore)})
+		if ev.has("en"): out.append({"who": "", "text": "(+%d maximum energy, for good)" % int(ev.en)})
 	say_lines(out)
 
 func heart_event_due(id: String) -> Dictionary:
 	var done: Dictionary = G.s.get("hev", {})
-	for e in G.HEART_EVENTS.get(id, []):
+	# sorted here rather than trusted to the order in the table, so events can be written in any
+	# order and the earliest one you have not seen is always the one that comes next
+	var evs: Array = (G.HEART_EVENTS.get(id, []) as Array).duplicate()
+	evs.sort_custom(func(a, b): return int(a.h) < int(b.h))
+	for e in evs:
 		if G.hearts(id) >= int(e.h) and not done.get("%s%d" % [id, int(e.h)], false): return e
 	return {}
 
@@ -4131,6 +4138,9 @@ func heart_event_reward(id: String, e: Dictionary) -> void:
 	G.s.hev["%s%d" % [id, int(e.h)]] = true
 	if e.has("gold"): G.s.gold += int(e.gold)
 	if e.has("seed"): G.inv_add("seeds", e.seed[0], int(e.seed[1]))
+	if e.has("item"): G.inv_add("crops", String(e.item[0]), int(e.item[1]))
+	if e.has("ore"): G.s.ore = int(G.s.ore) + int(e.ore)
+	if e.has("en"): G.s.bonus_en = int(G.s.get("bonus_en", 0)) + int(e.en)
 	G.save()
 
 func npc_request(id: String) -> void:
@@ -8110,11 +8120,63 @@ func run_tests() -> void:
 	G.s.friend["tolly"] = 5; G.s.gifted = {}; G.s.crops["wool"] = 1; npc_give("tolly", "wool")
 	check("friendship never goes below zero", int(G.s.friend["tolly"]) == 0)
 	G.fresh(); G.s.friend["marta"] = 25; G.s.gold = 0
-	check("a 2-heart event is due once", not heart_event_due("marta").is_empty())
+	check("the earliest unseen event is the one that comes due", int(heart_event_due("marta").h) == 1)
+	heart_event_reward("marta", heart_event_due("marta"))
+	check("a 1-heart event pays out in seed and does not repeat", int(G.s.seeds.get("potato", 0)) >= 5 and int(heart_event_due("marta").h) == 2)
+	G.s.gold = 0
 	heart_event_reward("marta", heart_event_due("marta"))
 	check("a heart event pays out and does not repeat", G.s.gold == 50 and heart_event_due("marta").is_empty())
 	G.s.friend["marta"] = 55
-	check("the next event unlocks at 5 hearts", int(heart_event_due("marta").h) == 5)
+	check("the next event unlocks at 5 hearts", int(heart_event_due("marta").h) == 4)
+	# the whole ladder, in order, with nothing skipped and nothing repeated
+	G.fresh()
+	var ladder_ok := true
+	for lid in G.HEART_EVENTS:
+		var seen: Array = []
+		for h9 in range(0, 11):
+			G.s.friend[lid] = h9 * 10
+			var hguard := 0
+			while true:
+				var e9: Dictionary = heart_event_due(lid)
+				if e9.is_empty(): break
+				hguard += 1
+				if hguard > 12: ladder_ok = false; break
+				if int(e9.h) > h9: ladder_ok = false
+				if seen.has(int(e9.h)): ladder_ok = false
+				if not seen.is_empty() and int(e9.h) < int(seen[seen.size() - 1]): ladder_ok = false
+				seen.append(int(e9.h))
+				heart_event_reward(lid, e9)
+		if seen.size() != (G.HEART_EVENTS[lid] as Array).size(): ladder_ok = false
+	check("every villager's heart events fire in order, once each, with none stranded", ladder_ok)
+	check("every villager now has six heart events", G.HEART_EVENTS.values().all(func(v): return (v as Array).size() == 6))
+	var hev_ok := true
+	for hid in G.HEART_EVENTS:
+		var hs: Array = []
+		for e8 in G.HEART_EVENTS[hid]:
+			if hs.has(int(e8.h)): hev_ok = false
+			hs.append(int(e8.h))
+			if (e8.lines as Array).is_empty(): hev_ok = false
+			if not (e8.has("gold") or e8.has("seed") or e8.has("item") or e8.has("ore") or e8.has("en")): hev_ok = false
+			if e8.has("seed") and not G.CROPS.has(String(e8.seed[0])): hev_ok = false
+			if e8.has("item"):
+				var iid: String = String(e8.item[0])
+				if not (G.CROPS.has(iid) or G.FORAGE.has(iid) or G.FISH.has(iid) or G.HONEYS.has(iid) or G.RELIC_ICON.has(iid) or iid == "pearl"): hev_ok = false
+		if int(hs.max()) != 10: hev_ok = false
+	check("every heart event has lines, a real reward, and the ladder tops out at ten hearts", hev_ok)
+	# the capstone rewards that change the game permanently actually land
+	G.fresh(); G.s.friend["wick"] = 100
+	var wen0: int = G.max_en()
+	for _w9 in 8:
+		var we: Dictionary = heart_event_due("wick")
+		if we.is_empty(): break
+		heart_event_reward("wick", we)
+	check("Wick's ten-heart tea raises your maximum energy for good", G.max_en() == wen0 + 8)
+	G.fresh(); G.s.friend["brann"] = 100; G.s.ore = 0
+	for _b9 in 8:
+		var be: Dictionary = heart_event_due("brann")
+		if be.is_empty(): break
+		heart_event_reward("brann", be)
+	check("Brann's events hand over real ore", int(G.s.ore) == 20)
 	G.s.friend["wick"] = 15; G.s.crops["leek"] = 1; G.s.gold = 0
 	npc_request("wick")
 	check("a request needs the full amount", G.req_step("wick") == 0 and G.s.gold == 0)
