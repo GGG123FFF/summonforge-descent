@@ -9283,6 +9283,116 @@ func run_tests() -> void:
 	for _i9 in 600: rolled[G.fish_roll(rr9)] = true
 	check("the new river fish actually turn up in spring", rolled.size() >= 8 and rolled.keys().any(func(fk2): return fk2 in ["roach", "rudd", "mirrorcarp"]))
 
+	# ---- a whole year, played start to finish. Nobody had ever done this, so nobody knew
+	# whether anything broke on, say, day 43. Deterministic, so a failure here is reproducible.
+	G.fresh(); G.crows_enabled = true
+	room = ""; mode = "play"
+	G.s.pets = []; G.s.pet_on = -1
+	var yr := RandomNumberGenerator.new(); yr.seed = 4242
+	var fests_seen: Array = []
+	var bdays_seen: Array = []
+	var year_bad: Array = []
+	var ach_seen: Dictionary = {}
+	var gold_low: int = 999999
+	var en_bad := false
+	var day_bad := false
+	for yd in range(1, G.YEAR_DAYS + 1):
+		if int(G.s.day) != yd: day_bad = true
+		# the calendar must agree with itself on every single day of the year
+		if G.season() != (yd - 1) / G.SEASON_DAYS: year_bad.append("season on day %d" % yd)
+		if G.day_of_season() != (yd - 1) % G.SEASON_DAYS + 1: year_bad.append("day-of-season on day %d" % yd)
+		if G.day_of_year() != yd: year_bad.append("day-of-year on day %d" % yd)
+		# a morning's work: plant what is in season, water, and take what is ready
+		G.s.en = float(G.max_en())
+		# pick something that will grow this season and buy seed for it, the way a player would
+		var want_crop := ""
+		for ck3 in G.CROPS:
+			if G.season() in (G.CROPS[ck3].se as Array):
+				want_crop = ck3
+				if int(G.s.seeds.get(ck3, 0)) > 0: break
+		if want_crop != "":
+			G.s.seed_sel = want_crop
+			var sc3: int = int(G.CROPS[want_crop].seed)
+			while int(G.s.seeds.get(want_crop, 0)) < 6 and int(G.s.gold) >= sc3 * 2:
+				G.s.gold -= sc3; G.inv_add("seeds", want_crop)
+		for px in 8:
+			var pc := Vector2i(px, 3)
+			var pk: String = G.plot_key(pc)
+			var pp3: Dictionary = G.s.plots.get(pk, {})
+			var pcrop: String = String(pp3.get("crop", ""))
+			if pcrop != "" and int(pp3.get("age", 0)) >= int(G.CROPS[pcrop].days): G.plot_act(pc)     # harvest
+			elif pcrop != "": G.plot_act(pc)                                                          # water
+			else:
+				G.plot_act(pc)                                                                        # till, or plant
+				if not G.s.plots.has(pk) or String(G.s.plots[pk].get("crop", "")) == "": G.plot_act(pc)
+		# forage, fish and the bowl
+		forage_spawn()
+		for _fz in 3:
+			if not G.s.forage.is_empty(): forage_pick(0)
+		G.inv_add("crops", G.fish_roll(yr))
+		if not G.pets().is_empty(): G.bowl_fill()
+		# the festival, if there is one today
+		var fk3: String = G.fest_key()
+		if fk3 != "" and not G.fest_done():
+			G.fest_enter()
+			fests_seen.append("%s:%d" % [fk3, yd])
+		# say hello to whoever has a birthday
+		for nid in G.BDAYS:
+			if G.is_bday(nid):
+				bdays_seen.append("%s:%d" % [nid, yd])
+				G.add_friend(nid, 4)
+		# a companion arrives in the second season, and the farm fills out
+		if yd == G.SEASON_DAYS + 2:
+			G.s.gold += 3000
+			G.pet_buy("puppy", "pt_dog_golden", "Rook")
+		if yd == G.SEASON_DAYS * 2 + 2:
+			G.s.gold += 3000
+			G.pet_buy("kitten", "pt_cat_tabby", "Sorrel")
+		# ship what is in the bag, then sleep
+		G.sell_crops()
+		for aid in G.ach_check(): ach_seen[String(aid)] = int(ach_seen.get(String(aid), 0)) + 1
+		if int(G.s.gold) < gold_low: gold_low = int(G.s.gold)
+		if int(G.s.gold) < 0: year_bad.append("gold went negative on day %d" % yd)
+		if float(G.s.en) < 0.0 or float(G.s.en) > float(G.max_en()): en_bad = true
+		for ik2 in G.s.crops:
+			if int(G.s.crops[ik2]) < 0: year_bad.append("negative %s on day %d" % [ik2, yd])
+		G.new_day()
+	check("a full year runs start to finish with nothing breaking", year_bad.is_empty())
+	if not year_bad.is_empty(): print("  year problems: %s" % str(year_bad.slice(0, 6)))
+	check("every day of the year advances exactly one day", not day_bad and int(G.s.day) == G.YEAR_DAYS + 1)
+	check("gold never goes negative across a whole year", gold_low >= 0)
+	check("energy stays inside its bounds all year", not en_bad)
+	check("all four festivals come round exactly once", fests_seen.size() == 4)
+	check("all ten birthdays come round exactly once", bdays_seen.size() == 10)
+	var ach_twice: Array = []
+	for aid2 in ach_seen:
+		if int(ach_seen[aid2]) > 1: ach_twice.append(aid2)
+	check("no achievement is handed out twice", ach_twice.is_empty())
+	# Balance guards. These numbers come from actually playing the year through: eight plots kept
+	# planted and watered, three forage picks and one fish a day, everything shipped each evening.
+	# If a change sends these out of band the economy has moved, and somebody should know why.
+	check("a year of honest farming earns a sane amount, not a pittance and not a fortune",
+		int(G.s.gold) > 8000 and int(G.s.gold) < 80000)
+	check("a year of farming gets you most of the way up the farming skill", G.skill("farm") >= 4 and G.skill("farm") <= 8)
+	check("a year of that much planting brings in a real harvest count", G.stat("harvest") >= 45)
+	check("foraging levels up alongside it", G.skill("forage") >= 3)
+	check("the year rolls into year two cleanly", G.year_of() == 2 and G.season() == 0 and G.day_of_season() == 1)
+	# and the whole thing survives a save and a reload
+	var before_gold: int = int(G.s.gold)
+	var before_day: int = int(G.s.day)
+	var before_friend: Dictionary = (G.s.friend as Dictionary).duplicate(true)
+	G.save()
+	G.s = {}          # wipe it, so a stale dictionary cannot make the check pass by accident
+	Save.load_game()
+	G.reload()
+	# JSON brings numbers back as floats, so friendship is compared by value, not by dictionary
+	var friend_ok: bool = (G.s.friend as Dictionary).size() == before_friend.size()
+	for yfid in before_friend:
+		if int(G.s.friend.get(yfid, -1)) != int(before_friend[yfid]): friend_ok = false
+	check("a year-old save reloads with everything intact", int(G.s.gold) == before_gold and int(G.s.day) == before_day and friend_ok)
+	check("the reloaded year still knows which season it is in", G.year_of() == 2 and G.day_of_season() == 1)
+	G.crows_enabled = false
+
 func _ready_ui_stub() -> void:
 	mode = "play"
 
