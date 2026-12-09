@@ -5894,7 +5894,7 @@ func flush_tags(f: Font) -> void:
 # roofs of Lanternrest showing through them (and the reverse walking back). Everything that belongs
 # to one side of the wall is skipped while you are on the other, so an area only exists once you are
 # in it. The forest band itself, and the player, always draw - they are what sells the border.
-const SIDE_KINDS := ["bld", "tree", "circle", "npc", "animal", "wild", "pet", "dani"]
+const SIDE_KINDS := ["bld", "tree", "circle", "cpil", "npc", "animal", "wild", "pet", "dani"]
 func side_of(y: float) -> int:
 	return 1 if y >= BAND_Y0 else 0
 func side_hidden(y: float) -> bool:
@@ -6096,7 +6096,9 @@ func draw_world(o: Vector2, f: Font) -> void:
 	draw_gets(f)
 	draw_trail_glints()
 	# wilds / circles - queued too, so the forest can correctly overlap their edges
-	for i in 4: ds.append({"y": CIRCLES[i].y, "k": "circle", "i": i})
+	for i in 4:
+		ds.append({"y": CIRCLES[i].y - 400.0, "k": "circle", "i": i})   # the shrine floor lies under everything
+		for pk in pil_n(i): ds.append({"y": pillar_pos(CIRCLES[i], pk, pil_n(i)).y + 16.0, "k": "cpil", "i": i, "pk": pk})
 	# village buildings: nothing of Lanternrest is drawn while you are still up on the farm
 	if not on_farm:
 		Art.piece(self, "cl_well", Vector2(1280, 1830), 1.0)
@@ -6140,6 +6142,7 @@ func draw_world(o: Vector2, f: Font) -> void:
 			"tree": draw_tree(d.p)
 			"ftree": Art.piece(self, d.nm, d.p, d.sc, d.mod)
 			"circle": draw_circle_site(d.i, f)
+			"cpil": draw_circle_pillar(d.i, d.pk)
 			"bld":
 				var bp: Vector2 = d.get("at", d.b.at)
 				Art.piece(self, d.b.p, bp, d.b.s)
@@ -6976,13 +6979,17 @@ func draw_circle_site(i: int, f: Font) -> void:
 		var mr: float = lerp(14.0, 66.0, pr)
 		var mp: Vector2 = c + Vector2(cos(ma), sin(ma) * 0.6) * mr + Vector2(0, -pr * 34.0)
 		draw_circle(mp, 1.8 * (1.0 - pr) + 0.5, Color(col.lightened(0.3), (1.0 - pr) * (0.85 if done else 0.45)))
-	for k in n:
-		var pp := pillar_pos(c, k, n)
-		if puzzle.is_empty() or puzzle.i != i:
-			draw_circle(pp + Vector2(0, 14), 13, Color(0, 0, 0, 0.22))
-			Art.piece(self, "tf_ped%d" % [3, 1, 4, 0][i % 4], pp + Vector2(0, 16), 2.2, Color(col.lightened(0.55), 1.0) if done else Color(col.lightened(0.15), 1.0))
-			draw_circle(pp + Vector2(0, -34), 7 if done else 4, Color(col, 0.9 if done else 0.45))
 	draw_string(f, c + Vector2(-100, 128), "%s circle" % G.EL_NAME[i % 4], HORIZONTAL_ALIGNMENT_CENTER, 200, 14, Color(col, 0.9))
+
+# each fire totem is y-sorted on its own base, so you walk behind the north ones and in front of the south ones
+func draw_circle_pillar(i: int, k: int) -> void:
+	if not puzzle.is_empty() and puzzle.i == i: return
+	var col: Color = EL_COL[i % 4]
+	var done: bool = G.s.runes[i]
+	var pp := pillar_pos(CIRCLES[i], k, pil_n(i))
+	draw_circle(pp + Vector2(0, 14), 13, Color(0, 0, 0, 0.22))
+	Art.piece(self, "tf_ped%d" % [3, 1, 4, 0][i % 4], pp + Vector2(0, 16), 2.2, Color(col.lightened(0.55), 1.0) if done else Color(col.lightened(0.15), 1.0))
+	draw_circle(pp + Vector2(0, -34), 7 if done else 4, Color(col, 0.9 if done else 0.45))
 
 func hs(f: Font, o: Vector2, p: Vector2, t: String, sz: int, col: Color, al: int = HORIZONTAL_ALIGNMENT_LEFT, w: float = -1.0) -> void:
 	draw_string(f, o + p, t, al, w, sz, col)
@@ -7297,7 +7304,7 @@ func _setup_shot() -> void:
 			P.pos = Vector2(2120, 800)
 		"pillar":
 			G.s.ch1_done = true
-			P.pos = Vector2(2240, 700)
+			P.pos = CIRCLES[0] + Vector2(70, -100)
 		"pen":
 			G.s.herd.append({"k": "cow", "fed": true, "ready": true, "pet": false, "love": 0}); G.s.herd.append({"k": "sheep", "fed": false, "ready": false, "pet": false, "love": 0}); G.s.herd.append({"k": "pig", "fed": false, "ready": false, "pet": false, "love": 0})
 			G.s.ranch = 2; _build_solids()
