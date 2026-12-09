@@ -21,6 +21,7 @@ var upd_state := "idle"   # idle, checking, uptodate, avail, downloading, extrac
 var upd_remote_ver := ""
 var upd_msg := ""
 var upd_pct := 0.0
+var upd_diag := ""        # the technical line, shown on the details page
 
 func has_game() -> bool:
 	return Save.data.has("g") and bool(G.s.get("intro", false))
@@ -32,13 +33,14 @@ func items() -> Array:
 		"extras": return [["Combat arena (practice waves)", "arena"], ["Walk and art browser", "walk"], ["Back", "back"]]
 		"update":
 			match upd_state:
-				"idle": return [["Check for updates", "upd_check"], ["Back", "back"]]
+				"idle": return [["Check for updates", "upd_check"], ["Show update details", "upd_diag"], ["Back", "back"]]
 				"checking": return [["Back", "back"]]
-				"uptodate": return [["Check again", "upd_check"], ["Back", "back"]]
-				"avail": return [["Download and install v%s" % upd_remote_ver, "upd_install"], ["Not now", "back"]]
+				"uptodate": return [["Check again", "upd_check"], ["Show update details", "upd_diag"], ["Back", "back"]]
+				"avail": return [["Download and install v%s" % upd_remote_ver, "upd_install"], ["Show update details", "upd_diag"], ["Not now", "back"]]
 				"downloading", "extracting": return [["Back", "back"]]
-				"done": return [["Back", "back"]]
-				_: return [["Try again", "upd_check"], ["Back", "back"]]
+				"done": return [["Show update details", "upd_diag"], ["Back", "back"]]
+				_: return [["Try again", "upd_check"], ["Show update details", "upd_diag"], ["Back", "back"]]
+		"upddiag": return [["Copy this to the clipboard", "upd_copy"], ["Back", "updback"]]
 	var out: Array = []
 	if has_game(): out.append(["Continue", "cont"])
 	out.append(["New game", "newq"]); out.append(["Save file %d: %s" % [Save.slot, Save.summary(Save.slot)], "slot"]); out.append(["Options", "options"]); out.append(["Extras", "extras"]); out.append(["Quit", "quit"])
@@ -53,8 +55,10 @@ func _ready() -> void:
 	if shot != "": Inp.rb = -1   # screenshots never need the first-launch controller card (see world.gd's _setup_shot)
 	for a2 in OS.get_cmdline_user_args():
 		if a2 == "--selftest": call_deferred("selftest"); return
+		if a2 == "--updtest": call_deferred("updtest"); return
 	if shot == "options": page = "options"
 	if shot == "update": page = "update"
+	if shot == "upddiag": page = "upddiag"
 
 func _unhandled_input(ev: InputEvent) -> void:
 	if Inp.rb >= 0: return
@@ -79,12 +83,17 @@ func _unhandled_input(ev: InputEvent) -> void:
 # fixed pitch ran the Options page off the bottom of the screen once Credits was added to it.
 const ROW_TOP := 330.0
 const ROW_BOT := 678.0
+
+# the details page puts a full-width report above the buttons, so its rows start lower down
+func row_top() -> float:
+	return 556.0 if page == "upddiag" else ROW_TOP
+
 func row_pitch() -> float:
-	return minf(58.0, (ROW_BOT - ROW_TOP) / maxf(1.0, float(items().size())))
+	return minf(58.0, (ROW_BOT - row_top()) / maxf(1.0, float(items().size())))
 
 func row(i: int) -> Rect2:
 	var p := row_pitch()
-	return Rect2(470, ROW_TOP + float(i) * p, 340, maxf(32.0, p - 8.0))
+	return Rect2(470, row_top() + float(i) * p, 340, maxf(32.0, p - 8.0))
 
 func go(id: String) -> void:
 	match id:
@@ -96,7 +105,7 @@ func go(id: String) -> void:
 		"slot":
 			Save.use_slot(Save.slot % Save.SLOTS + 1); G.reload(); sel = 0
 		"back":
-			page = "options" if page == "update" else "main"; sel = 0
+			page = "options" if page == "update" or page == "upddiag" else "main"; sel = 0
 		"options": page = "options"; sel = 0
 		"extras": page = "extras"; sel = 0
 		"controls": page = "controls"
@@ -106,6 +115,11 @@ func go(id: String) -> void:
 			if upd_state == "idle": check_update()
 		"upd_check": check_update()
 		"upd_install": start_install()
+		"upd_diag": page = "upddiag"; sel = 0
+		"upd_copy":
+			DisplayServer.clipboard_set(upd_report())
+			secret_msg = "Copied. Paste it wherever you are asking for help."; secret_t = 4.0
+		"updback": page = "update"; sel = 0
 		"rebind": Inp.rb = 0; Inp.rb_ms = Time.get_ticks_msec() + 500
 		"music": Mus.cycle()
 		"sfx": Sfx.cycle(); Sfx.play("coin", -4.0)
@@ -145,76 +159,182 @@ func ver_gt(a: String, b: String) -> bool:
 func zip_path() -> String:
 	return OS.get_user_data_dir() + "/update_download.zip"
 
-# Where the update writes. In an exported build res:// lives inside the .pck and is not writable,
-# so the files would go nowhere (or next to the exe, where the running game never reads them).
-# Probe it before downloading rather than failing at the end of a 57MB transfer.
+# Everything is unpacked here first. user:// is the one place every platform lets a game write,
+# so a 57MB download is never thrown away because the last file would not copy.
+func stage_dir() -> String:
+	return OS.get_user_data_dir() + "/update/project"
+
+# Where the update wants to land: the project folder this copy is running from.
 func upd_target() -> String:
 	return ProjectSettings.globalize_path("res://")
 
-func upd_writable() -> bool:
-	var probe: String = upd_target().path_join(".update_probe")
+# The folder that holds project/, run-windows.bat and run-linux.sh - where a helper script goes.
+func game_root() -> String:
+	return upd_target().rstrip("/").get_base_dir()
+
+func dir_writable(d: String) -> bool:
+	var probe: String = d.path_join(".sf_probe")
 	var fh := FileAccess.open(probe, FileAccess.WRITE)
 	if fh == null: return false
 	fh.store_8(1); fh.close()
 	DirAccess.remove_absolute(probe)
 	return true
 
+func upd_writable() -> bool:
+	return dir_writable(upd_target())
+
+func exported_build() -> bool:
+	return not OS.has_feature("editor") and not FileAccess.file_exists(upd_target().path_join("project.godot"))
+
+# One screen that answers "why did it not update" without anybody having to guess.
+func upd_report() -> String:
+	var lines: Array = []
+	lines.append("Summonforge Descent v%s (%s)" % [G.VERSION, G.VERSION_DATE])
+	lines.append("Platform: %s   Build: %s" % [OS.get_name(), "exported" if exported_build() else ("editor" if OS.has_feature("editor") else "project folder")])
+	lines.append("Game files: %s" % upd_target())
+	lines.append("  writable: %s" % ("yes" if upd_writable() else "NO"))
+	lines.append("Game folder: %s" % game_root())
+	lines.append("  writable: %s" % ("yes" if dir_writable(game_root()) else "NO"))
+	lines.append("Staging: %s" % stage_dir())
+	lines.append("Repo: %s (%s)" % [UPD_REPO, UPD_BRANCH])
+	if upd_remote_ver != "": lines.append("Newest on GitHub: v%s" % upd_remote_ver)
+	if upd_diag != "": lines.append("Last result: %s" % upd_diag)
+	return "\n".join(lines)
+
 func upd_why() -> String:
 	if OS.has_feature("editor"): return ""
-	if not upd_writable():
-		return "This copy cannot update itself: %s is not writable. That happens with an exported build, where the game files live inside the .pck. Download the zip and replace the folder by hand." % upd_target()
+	if exported_build() and not upd_writable():
+		return "This is an exported build, so the game files live inside the .pck and cannot be replaced from in here. The update will still download, and the game will tell you where it put it."
 	return ""
 
 func start_install() -> void:
-	var why := upd_why()
-	if why != "":
-		upd_state = "error"; upd_msg = why; return
-	upd_state = "downloading"; upd_pct = 0.0
+	upd_state = "downloading"; upd_pct = 0.0; upd_diag = ""
 	http_zip.download_file = zip_path()
 	var url := "https://github.com/%s/archive/refs/heads/%s.zip" % [UPD_REPO, UPD_BRANCH]
 	if http_zip.request(url) != OK:
 		upd_state = "error"; upd_msg = "Could not start the download."
+		upd_diag = "HTTPRequest.request() refused the URL"
+
+# Copy one tree over another, skipping anything already identical. That matters more than it
+# sounds: an update is a handful of changed .gd files out of 1400, and Windows will not let a
+# running game overwrite a .png it currently has open. Touch only what changed and the art
+# files - the ones that are locked - are never opened for writing at all.
+var copy_skipped := 0
+
+func same_file(a: String, b: String) -> bool:
+	if not FileAccess.file_exists(b): return false
+	var ah := FileAccess.open(a, FileAccess.READ)
+	var bh := FileAccess.open(b, FileAccess.READ)
+	if ah == null or bh == null: return false
+	if ah.get_length() != bh.get_length(): return false
+	return ah.get_buffer(ah.get_length()) == bh.get_buffer(bh.get_length())
+
+func copy_tree(src: String, dst: String, fails: Array) -> int:
+	var n := 0
+	var da := DirAccess.open(src)
+	if da == null:
+		fails.append("cannot read %s" % src)
+		return 0
+	DirAccess.make_dir_recursive_absolute(dst)
+	for f in da.get_files():
+		var sp: String = src.path_join(f)
+		var dp: String = dst.path_join(f)
+		if same_file(sp, dp):
+			copy_skipped += 1
+			continue
+		var sh := FileAccess.open(sp, FileAccess.READ)
+		if sh == null:
+			fails.append("%s (read error %d)" % [sp, FileAccess.get_open_error()])
+			continue
+		var buf := sh.get_buffer(sh.get_length()); sh.close()
+		var dh := FileAccess.open(dp, FileAccess.WRITE)
+		if dh == null:
+			fails.append("%s (write error %d)" % [dp, FileAccess.get_open_error()])
+			continue
+		dh.store_buffer(buf); dh.close(); n += 1
+	for sub in da.get_directories():
+		if sub.begins_with("."): continue
+		n += copy_tree(src.path_join(sub), dst.path_join(sub), fails)
+	return n
+
+# When the game cannot overwrite its own files, it leaves a script that can, to be run with the
+# game closed. Windows holds open files more tightly than Linux does, which is the usual reason.
+func write_helper() -> String:
+	var win: bool = OS.get_name() == "Windows"
+	var name: String = "apply_update.bat" if win else "apply_update.sh"
+	var body := ""
+	if win:
+		body = "@echo off\r\ncd /d \"%~dp0\"\r\necho Applying the Summonforge Descent update...\r\nxcopy /E /Y /I \"" + stage_dir().replace("/", "\\") + "\\*\" \"project\\\"\r\necho.\r\necho Done. Start the game with run-windows.bat.\r\npause\r\n"
+	else:
+		body = "#!/bin/bash\ncd \"$(dirname \"$0\")\"\necho \"Applying the Summonforge Descent update...\"\ncp -r \"" + stage_dir() + "/.\" project/\necho \"Done. Start the game with ./run-linux.sh\"\n"
+	for dir in [game_root(), OS.get_user_data_dir()]:
+		var path: String = dir.path_join(name)
+		var fh := FileAccess.open(path, FileAccess.WRITE)
+		if fh == null: continue
+		fh.store_string(body); fh.close()
+		if not win: OS.execute("chmod", ["+x", path])
+		return path
+	return ""
 
 func _on_zip_done(result: int, code: int, _headers: PackedStringArray, _body: PackedByteArray) -> void:
 	http_zip.download_file = ""
 	if result != HTTPRequest.RESULT_SUCCESS or code != 200:
 		upd_state = "error"; upd_msg = "The download failed. Check your connection and try again."
+		upd_diag = "download result %d, HTTP %d" % [result, code]
 		return
 	upd_state = "extracting"
 	var zr := ZIPReader.new()
 	if zr.open(zip_path()) != OK:
 		upd_state = "error"; upd_msg = "Could not open the downloaded update."
+		upd_diag = "ZIPReader could not open %s" % zip_path()
 		return
-	var root_dir := upd_target()
-	var applied := 0
-	var failed := 0
-	var seen := 0
-	var first_fail := ""
+	# 1. unpack into user://, which always works
+	var staged := 0
+	var stage_fail := ""
 	for path in zr.get_files():
 		if path.ends_with("/"): continue
 		var idx := path.find("/project/")
 		if idx < 0: continue
 		var rel: String = path.substr(idx + "/project/".length())
 		if rel == "": continue
-		seen += 1
-		var dest: String = root_dir.path_join(rel)
+		var dest: String = stage_dir().path_join(rel)
 		DirAccess.make_dir_recursive_absolute(dest.get_base_dir())
 		var fh := FileAccess.open(dest, FileAccess.WRITE)
 		if fh == null:
-			failed += 1
-			if first_fail == "": first_fail = "%s (error %d)" % [dest, FileAccess.get_open_error()]
+			if stage_fail == "": stage_fail = "%s (error %d)" % [dest, FileAccess.get_open_error()]
 			continue
-		fh.store_buffer(zr.read_file(path)); fh.close(); applied += 1
+		fh.store_buffer(zr.read_file(path)); fh.close(); staged += 1
 	zr.close()
 	DirAccess.remove_absolute(zip_path())
-	if applied > 0 and failed == 0:
-		upd_state = "done"; upd_msg = "Updated to v%s (%d files). Restart the game to play it." % [upd_remote_ver, applied]
-	elif applied > 0:
-		upd_state = "done"; upd_msg = "Updated to v%s, but %d of %d files could not be written. First: %s" % [upd_remote_ver, failed, seen, first_fail]
-	elif seen == 0:
-		upd_state = "error"; upd_msg = "The download had no project files in it. The repo layout may have changed."
+	if staged == 0:
+		upd_state = "error"
+		if stage_fail != "":
+			upd_msg = "The update downloaded but could not be unpacked. %s" % stage_fail
+			upd_diag = "staging failed: %s" % stage_fail
+		else:
+			upd_msg = "The download had no project files in it. The repo layout may have changed."
+			upd_diag = "zip contained no /project/ entries"
+		return
+	# 2. then try to put it where the game actually reads from
+	var fails: Array = []
+	copy_skipped = 0
+	var applied: int = copy_tree(stage_dir(), upd_target(), fails)
+	if fails.is_empty():
+		upd_state = "done"
+		if applied == 0:
+			upd_msg = "You already had every file of v%s. Nothing needed changing." % upd_remote_ver
+		else:
+			upd_msg = "Updated to v%s. %d file%s changed, %d already matched. Restart the game to play it." % [upd_remote_ver, applied, "" if applied == 1 else "s", copy_skipped]
+		upd_diag = "copied %d changed files in place, skipped %d identical" % [applied, copy_skipped]
+		return
+	# 3. and if it cannot, leave something behind that can
+	var helper := write_helper()
+	upd_state = "done"
+	upd_diag = "staged %d, copied %d, skipped %d identical, %d would not write: %s" % [staged, applied, copy_skipped, fails.size(), String(fails[0]) if not fails.is_empty() else "-"]
+	if helper != "":
+		upd_msg = "v%s is mostly in: %d of %d files updated.\n\n%d would not overwrite while the game is running - Windows locks the art files it has open.\n\nClose the game, then run:\n%s" % [upd_remote_ver, applied, applied + fails.size(), fails.size(), helper]
 	else:
-		upd_state = "error"; upd_msg = "Could not write any of the %d files into %s. First: %s" % [seen, root_dir, first_fail]
+		upd_msg = "v%s is downloaded to:\n%s\n\nThis copy could not overwrite its own files. Copy that folder over your own project folder by hand, with the game closed." % [upd_remote_ver, stage_dir()]
 
 func _process(d: float) -> void:
 	t += d
@@ -294,9 +414,10 @@ func _draw() -> void:
 	if page == "credits":
 		draw_credits(f); return
 	if page == "update": draw_update(f)
+	if page == "upddiag": draw_upddiag(f)
 	var its := items()
-	var head: String = {"main": "", "confirm": "Start a new game? Your current save will be replaced.", "options": "OPTIONS", "extras": "EXTRAS", "update": ""}[page]
-	var p_top: float = 300.0 - (40.0 if head != "" else 0.0)
+	var head: String = {"main": "", "confirm": "Start a new game? Your current save will be replaced.", "options": "OPTIONS", "extras": "EXTRAS", "update": "", "upddiag": ""}[page]
+	var p_top: float = row_top() - 30.0 - (40.0 if head != "" else 0.0)
 	var p_bot: float = (row(its.size() - 1).end.y + 18.0) if its.size() > 0 else 400.0
 	var panel_r := Rect2(440, p_top, 400, p_bot - p_top)
 	draw_rect(panel_r.grow(10), Color(0, 0, 0, 0.18))
@@ -333,7 +454,8 @@ func draw_credits(f: Font) -> void:
 	draw_string(f, Vector2(240, 574), "Press any button to go back", HORIZONTAL_ALIGNMENT_CENTER, 800, 13, Art.UI_MUTED)
 
 func draw_update(f: Font) -> void:
-	var r := Rect2(190, 150, 900, 196)
+	var msg_lines: int = wrap_text(f, upd_msg, 860.0, 17).size() if upd_msg != "" else 1
+	var r := Rect2(190, 150, 900, maxf(196.0, 150.0 + float(msg_lines) * 22.0))
 	draw_rect(r.grow(10), Color(0, 0, 0, 0.18))
 	Art.panel(self, r, 0.94)
 	draw_string(f, Vector2(190, 182), "UPDATING THE GAME", HORIZONTAL_ALIGNMENT_CENTER, 900, 20, Art.UI_BRASS)
@@ -357,7 +479,31 @@ func draw_update(f: Font) -> void:
 	draw_string(f, Vector2(190, y + 8.0), "Installs into: %s" % upd_target(), HORIZONTAL_ALIGNMENT_CENTER, 900, 11, Art.UI_MUTED)
 	draw_string(f, Vector2(190, y + 26.0), "Needs an internet connection. Your saves are kept either way.", HORIZONTAL_ALIGNMENT_CENTER, 900, 12, Art.UI_MUTED)
 
+# Everything anybody needs in order to work out why an update did or did not land, on one
+# screen, copyable. Cheaper than a conversation across three days and two time zones.
+func draw_upddiag(f: Font) -> void:
+	var rep: Array = upd_report().split("\n")
+	var r := Rect2(130, 244, 1020, 52.0 + float(rep.size()) * 19.0)
+	draw_rect(r.grow(10), Color(0, 0, 0, 0.18))
+	Art.panel(self, r, 0.95)
+	draw_string(f, Vector2(130, 272), "UPDATE DETAILS", HORIZONTAL_ALIGNMENT_CENTER, 1020, 18, Art.UI_BRASS)
+	var y := 298.0
+	for line in rep:
+		var ln: String = String(line)
+		var col: Color = Art.UI_INK
+		if ln.contains("NO"): col = Color("e08a5a")
+		elif ln.begins_with("  "): col = Art.UI_MUTED
+		draw_string(f, Vector2(156, y), ln, HORIZONTAL_ALIGNMENT_LEFT, 980, 13, col)
+		y += 19.0
+
 func wrap_text(f: Font, s: String, w: float, sz: int) -> Array:
+	# an explicit newline in the message is a break the writer meant; honour it before wrapping
+	if s.contains("\n"):
+		var all: Array = []
+		for part in s.split("\n"):
+			if part.strip_edges() == "": all.append("")
+			else: all.append_array(wrap_text(f, part, w, sz))
+		return all
 	var out: Array = []
 	var line := ""
 	for word in s.split(" "):
@@ -396,6 +542,34 @@ func tcheck(name: String, ok: bool) -> void:
 	if ok: t_pass += 1; print("PASS  ", name)
 	else: t_fail += 1; print("FAIL  ", name)
 
+# A live end-to-end run of the updater against the real GitHub, printing what happened at every
+# step. Not in the normal suite because it needs the network and moves 57MB; run it with
+# --updtest when the updater itself is the thing in question.
+func updtest() -> void:
+	print("UPDTEST --- the report this copy would show ---")
+	for line in upd_report().split("\n"): print("UPDTEST   " + String(line))
+	print("UPDTEST --- checking GitHub ---")
+	check_update()
+	var waited := 0.0
+	while upd_state == "checking" and waited < 45.0:
+		await get_tree().create_timer(0.25).timeout
+		waited += 0.25
+	print("UPDTEST check: state=%s remote=%s msg=%s" % [upd_state, upd_remote_ver, upd_msg])
+	if upd_state != "avail" and upd_state != "uptodate":
+		print("UPDTEST RESULT: FAILED at the version check"); get_tree().quit(1); return
+	print("UPDTEST --- downloading and installing ---")
+	start_install()
+	waited = 0.0
+	while (upd_state == "downloading" or upd_state == "extracting") and waited < 240.0:
+		await get_tree().create_timer(0.5).timeout
+		waited += 0.5
+	print("UPDTEST install: state=%s after %.0fs" % [upd_state, waited])
+	for line2 in upd_msg.split("\n"): print("UPDTEST   " + String(line2))
+	print("UPDTEST diag: %s" % upd_diag)
+	print("UPDTEST staged g.gd present: %s" % str(FileAccess.file_exists(stage_dir().path_join("g.gd"))))
+	print("UPDTEST RESULT: %s" % ("OK" if upd_state == "done" else "FAILED"))
+	get_tree().quit(0 if upd_state == "done" else 1)
+
 func selftest() -> void:
 	for pg in ["main", "options", "extras", "confirm", "update"]:
 		page = pg
@@ -423,6 +597,63 @@ func selftest() -> void:
 		tcheck("zip entry maps to a file: " + zp, zi > 0 and zp.substr(zi + 9) != "")
 	tcheck("a zip entry outside project/ is skipped", "repo-main/README.md".find("/project/") < 0)
 	tcheck("the update target is a real path", upd_target() != "")
+	# ---- the updater's own plumbing, which is what the PC copy was tripping over
+	page = "update"
+	for st in ["idle", "uptodate", "avail", "done", "error"]:
+		upd_state = st
+		var ids: Array = []
+		for it in items(): ids.append(String(it[1]))
+		tcheck("the %s update page offers a way to see the details" % st, ids.has("upd_diag"))
+	upd_state = "idle"
+	page = "upddiag"
+	tcheck("the details page has rows and a way back", items().size() == 2 and String(items()[0][1]) == "upd_copy")
+	var rep := upd_report()
+	for want in ["Platform:", "Build:", "Game files:", "writable:", "Staging:", "Repo:"]:
+		tcheck("the report states %s" % want.rstrip(":"), rep.contains(want))
+	tcheck("the report names this version", rep.contains(G.VERSION))
+	tcheck("the report is one line per fact, not a wall", rep.split("\n").size() >= 8)
+	tcheck("staging goes somewhere always writable, not into the game folder", stage_dir().begins_with(OS.get_user_data_dir()) and not stage_dir().begins_with(upd_target()))
+	tcheck("the game folder is the parent of the project folder", upd_target().rstrip("/").begins_with(game_root()))
+	tcheck("a project folder build is not mistaken for an exported one", not exported_build())
+	tcheck("a project folder build is writable and so needs no excuse", upd_writable() and upd_why() == "")
+	# the copy-in-place walk, against real files
+	var tsrc: String = OS.get_user_data_dir() + "/t_src"
+	var tdst: String = OS.get_user_data_dir() + "/t_dst"
+	DirAccess.make_dir_recursive_absolute(tsrc.path_join("sub"))
+	for tf in [tsrc.path_join("a.gd"), tsrc.path_join("sub/b.gd")]:
+		var th := FileAccess.open(tf, FileAccess.WRITE); th.store_string("x"); th.close()
+	var tfails: Array = []
+	copy_skipped = 0
+	var tn: int = copy_tree(tsrc, tdst, tfails)
+	tcheck("copying in place walks subfolders and reports no trouble", tn == 2 and tfails.is_empty() and FileAccess.file_exists(tdst.path_join("sub/b.gd")))
+	# the whole Windows fix: a second run must not reopen a single file for writing
+	copy_skipped = 0
+	var t2fails: Array = []
+	var tn2: int = copy_tree(tsrc, tdst, t2fails)
+	tcheck("a file that already matches is left alone, not overwritten", tn2 == 0 and copy_skipped == 2 and t2fails.is_empty())
+	var ch := FileAccess.open(tsrc.path_join("a.gd"), FileAccess.WRITE); ch.store_string("changed"); ch.close()
+	copy_skipped = 0
+	var t3fails: Array = []
+	var tn3: int = copy_tree(tsrc, tdst, t3fails)
+	tcheck("only the file that changed gets written", tn3 == 1 and copy_skipped == 1 and FileAccess.get_file_as_string(tdst.path_join("a.gd")) == "changed")
+	tcheck("a file of a different length is never called identical", not same_file(tsrc.path_join("a.gd"), tsrc.path_join("sub/b.gd")))
+	tcheck("a file that is not there yet is never called identical", not same_file(tsrc.path_join("a.gd"), tsrc.path_join("nothing.gd")))
+	var bfails: Array = []
+	tcheck("copying from a folder that is not there says so rather than claiming success", copy_tree(tsrc + "_nope", tdst, bfails) == 0 and bfails.size() == 1)
+	for tf2 in ["a.gd", "sub/b.gd"]:
+		DirAccess.remove_absolute(tsrc.path_join(tf2)); DirAccess.remove_absolute(tdst.path_join(tf2))
+	DirAccess.remove_absolute(tsrc.path_join("sub")); DirAccess.remove_absolute(tdst.path_join("sub"))
+	DirAccess.remove_absolute(tsrc); DirAccess.remove_absolute(tdst)
+	# the helper script, which is the whole fix for a copy that cannot overwrite itself
+	var hp := write_helper()
+	tcheck("a helper script gets written somewhere", hp != "" and FileAccess.file_exists(hp))
+	if hp != "":
+		var hb: String = FileAccess.get_file_as_string(hp)
+		tcheck("the helper script is named for the platform", hp.ends_with(".bat" if OS.get_name() == "Windows" else ".sh"))
+		tcheck("the helper script copies the staged files into the project folder", hb.contains(stage_dir().replace("/", "\\") if OS.get_name() == "Windows" else stage_dir()) and hb.contains("project"))
+		tcheck("the helper script says what to do afterwards", hb.to_lower().contains("done"))
+		DirAccess.remove_absolute(hp)
+	page = "main"; upd_state = "idle"
 	tcheck("long update messages wrap", wrap_text(ThemeDB.fallback_font, "word ".repeat(60), 860.0, 17).size() > 1)
 	print("hub selftest: %d pass, %d fail" % [t_pass, t_fail])
 	get_tree().quit()
