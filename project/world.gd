@@ -733,6 +733,7 @@ func _build_solids() -> void:
 		rounds.append([t + Vector2(0, 8), 16.0])
 	for pr in CINDER_PROPS:
 		rounds.append([pr.at + Vector2(0, -6), 14.0])
+	for tp in TEMPLE_PROPS: rounds.append([tp.at + Vector2(0, -6), 16.0])   # the columns are solid, so you never end up standing inside one
 	for bz in BRAZIERS: rounds.append([bz, 14.0])
 	for ln in LAVA:
 		for pp in ln: rounds.append([pp, 16.0])
@@ -7037,9 +7038,9 @@ func draw_quickbar(o: Vector2, f: Font) -> void:
 		Art.button(self, r, k == G.s.seed_sel or i == qb_drag_i)
 		var cnt: int = int(G.s.seeds.get(k, 0))
 		var mod := Color.WHITE if cnt > 0 else Color(1, 1, 1, 0.35)
-		if k == "scarecrow": Art.piece_tl(self, "g_d_scare", r.position + Vector2(15, 4), Vector2(20, 32), mod)
-		elif k == "sprinkler": Art.piece_tl(self, "ti_can3", r.position + Vector2(11, 8), Vector2(32, 32), Color(0.75, 0.9, 1.0, mod.a))
-		else: Art.piece_tl(self, "f_i_" + k, r.position + Vector2(11, 6), Vector2(32, 32), mod)
+		if k == "scarecrow": Art.piece_tl(self, "g_d_scare", r.position + Vector2((r.size.x - 20.0) * 0.5, 4), Vector2(20, 32), mod)
+		elif k == "sprinkler": Art.piece_tl(self, "ti_can3", r.position + Vector2((r.size.x - 32.0) * 0.5, 8), Vector2(32, 32), Color(0.75, 0.9, 1.0, mod.a))
+		else: Art.piece_tl(self, "f_i_" + k, r.position + Vector2((r.size.x - 32.0) * 0.5, 6), Vector2(32, 32), mod)
 		hs(f, o, r.position - o + Vector2(4, 14), str(i + 1), 11, Art.UI_BRASS_INK if k == G.s.seed_sel else Art.UI_MUTED)
 		hs(f, o, r.position - o + Vector2(0, 52), "x%d" % cnt, 12, Art.UI_BRASS_INK if k == G.s.seed_sel else Art.UI_INK, HORIZONTAL_ALIGNMENT_RIGHT, ip - 10.0)
 
@@ -7089,10 +7090,15 @@ func draw_radial_menu(o: Vector2, f: Font) -> void:
 	hs(f, o, center - o + Vector2(0, 10), "Release to select", 10, Art.UI_MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 
 func hb_pitch(n: int) -> float:
-	return 60.0 if n <= 9 else 50.0
+	if n <= 9: return 60.0
+	# the tools and the item slots share one centred bar, so the slots shrink to whatever width is left
+	return clampf(floorf((1280.0 - 24.0 - float(TOOLS.size()) * TOOL_PITCH - QB_GAP) / float(n)), 36.0, 50.0)
 
 func hb_x0(n: int) -> float:
-	return maxf(640.0 - float(n) * hb_pitch(n) * 0.5, 456.0) if n > 9 else 640.0 - float(n) * 30.0
+	if n <= 9: return 640.0 - float(n) * 30.0
+	var tools_w: float = float(TOOLS.size()) * TOOL_PITCH + QB_GAP
+	var start: float = (1280.0 - (tools_w + float(n) * hb_pitch(n))) * 0.5
+	return start + tools_w
 
 func menu_pitch() -> float:
 	return minf(52.0, floorf(500.0 / float(maxi(1, menu_items.size()))))
@@ -7289,6 +7295,9 @@ func _setup_shot() -> void:
 		"temple":
 			G.s.ch1_done = true
 			P.pos = Vector2(2120, 800)
+		"pillar":
+			G.s.ch1_done = true
+			P.pos = Vector2(2240, 700)
 		"pen":
 			G.s.herd.append({"k": "cow", "fed": true, "ready": true, "pet": false, "love": 0}); G.s.herd.append({"k": "sheep", "fed": false, "ready": false, "pet": false, "love": 0}); G.s.herd.append({"k": "pig", "fed": false, "ready": false, "pet": false, "love": 0})
 			G.s.ranch = 2; _build_solids()
@@ -8057,6 +8066,11 @@ func run_tests() -> void:
 	check("cancelling leaves decor alone", int(G.s.decor[0].x) == 1104 and mode == "play")
 	# game-feel layer: hotbar, panels, goal pointer
 	mode = "play"; room = ""
+	check("the whole quickbar fits inside the 1280 screen", qb_tool_x0() - 8.0 >= 0.0 and hb_x0(G.SEL_ORDER.size()) + G.SEL_ORDER.size() * hb_pitch(G.SEL_ORDER.size()) + 8.0 <= 1280.0)
+	var colsolid := true
+	for tp2 in TEMPLE_PROPS: if not blocked(tp2.at + Vector2(0, -6)): colsolid = false
+	check("every temple column is solid", colsolid)
+	check("the temple gate aisle is still open", not blocked(TGATE_T + Vector2(60, 0)))
 	check("hotbar slot 3 is under the third button", hotbar_slot_at(Vector2(hb_x0(G.SEL_ORDER.size()) + 2.0 * hb_pitch(G.SEL_ORDER.size()) + 20.0, HOTBAR_Y + 20.0)) == 2)
 	check("goal pointer aims at the Ember circle before chapter 1, then the gate", true if not G.s.intro else (objective_pos() == CIRCLES[0] if not G.s.ch1_done else true))
 	panel_kind = "bag"; mode = "panel"
