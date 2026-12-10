@@ -576,8 +576,8 @@ func pet_day(news: Array) -> void:
 			s.gold += take
 			news.append("%s left %dg on the doorstep. You decide not to ask." % [p.name, take])
 
-const VERSION := "0.41.4"
-const VERSION_DATE := "9 Dec 2026"
+const VERSION := "0.42.0"
+const VERSION_DATE := "10 Dec 2026"
 # mine easter eggs by floor (found in the hidden chambers); EGGS holds what they say and give
 const MINE_EGGS := {2: "duck", 3: "frog", 4: "bell", 5: "ghost", 8: "cat", 9: "bat", 11: "totem", 13: "rock", 17: "bard", 21: "jon", 25: "map", 33: "dev", 42: "answer"}
 const EGGS := {
@@ -856,6 +856,36 @@ func save() -> void:
 
 func hearts(id: String) -> int:
 	return int(s.friend.get(id, 0)) / 10
+
+# ---- Summonforge at the card table (cards.tscn): which deck each villager plays, and the prize
+const CARD_PRIZE := 60
+const CARD_RIVALS := {"brann": "ember", "pip": "ember", "wick": "grove", "wren": "grove", "fenn": "gloom", "tolly": "gloom", "ashe": "dawn", "odo": "dawn", "marta": "burrow", "bree": "burrow"}
+var card_duel := {}
+
+# called once when a game ends; pays the first win against each villager each day, and a game counts as time spent together
+func card_reward(id: String, res: String) -> String:
+	var cg: Dictionary = s.get("cg", {})
+	for k in ["w", "l", "paid", "met"]:
+		if not cg.has(k): cg[k] = {}
+	s["cg"] = cg
+	var nm: String = String(NPCS[id].n) if NPCS.has(id) else "Your rival"
+	var day: int = int(s.day)
+	var out := ""
+	if int(cg.met.get(id, -1)) != day:
+		cg.met[id] = day; add_friend(id, 2)
+	if res == "win":
+		cg.w[id] = int(cg.w.get(id, 0)) + 1
+		if int(cg.paid.get(id, -1)) != day:
+			cg.paid[id] = day; s.gold = int(s.gold) + CARD_PRIZE
+			out = "You beat %s at Summonforge.  +%dg" % [nm, CARD_PRIZE]
+		else:
+			out = "You beat %s at Summonforge again. They only pay out once a day." % nm
+	elif res == "loss":
+		cg.l[id] = int(cg.l.get(id, 0)) + 1
+		out = "%s beat you at Summonforge. Come back for a rematch." % nm
+	else:
+		out = "A draw with %s at Summonforge." % nm
+	return out
 
 func add_friend(id: String, pts: int) -> void:
 	s.friend[id] = clampi(int(s.friend.get(id, 0)) + pts, 0, 100)

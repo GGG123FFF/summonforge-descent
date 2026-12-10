@@ -4071,6 +4071,7 @@ func npc_menu(id: String) -> void:
 	var rj: Dictionary = G.rad_for(id)
 	if not rj.is_empty(): its.append({"label": ("Odd job: hand it in" if G.rad_done(rj) else "Odd job: how is it going?"), "id": "job"})
 	if n.role == "heal" or id == "ashe": its.append({"label": "What should I do next?", "id": "next"})
+	if G.CARD_RIVALS.has(id): its.append({"label": "Play a hand of Summonforge", "id": "cards"})
 	its.append({"label": "Leave", "id": "no"})
 	var hs := ""
 	for i in G.hearts(id): hs += "<3 "
@@ -4090,12 +4091,21 @@ func npc_menu(id: String) -> void:
 					var pj: Array = G.rad_progress(jj)
 					say_lines([{"who": n.n, "text": String(jj.text)}, {"who": "", "text": "(Progress %d/%d)" % [int(pj[0]), int(pj[1])]}])
 			"shop": shop_menu()
+			"cards": card_table(id)
 			"smith": smith_menu()
 			"next": say_lines([{"who": n.n, "text": objective()}])
 			"cloud":
 				if G.s.gold >= 1800: G.s.gold -= 1800; G.s.cloud = true; G.save(); toast("Cloudwing acquired! Press M (or L3) to ride in the open world.", 3.5)
 				else: toast("Not enough gold (1800g).", 1.5)
 		return false)
+
+# the card table: Summonforge against this villager (cards.tscn); the result comes back as a toast via G.fight_result
+func card_table(id: String) -> void:
+	if soak: return
+	G.s.pos = pos_arr()
+	G.save()
+	G.card_duel = {"opp": id}
+	get_tree().change_scene_to_file("res://cards.tscn")
 
 func npc_talk(id: String) -> void:
 	var n: Dictionary = G.NPCS[id]

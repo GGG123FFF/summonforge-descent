@@ -10,6 +10,7 @@ Read this first. Find things with `grep -n 'func name' project/*.gd`, then read 
 | world.gd | test layer ONLY: extends world_core. `_setup_shot()` presets (--shot=name) and `run_tests()` (--selftest, ~1900 checks in one function; use unique local names). The scene attaches this file. | 2232 |
 | g.gd | autoload G: save state `G.s`, all data tables (crops, fish, dishes, pets, villagers, heart events, achievements), economy rules | 2761 |
 | combat.gd | combat scene (Descent floors, bosses) + its own --selftest | 2442 |
+| cards.gd | the card table: Summonforge (the web card game) played natively vs a villager. Rules engine, villager AI, board drawing, mouse+pad input, its own --selftest (34 checks incl. 60 AI-vs-AI games) and --shot=board/pick/hand. Data+art: art/cards/cards.json + <id>.png (exported from the web build by a script, 87 cards: 5 starter decks + tokens). Entry: npc_menu "Play a hand of Summonforge" -> world_core card_table(id). Prize/decks: G.CARD_RIVALS, G.CARD_PRIZE, G.card_reward. | 800 |
 | hub.gd | title screen, options, in-game updater (stage_dir/copy_tree/write_helper/updtest) + its own --selftest | 659 |
 | art.gd | autoload Art: atlas lookups, Art.piece/person/panel/button | 542 |
 | save.gd | autoload Save | 93 |
@@ -56,9 +57,10 @@ Read this first. Find things with `grep -n 'func name' project/*.gd`, then read 
 ## Test and ship loop
 ```
 GD=/home/claude/tools/Godot_v4.3-stable_linux.x86_64   # from /home/claude/summonforge-descent/project
-timeout 170 $GD --headless --path . res://world.tscn --quit-after 60 -- --selftest   # 989 PASS / 0 FAIL at v0.41.3
+timeout 170 $GD --headless --path . res://world.tscn --quit-after 60 -- --selftest   # 992 PASS / 0 FAIL at v0.42.0
 timeout 120 $GD --headless --path . res://combat.tscn --quit-after 60 -- --selftest  # 84/0
 timeout 120 $GD --headless --path . res://hub.tscn --quit-after 30 -- --selftest     # 129/0
+timeout 170 $GD --headless --path . res://cards.tscn --quit-after 600 -- --selftest # 34/0 (card table)
 ```
 Count with `grep -c '^PASS'` / `'^FAIL'`. Screenshot: `xvfb-run -a -s "-screen 0 1280x720x24" $GD --rendering-driver opengl3 --path . res://world.tscn -- --shot=<name>`. Delete shot_*.png and .godot before zipping.
 

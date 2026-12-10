@@ -832,6 +832,12 @@ func run_tests() -> void:
 	for tp2 in TEMPLE_PROPS: if not blocked(tp2.at + Vector2(0, -6)): colsolid = false
 	check("every temple column is solid", colsolid)
 	check("the temple gate aisle is still open", not blocked(TGATE_T + Vector2(60, 0)))
+	var crall := true
+	for nid in G.NPCS:
+		if not G.CARD_RIVALS.has(nid): crall = false
+	check("every villager will play Summonforge with you", crall)
+	check("each villager's card deck is a real faction", G.CARD_RIVALS.values().all(func(f): return f in ["ember", "grove", "gloom", "dawn", "burrow"]))
+	check("the card table scene exists", ResourceLoader.exists("res://cards.tscn"))
 	check("hotbar slot 3 is under the third button", hotbar_slot_at(Vector2(hb_x0(G.SEL_ORDER.size()) + 2.0 * hb_pitch(G.SEL_ORDER.size()) + 20.0, HOTBAR_Y + 20.0)) == 2)
 	check("goal pointer aims at the Ember circle before chapter 1, then the gate", true if not G.s.intro else (objective_pos() == CIRCLES[0] if not G.s.ch1_done else true))
 	panel_kind = "bag"; mode = "panel"
