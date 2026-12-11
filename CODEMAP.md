@@ -10,7 +10,7 @@ Read this first. Find things with `grep -n 'func name' project/*.gd`, then read 
 | world.gd | test layer ONLY: extends world_core. `_setup_shot()` presets (--shot=name) and `run_tests()` (--selftest, ~1900 checks in one function; use unique local names). The scene attaches this file. | 2232 |
 | g.gd | autoload G: save state `G.s`, all data tables (crops, fish, dishes, pets, villagers, heart events, achievements), economy rules | 2761 |
 | combat.gd | combat scene (Descent floors, bosses) + its own --selftest | 2442 |
-| cards.gd | the card table: Summonforge (the web card game) played natively vs a villager. Rules engine, villager AI, board drawing, mouse+pad input, its own --selftest (34 checks incl. 60 AI-vs-AI games) and --shot=board/pick/hand. Data+art: art/cards/cards.json + <id>.png (exported from the web build by a script, 87 cards: 5 starter decks + tokens). Entry: npc_menu "Play a hand of Summonforge" -> world_core card_table(id). Prize/decks: G.CARD_RIVALS, G.CARD_PRIZE, G.card_reward. | 800 |
+| cards.gd | the card table: Summonforge (the web card game) played natively vs a villager. Rules engine (op-list effects, Burn/Poison, tribes, hero powers incl. passives), villager AI (ops_value scoring), board drawing, mouse+pad input, collection (win a villager's card; G.s.cg.own), --selftest (56 checks incl. 120 AI-vs-AI games) and --shot=board/pick/hand. Data+art: art/cards/cards.json + <id>.png, 528 cards. Entry: npc_menu -> world_core card_table(id). Prize/decks: G.CARD_RIVALS, G.CARD_PRIZE, G.card_reward, cards.gd win_card. | 1500 |
 | hub.gd | title screen, options, in-game updater (stage_dir/copy_tree/write_helper/updtest) + its own --selftest | 659 |
 | art.gd | autoload Art: atlas lookups, Art.piece/person/panel/button | 542 |
 | save.gd | autoload Save | 93 |
@@ -66,3 +66,11 @@ Count with `grep -c '^PASS'` / `'^FAIL'`. Screenshot: `xvfb-run -a -s "-screen 0
 
 ## GDScript gotchas that have cost time
 Lambdas capture by value (use plain locals). No `a ? b : c`. `draw_circle(pos, r, col)` only. "Already declared in this scope" in run_tests: use unique names. JSON reload turns ints into floats. core cannot call functions defined in world.gd except via `call("name")`.
+
+## Keeping the card table in step with the web card game (Jon's standing rule)
+Whenever the web Summonforge artifact changes (cards, art, rules), mirror it into Descent in the same job:
+1. Pull the live web build: Artifact read (index.html + art*.css) into /tmp/claude-0/sf/pub, extract images to /tmp/claude-0/sf/img (one file per first selector; export_cards.py maps multi-selector aliases).
+2. Run tools/cardart/export_cards.py. It rewrites project/art/cards (cards.json + pictures). It translates each rare+ card's arrive/fall/cast JS into op lists via RULES and STOPS on anything untranslated: add a RULES entry (and the op in cards.gd run_op + ops_value + the selftest's known list) rather than skipping it.
+3. Rules changes (keywords, turn flow, powers) go into cards.gd by hand; check the web code for the same function names (dealUnit, combat, startTurn, POWERS, pw_* cards).
+4. Run the cards selftest + a --shot=board, bump G.VERSION, ship.
+Not ported yet (export skips them): Terrain (tr_*) and Set traps (set_*), the Valley faction, hero portraits, packs/crafting/quests.

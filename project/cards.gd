@@ -28,7 +28,16 @@ const DANGER := Color("f0625a")
 const HEAL := Color("86d9a2")
 
 var C := {}           # card id -> data
-var DECKS := {}       # faction -> starter card ids (each appears twice-ish to make 30)
+var DECKS := {}       # faction -> starter card ids (topped up to 30)
+var POOLS := {}       # faction -> rare/epic/legendary card ids (you win these from villagers)
+var POW := {}         # hero powers (pw_*)
+const MAX_SPECIAL := 15
+const POWERS := {"ember": ["pw_kindle", "pw_warcry", "pw_firestarter", "pw_bloodlust", "pw_spray", "pw_bounty", "pw_zap"], "grove": ["pw_overgrowth", "pw_frostbite", "pw_sprout", "pw_deeproots"],
+	"dawn": ["pw_mend", "pw_ward", "pw_rally", "pw_blessing", "pw_reinforce", "pw_overclocked", "pw_tinker"], "gloom": ["pw_siphon", "pw_plague", "pw_raise", "pw_darkpact", "pw_undertow", "pw_insight"],
+	"burrow": ["pw_warren", "pw_pack", "pw_forage", "pw_bond"]}
+const RAR_COL := {"rare": Color("5fb2f5"), "epic": Color("b98af2"), "legendary": Color("f2a63c")}
+const TRIBE_N := {"dragon": "Dragonkin", "samurai": "Samurai", "beast": "Beast", "undead": "Undead"}
+var my_pw := ""
 var p: Array = []     # two players: 0 = you, 1 = the villager
 var turn := 0
 var round_n := 0
@@ -66,22 +75,29 @@ func _ready() -> void:
 	var cg: Dictionary = G.s.get("cg", {})
 	my_f = String(cg.get("f", "ember"))
 	if not my_f in FACS: my_f = "ember"
+	my_pw = String(cg.get("pw", {}).get(my_f, POWERS[my_f][0]))
 	for s in a:
 		if s.begins_with("--shot"): _shot(s.substr(7) if s.length() > 7 else "board"); return
 
 func _load_data() -> void:
 	var f := FileAccess.open("res://art/cards/cards.json", FileAccess.READ)
 	var d = JSON.parse_string(f.get_as_text())
-	C = d.cards; DECKS = d.decks
+	C = d.cards; DECKS = d.decks; POOLS = d.pools; POW = d.powers
 
 func rival_f() -> String:
 	return String(G.CARD_RIVALS.get(opp_id, FACS[(FACS.find(my_f) + 1) % FACS.size()]))
 
-func build_deck(f: String) -> Array:
+# your specials go in once each (up to 15), and the starter cards fill the rest to 30, as in the web build
+func build_deck(f: String, specials: Array = []) -> Array:
+	var sp: Array = []
+	for id in specials:
+		if C.has(id) and not id in sp: sp.append(id)
+	_shuffle(sp)
+	sp = sp.slice(0, MAX_SPECIAL)
 	var base: Array = DECKS[f]
-	var out: Array = []
-	var per: int = 30 / base.size()
-	var extra: int = 30 - per * base.size()
+	var out: Array = sp.duplicate()
+	var per: int = (30 - sp.size()) / base.size()
+	var extra: int = (30 - sp.size()) - per * base.size()
 	var b2: Array = base.duplicate(); _shuffle(b2)
 	for i in base.size():
 		for k in per + (1 if b2.find(base[i]) < extra else 0): out.append(base[i])
@@ -93,12 +109,34 @@ func _shuffle(a: Array) -> void:
 		var j := rng.randi_range(0, i)
 		var t = a[i]; a[i] = a[j]; a[j] = t
 
-func mk_player(f: String) -> Dictionary:
-	return {"f": f, "life": LIFE, "energy": 0, "max_e": 0, "deck": build_deck(f), "hand": [], "lanes": [null, null, null, null], "grave": 0, "second": false, "bonus": false, "turns": 0, "decked": false}
+func mk_player(f: String, specials: Array = [], pw: String = "") -> Dictionary:
+	return {"f": f, "life": LIFE, "energy": 0, "max_e": 0, "deck": build_deck(f, specials), "hand": [], "lanes": [null, null, null, null], "grave": 0, "second": false, "bonus": false, "turns": 0, "decked": false,
+		"pw": (pw if pw != "" else POWERS[f][0]), "pw_used": false, "pact": false, "bty": false}
+
+func owned_specials(f: String) -> Array:
+	var own: Dictionary = G.s.get("cg", {}).get("own", {})
+	var out := []
+	for id in POOLS.get(f, []):
+		if own.has(id): out.append(id)
+	return out
+
+# a villager brings more of their good cards as you become friends: 4 at first, up to 15
+func rival_specials(f: String) -> Array:
+	var pool: Array = POOLS.get(f, []).duplicate()
+	_shuffle(pool)
+	var n: int = 4
+	if opp_id != "" and G.NPCS.has(opp_id): n = clampi(4 + G.hearts(opp_id), 4, MAX_SPECIAL)
+	return pool.slice(0, n)
+
+func rival_pw(f: String) -> String:
+	var opts: Array = POWERS[f]
+	return opts[abs(hash(opp_id)) % opts.size()] if opp_id != "" else opts[0]
 
 func start_game(f: String) -> void:
 	my_f = f
-	p = [mk_player(f), mk_player(rival_f())]
+	var rf := rival_f()
+	if not POWERS[f].has(my_pw): my_pw = POWERS[f][0]
+	p = [mk_player(f, owned_specials(f), my_pw), mk_player(rf, rival_specials(rf), rival_pw(rf))]
 	round_n = 0; over = ""; attacked = false; sel = -1; inspect = {}; fx.clear()
 	first = rng.randi_range(0, 1)
 	p[1 - first].second = true
@@ -127,7 +165,8 @@ func new_unit(id: String) -> Dictionary:
 	uidc += 1
 	var kw: Array = c.get("kw", []).duplicate()
 	return {"uid": uidc, "id": id, "atk": int(c.a), "hp": int(c.h), "maxhp": int(c.h), "kw": kw, "ready": "rush" in kw, "shield": "shield" in kw,
-		"frozen": false, "chilled": false, "hold": false, "dying": 0.0, "lunge": 0.0, "lunge_to": Vector2.ZERO, "hurt": 0.0, "born": 0.4, "gear": []}
+		"frozen": false, "chilled": false, "hold": false, "dying": 0.0, "lunge": 0.0, "lunge_to": Vector2.ZERO, "hurt": 0.0, "born": 0.4, "gear": [],
+		"burn": false, "poison": false, "reborn": false}
 
 func has(u, k: String) -> bool:
 	return u != null and k in u.kw
@@ -189,11 +228,17 @@ func draw_cards(s: int, n: int) -> void:
 
 func summon(s: int, l: int, id: String) -> void:
 	if p[s].lanes[l] != null: return
-	p[s].lanes[l] = new_unit(id)
+	var u := new_unit(id)
+	p[s].lanes[l] = u
+	# always-on powers that shape a unit as it arrives
+	if p[s].pw == "pw_deeproots" and has(u, "guard"): u.hp += 1; u.maxhp += 1
+	if p[s].pw == "pw_bond" and C[id].f == "burrow": u.hp += 1; u.maxhp += 1
 
-func bounce(s: int, l: int) -> void:
+func bounce(s: int, l: int, by: int = -1) -> void:
 	var u = p[s].lanes[l]
 	if u == null: return
+	if by >= 0 and by != s and p[by].pw == "pw_bounty" and not p[by].bty:
+		p[by].bty = true; draw_cards(by, 1); float_at(hero_c(by), "Bushido: +1 card", BRASS)
 	p[s].lanes[l] = null
 	if not C[u.id].has("token") and p[s].hand.size() < HAND_MAX:
 		p[s].hand.append(u.id)
@@ -202,6 +247,16 @@ func bounce(s: int, l: int) -> void:
 		float_at(slot_c(s, l), "Back to hand", INK)
 	else:
 		p[s].grave += 1
+
+func set_status(s: int, l: int, k: String) -> void:
+	var u = p[s].lanes[l]
+	if u == null or u.hp <= 0 or u[k]: return
+	u[k] = true
+	float_at(slot_c(s, l), "Burning" if k == "burn" else "Poisoned", Color("ec6a3f") if k == "burn" else Color("74bb63"))
+
+# power with always-on bonuses (Bloodlust: Rush units hit 1 harder)
+func atk_of(u, s: int) -> int:
+	return int(u.atk) + (1 if p[s].pw == "pw_bloodlust" and has(u, "rush") else 0)
 
 func freeze(s: int, l: int) -> void:
 	var u = p[s].lanes[l]
@@ -221,6 +276,7 @@ func equip(s: int, l: int, gid: String) -> void:
 	if k != "" and not k in u.kw: u.kw.append(k)
 	if k == "shield": u.shield = true
 	if int(e.get("ready", 0)) == 1: u.ready = true
+	if gid == "spareparts" and p[s].pw == "pw_overclocked": u.atk += 1
 	u.gear.append(gid)
 	float_at(slot_c(s, l), "+%d/+%d" % [int(e.get("a", 0)), int(e.get("h", 0))], BRASS)
 
@@ -249,10 +305,14 @@ func start_turn(s: int) -> void:
 	pl.energy = pl.max_e
 	if pl.second and not pl.bonus:
 		pl.bonus = true; pl.energy += 1
+	pl.pw_used = false; pl.pact = false; pl.bty = false
 	for l in LANES:
 		var u = pl.lanes[l]
-		if u != null and u.hp > 0 and has(u, "renew") and u.hp < u.maxhp:
-			var h: int = mini(2, u.maxhp - u.hp); u.hp += h; float_at(slot_c(s, l), "+%d" % h, HEAL)
+		if u == null or u.hp <= 0: continue
+		if u.burn: u.burn = false; deal_unit(s, l, 2)
+		if u.poison: deal_unit(s, l, 1)
+		if u.hp > 0 and has(u, "renew") and u.hp < u.maxhp:
+			var h: int = mini(3 if pl.pw == "pw_blessing" else 2, u.maxhp - u.hp); u.hp += h; float_at(slot_c(s, l), "+%d" % h, HEAL)
 	for l in LANES:
 		var u = pl.lanes[l]
 		if u != null:
@@ -272,7 +332,9 @@ func check_win() -> bool:
 	mode = "done"; busy = false
 	msg = {"win": "You win!", "loss": "%s wins." % opp_name, "draw": "A draw."}[over]
 	if not test_mode and opp_id != "":
-		reward_msg = G.card_reward(opp_id, over); G.save()
+		reward_msg = G.card_reward(opp_id, over)
+		if over == "win": reward_msg += "\n" + win_card(String(p[1].f))
+		G.save()
 	return true
 
 func wt(sec: float) -> void:
@@ -292,10 +354,20 @@ func settle() -> void:
 		for d in dead:
 			p[d[0]].lanes[d[1]] = null; p[d[0]].grave += 1
 			if inspect.get("side", -1) == d[0] and inspect.get("lane", -1) == d[1]: inspect = {}
-		for d in dead: run_fx(d[0], d[1], C[d[2].id].get("fall", []), {})
+		for d in dead:
+			var pl: Dictionary = p[d[0]]
+			if pl.pw == "pw_darkpact" and not pl.pact and not C[d[2].id].has("token"):
+				pl.pact = true; draw_cards(d[0], 1); float_at(hero_c(d[0]), "Dark Pact: +1 card", BRASS)
+			run_fx(d[0], d[1], C[d[2].id].get("fall", []), {}, d[2])
 
-# card effect specs from cards.json: arrive / fall / cast
-func run_fx(s: int, l: int, spec: Array, tg: Dictionary) -> void:
+# card effects from cards.json: arrive / fall / cast are lists of ops, translated from the web build's code
+func run_fx(s: int, l: int, ops: Array, tg: Dictionary, dead_u = null) -> void:
+	for op in ops: run_op(s, l, op, tg, dead_u)
+
+func tribe_of(u) -> String:
+	return String(C[u.id].get("tribe", "")) if u != null else ""
+
+func run_op(s: int, l: int, spec: Array, tg: Dictionary, dead_u = null) -> void:
 	if spec.is_empty(): return
 	var o := 1 - s
 	match String(spec[0]):
@@ -310,19 +382,97 @@ func run_fx(s: int, l: int, spec: Array, tg: Dictionary) -> void:
 			for x in each_unit(s): p[s].lanes[x].atk += int(spec[1]); float_at(slot_c(s, x), "+%d" % int(spec[1]), BRASS)
 		"dmg_enemies":
 			for x in each_unit(o): deal_unit(o, x, int(spec[1]))
+		"dmg_enemies_across":
+			for x in each_unit(o): deal_unit(o, x, int(spec[2]) if x == l else int(spec[1]))
 		"dmg_across":
-			if p[o].lanes[l] != null: deal_unit(o, l, int(spec[1]))
-		"freeze_across": freeze(o, l)
+			if l >= 0 and p[o].lanes[l] != null: deal_unit(o, l, int(spec[1]))
+		"dmg_toughest":
+			var bl := -1
+			for x in each_unit(o):
+				if bl < 0 or p[o].lanes[x].hp > p[o].lanes[bl].hp: bl = x
+			if bl >= 0: deal_unit(o, bl, int(spec[1]))
+		"freeze_across": if l >= 0: freeze(o, l)
+		"freeze_enemies":
+			for x in each_unit(o): freeze(o, x)
+		"status_across": if l >= 0: set_status(o, l, String(spec[1]))
+		"status_enemies":
+			for x in each_unit(o): set_status(o, x, String(spec[1]))
+		"cure":
+			for x in each_unit(s):
+				var cu = p[s].lanes[x]
+				if cu.burn or cu.poison: cu.burn = false; cu.poison = false; float_at(slot_c(s, x), "Cured", HEAL)
 		"ramp_draw":
 			if p[s].max_e < 10: p[s].max_e += 1; float_at(hero_c(s), "+1 max energy", BRASS)
 			draw_cards(s, 1)
+		"max_energy":
+			if p[s].max_e < 10: p[s].max_e += 1; float_at(hero_c(s), "+1 max energy", BRASS)
 		"buff":
 			var u = p[int(tg.side)].lanes[int(tg.lane)]
 			if u != null: u.atk += int(spec[1]); u.hp += int(spec[2]); u.maxhp += int(spec[2]); float_at(slot_c(int(tg.side), int(tg.lane)), "+%d/+%d" % [int(spec[1]), int(spec[2])], BRASS)
+		"buff_others":
+			for x in each_unit(s):
+				if x == l: continue
+				var bu = p[s].lanes[x]
+				bu.atk += int(spec[1]); bu.hp += int(spec[2]); bu.maxhp += int(spec[2]); float_at(slot_c(s, x), "+%d/+%d" % [int(spec[1]), int(spec[2])], BRASS)
+		"buff_burrow_others":
+			for x in each_unit(s):
+				var wu = p[s].lanes[x]
+				if x == l or C[wu.id].f != "burrow": continue
+				wu.atk += int(spec[1]); wu.hp += int(spec[2]); wu.maxhp += int(spec[2]); float_at(slot_c(s, x), "+%d/+%d" % [int(spec[1]), int(spec[2])], BRASS)
+		"buff_kw":
+			for x in each_unit(s):
+				var ku = p[s].lanes[x]
+				if not has(ku, String(spec[1])): continue
+				ku.atk += int(spec[2]); ku.hp += int(spec[3]); ku.maxhp += int(spec[3])
+				if String(spec[4]) == "shield": ku.shield = true
+				float_at(slot_c(s, x), "+%d/+%d" % [int(spec[2]), int(spec[3])], BRASS)
+		"tribe_buff":
+			for x in each_unit(s):
+				var tu = p[s].lanes[x]
+				if tribe_of(tu) != String(spec[1]): continue
+				tu.atk += int(spec[2]); tu.hp += int(spec[3]); tu.maxhp += int(spec[3])
+				match String(spec[4]):
+					"ready": tu.ready = true; tu.frozen = false
+					"shield": tu.shield = true
+					"drain": if not "drain" in tu.kw: tu.kw.append("drain")
+				float_at(slot_c(s, x), "+%d/+%d" % [int(spec[2]), int(spec[3])], BRASS)
+		"kw_others":
+			var k: String = String(spec[1])
+			for x in each_unit(s):
+				var gu = p[s].lanes[x]
+				if x == l or k in gu.kw: continue
+				gu.kw.append(k)
+				if k == "shield": gu.shield = true
+				float_at(slot_c(s, x), KW_N.get(k, k), BRASS)
+		"ready_others":
+			for x in each_unit(s):
+				if x != l: p[s].lanes[x].ready = true
 		"heal_draw": heal_hero(s, int(spec[1])); draw_cards(s, int(spec[2]))
 		"sac_draw": destroy(int(tg.side), int(tg.lane)); draw_cards(s, int(spec[1]))
 		"destroy": destroy(int(tg.side), int(tg.lane))
-		"bounce": bounce(int(tg.side), int(tg.lane))
+		"destroy_across": if l >= 0 and p[o].lanes[l] != null: destroy(o, l)
+		"destroy_across_hp_le":
+			if l >= 0 and p[o].lanes[l] != null and int(p[o].lanes[l].hp) <= int(spec[1]): destroy(o, l)
+		"destroy_best_atk_le":
+			var dl := -1
+			for x in each_unit(o):
+				if int(p[o].lanes[x].atk) <= int(spec[1]) and (dl < 0 or unit_val(p[o].lanes[x]) > unit_val(p[o].lanes[dl])): dl = x
+			if dl >= 0: destroy(o, dl)
+		"bounce": bounce(int(tg.side), int(tg.lane), s)
+		"bounce_best":
+			var bb := -1
+			for x in each_unit(o):
+				if bb < 0 or unit_val(p[o].lanes[x]) > unit_val(p[o].lanes[bb]): bb = x
+			if bb >= 0: bounce(o, bb, s)
+		"bounce_enemies_atk_le":
+			for x in each_unit(o):
+				if int(p[o].lanes[x].atk) <= int(spec[1]): bounce(o, x, s)
+		"repair":
+			var ru = p[int(tg.side)].lanes[int(tg.lane)]
+			if ru != null:
+				ru.hp = ru.maxhp
+				if not "armor" in ru.kw: ru.kw.append("armor")
+				float_at(slot_c(int(tg.side), int(tg.lane)), "Repaired, Armor", HEAL)
 		"draw": draw_cards(s, int(spec[1]))
 		"heal_all": heal_hero(s, int(spec[1])); heal_units(s, int(spec[2]))
 		"heal_hero": heal_hero(s, int(spec[1]))
@@ -339,7 +489,16 @@ func run_fx(s: int, l: int, spec: Array, tg: Dictionary) -> void:
 		"summon_adj":
 			for x in [l - 1, l + 1]:
 				if x >= 0 and x < LANES: summon(s, x, String(spec[1]))
-		"summon_here": summon(s, l, String(spec[1]))
+		"summon_adj_one":
+			for x in [l - 1, l + 1]:
+				if x >= 0 and x < LANES and p[s].lanes[x] == null: summon(s, x, String(spec[1])); break
+		"summon_here": if l >= 0: summon(s, l, String(spec[1]))
+		"reborn":
+			# the Phoenix rises once from its own ashes
+			if dead_u != null and not dead_u.reborn and l >= 0 and p[s].lanes[l] == null:
+				summon(s, l, String(dead_u.id))
+				var nu = p[s].lanes[l]
+				if nu != null: nu.reborn = true; float_at(slot_c(s, l), "Reborn", HEAL)
 		"dmg_hero": deal_hero(o, int(spec[1]))
 
 # can card id be played by side s on target tg right now
@@ -360,7 +519,123 @@ func valid_targets(s: int, id: String) -> Array:
 			for l in each_unit(o): out.append({"kind": "unit", "side": o, "lane": l})
 		"friendlyUnit":
 			for l in each_unit(s): out.append({"kind": "unit", "side": s, "lane": l})
+		"friendlyAny":
+			for l in each_unit(s): out.append({"kind": "unit", "side": s, "lane": l})
+			out.append({"kind": "hero", "side": s})
+		"myLane":
+			for l in LANES:
+				if p[s].lanes[l] == null: out.append({"kind": "lane", "side": s, "lane": l})
 	return out
+
+# ---- hero powers: once a turn, for energy; some are always on (pas)
+func power_targets(s: int) -> Array:
+	var pw: Dictionary = POW[p[s].pw]
+	if int(pw.pas) == 1: return []
+	var out := []
+	var o := 1 - s
+	match String(pw.tg):
+		"none": out = [{"kind": "none"}]
+		"enemyAny":
+			for l in each_unit(o): out.append({"kind": "unit", "side": o, "lane": l})
+			out.append({"kind": "hero", "side": o})
+		"enemyUnit":
+			for l in each_unit(o):
+				if p[s].pw == "pw_undertow" and int(p[o].lanes[l].atk) > 2: continue
+				out.append({"kind": "unit", "side": o, "lane": l})
+		"friendlyUnit":
+			for l in each_unit(s): out.append({"kind": "unit", "side": s, "lane": l})
+		"friendlyAny":
+			for l in each_unit(s): out.append({"kind": "unit", "side": s, "lane": l})
+			out.append({"kind": "hero", "side": s})
+		"myLane":
+			for l in LANES:
+				if p[s].lanes[l] == null: out.append({"kind": "lane", "side": s, "lane": l})
+	return out
+
+func can_power(s: int) -> bool:
+	var pw: Dictionary = POW[p[s].pw]
+	return int(pw.pas) == 0 and not p[s].pw_used and int(p[s].energy) >= int(pw.c) and not power_targets(s).is_empty()
+
+func do_power(s: int, tg: Dictionary) -> void:
+	busy = true
+	var id: String = p[s].pw
+	var pw: Dictionary = POW[id]
+	p[s].energy -= int(pw.c); p[s].pw_used = true
+	msg = "%s use%s %s" % [("You" if s == 0 else opp_name), ("" if s == 0 else "s"), pw.n]
+	if s == 1: await wt(0.5)
+	var u = null
+	if tg.get("kind", "") == "unit": u = p[int(tg.side)].lanes[int(tg.lane)]
+	match id:
+		"pw_kindle", "pw_zap": run_op(s, -1, ["hit", 1], tg)
+		"pw_warcry":
+			u.atk += 1
+			if not u.chilled: u.ready = true
+			float_at(slot_c(s, int(tg.lane)), "+1 power", BRASS)
+		"pw_firestarter": set_status(int(tg.side), int(tg.lane), "burn")
+		"pw_plague": set_status(int(tg.side), int(tg.lane), "poison")
+		"pw_overgrowth": u.hp += 2; u.maxhp += 2; float_at(slot_c(s, int(tg.lane)), "+0/+2", BRASS)
+		"pw_frostbite": freeze(int(tg.side), int(tg.lane))
+		"pw_sprout": summon(s, int(tg.lane), "sapling")
+		"pw_raise": summon(s, int(tg.lane), "thrall")
+		"pw_warren": summon(s, int(tg.lane), "critter")
+		"pw_mend":
+			if tg.kind == "hero": heal_hero(s, 2)
+			else:
+				var h: int = mini(3, int(u.maxhp) - int(u.hp)); u.hp += h; float_at(slot_c(s, int(tg.lane)), ("+%d" % h) if h > 0 else "Full health", HEAL)
+		"pw_ward":
+			u.shield = true
+			if not "shield" in u.kw: u.kw.append("shield")
+			float_at(slot_c(s, int(tg.lane)), "Shield", INK)
+		"pw_reinforce":
+			if not "armor" in u.kw: u.kw.append("armor")
+			float_at(slot_c(s, int(tg.lane)), "Armor", INK)
+		"pw_rally": run_op(s, -1, ["buff_others", 0, 1], {})
+		"pw_tinker": salvage(s, 1)
+		"pw_siphon": deal_hero(1 - s, 1); heal_hero(s, 1)
+		"pw_undertow": bounce(int(tg.side), int(tg.lane), s)
+		"pw_spray": deal_unit(int(tg.side), int(tg.lane), 1); freeze(int(tg.side), int(tg.lane))
+		"pw_insight": draw_cards(s, 1)
+		"pw_pack": u.atk += 1; u.hp += 1; u.maxhp += 1; float_at(slot_c(s, int(tg.lane)), "+1/+1", BRASS)
+		"pw_forage":
+			heal_hero(s, 2)
+			if each_unit(s).size() >= 3: draw_cards(s, 1)
+	await wt(0.35)
+	await settle()
+	if check_win(): return
+	if s == 0: busy = false
+
+# the villager's pick for its power: worth using, and where
+func ai_power_target(s: int) -> Dictionary:
+	if not can_power(s): return {}
+	var ts := power_targets(s)
+	var o := 1 - s
+	var id: String = p[s].pw
+	var best := {}
+	var bv := 0.5
+	for tg in ts:
+		var v := 0.0
+		var u = p[int(tg.side)].lanes[int(tg.lane)] if tg.get("kind", "") == "unit" else null
+		match id:
+			"pw_kindle", "pw_zap", "pw_spray":
+				if u != null: v = (unit_val(u) * 0.5 + 3.0) if (int(u.hp) <= 1 and not u.shield) else 1.0
+				else: v = 4.0 if p[o].life <= 1 else 1.2
+			"pw_firestarter", "pw_plague":
+				v = (0.0 if (u.burn or u.poison) else 1.0 + unit_val(u) * 0.1)
+			"pw_frostbite": v = (unit_val(u) * 0.15 + 1.0) if u.ready or int(u.atk) >= 3 else 0.6
+			"pw_undertow": v = unit_val(u) * 0.2
+			"pw_warcry": v = 2.0 + float(u.atk) * 0.2 if not u.ready else 1.0
+			"pw_overgrowth", "pw_pack", "pw_ward", "pw_reinforce": v = 1.0 + unit_val(u) * 0.1
+			"pw_mend":
+				if u != null: v = float(mini(3, int(u.maxhp) - int(u.hp)))
+				else: v = 1.5 if p[s].life < LIFE else 0.0
+			_: v = 1.5
+		if v > bv: bv = v; best = tg
+	return best
+
+func playable_any(s: int) -> bool:
+	for i in p[s].hand.size():
+		if playable(s, i): return true
+	return false
 
 func playable(s: int, i: int) -> bool:
 	if i < 0 or i >= p[s].hand.size(): return false
@@ -423,16 +698,23 @@ func combat(s: int) -> bool:
 		var an: String = C[a.id].n
 		a.lunge = 0.35; a.lunge_to = hero_c(o) if t.kind == "hero" else slot_c(o, int(t.lane))
 		await wt(0.18)
+		var aa := atk_of(a, s)
 		if t.kind == "hero":
-			deal_hero(o, int(a.atk))
-			if has(a, "drain"): heal_hero(s, int(a.atk))
-			msg = "%s hits %s for %d" % [an, ("you" if o == 0 else opp_name), int(a.atk)]
+			deal_hero(o, aa)
+			if has(a, "drain"): heal_hero(s, aa)
+			msg = "%s hits %s for %d" % [an, ("you" if o == 0 else opp_name), aa]
 		else:
 			var b = p[o].lanes[int(t.lane)]
-			var d1 := deal_unit(o, int(t.lane), int(a.atk))
-			var d2 := deal_unit(s, l, int(b.atk))
+			var d1 := deal_unit(o, int(t.lane), aa)
+			var d2 := deal_unit(s, l, atk_of(b, o))
 			if has(a, "drain") and d1 > 0: heal_hero(s, d1)
 			if has(b, "drain") and d2 > 0: heal_hero(o, d2)
+			if d1 > 0:
+				if has(a, "burn"): set_status(o, int(t.lane), "burn")
+				if has(a, "poison"): set_status(o, int(t.lane), "poison")
+			if d2 > 0:
+				if has(b, "burn"): set_status(s, l, "burn")
+				if has(b, "poison"): set_status(s, l, "poison")
 			msg = ("%s guards against %s" % [C[b.id].n, an]) if t.get("guard", false) else ("%s fights %s" % [an, C[b.id].n])
 		await wt(0.36)
 		await settle()
@@ -456,6 +738,79 @@ func on_end() -> void:
 func unit_val(u) -> float:
 	return float(C[u.id].c) * 4.0 + float(u.atk) * 2.0 + float(u.hp) + float(u.kw.size()) * 2.0
 
+# what an effect is worth to side s right now (the villager's play choice)
+func ops_value(s: int, l: int, ops: Array, tg: Dictionary) -> float:
+	var o := 1 - s
+	var v := 0.0
+	var tu = null
+	if tg.get("kind", "") == "unit": tu = p[int(tg.side)].lanes[int(tg.lane)]
+	var across = p[o].lanes[l] if l >= 0 else null
+	var empty := 0
+	for x in LANES:
+		if p[s].lanes[x] == null: empty += 1
+	for op in ops:
+		var k: String = String(op[0])
+		match k:
+			"hit", "siphon":
+				var n: int = int(op[1])
+				if tg.get("kind", "") == "hero": v += (20.0 if p[o].life <= n else 0.6 + n * 0.3)
+				elif tu != null: v += (unit_val(tu) * 0.5 + 3.0) if (int(tu.hp) <= n and not tu.shield) else n * 0.3
+				if k == "siphon": v += 0.8
+			"dmg_enemies", "dmg_enemies_across":
+				var n2: int = int(op[1])
+				for x in each_unit(o):
+					var e = p[o].lanes[x]
+					var dmg: int = int(op[2]) if (k == "dmg_enemies_across" and x == l) else n2
+					v += (unit_val(e) * 0.3 + 2.0) if (int(e.hp) <= dmg and not e.shield) else 0.4
+				v -= 0.5
+			"dmg_across":
+				if across != null: v += (unit_val(across) * 0.5 + 3.0) if (int(across.hp) <= int(op[1]) and not across.shield) else int(op[1]) * 0.4
+			"dmg_toughest": v += (2.0 if not each_unit(o).is_empty() else 0.0)
+			"freeze_across": if across != null: v += 1.0 + float(across.atk) * 0.3
+			"freeze_enemies": v += each_unit(o).size() * 1.2
+			"status_across": if across != null and not across[String(op[1])]: v += 1.5
+			"status_enemies":
+				for x in each_unit(o):
+					if not p[o].lanes[x][String(op[1])]: v += 1.2
+			"cure":
+				for x in each_unit(s):
+					if p[s].lanes[x].burn or p[s].lanes[x].poison: v += 2.0
+			"ramp_draw": v += (2.0 if p[s].max_e < 10 else 0.0) + 1.0
+			"max_energy": v += (2.0 if p[s].max_e < 9 else 0.0)
+			"buff", "power_ready": if tu != null: v += unit_val(tu) * 0.15 + 2.0
+			"buff_others", "kw_others", "ready_others":
+				for x in each_unit(s):
+					if x != l: v += 1.3
+			"buff_burrow_others":
+				for x in each_unit(s):
+					if x != l and C[p[s].lanes[x].id].f == "burrow": v += 1.5
+			"buff_kw":
+				for x in each_unit(s):
+					if has(p[s].lanes[x], String(op[1])): v += 2.0
+			"tribe_buff":
+				for x in each_unit(s):
+					if tribe_of(p[s].lanes[x]) == String(op[1]): v += 2.5
+				v -= 1.0
+			"heal_hero": v += minf(float(op[1]), float(LIFE + 5 - int(p[s].life))) * 0.3
+			"heal_units":
+				for x in each_unit(s):
+					v += minf(float(op[1]), float(int(p[s].lanes[x].maxhp) - int(p[s].lanes[x].hp))) * 0.3
+			"heal_draw", "heal_all": v += (2.5 if p[s].life < LIFE - 4 else 1.0) + 1.0
+			"draw", "salvage_draw": v += (0.0 if p[s].hand.size() >= 7 else 1.4 * float(op[-1]))
+			"salvage": v += 0.8 * float(op[1])
+			"sac_draw": v += (2.0 if tu != null and int(tu.hp) <= 1 and p[s].hand.size() <= 2 else -10.0)
+			"destroy": if tu != null: v += unit_val(tu) * 0.45 - 2.0
+			"bounce": if tu != null: v += unit_val(tu) * 0.3 - 2.0
+			"destroy_across": if across != null: v += unit_val(across) * 0.45
+			"destroy_across_hp_le": if across != null and int(across.hp) <= int(op[1]): v += unit_val(across) * 0.45
+			"destroy_best_atk_le", "bounce_best", "bounce_enemies_atk_le": v += (3.0 if not each_unit(o).is_empty() else 0.0)
+			"repair": if tu != null: v += float(int(tu.maxhp) - int(tu.hp)) * 0.5 + 1.0
+			"critters", "summon_adj", "summon_adj_one": v += minf(float(empty), 2.0) * 1.5
+			"summon_here", "reborn": v += 1.5
+			"dmg_hero": v += (20.0 if p[o].life <= int(op[1]) else float(op[1]) * 0.5)
+			"atk_all": v += each_unit(s).size() * 1.5 - 1.0
+	return v
+
 func lane_score(s: int, id: String, l: int) -> float:
 	var c: Dictionary = C[id]
 	var o := 1 - s
@@ -463,20 +818,17 @@ func lane_score(s: int, id: String, l: int) -> float:
 	var sc := 1.0
 	if across == null:
 		sc += 3.0
-		# keep Guards next to empty friendly lanes; push attackers where nothing blocks
 		if "guard" in c.get("kw", []): sc += 1.0
 	else:
 		var a := int(c.a); var h := int(c.h)
 		if a >= int(across.hp): sc += 4.0 + unit_val(across) * 0.2
 		if h > int(across.atk): sc += 2.0
 		else: sc -= 2.0
-	var arr: Array = c.get("arrive", [])
-	if not arr.is_empty() and (String(arr[0]) == "dmg_across" or String(arr[0]) == "freeze_across") and across != null: sc += 4.0
+	sc += ops_value(s, l, c.get("arrive", []), {})
 	if "undertow" in c.get("kw", []) and across != null: sc += 3.0 + unit_val(across) * 0.15
 	return sc + rng.randf() * 0.3
 
 func best_move(s: int) -> Dictionary:
-	var o := 1 - s
 	var best := {"score": 0.5}
 	for i in p[s].hand.size():
 		if not playable(s, i): continue
@@ -486,41 +838,11 @@ func best_move(s: int) -> Dictionary:
 			var sc := float(c.c) * 1.5
 			if c.t == "unit":
 				sc += lane_score(s, id, int(tg.lane))
+			elif c.t == "gear":
+				var u = p[s].lanes[int(tg.lane)]
+				sc += unit_val(u) * 0.2 + (3.0 if u.ready or int(c.eq.get("ready", 0)) == 1 else 1.0)
 			else:
-				var spec: Array = c.get("cast", [])
-				var k: String = String(spec[0]) if not spec.is_empty() else ""
-				if c.t == "gear":
-					var u = p[s].lanes[int(tg.lane)]
-					sc += unit_val(u) * 0.2 + (3.0 if u.ready or int(c.eq.get("ready", 0)) == 1 else 1.0)
-				elif k == "hit" or k == "siphon":
-					var n: int = int(spec[1])
-					if tg.kind == "hero": sc += (20.0 if p[o].life <= n else 0.5)
-					else:
-						var e = p[o].lanes[int(tg.lane)]
-						sc += (unit_val(e) * 0.5 + 3.0) if (int(e.hp) <= n and not e.shield) else 0.2
-				elif k == "destroy" or k == "bounce":
-					sc += unit_val(p[o].lanes[int(tg.lane)]) * (0.45 if k == "destroy" else 0.3) - 2.0
-				elif k == "dmg_enemies":
-					var kills := 0
-					for x in each_unit(o):
-						if int(p[o].lanes[x].hp) <= int(spec[1]): kills += 1
-					sc += kills * 4.0 - 1.0
-				elif k == "buff" or k == "power_ready":
-					sc += unit_val(p[s].lanes[int(tg.lane)]) * 0.15 + 2.0
-				elif k == "atk_all":
-					sc += each_unit(s).size() * 1.5 - 1.0
-				elif k == "sac_draw":
-					var u3 = p[s].lanes[int(tg.lane)]
-					sc += (2.0 if int(u3.hp) <= 1 and p[s].hand.size() <= 2 else -10.0)
-				elif k == "heal_draw" or k == "heal_all":
-					sc += (3.0 if p[s].life < LIFE - 4 else 1.0)
-				elif k == "critters":
-					var empty := 0
-					for x in LANES:
-						if p[s].lanes[x] == null: empty += 1
-					sc += (2.0 if empty >= 2 else -2.0)
-				else:
-					sc += 1.5   # draw, ramp, salvage
+				sc += ops_value(s, -1, c.get("cast", []), tg)
 			if sc > float(best.score): best = {"score": sc, "i": i, "tg": tg}
 	return best
 
@@ -539,11 +861,17 @@ func run_ai() -> void:
 	msg = "%s's turn" % opp_name
 	await wt(0.35)
 	start_turn(1)
+	await settle()
+	if check_win(): return
 	await wt(0.4)
 	for k in 12:
 		var m := best_move(1)
 		if not m.has("i"): break
 		await do_play(1, int(m.i), m.tg)
+		if over != "": return
+	var ptg := ai_power_target(1)
+	if not ptg.is_empty():
+		await do_power(1, ptg)
 		if over != "": return
 	for l in LANES:
 		var u = p[1].lanes[l]
@@ -556,6 +884,7 @@ func run_ai() -> void:
 		if p[1].lanes[l] != null: p[1].lanes[l].hold = false
 	await wt(0.3)
 	start_turn(0)
+	await settle()
 	busy = false
 	msg = "Your turn."
 	if check_win(): return
@@ -654,20 +983,36 @@ func move_focus(v: Vector2) -> void:
 	if best >= 0: focus = best
 
 func cancel() -> void:
-	if sel >= 0: sel = -1; return
+	if sel != -1: sel = -1; return
 	if not inspect.is_empty(): inspect = {}; return
 	if mode == "pick" or mode == "done": leave(); return
 
 func activate(h: Dictionary) -> void:
 	var a: String = h.act
 	match a:
-		"pick": start_game(String(h.arg)); _save_pick()
+		"pick":
+			if my_f == String(h.arg): start_game(my_f); _save_pick()
+			else:
+				my_f = String(h.arg)
+				my_pw = String(G.s.get("cg", {}).get("pw", {}).get(my_f, POWERS[my_f][0]))
+		"play": start_game(my_f); _save_pick()
+		"cyclepw":
+			var opts: Array = POWERS[my_f]
+			my_pw = opts[(opts.find(my_pw) + 1) % opts.size()]
+		"power":
+			inspect = {"pw": 0}
+			if busy or turn != 0 or mode != "play" or not can_power(0): return
+			if sel == -2: sel = -1; return
+			var pts := power_targets(0)
+			if pts.size() == 1 and pts[0].kind == "none": do_power(0, pts[0])
+			else: sel = -2
 		"keep": on_opening(false)
 		"mull": on_opening(true)
 		"leave": leave()
 		"again": mode = "pick"; reward_msg = ""
 		"back": leave()
 		"attack": on_attack()
+		"rpower": inspect = {"pw": 1}
 		"end": on_end()
 		"hand":
 			var i: int = int(h.arg)
@@ -682,9 +1027,11 @@ func activate(h: Dictionary) -> void:
 					do_play(0, i, ts[0])
 		"slot", "hero":
 			var tg := target_for(h)
-			if sel >= 0 and not tg.is_empty() and not busy and turn == 0 and mode == "play":
+			if sel != -1 and not tg.is_empty() and not busy and turn == 0 and mode == "play":
 				var i2 := sel; sel = -1; inspect = {}
-				do_play(0, i2, tg); return
+				if i2 == -2: do_power(0, tg)
+				else: do_play(0, i2, tg)
+				return
 			if a == "slot":
 				var s: int = int(h.arg[0]); var l: int = int(h.arg[1])
 				var u = p[s].lanes[l]
@@ -694,15 +1041,48 @@ func activate(h: Dictionary) -> void:
 					if s == 0 and sel < 0 and u.ready and not busy and turn == 0 and not attacked and mode == "play": u.hold = not u.hold
 
 func target_for(h: Dictionary) -> Dictionary:
-	if sel < 0 or sel >= p[0].hand.size() or not playable(0, sel): return {}
-	for tg in valid_targets(0, p[0].hand[sel]):
+	var ts: Array = []
+	if sel == -2:
+		if not can_power(0): return {}
+		ts = power_targets(0)
+	elif sel < 0 or sel >= p[0].hand.size() or not playable(0, sel): return {}
+	else: ts = valid_targets(0, p[0].hand[sel])
+	for tg in ts:
 		if h.act == "slot" and (tg.kind == "lane" or tg.kind == "unit") and int(tg.side) == int(h.arg[0]) and int(tg.lane) == int(h.arg[1]): return tg
 		if h.act == "hero" and tg.kind == "hero" and int(tg.side) == int(h.arg): return tg
 	return {}
 
+# a win takes one of the villager's cards: mostly rares, sometimes better, and new to you where possible
+func win_card(f: String) -> String:
+	var cg: Dictionary = G.s.get("cg", {})
+	if not cg.has("own"): cg["own"] = {}
+	G.s["cg"] = cg
+	var x := rng.randf()
+	var want: String = "rare" if x < 0.70 else ("epic" if x < 0.95 else "legendary")
+	var fresh := []
+	var any_new := []
+	for id in POOLS[f]:
+		if cg.own.has(id): continue
+		any_new.append(id)
+		if String(C[id].r) == want: fresh.append(id)
+	var pick: String = ""
+	if not fresh.is_empty(): pick = fresh[rng.randi_range(0, fresh.size() - 1)]
+	elif not any_new.is_empty(): pick = any_new[rng.randi_range(0, any_new.size() - 1)]
+	if pick == "":
+		G.s.gold = int(G.s.gold) + 25
+		return "You already own every %s card, so they pay 25g instead." % FAC_N[f]
+	cg.own[pick] = 1
+	last_prize = pick
+	return "New card for your %s deck: %s (%s)." % [FAC_N[f], C[pick].n, String(C[pick].r)]
+
+var last_prize := ""
+
 func _save_pick() -> void:
 	var cg: Dictionary = G.s.get("cg", {})
 	cg["f"] = my_f
+	var pws: Dictionary = cg.get("pw", {})
+	pws[my_f] = my_pw
+	cg["pw"] = pws
 	G.s["cg"] = cg
 
 func leave() -> void:
@@ -766,21 +1146,35 @@ func _button(k: String, label: String, on: bool, primary: bool = false) -> void:
 	if on: _hot(r, k)
 
 func _draw_pick() -> void:
-	_txt("Summonforge", Vector2(60, 40), 600, 52, BRASS, true)
-	_txt("A hand of cards with %s. They play %s." % [opp_name, FAC_N[rival_f()]], Vector2(62, 108), 900, 22, INK)
-	_txt("Choose your deck.", Vector2(62, 140), 900, 20, MUTED)
+	_txt("Summonforge", Vector2(60, 26), 600, 52, BRASS, true)
+	_txt("A hand of cards with %s. They play %s." % [opp_name, FAC_N[rival_f()]], Vector2(62, 92), 900, 22, INK)
+	_txt("Choose your deck and your hero power.", Vector2(62, 122), 900, 18, MUTED)
 	for i in FACS.size():
 		var f: String = FACS[i]
-		var r := Rect2(60 + i * 236, 190, 220, 330)
+		var r := Rect2(60 + i * 236, 160, 220, 300)
 		Art.panel(self, r, 0.9, f == my_f)
-		draw_rect(Rect2(r.position + Vector2(10, 10), Vector2(200, 180)), Color(FAC_COL[f], 0.14))
-		_draw_sprite(FAC_ICON[f], Rect2(r.position + Vector2(20, 16), Vector2(180, 170)), false, 0.0, 0)
-		_txt(FAC_N[f], r.position + Vector2(0, 200), 220, 34, FAC_COL[f], true, HORIZONTAL_ALIGNMENT_CENTER)
-		_wrap(FAC_TAG[f], r.position + Vector2(18, 246), 184, 17, INK, 3)
+		if f == my_f: draw_rect(r.grow(3), FAC_COL[f], false, 3.0)
+		draw_rect(Rect2(r.position + Vector2(10, 10), Vector2(200, 160)), Color(FAC_COL[f], 0.14))
+		_draw_sprite(FAC_ICON[f], Rect2(r.position + Vector2(20, 16), Vector2(180, 150)), false, 0.0, 0)
+		_txt(FAC_N[f], r.position + Vector2(0, 176), 220, 32, FAC_COL[f], true, HORIZONTAL_ALIGNMENT_CENTER)
+		_wrap(FAC_TAG[f], r.position + Vector2(18, 218), 184, 16, INK, 2)
+		_txt("Your cards  %d / %d" % [owned_specials(f).size(), POOLS[f].size()], r.position + Vector2(0, 266), 220, 15, BRASS, false, HORIZONTAL_ALIGNMENT_CENTER)
 		_hot(r, "pick", f)
-	_txt("Rules: put units in your four lanes, then Attack. Each unit hits the one across from it, or the hero if the lane is empty. Bring %s from 20 life to 0." % opp_name, Vector2(62, 560), 1150, 18, MUTED)
-	var lr := Rect2(1100, 620, 160, 40)
-	Art.button(self, lr, false); _txt("Leave", lr.position + Vector2(0, 8), lr.size.x, 20, INK, false, HORIZONTAL_ALIGNMENT_CENTER); _hot(lr, "leave")
+	# hero power for the chosen deck
+	if not POWERS[my_f].has(my_pw): my_pw = POWERS[my_f][0]
+	var pw: Dictionary = POW[my_pw]
+	var pr := Rect2(60, 478, 760, 78)
+	Art.panel(self, pr, 0.85, false)
+	_txt("Hero power", pr.position + Vector2(16, 6), 200, 15, MUTED)
+	_txt("%s%s" % [pw.n, ("" if int(pw.pas) == 1 else "   (%d energy)" % int(pw.c))], pr.position + Vector2(16, 24), 360, 22, FAC_COL[my_f], true)
+	_wrap(String(pw.x), pr.position + Vector2(16, 52), 540, 15, INK, 1)
+	var cr := Rect2(pr.end.x - 190, pr.position.y + 18, 174, 42)
+	Art.button(self, cr, false); _txt("Change power", cr.position + Vector2(0, 9), cr.size.x, 19, INK, false, HORIZONTAL_ALIGNMENT_CENTER); _hot(cr, "cyclepw")
+	var plr := Rect2(850, 478, 210, 78)
+	Art.button(self, plr, true); _txt("Play", plr.position + Vector2(0, 20), plr.size.x, 28, Color("1d1607"), true, HORIZONTAL_ALIGNMENT_CENTER); _hot(plr, "play")
+	var lr := Rect2(1080, 478, 160, 78)
+	Art.button(self, lr, false); _txt("Leave", lr.position + Vector2(0, 24), lr.size.x, 20, INK, false, HORIZONTAL_ALIGNMENT_CENTER); _hot(lr, "leave")
+	_wrap("Put units in your four lanes, then Attack. Each unit hits the one across from it, or the hero if the lane is empty. Bring %s from 20 life to 0. Beat a villager and you win one of their cards for your deck." % opp_name, Vector2(62, 580), 1150, 17, MUTED, 3)
 
 func _draw_hero(s: int) -> void:
 	var r := hero_r(s)
@@ -798,8 +1192,17 @@ func _draw_hero(s: int) -> void:
 	for i in int(pl.max_e):
 		var on := i < int(pl.energy)
 		draw_rect(Rect2(ex + i * 11, r.position.y + 34, 8, 10), BRASS if on else Color(BRASS, 0.22))
-	_txt("Hand %d   Deck %d" % [pl.hand.size(), pl.deck.size()], r.position + Vector2(r.size.x - 210 if s == 1 else 520, 16), 200, 15, MUTED)
-	if s == 1: _hot(r, "hero", 1)
+	_txt("Hand %d   Deck %d" % [pl.hand.size(), pl.deck.size()], r.position + Vector2(500, 16), 140, 15, MUTED)
+	var pw: Dictionary = POW[pl.pw]
+	var br := Rect2(r.position.x + 640, r.position.y + 7, 166, 38)
+	var on: bool = s == 0 and turn == 0 and not busy and mode == "play" and can_power(0)
+	Art.button(self, br, on and sel == -2)
+	var lab: String = "%s %s" % [pw.n, ("(always on)" if int(pw.pas) == 1 else "(%d)" % int(pw.c))]
+	var used: bool = pl.pw_used or int(pw.pas) == 1
+	_txt(lab, br.position + Vector2(0, 9), br.size.x, 15, (BRASS if on else (Color(INK, 0.5) if used else INK)), false, HORIZONTAL_ALIGNMENT_CENTER)
+	if s == 0: _hot(br, "power")
+	else: _hot(br, "rpower")
+	if s == 1: _hot(Rect2(r.position, Vector2(630, r.size.y)), "hero", 1)
 	if sel >= 0 and not target_for({"act": "hero", "arg": s}).is_empty():
 		draw_rect(r.grow(2), BRASS, false, 3.0)
 
@@ -851,6 +1254,13 @@ func _draw_slot(s: int, l: int) -> void:
 	draw_rect(Rect2(rr.end.x - 36, rr.end.y - 26, 30, 22), Color(hurt_col, alpha))
 	_txt("%d" % int(u.hp), Vector2(rr.end.x - 36, rr.end.y - 27), 30, 17, (Color.WHITE if int(u.hp) < int(u.maxhp) else PANEL), false, HORIZONTAL_ALIGNMENT_CENTER)
 	if u.shield: draw_rect(rr.grow(-3), Color(INK, 0.6 * alpha), false, 2.0)
+	if C[u.id].has("r"): draw_rect(Rect2(rr.end.x - 12, rr.position.y + 4, 8, 8), RAR_COL[String(C[u.id].r)])
+	var sy: float = rr.position.y + 22
+	for st in [["burn", "Burning", Color("ec6a3f")], ["poison", "Poison", Color("74bb63")]]:
+		if u[st[0]]:
+			draw_rect(Rect2(rr.position.x + 4, sy, 58, 15), Color(st[2], 0.85))
+			_txt(st[1], Vector2(rr.position.x + 4, sy - 1), 58, 11, PANEL, false, HORIZONTAL_ALIGNMENT_CENTER)
+			sy += 17
 	if u.frozen or u.chilled: draw_rect(rr.grow(-1), Color(Color("86d6ff"), 0.22 * alpha))
 	var chip := ""
 	if u.hold: chip = "HOLD"
@@ -927,7 +1337,8 @@ func _draw_card(id: String, r: Rect2, bright: bool, selected: bool = false) -> v
 	var k: float = r.size.x / CARD_W
 	draw_rect(r, col.darkened(0.72))
 	draw_rect(Rect2(r.position, Vector2(r.size.x, r.size.y * 0.5)), Color(col, 0.16))
-	draw_rect(r, (BRASS if selected else (col if bright else col.darkened(0.45))), false, 3.0 if selected else 2.0)
+	var edge: Color = RAR_COL[String(c.r)] if c.has("r") else col
+	draw_rect(r, (BRASS if selected else (edge if bright else edge.darkened(0.45))), false, 3.0 if selected or c.has("r") else 2.0)
 	var art_r := Rect2(r.position + Vector2(5, 34 * k), Vector2(r.size.x - 10, r.size.y * 0.38))
 	draw_rect(art_r, Color(0, 0, 0, 0.3))
 	_draw_sprite(id, art_r.grow(-2), false, 0.0, 0, 1.0 if bright else 0.55)
@@ -965,7 +1376,15 @@ func _draw_info() -> void:
 		return
 	if mode == "done":
 		_txt({"win": "Victory", "loss": "Defeat", "draw": "Draw"}[over], INFO.position + Vector2(16, 12), 340, 44, (BRASS if over == "win" else DANGER), true)
-		_wrap(reward_msg if reward_msg != "" else msg, INFO.position + Vector2(16, 76), 350, 17, INK)
+		var yy := _wrap(reward_msg if reward_msg != "" else msg, INFO.position + Vector2(16, 76), 350, 17, INK)
+		if over == "win" and last_prize != "": _draw_card(last_prize, Rect2(INFO.position.x + 120, yy + 10, 150, 279) if yy < 250 else Rect2(INFO.position.x + 140, yy + 6, 110, 205), true)
+		return
+	if inspect.has("pw"):
+		var ps: int = int(inspect.pw)
+		var pw: Dictionary = POW[p[ps].pw]
+		_txt(String(pw.n), INFO.position + Vector2(16, 10), 350, 26, FAC_COL[p[ps].f], true)
+		_txt("%s hero power%s" % [("Your" if ps == 0 else opp_name + "'s"), ("" if int(pw.pas) == 1 else ", %d energy, once a turn" % int(pw.c))], INFO.position + Vector2(16, 44), 350, 15, MUTED)
+		_wrap(String(pw.x), INFO.position + Vector2(16, 72), 350, 17, INK)
 		return
 	if id == "":
 		_txt("How to play", INFO.position + Vector2(16, 12), 340, 26, BRASS, true)
@@ -976,7 +1395,8 @@ func _draw_info() -> void:
 		return
 	var c: Dictionary = C[id]
 	_txt(String(c.n), INFO.position + Vector2(16, 10), 350, 26, FAC_COL[c.f], true)
-	var sub: String = "%s %s, cost %d" % [FAC_N[c.f], String(c.t), int(c.c)]
+	var sub: String = "%s%s %s, cost %d" % [(String(c.r).capitalize() + " " if c.has("r") else ""), FAC_N[c.f], String(c.t), int(c.c)]
+	if String(c.get("tribe", "")) != "": sub += ", " + TRIBE_N[String(c.tribe)]
 	if u != null: sub = "%s   %d power, %d/%d health" % [FAC_N[c.f], int(u.atk), int(u.hp), int(u.maxhp)]
 	elif c.t == "unit": sub += "   %d/%d" % [int(c.a), int(c.h)]
 	_txt(sub, INFO.position + Vector2(16, 44), 350, 15, MUTED)
@@ -987,6 +1407,8 @@ func _draw_info() -> void:
 		if KW_T.has(k):
 			_txt(KW_N[k], Vector2(INFO.position.x + 16, y2), 340, 15, BRASS)
 			y2 = _wrap(KW_T[k], Vector2(INFO.position.x + 16, y2 + 18), 350, 14, MUTED) + 4
+	if u != null and u.burn: y2 = _wrap("Burning: takes 2 damage at the start of its next turn.", Vector2(INFO.position.x + 16, y2 + 2), 350, 14, Color("ec6a3f"))
+	if u != null and u.poison: y2 = _wrap("Poisoned: takes 1 damage at the start of each of its turns.", Vector2(INFO.position.x + 16, y2 + 2), 350, 14, Color("74bb63"))
 	if u != null and u.hold: _wrap("Held back from this Attack. Tap it again to send it.", Vector2(INFO.position.x + 16, y2 + 4), 350, 14, BRASS)
 
 func _draw_buttons() -> void:
@@ -1006,6 +1428,9 @@ func _shot(name: String) -> void:
 	opp_id = "brann"; opp_name = String(G.NPCS[opp_id].n)
 	rng.seed = 7
 	fast = true
+	var own := {}
+	for id in POOLS["grove"].slice(0, 30): own[id] = 1
+	G.s["cg"] = {"own": own}
 	start_game("grove")
 	on_opening(false)
 	# a few turns of both sides so the board is busy
@@ -1043,17 +1468,25 @@ func blank() -> void:
 func selftest() -> void:
 	fast = true
 	rng.seed = 3
-	check("all 87 cards loaded", C.size() == 87)
+	check("all 528 cards loaded (5 starter decks, 438 specials, tokens)", C.size() == 528)
+	var npool := 0
+	for f in FACS: npool += POOLS[f].size()
+	check("438 specials to win from the villagers", npool == 438)
+	check("28 hero powers", POW.size() == 28)
 	var ok_art := true
 	for id in C:
 		if Art.tex("cards/%s.png" % id) == null: ok_art = false; print("  no art: " + id)
 	check("every card has its picture", ok_art)
 	for f in FACS: check("%s deck is 30 cards" % f, build_deck(f).size() == 30)
 	var every_fx := true
+	var known: Array = ["hit", "siphon", "atk_all", "dmg_enemies", "dmg_enemies_across", "dmg_across", "dmg_toughest", "freeze_across", "freeze_enemies", "status_across", "status_enemies", "cure", "ramp_draw", "max_energy", "buff", "buff_others", "buff_burrow_others", "buff_kw", "tribe_buff", "kw_others", "ready_others", "heal_draw", "sac_draw", "destroy", "destroy_across", "destroy_across_hp_le", "destroy_best_atk_le", "bounce", "bounce_best", "bounce_enemies_atk_le", "repair", "draw", "heal_all", "heal_hero", "heal_units", "power_ready", "salvage", "salvage_draw", "critters", "summon_adj", "summon_adj_one", "summon_here", "reborn", "dmg_hero"]
 	for id in C:
 		var c: Dictionary = C[id]
 		for key in ["arrive", "fall", "cast"]:
-			if c.has(key) and not String(c[key][0]) in ["hit", "siphon", "atk_all", "dmg_enemies", "dmg_across", "freeze_across", "ramp_draw", "buff", "heal_draw", "sac_draw", "destroy", "bounce", "draw", "heal_all", "heal_hero", "heal_units", "power_ready", "salvage", "salvage_draw", "critters", "summon_adj", "summon_here", "dmg_hero"]: every_fx = false; print("  unknown effect " + id)
+			if not c.has(key): continue
+			for op in c[key]:
+				if not String(op[0]) in known: every_fx = false; print("  unknown effect %s in %s" % [String(op[0]), id])
+				if String(op[0]).begins_with("summon") and not C.has(String(op[-1])): every_fx = false; print("  summons a missing card: " + id)
 	check("every card effect is one the table knows", every_fx)
 	# combat basics
 	blank()
@@ -1144,6 +1577,79 @@ func selftest() -> void:
 	check("Vanishing Step needs an enemy unit", valid_targets(0, "tb_riptide").size() == 1)
 	p[0].hand = ["firebrand"]
 	check("Firebrand can aim at the hero", valid_targets(0, "firebrand").size() == 2)
+	# stage 2: statuses, keywords, tribes, rebirth, powers, specials
+	blank()
+	a = put(0, 0, "boar"); a.burn = true
+	start_turn(0)
+	check("Burning deals 2 at the start of its turn, once", a.hp == 1 and not a.burn)
+	blank()
+	a = put(0, 0, "an_bear"); a.poison = true
+	start_turn(0); start_turn(0)
+	check("Poison deals 1 every turn", a.hp == int(C.an_bear.h) - 2 and a.poison)
+	var burner := ""
+	for id in C:
+		if C[id].t == "unit" and "burn" in C[id].get("kw", []) and int(C[id].a) >= 1: burner = id; break
+	blank()
+	a = put(0, 0, burner); a.ready = true
+	b = put(1, 0, "an_bear")
+	await combat(0)
+	check("a Burn unit sets what it hits Burning (%s)" % C[burner].n, b.burn)
+	blank()
+	p[0].energy = 10; p[0].hand = ["wildfire"]
+	put(1, 0, "an_bear"); put(1, 2, "stag")
+	await do_play(0, 0, {"kind": "none"})
+	check("Wildfire: 1 damage and Burning on every enemy", p[1].lanes[0].burn and p[1].lanes[2].burn and p[1].lanes[0].hp == int(C.an_bear.h) - 1)
+	blank()
+	put(0, 0, "phoenix"); destroy(0, 0); await settle()
+	check("the Phoenix rises once", p[0].lanes[0] != null and p[0].lanes[0].reborn)
+	destroy(0, 0); await settle()
+	check("and stays down the second time", p[0].lanes[0] == null)
+	blank()
+	p[0].energy = 10; p[0].hand = ["tb_callwild"]
+	var bst := put(0, 0, "an_bear"); var nb := put(0, 1, "dawn_paladin")
+	await do_play(0, 0, {"kind": "none"})
+	check("Call of the Wild only lifts Beasts", bst.atk > int(C.an_bear.a) and nb.atk == int(C.dawn_paladin.a) and bst.ready)
+	blank()
+	p[0].energy = 10; p[0].hand = ["c_shogun"]
+	var o1 := put(0, 0, "boar"); var o2 := put(0, 2, "thornling")
+	await do_play(0, 0, {"kind": "lane", "side": 0, "lane": 1})
+	check("a lord's Arrive buffs the others but not itself", o1.atk > int(C.boar.a) and o2.atk > int(C.thornling.a) and p[0].lanes[1].atk == int(C.c_shogun.a))
+	blank()
+	p[0].energy = 10; p[0].hand = ["lg_demon"]
+	put(1, 3, "stag")
+	await do_play(0, 0, {"kind": "lane", "side": 0, "lane": 3})
+	check("an Arrive that destroys the unit across", p[1].lanes[3] == null)
+	blank()
+	p[0].pw = "pw_kindle"; p[0].energy = 2
+	check("Kindle can aim at the enemy hero", can_power(0))
+	await do_power(0, {"kind": "hero", "side": 1})
+	check("Kindle: 1 damage for 2 energy, once a turn", p[1].life == LIFE - 1 and p[0].energy == 0 and not can_power(0))
+	blank()
+	p[0].pw = "pw_bloodlust"
+	a = put(0, 1, "c_ronin") if C.c_ronin.get("kw", []).has("rush") else put(0, 1, "hound")
+	a.ready = true
+	var base_atk: int = int(a.atk)
+	await combat(0)
+	check("Bloodlust: Rush units hit 1 harder", p[1].life == LIFE - base_atk - (1 if has(a, "rush") else 0))
+	check("an always-on power can't be used", not can_power(0))
+	blank()
+	p[0].pw = "pw_deeproots"
+	summon(0, 0, "thornling")
+	check("Deep Roots: Guard units arrive with +0/+1", p[0].lanes[0].hp == int(C.thornling.h) + 1)
+	blank()
+	p[0].pw = "pw_darkpact"; p[0].deck = ["boar", "boar"]
+	put(0, 0, "boar"); put(0, 1, "boar")
+	destroy(0, 0); destroy(0, 1); await settle()
+	check("Dark Pact: the first fall each turn draws one card", p[0].hand.size() == 1)
+	blank()
+	p[0].pw = "pw_undertow"; p[0].energy = 5
+	put(1, 0, "stag"); put(1, 1, "rat")
+	check("Smoke Step only reaches units with 2 or less power", power_targets(0).size() == (1 if int(C.stag.a) > 2 else 2))
+	var spec_deck := build_deck("ember", POOLS["ember"].slice(0, 20))
+	var nspec := 0
+	for id in spec_deck:
+		if C[id].has("r"): nspec += 1
+	check("a deck takes at most 15 specials and still has 30 cards", spec_deck.size() == 30 and nspec == 15)
 	# turn flow
 	blank()
 	p[0].max_e = 9
@@ -1161,11 +1667,13 @@ func selftest() -> void:
 	var finished := 0
 	var longest := 0
 	var wins := {"win": 0, "loss": 0, "draw": 0}
-	for gseed in 60:
+	for gseed in 120:
 		rng.seed = 100 + gseed
 		var f1: String = FACS[gseed % 5]
 		var f2: String = FACS[(gseed / 5) % 5]
-		p = [mk_player(f1), mk_player(f2)]
+		var sp1: Array = POOLS[f1].duplicate(); _shuffle(sp1)
+		var sp2: Array = POOLS[f2].duplicate(); _shuffle(sp2)
+		p = [mk_player(f1, sp1.slice(0, 15), POWERS[f1][gseed % POWERS[f1].size()]), mk_player(f2, sp2.slice(0, 15), POWERS[f2][(gseed / 3) % POWERS[f2].size()])]
 		over = ""; round_n = 0; first = gseed % 2
 		p[1 - first].second = true
 		draw_cards(0, 4 if first == 0 else 5); draw_cards(1, 4 if first == 1 else 5)
@@ -1173,11 +1681,16 @@ func selftest() -> void:
 		var s := first
 		for t in 80:
 			start_turn(s)
+			await settle()
+			if check_win(): break
 			for k in 12:
 				var m := best_move(s)
 				if not m.has("i"): break
 				await do_play(s, int(m.i), m.tg)
 				if over != "": break
+			if over != "": break
+			var ptg := ai_power_target(s)
+			if not ptg.is_empty(): await do_power(s, ptg)
 			if over != "": break
 			for l in LANES:
 				var u = p[s].lanes[l]
@@ -1189,7 +1702,7 @@ func selftest() -> void:
 			s = 1 - s
 		if over != "": finished += 1; wins[over] += 1
 		longest = maxi(longest, round_n)
-	check("60 AI-vs-AI games all finish (%d won by side 0, %d lost, %d drawn)" % [wins.win, wins.loss, wins.draw], finished == 60)
+	check("120 AI-vs-AI games with specials and powers all finish (%d won by side 0, %d lost, %d drawn)" % [wins.win, wins.loss, wins.draw], finished == 120)
 	check("no game drags on past 40 rounds (longest %d)" % longest, longest <= 40)
 	# rewards
 	var gold0: int = int(G.s.gold)
@@ -1197,3 +1710,17 @@ func selftest() -> void:
 	var m2: String = G.card_reward("brann", "win")
 	check("a win pays out once a day per villager", int(G.s.gold) == gold0 + G.CARD_PRIZE and m1.find("%dg" % G.CARD_PRIZE) >= 0 and m2.find("%dg" % G.CARD_PRIZE) < 0)
 	check("every villager has a deck to play", G.CARD_RIVALS.size() >= 10)
+	G.s["cg"] = {"own": {}}
+	var got := {}
+	var counts := {"rare": 0, "epic": 0, "legendary": 0}
+	for k in 40:
+		win_card("grove")
+		got[last_prize] = 1; counts[String(C[last_prize].r)] += 1
+	check("a win adds a new card each time (40 wins, %d different)" % got.size(), got.size() == 40 and owned_specials("grove").size() == 40)
+	check("prizes are mostly rares (%d rare, %d epic, %d legendary)" % [counts.rare, counts.epic, counts.legendary], counts.rare > counts.epic and counts.epic >= counts.legendary)
+	var dk := build_deck("grove", owned_specials("grove"))
+	var won_in := 0
+	for id in dk:
+		if C[id].has("r"): won_in += 1
+	check("cards you win go into your deck (up to 15)", won_in == 15)
+	G.s["cg"] = {"own": {}}

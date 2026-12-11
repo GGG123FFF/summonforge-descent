@@ -12,6 +12,7 @@
 "kw": [
 "rush"
 ],
+"tribe": "",
 "art": {
 "sheet": 1,
 "dead": 1,
@@ -20,7 +21,9 @@
 "ih": 110.417,
 "il": -23.214,
 "spell": 0,
-"n": 5
+"n": 5,
+"bust": 0,
+"px": 1
 }
 },
 "duelist": {
@@ -33,6 +36,7 @@
 "a": 3,
 "h": 2,
 "kw": [],
+"tribe": "",
 "art": {
 "sheet": 1,
 "dead": 5,
@@ -41,7 +45,9 @@
 "ih": 160.377,
 "il": -32.692,
 "spell": 0,
-"n": 5
+"n": 5,
+"bust": 0,
+"px": 1
 }
 },
 "firebrand": {
@@ -51,13 +57,18 @@
 "t": "spell",
 "tg": "enemyAny",
 "x": "Deal 2 damage to an enemy unit or the enemy hero.",
+"tribe": "",
 "cast": [
+[
 "hit",
 2
+]
 ],
 "art": {
 "spell": 1,
-"n": 1
+"n": 1,
+"bust": 0,
+"px": 0
 }
 },
 "hound": {
@@ -72,6 +83,7 @@
 "kw": [
 "rush"
 ],
+"tribe": "",
 "art": {
 "sheet": 1,
 "dead": 1,
@@ -80,7 +92,9 @@
 "ih": 125.862,
 "il": 0.0,
 "spell": 0,
-"n": 5
+"n": 5,
+"bust": 0,
+"px": 1
 }
 },
 "witch": {
@@ -93,9 +107,12 @@
 "a": 2,
 "h": 3,
 "kw": [],
+"tribe": "",
 "arrive": [
+[
 "dmg_across",
 2
+]
 ],
 "art": {
 "sheet": 1,
@@ -106,7 +123,9 @@
 "ih": 100.0,
 "il": 0.0,
 "spell": 0,
-"n": 5
+"n": 5,
+"bust": 0,
+"px": 1
 }
 },
 "drums": {
@@ -116,13 +135,18 @@
 "t": "spell",
 "tg": "none",
 "x": "Your units get +1 power.",
+"tribe": "",
 "cast": [
+[
 "atk_all",
 1
+]
 ],
 "art": {
 "spell": 1,
-"n": 1
+"n": 1,
+"bust": 0,
+"px": 0
 }
 },
 "flashfire": {
@@ -132,13 +156,18 @@
 "t": "spell",
 "tg": "enemyUnit",
 "x": "Deal 4 damage to an enemy unit.",
+"tribe": "",
 "cast": [
+[
 "hit",
 4
+]
 ],
 "art": {
 "spell": 1,
-"n": 1
+"n": 1,
+"bust": 0,
+"px": 0
 }
 },
 "drake": {
@@ -153,9 +182,12 @@
 "kw": [
 "flying"
 ],
+"tribe": "",
 "arrive": [
+[
 "dmg_enemies",
 1
+]
 ],
 "art": {
 "sheet": 1,
@@ -165,7 +197,9 @@
 "ih": 112.162,
 "il": -51.136,
 "spell": 0,
-"n": 5
+"n": 5,
+"bust": 0,
+"px": 1
 }
 },
 "inferno": {
@@ -175,9 +209,12 @@
 "t": "spell",
 "tg": "none",
 "x": "Deal 3 damage to each enemy unit.",
+"tribe": "",
 "cast": [
+[
 "dmg_enemies",
 3
+]
 ],
 "art": {
 "spell": 1,
@@ -196,6 +233,7 @@
 "kw": [
 "rush"
 ],
+"tribe": "",
 "art": {
 "sheet": 1,
 "dead": 1,
@@ -204,7 +242,9 @@
 "ih": 106.25,
 "il": -35.294,
 "spell": 0,
-"n": 5
+"n": 5,
+"bust": 0,
+"px": 1
 }
 },
 "thornling": {
@@ -219,6 +259,7 @@
 "kw": [
 "guard"
 ],
+"tribe": "",
 "art": {
 "sheet": 1,
 "dead": 1,
@@ -228,7 +269,9 @@
 "ih": 100.0,
 "il": 0.0,
 "spell": 0,
-"n": 5
+"n": 5,
+"bust": 0,
+"px": 1
 }
 },
 "boar": {
@@ -241,6 +284,7 @@
 "a": 3,
 "h": 3,
 "kw": [],
+"tribe": "",
 "art": {
 "sheet": 1,
 "dead": 5,
@@ -249,7 +293,9 @@
 "ih": 148.438,
 "il": -32.5,
 "spell": 0,
-"n": 5
+"n": 5,
+"bust": 0,
+"px": 1
 }
 },
 "archer": {
@@ -264,6 +310,7 @@
 "kw": [
 "reach"
 ],
+"tribe": "",
 "art": {
 "sheet": 1,
 "dead": 1,
@@ -272,7 +319,9 @@
 "ih": 114.754,
 "il": -105.128,
 "spell": 0,
-"n": 5
+"n": 5,
+"bust": 0,
+"px": 1
 }
 },
 "wildgrowth": {
@@ -282,12 +331,17 @@
 "t": "spell",
 "tg": "none",
 "x": "Gain 1 max energy. Draw a card.",
+"tribe": "",
 "cast": [
+[
 "ramp_draw"
+]
 ],
 "art": {
 "spell": 1,
-"n": 1
+"n": 1,
+"bust": 0,
+"px": 0
 }
 },
 "rootwarden": {
@@ -302,6 +356,7 @@
 "kw": [
 "guard"
 ],
+"tribe": "",
 "art": {
 "sheet": 1,
 "dead": 1,
@@ -310,7 +365,9 @@
 "ih": 119.149,
 "il": -3.636,
 "spell": 0,
-"n": 5
+"n": 5,
+"bust": 0,
+"px": 1
 }
 },
 "overgrow": {
@@ -320,14 +377,19 @@
 "t": "spell",
 "tg": "friendlyUnit",
 "x": "Give one of your units +2/+2.",
+"tribe": "",
 "cast": [
+[
 "buff",
 2,
 2
+]
 ],
 "art": {
 "spell": 1,
-"n": 1
+"n": 1,
+"bust": 0,
+"px": 0
 }
 },
 "stag": {
@@ -340,6 +402,7 @@
 "a": 4,
 "h": 4,
 "kw": [],
+"tribe": "",
 "art": {
 "sheet": 1,
 "dead": 1,
@@ -348,7 +411,9 @@
 "ih": 110.526,
 "il": -23.256,
 "spell": 0,
-"n": 5
+"n": 5,
+"bust": 0,
+"px": 1
 }
 },
 "packleader": {
@@ -361,9 +426,12 @@
 "a": 4,
 "h": 4,
 "kw": [],
+"tribe": "",
 "arrive": [
+[
 "summon_adj",
 "wolf"
+]
 ],
 "art": {
 "sheet": 1,
@@ -373,7 +441,9 @@
 "ih": 102.817,
 "il": -22.642,
 "spell": 0,
-"n": 5
+"n": 5,
+"bust": 0,
+"px": 1
 }
 },
 "bloom": {
@@ -383,14 +453,19 @@
 "t": "spell",
 "tg": "none",
 "x": "Heal your hero 5. Draw a card.",
+"tribe": "",
 "cast": [
+[
 "heal_draw",
 5,
 1
+]
 ],
 "art": {
 "spell": 1,
-"n": 1
+"n": 1,
+"bust": 0,
+"px": 0
 }
 },
 "oak": {
@@ -406,6 +481,7 @@
 "guard",
 "reach"
 ],
+"tribe": "",
 "art": {
 "sheet": 1,
 "dead": 4,
@@ -414,7 +490,9 @@
 "ih": 100.0,
 "il": -1.124,
 "spell": 0,
-"n": 5
+"n": 5,
+"bust": 0,
+"px": 1
 }
 },
 "rat": {
@@ -427,9 +505,12 @@
 "a": 2,
 "h": 2,
 "kw": [],
+"tribe": "undead",
 "fall": [
+[
 "dmg_hero",
 1
+]
 ],
 "art": {
 "sheet": 1,
@@ -440,7 +521,9 @@
 "ih": 100.0,
 "il": -45.714,
 "spell": 0,
-"n": 5
+"n": 5,
+"bust": 0,
+"px": 1
 }
 },
 "leech": {
@@ -455,6 +538,7 @@
 "kw": [
 "drain"
 ],
+"tribe": "",
 "art": {
 "sheet": 1,
 "dead": 1,
@@ -464,7 +548,9 @@
 "ih": 100.0,
 "il": -16.456,
 "spell": 0,
-"n": 5
+"n": 5,
+"bust": 0,
+"px": 1
 }
 },
 "moth": {
@@ -479,6 +565,7 @@
 "kw": [
 "flying"
 ],
+"tribe": "undead",
 "art": {
 "sheet": 1,
 "dead": 1,
@@ -488,7 +575,9 @@
 "ih": 100.0,
 "il": -9.346,
 "spell": 0,
-"n": 5
+"n": 5,
+"bust": 0,
+"px": 1
 }
 },
 "siphon": {
@@ -498,14 +587,19 @@
 "t": "spell",
 "tg": "enemyAny",
 "x": "Deal 2 damage to an enemy unit or the enemy hero. Heal your hero 2.",
+"tribe": "",
 "cast": [
+[
 "siphon",
 2,
 2
+]
 ],
 "art": {
 "spell": 1,
-"n": 1
+"n": 1,
+"bust": 0,
+"px": 0
 }
 },
 "priest": {
@@ -518,9 +612,12 @@
 "a": 2,
 "h": 5,
 "kw": [],
+"tribe": "undead",
 "fall": [
+[
 "draw",
 1
+]
 ],
 "art": {
 "sheet": 1,
@@ -531,7 +628,9 @@
 "ih": 100.0,
 "il": -30.769,
 "spell": 0,
-"n": 5
+"n": 5,
+"bust": 0,
+"px": 1
 }
 },
 "bat": {
@@ -547,6 +646,7 @@
 "flying",
 "drain"
 ],
+"tribe": "undead",
 "art": {
 "sheet": 1,
 "dead": 1,
@@ -556,7 +656,9 @@
 "ih": 100.0,
 "il": -129.73,
 "spell": 0,
-"n": 5
+"n": 5,
+"bust": 0,
+"px": 1
 }
 },
 "rites": {
@@ -566,13 +668,18 @@
 "t": "spell",
 "tg": "friendlyUnit",
 "x": "Destroy one of your units. Draw 2 cards.",
+"tribe": "",
 "cast": [
+[
 "sac_draw",
 2
+]
 ],
 "art": {
 "spell": 1,
-"n": 1
+"n": 1,
+"bust": 0,
+"px": 0
 }
 },
 "wraith": {
@@ -588,6 +695,7 @@
 "drain",
 "shield"
 ],
+"tribe": "undead",
 "art": {
 "sheet": 1,
 "dead": 1,
@@ -597,7 +705,9 @@
 "ih": 100.0,
 "il": -49.057,
 "spell": 0,
-"n": 5
+"n": 5,
+"bust": 0,
+"px": 1
 }
 },
 "snare": {
@@ -607,12 +717,17 @@
 "t": "spell",
 "tg": "enemyUnit",
 "x": "Destroy an enemy unit.",
+"tribe": "",
 "cast": [
+[
 "destroy"
+]
 ],
 "art": {
 "spell": 1,
-"n": 1
+"n": 1,
+"bust": 0,
+"px": 0
 }
 },
 "colossus": {
@@ -625,9 +740,12 @@
 "a": 5,
 "h": 7,
 "kw": [],
+"tribe": "undead",
 "fall": [
+[
 "summon_here",
 "skeleton"
+]
 ],
 "art": {
 "sheet": 1,
@@ -638,7 +756,9 @@
 "ih": 100.0,
 "il": -78.378,
 "spell": 0,
-"n": 5
+"n": 5,
+"bust": 0,
+"px": 1
 }
 },
 "blade": {
@@ -652,6 +772,7 @@
 "a": 2,
 "h": 0
 },
+"tribe": "",
 "art": {
 "item": 1,
 "n": 1
@@ -669,6 +790,7 @@
 "h": 1,
 "ready": 1
 },
+"tribe": "",
 "art": {
 "item": 1,
 "n": 1
@@ -686,6 +808,7 @@
 "h": 3,
 "kw": "guard"
 },
+"tribe": "",
 "art": {
 "item": 1,
 "n": 1
@@ -703,6 +826,7 @@
 "h": 1,
 "kw": "reach"
 },
+"tribe": "",
 "art": {
 "item": 1,
 "n": 1
@@ -720,6 +844,7 @@
 "h": 0,
 "kw": "drain"
 },
+"tribe": "",
 "art": {
 "item": 1,
 "n": 1
@@ -737,9 +862,1242 @@
 "h": 1,
 "kw": "shield"
 },
+"tribe": "",
 "art": {
 "item": 1,
 "n": 1
+}
+},
+"hound2": {
+"n": "Twin Flame Hound",
+"f": "ember",
+"c": 5,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Deal 2 damage to the unit across from it.",
+"a": 4,
+"h": 4,
+"kw": [
+"rush"
+],
+"r": "epic",
+"tribe": "beast",
+"arrive": [
+[
+"dmg_across",
+2
+]
+],
+"art": {
+"n": 1,
+"paint": 1
+}
+},
+"phoenix": {
+"n": "Phoenix",
+"f": "ember",
+"c": 6,
+"t": "unit",
+"tg": "none",
+"x": "Fall: The first time it dies, it returns to its lane with full health.",
+"a": 5,
+"h": 4,
+"kw": [
+"flying"
+],
+"r": "legendary",
+"tribe": "",
+"fall": [
+[
+"reborn"
+]
+],
+"art": {
+"n": 1,
+"paint": 1
+}
+},
+"dragon": {
+"n": "Ancient Dragon",
+"f": "ember",
+"c": 8,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Deal 3 damage to each enemy unit.",
+"a": 7,
+"h": 7,
+"kw": [
+"flying"
+],
+"r": "legendary",
+"tribe": "dragon",
+"arrive": [
+[
+"dmg_enemies",
+3
+]
+],
+"art": {
+"n": 1,
+"paint": 1
+}
+},
+"griffin": {
+"n": "Griffin",
+"f": "grove",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 4,
+"h": 4,
+"kw": [
+"flying"
+],
+"r": "epic",
+"tribe": "",
+"art": {
+"n": 1,
+"paint": 1
+}
+},
+"yeti": {
+"n": "Yeti Elder",
+"f": "grove",
+"c": 6,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Freeze each enemy unit.",
+"a": 6,
+"h": 8,
+"kw": [],
+"r": "epic",
+"tribe": "",
+"arrive": [
+[
+"freeze_enemies"
+]
+],
+"art": {
+"n": 1,
+"paint": 1
+}
+},
+"spiderq": {
+"n": "Spider Queen",
+"f": "grove",
+"c": 5,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Summon a 1/2 Spiderling with Reach and Guard in each empty lane next to it.",
+"a": 6,
+"h": 7,
+"kw": [],
+"r": "legendary",
+"tribe": "beast",
+"arrive": [
+[
+"summon_adj",
+"spiderling"
+]
+],
+"art": {
+"n": 1,
+"paint": 1
+}
+},
+"lich": {
+"n": "Lich",
+"f": "gloom",
+"c": 7,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Summon a 3/3 Risen Headsman in each empty lane next to it.",
+"a": 5,
+"h": 4,
+"kw": [
+"drain"
+],
+"r": "legendary",
+"tribe": "undead",
+"arrive": [
+[
+"summon_adj",
+"skeleton"
+]
+],
+"art": {
+"n": 1,
+"paint": 1
+}
+},
+"pharaoh": {
+"n": "Mummy Pharaoh",
+"f": "gloom",
+"c": 5,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 4,
+"h": 5,
+"kw": [
+"guard",
+"shield"
+],
+"r": "epic",
+"tribe": "undead",
+"art": {
+"n": 1,
+"paint": 1
+}
+},
+"horror": {
+"n": "Tentacle Horror",
+"f": "gloom",
+"c": 5,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Destroy the strongest enemy unit with 3 or less power.",
+"a": 4,
+"h": 4,
+"kw": [],
+"r": "epic",
+"tribe": "undead",
+"arrive": [
+[
+"destroy_best_atk_le",
+3
+]
+],
+"art": {
+"n": 1,
+"paint": 1
+}
+},
+"burnassassin": {
+"n": "Cinder Assassin",
+"f": "ember",
+"c": 2,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 2,
+"h": 2,
+"kw": [
+"burn"
+],
+"r": "rare",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 1,
+"ar": 0.8298,
+"iw": 176.923,
+"ih": 114.894,
+"il": -53.846,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"wildfire": {
+"n": "Wildfire",
+"f": "ember",
+"c": 3,
+"t": "spell",
+"tg": "none",
+"x": "Deal 1 damage to each enemy unit and set them Burning.",
+"r": "rare",
+"tribe": "",
+"cast": [
+[
+"dmg_enemies",
+1
+],
+[
+"status_enemies",
+"burn"
+]
+],
+"art": {
+"item": 1,
+"n": 1
+}
+},
+"mender": {
+"n": "Grove Mender",
+"f": "grove",
+"c": 2,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Cure your units of Burning and Poisoned and heal them fully. Heal your hero 2.",
+"a": 1,
+"h": 4,
+"kw": [],
+"r": "rare",
+"tribe": "",
+"arrive": [
+[
+"cure"
+],
+[
+"heal_units",
+99
+],
+[
+"heal_hero",
+2
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 3,
+"ar": 0.4021,
+"iw": 100.0,
+"ih": 100.0,
+"il": 0.0,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"thunderward": {
+"n": "Thunder Warden",
+"f": "grove",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 3,
+"h": 6,
+"kw": [
+"guard",
+"reach"
+],
+"r": "rare",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 3,
+"ar": 0.3918,
+"iw": 100.0,
+"ih": 100.0,
+"il": 0.0,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"venomblade": {
+"n": "Little Calavera",
+"f": "gloom",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 3,
+"h": 3,
+"kw": [
+"poison"
+],
+"r": "rare",
+"tribe": "undead",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.6912,
+"iw": 173.404,
+"ih": 100.0,
+"il": -25.532,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"miasma": {
+"n": "Miasma",
+"f": "gloom",
+"c": 3,
+"t": "spell",
+"tg": "none",
+"x": "Poison each enemy unit.",
+"r": "rare",
+"tribe": "",
+"cast": [
+[
+"status_enemies",
+"poison"
+]
+],
+"art": {
+"spell": 1,
+"n": 1,
+"bust": 0,
+"px": 0
+}
+},
+"gorgon_ember": {
+"n": "Sunscale Gorgon",
+"f": "ember",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 3,
+"h": 3,
+"kw": [
+"burn"
+],
+"r": "rare",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 3,
+"ar": 0.7857,
+"iw": 127.273,
+"ih": 110.714,
+"il": -13.636,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"gorgon_grove": {
+"n": "Mossback Gorgon",
+"f": "grove",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Freeze the unit across from it.",
+"a": 3,
+"h": 5,
+"kw": [
+"reach"
+],
+"r": "rare",
+"tribe": "",
+"arrive": [
+[
+"freeze_across"
+]
+],
+"art": {
+"sheet": 1,
+"dead": 3,
+"ar": 0.7857,
+"iw": 127.273,
+"ih": 110.714,
+"il": -13.636,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"gorgon_gloom": {
+"n": "Stonegaze Gorgon",
+"f": "gloom",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Freeze the unit across from it.",
+"a": 3,
+"h": 5,
+"kw": [
+"poison"
+],
+"r": "epic",
+"tribe": "",
+"arrive": [
+[
+"freeze_across"
+]
+],
+"art": {
+"sheet": 1,
+"dead": 3,
+"ar": 0.7857,
+"iw": 127.273,
+"ih": 110.714,
+"il": -13.636,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"c_peasant": {
+"n": "Smoke Peasant",
+"f": "gloom",
+"c": 1,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 2,
+"h": 1,
+"kw": [
+"rush"
+],
+"r": "rare",
+"tribe": "samurai",
+"art": {
+"sheet": 1,
+"dead": 3,
+"ar": 0.5362,
+"iw": 210.811,
+"ih": 100.0,
+"il": -51.351,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"c_ronin": {
+"n": "Wandering Ronin",
+"f": "ember",
+"c": 2,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 3,
+"h": 2,
+"kw": [],
+"r": "rare",
+"tribe": "samurai",
+"art": {
+"sheet": 1,
+"dead": 3,
+"ar": 1.8429,
+"iw": 102.326,
+"ih": 100.0,
+"il": -2.326,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"c_flameadept": {
+"n": "Flame Adept",
+"f": "ember",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Set the unit across from it Burning.",
+"a": 2,
+"h": 2,
+"kw": [],
+"r": "rare",
+"tribe": "samurai",
+"arrive": [
+[
+"status_across",
+"burn"
+]
+],
+"art": {
+"sheet": 1,
+"dead": 3,
+"ar": 0.4925,
+"iw": 269.697,
+"ih": 100.0,
+"il": -42.424,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"c_bloodwolf": {
+"n": "Bloodmoon Wolf",
+"f": "ember",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 4,
+"h": 2,
+"kw": [
+"rush"
+],
+"r": "rare",
+"tribe": "beast",
+"art": {
+"sheet": 1,
+"dead": 3,
+"ar": 1.322,
+"iw": 128.205,
+"ih": 147.458,
+"il": -19.231,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"c_storm": {
+"n": "Storm Caller",
+"f": "ember",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Deal 1 damage to each enemy unit and 2 to the enemy hero.",
+"a": 3,
+"h": 2,
+"kw": [],
+"r": "epic",
+"tribe": "samurai",
+"arrive": [
+[
+"dmg_enemies",
+1
+],
+[
+"dmg_hero",
+2
+]
+],
+"art": {
+"sheet": 1,
+"dead": 3,
+"ar": 0.4844,
+"iw": 322.581,
+"ih": 120.312,
+"il": -58.065,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"c_crow": {
+"n": "Crow Tengu",
+"f": "gloom",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 3,
+"h": 2,
+"kw": [
+"flying",
+"rush"
+],
+"r": "epic",
+"tribe": "undead",
+"art": {
+"sheet": 1,
+"dead": 3,
+"ar": 0.8864,
+"iw": 120.513,
+"ih": 100.0,
+"il": 0.0,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"c_minotaur": {
+"n": "Forge Minotaur",
+"f": "ember",
+"c": 5,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 5,
+"h": 4,
+"kw": [
+"rush"
+],
+"r": "epic",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 3,
+"ar": 0.9425,
+"iw": 167.073,
+"ih": 110.345,
+"il": -12.195,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"c_shogun": {
+"n": "Ash Shogun",
+"f": "ember",
+"c": 5,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Your other units get +1 power.",
+"a": 4,
+"h": 5,
+"kw": [],
+"r": "legendary",
+"tribe": "samurai",
+"arrive": [
+[
+"buff_others",
+1,
+0
+]
+],
+"art": {
+"sheet": 1,
+"dead": 3,
+"ar": 0.6129,
+"iw": 185.965,
+"ih": 101.075,
+"il": -10.526,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"c_kitsune": {
+"n": "Nine-Tail Kitsune",
+"f": "gloom",
+"c": 6,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Set every enemy unit Burning.",
+"a": 4,
+"h": 3,
+"kw": [
+"flying"
+],
+"r": "legendary",
+"tribe": "undead",
+"arrive": [
+[
+"status_enemies",
+"burn"
+]
+],
+"art": {
+"sheet": 1,
+"dead": 3,
+"ar": 0.5949,
+"iw": 229.787,
+"ih": 100.0,
+"il": -8.511,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"c_hobbit": {
+"n": "Gold Prospector",
+"f": "grove",
+"c": 1,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Draw a card.",
+"a": 1,
+"h": 3,
+"kw": [],
+"r": "rare",
+"tribe": "",
+"arrive": [
+[
+"draw",
+1
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.7165,
+"iw": 150.549,
+"ih": 100.0,
+"il": -21.978,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"c_shield": {
+"n": "Shieldbearer",
+"f": "grove",
+"c": 2,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 1,
+"h": 5,
+"kw": [
+"guard"
+],
+"r": "rare",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 3,
+"ar": 0.3404,
+"iw": 100.0,
+"ih": 100.0,
+"il": 0.0,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"c_oath": {
+"n": "Oathsworn Knight",
+"f": "grove",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 3,
+"h": 5,
+"kw": [
+"guard"
+],
+"r": "rare",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 3,
+"ar": 0.4659,
+"iw": 100.0,
+"ih": 100.0,
+"il": 0.0,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"c_archer": {
+"n": "Bamboo Archer",
+"f": "ember",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Deal 1 damage to the unit across from it.",
+"a": 3,
+"h": 4,
+"kw": [
+"reach"
+],
+"r": "rare",
+"tribe": "",
+"arrive": [
+[
+"dmg_across",
+1
+]
+],
+"art": {
+"sheet": 1,
+"dead": 3,
+"ar": 0.4712,
+"iw": 230.612,
+"ih": 100.0,
+"il": -42.857,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"c_sage": {
+"n": "Wandering Sage",
+"f": "grove",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Heal your hero 3. Draw a card.",
+"a": 2,
+"h": 4,
+"kw": [],
+"r": "rare",
+"tribe": "",
+"arrive": [
+[
+"heal_hero",
+3
+],
+[
+"draw",
+1
+]
+],
+"art": {
+"sheet": 1,
+"dead": 3,
+"ar": 0.8657,
+"iw": 170.69,
+"ih": 125.373,
+"il": 0.0,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"c_frostwolf": {
+"n": "Frost Wolf",
+"f": "grove",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Freeze the unit across from it.",
+"a": 5,
+"h": 4,
+"kw": [],
+"r": "epic",
+"tribe": "beast",
+"arrive": [
+[
+"freeze_across"
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 3,
+"ar": 1.1111,
+"iw": 100.0,
+"ih": 100.0,
+"il": 0.0,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"c_mtengu": {
+"n": "Mountain Tengu",
+"f": "gloom",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 3,
+"h": 3,
+"kw": [
+"flying",
+"reach"
+],
+"r": "epic",
+"tribe": "undead",
+"art": {
+"sheet": 1,
+"dead": 3,
+"ar": 0.8125,
+"iw": 156.41,
+"ih": 100.0,
+"il": 0.0,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"c_captain": {
+"n": "Knight-Captain",
+"f": "grove",
+"c": 5,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Your other units get +0/+2.",
+"a": 5,
+"h": 7,
+"kw": [
+"guard"
+],
+"r": "epic",
+"tribe": "",
+"arrive": [
+[
+"buff_others",
+0,
+2
+]
+],
+"art": {
+"sheet": 1,
+"dead": 3,
+"ar": 0.6923,
+"iw": 255.556,
+"ih": 115.385,
+"il": -55.556,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"c_golem": {
+"n": "Mossheart Golem",
+"f": "grove",
+"c": 7,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 7,
+"h": 10,
+"kw": [
+"guard",
+"shield"
+],
+"r": "legendary",
+"tribe": "",
+"art": {
+"n": 1,
+"paint": 1
+}
+},
+"c_kunoichi": {
+"n": "Shadow Kunoichi",
+"f": "gloom",
+"c": 2,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 2,
+"h": 3,
+"kw": [
+"poison"
+],
+"r": "rare",
+"tribe": "samurai",
+"art": {
+"sheet": 1,
+"dead": 3,
+"ar": 0.3846,
+"iw": 420.0,
+"ih": 129.231,
+"il": -76.0,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"c_bonewar": {
+"n": "Bone Warrior",
+"f": "gloom",
+"c": 2,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 2,
+"h": 2,
+"kw": [
+"shield"
+],
+"r": "rare",
+"tribe": "undead",
+"art": {
+"sheet": 1,
+"dead": 3,
+"ar": 0.9153,
+"iw": 122.222,
+"ih": 106.78,
+"il": -11.111,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"c_gravearcher": {
+"n": "Grave Archer",
+"f": "gloom",
+"c": 2,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Poison the unit across from it.",
+"a": 1,
+"h": 3,
+"kw": [],
+"r": "rare",
+"tribe": "undead",
+"arrive": [
+[
+"status_across",
+"poison"
+]
+],
+"art": {
+"sheet": 1,
+"dead": 3,
+"ar": 0.5846,
+"iw": 184.211,
+"ih": 103.077,
+"il": -50.0,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"c_bonespear": {
+"n": "Bone Spearman",
+"f": "gloom",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 3,
+"h": 3,
+"kw": [
+"reach"
+],
+"r": "rare",
+"tribe": "undead",
+"art": {
+"sheet": 1,
+"dead": 3,
+"ar": 0.3855,
+"iw": 343.75,
+"ih": 100.0,
+"il": -50.0,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"c_monk": {
+"n": "Silent Monk",
+"f": "gloom",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "Fall: Draw 2 cards.",
+"a": 2,
+"h": 4,
+"kw": [],
+"r": "epic",
+"tribe": "undead",
+"fall": [
+[
+"draw",
+2
+]
+],
+"art": {
+"sheet": 1,
+"dead": 3,
+"ar": 0.5139,
+"iw": 243.243,
+"ih": 100.0,
+"il": -56.757,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"c_nightwolf": {
+"n": "Night Stalker",
+"f": "gloom",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 4,
+"h": 3,
+"kw": [
+"drain"
+],
+"r": "epic",
+"tribe": "undead",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 3,
+"ar": 0.3469,
+"iw": 100.0,
+"ih": 100.0,
+"il": 0.0,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"c_labyrinth": {
+"n": "Labyrinth Warden",
+"f": "gloom",
+"c": 5,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 4,
+"h": 5,
+"kw": [
+"guard",
+"drain"
+],
+"r": "epic",
+"tribe": "undead",
+"art": {
+"sheet": 1,
+"dead": 3,
+"ar": 0.6915,
+"iw": 192.308,
+"ih": 101.064,
+"il": -56.923,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"c_witchqueen": {
+"n": "Minotaur Witch-Queen",
+"f": "gloom",
+"c": 6,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Poison every enemy unit.",
+"a": 4,
+"h": 4,
+"kw": [
+"drain"
+],
+"r": "legendary",
+"tribe": "",
+"arrive": [
+[
+"status_enemies",
+"poison"
+]
+],
+"art": {
+"sheet": 1,
+"dead": 3,
+"ar": 0.7766,
+"iw": 167.123,
+"ih": 100.0,
+"il": -19.178,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
 }
 },
 "dawn_acolyte": {
@@ -754,6 +2112,7 @@
 "kw": [
 "renew"
 ],
+"tribe": "",
 "art": {
 "sheet": 1,
 "dead": 1,
@@ -763,7 +2122,9 @@
 "ih": 100.0,
 "il": 0.0,
 "spell": 0,
-"n": 5
+"n": 5,
+"bust": 0,
+"px": 1
 }
 },
 "dawn_guard": {
@@ -778,6 +2139,7 @@
 "kw": [
 "guard"
 ],
+"tribe": "",
 "art": {
 "sheet": 1,
 "dead": 1,
@@ -787,7 +2149,9 @@
 "ih": 100.0,
 "il": 0.0,
 "spell": 0,
-"n": 5
+"n": 5,
+"bust": 0,
+"px": 1
 }
 },
 "dawn_hound": {
@@ -802,8 +2166,10 @@
 "kw": [
 "shield"
 ],
+"tribe": "beast",
 "art": {
-"n": 1
+"n": 1,
+"paint": 1
 }
 },
 "dawn_friar": {
@@ -816,12 +2182,16 @@
 "a": 1,
 "h": 3,
 "kw": [],
+"tribe": "",
 "arrive": [
+[
 "heal_hero",
 3
+]
 ],
 "art": {
-"n": 1
+"n": 1,
+"paint": 1
 }
 },
 "dawn_paladin": {
@@ -836,6 +2206,7 @@
 "kw": [
 "shield"
 ],
+"tribe": "",
 "art": {
 "sheet": 1,
 "dead": 1,
@@ -845,7 +2216,9 @@
 "ih": 100.0,
 "il": 0.0,
 "spell": 0,
-"n": 5
+"n": 5,
+"bust": 0,
+"px": 1
 }
 },
 "dawn_shieldbro": {
@@ -861,6 +2234,7 @@
 "guard",
 "renew"
 ],
+"tribe": "",
 "art": {
 "sheet": 1,
 "dead": 1,
@@ -870,7 +2244,9 @@
 "ih": 100.0,
 "il": 0.0,
 "spell": 0,
-"n": 5
+"n": 5,
+"bust": 0,
+"px": 1
 }
 },
 "dawn_warden": {
@@ -883,9 +2259,12 @@
 "a": 3,
 "h": 5,
 "kw": [],
+"tribe": "",
 "arrive": [
+[
 "heal_units",
 99
+]
 ],
 "art": {
 "sheet": 1,
@@ -896,7 +2275,9 @@
 "ih": 100.0,
 "il": 0.0,
 "spell": 0,
-"n": 5
+"n": 5,
+"bust": 0,
+"px": 1
 }
 },
 "dawn_herald": {
@@ -912,6 +2293,7 @@
 "flying",
 "renew"
 ],
+"tribe": "",
 "art": {
 "sheet": 1,
 "dead": 4,
@@ -920,7 +2302,9 @@
 "ih": 107.353,
 "il": 0.0,
 "spell": 0,
-"n": 5
+"n": 5,
+"bust": 0,
+"px": 1
 }
 },
 "smite": {
@@ -930,9 +2314,12 @@
 "t": "spell",
 "tg": "enemyUnit",
 "x": "Deal 3 damage to an enemy unit.",
+"tribe": "",
 "cast": [
+[
 "hit",
 3
+]
 ],
 "art": {
 "spell": 1,
@@ -946,10 +2333,13 @@
 "t": "spell",
 "tg": "none",
 "x": "Heal your hero 4 and each of your units 2.",
+"tribe": "",
 "cast": [
+[
 "heal_all",
 4,
 2
+]
 ],
 "art": {
 "spell": 1,
@@ -963,9 +2353,12 @@
 "t": "spell",
 "tg": "none",
 "x": "Draw 2 cards.",
+"tribe": "",
 "cast": [
+[
 "draw",
 2
+]
 ],
 "art": {
 "spell": 1,
@@ -984,6 +2377,7 @@
 "h": 2,
 "kw": "renew"
 },
+"tribe": "",
 "art": {
 "item": 1,
 "n": 1
@@ -1001,9 +2395,1117 @@
 "h": 2,
 "kw": "shield"
 },
+"tribe": "",
 "art": {
 "item": 1,
 "n": 1
+}
+},
+"dawn_capy": {
+"n": "Temple Capybara",
+"f": "burrow",
+"c": 1,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 1,
+"h": 3,
+"kw": [
+"renew"
+],
+"r": "rare",
+"tribe": "beast",
+"art": {
+"n": 1,
+"paint": 1
+}
+},
+"dawn_blade": {
+"n": "Dawnblade",
+"f": "dawn",
+"c": 2,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 2,
+"h": 2,
+"kw": [
+"rush",
+"renew"
+],
+"r": "rare",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 3,
+"ar": 0.5631,
+"iw": 100.0,
+"ih": 100.0,
+"il": 0.0,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"sanctuary": {
+"n": "Sanctuary",
+"f": "dawn",
+"c": 3,
+"t": "spell",
+"tg": "none",
+"x": "Heal your hero 6.",
+"r": "rare",
+"tribe": "",
+"cast": [
+[
+"heal_hero",
+6
+]
+],
+"art": {
+"spell": 1,
+"n": 1
+}
+},
+"dawn_templar": {
+"n": "Storm Templar",
+"f": "dawn",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 3,
+"h": 4,
+"kw": [
+"shield",
+"reach"
+],
+"r": "rare",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 3,
+"ar": 0.3956,
+"iw": 100.0,
+"ih": 100.0,
+"il": 0.0,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"citadel": {
+"n": "Sky Citadel",
+"f": "dawn",
+"c": 4,
+"t": "spell",
+"tg": "none",
+"x": "Your units get +0/+3.",
+"r": "rare",
+"tribe": "",
+"cast": [
+[
+"buff_others",
+0,
+3
+]
+],
+"art": {
+"spell": 1,
+"n": 1
+}
+},
+"dawn_fox": {
+"n": "Lantern Fox",
+"f": "burrow",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 2,
+"h": 3,
+"kw": [
+"flying",
+"renew"
+],
+"r": "epic",
+"tribe": "beast",
+"art": {
+"n": 1,
+"paint": 1
+}
+},
+"sunlance": {
+"n": "Sunlance",
+"f": "dawn",
+"c": 3,
+"t": "gear",
+"tg": "friendlyUnit",
+"x": "Equip: +2/+1 and Flying.",
+"eq": {
+"a": 2,
+"h": 1,
+"kw": "flying"
+},
+"r": "epic",
+"tribe": "",
+"art": {
+"item": 1,
+"n": 1
+}
+},
+"dawn_oracle": {
+"n": "Jade Oracle",
+"f": "dawn",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Freeze the unit across from it.",
+"a": 3,
+"h": 4,
+"kw": [
+"reach"
+],
+"r": "epic",
+"tribe": "",
+"arrive": [
+[
+"freeze_across"
+]
+],
+"art": {
+"n": 1,
+"paint": 1
+}
+},
+"dawn_priestess": {
+"n": "Moon Priestess",
+"f": "dawn",
+"c": 5,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Heal your hero 6 and fully heal your units.",
+"a": 3,
+"h": 6,
+"kw": [
+"renew"
+],
+"r": "legendary",
+"tribe": "",
+"arrive": [
+[
+"heal_hero",
+6
+],
+[
+"heal_units",
+99
+]
+],
+"art": {
+"n": 1,
+"paint": 1
+}
+},
+"dawn_champion": {
+"n": "Gilded Champion",
+"f": "dawn",
+"c": 6,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Your other units gain Shield.",
+"a": 5,
+"h": 6,
+"kw": [
+"guard"
+],
+"r": "legendary",
+"tribe": "",
+"arrive": [
+[
+"kw_others",
+"shield"
+]
+],
+"art": {
+"n": 1,
+"paint": 1
+}
+},
+"dw_boy": {
+"n": "Royal Guard",
+"f": "dawn",
+"c": 1,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Heal your hero 2.",
+"a": 1,
+"h": 2,
+"kw": [],
+"r": "rare",
+"tribe": "",
+"arrive": [
+[
+"heal_hero",
+2
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.4414,
+"iw": 210.938,
+"ih": 100.0,
+"il": -54.688,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"dw_girl": {
+"n": "Noble Lady",
+"f": "dawn",
+"c": 1,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Heal your other units 2.",
+"a": 1,
+"h": 1,
+"kw": [],
+"r": "rare",
+"tribe": "",
+"arrive": [
+[
+"heal_units",
+2
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.6187,
+"iw": 144.186,
+"ih": 100.0,
+"il": -11.628,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"dw_healer": {
+"n": "Celestial Witch",
+"f": "dawn",
+"c": 2,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Cure your units of Burning and Poisoned.",
+"a": 1,
+"h": 4,
+"kw": [
+"renew"
+],
+"r": "rare",
+"tribe": "",
+"arrive": [
+[
+"cure"
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.5683,
+"iw": 179.747,
+"ih": 100.0,
+"il": -30.38,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"dw_slime": {
+"n": "Holy Water Slime",
+"f": "dawn",
+"c": 2,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 2,
+"h": 3,
+"kw": [
+"shield"
+],
+"r": "rare",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 3,
+"ar": 1.4545,
+"iw": 175.0,
+"ih": 106.061,
+"il": -33.333,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"dw_priest": {
+"n": "Elder Scholar",
+"f": "dawn",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Draw a card.",
+"a": 2,
+"h": 4,
+"kw": [
+"renew"
+],
+"r": "rare",
+"tribe": "",
+"arrive": [
+[
+"draw",
+1
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.5036,
+"iw": 188.571,
+"ih": 100.0,
+"il": -34.286,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"dw_abbess": {
+"n": "Shrine Guardian",
+"f": "gloom",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Your other units gain Renew.",
+"a": 2,
+"h": 6,
+"kw": [
+"guard",
+"renew"
+],
+"r": "epic",
+"tribe": "samurai",
+"arrive": [
+[
+"kw_others",
+"renew"
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.6276,
+"iw": 150.549,
+"ih": 100.0,
+"il": -27.473,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"dw_jinn": {
+"n": "Lamp Jinn",
+"f": "dawn",
+"c": 6,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Draw 2 cards and heal your hero 4.",
+"a": 4,
+"h": 6,
+"kw": [
+"flying"
+],
+"r": "legendary",
+"tribe": "",
+"arrive": [
+[
+"draw",
+2
+],
+[
+"heal_hero",
+4
+]
+],
+"art": {
+"sheet": 1,
+"dead": 3,
+"ar": 0.5682,
+"iw": 208.0,
+"ih": 101.136,
+"il": -26.0,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"em_firespirit": {
+"n": "Fire Spirit",
+"f": "ember",
+"c": 2,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 2,
+"h": 1,
+"kw": [
+"rush",
+"burn"
+],
+"r": "rare",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 3,
+"ar": 0.5882,
+"iw": 193.333,
+"ih": 100.0,
+"il": -56.667,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"em_redslime": {
+"n": "Magma Slime",
+"f": "ember",
+"c": 2,
+"t": "unit",
+"tg": "none",
+"x": "Fall: Deal 1 damage to each enemy unit.",
+"a": 2,
+"h": 3,
+"kw": [],
+"r": "rare",
+"tribe": "",
+"fall": [
+[
+"dmg_enemies",
+1
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 3,
+"ar": 0.382,
+"iw": 100.0,
+"ih": 100.0,
+"il": 0.0,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"em_orcwar": {
+"n": "Orc Raider",
+"f": "ember",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 4,
+"h": 3,
+"kw": [],
+"r": "rare",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 3,
+"ar": 0.7705,
+"iw": 185.106,
+"ih": 101.639,
+"il": -25.532,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"em_shaman": {
+"n": "Orc Shaman",
+"f": "ember",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Your other units get +1 power and can attack this turn.",
+"a": 2,
+"h": 4,
+"kw": [],
+"r": "epic",
+"tribe": "",
+"arrive": [
+[
+"buff_others",
+1,
+0
+],
+[
+"ready_others"
+]
+],
+"art": {
+"sheet": 1,
+"dead": 3,
+"ar": 0.5846,
+"iw": 192.105,
+"ih": 100.0,
+"il": -34.211,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"em_demon": {
+"n": "Pit Demon",
+"f": "ember",
+"c": 7,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Deal 2 damage to each enemy unit.",
+"a": 7,
+"h": 5,
+"kw": [
+"burn"
+],
+"r": "legendary",
+"tribe": "",
+"arrive": [
+[
+"dmg_enemies",
+2
+]
+],
+"art": {
+"sheet": 1,
+"dead": 3,
+"ar": 0.898,
+"iw": 161.364,
+"ih": 122.449,
+"il": -22.727,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"gr_plent": {
+"n": "Sproutling",
+"f": "grove",
+"c": 1,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 1,
+"h": 4,
+"kw": [
+"guard"
+],
+"r": "rare",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 1,
+"ar": 0.8871,
+"iw": 161.818,
+"ih": 100.0,
+"il": -1.818,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"gr_woodcutter": {
+"n": "Bison Hunter",
+"f": "grove",
+"c": 2,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 4,
+"h": 3,
+"kw": [],
+"r": "rare",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.7931,
+"iw": 129.565,
+"ih": 100.0,
+"il": -10.435,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"gr_satyr1": {
+"n": "Shepherd Girl",
+"f": "grove",
+"c": 2,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 3,
+"h": 4,
+"kw": [
+"reach"
+],
+"r": "rare",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.6103,
+"iw": 173.494,
+"ih": 100.0,
+"il": -25.301,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"gr_satyr3": {
+"n": "Village Farmer",
+"f": "grove",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 3,
+"h": 5,
+"kw": [],
+"r": "rare",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.8273,
+"iw": 153.043,
+"ih": 100.0,
+"il": -16.522,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"gr_satyr2": {
+"n": "River Fisherman",
+"f": "grove",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Gain 1 max energy.",
+"a": 3,
+"h": 4,
+"kw": [],
+"r": "epic",
+"tribe": "",
+"arrive": [
+[
+"max_energy"
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.5036,
+"iw": 184.286,
+"ih": 100.0,
+"il": -24.286,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"gr_turtle": {
+"n": "Thunder Rider",
+"f": "grove",
+"c": 5,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 4,
+"h": 10,
+"kw": [
+"guard",
+"shield"
+],
+"r": "epic",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.4245,
+"iw": 215.254,
+"ih": 100.0,
+"il": -45.763,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"gl_robber": {
+"n": "Grave Robber",
+"f": "gloom",
+"c": 2,
+"t": "unit",
+"tg": "none",
+"x": "Fall: Draw a card.",
+"a": 2,
+"h": 3,
+"kw": [],
+"r": "rare",
+"tribe": "undead",
+"fall": [
+[
+"draw",
+1
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 3,
+"ar": 0.5312,
+"iw": 100.0,
+"ih": 100.0,
+"il": 0.0,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"gl_yurei": {
+"n": "Yurei",
+"f": "gloom",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 3,
+"h": 3,
+"kw": [
+"flying"
+],
+"r": "rare",
+"tribe": "undead",
+"art": {
+"sheet": 1,
+"dead": 3,
+"ar": 0.5352,
+"iw": 168.421,
+"ih": 100.0,
+"il": -18.421,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"gl_converted": {
+"n": "Converted Vampire",
+"f": "gloom",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 3,
+"h": 3,
+"kw": [
+"drain"
+],
+"r": "rare",
+"tribe": "undead",
+"art": {
+"sheet": 1,
+"dead": 3,
+"ar": 0.8101,
+"iw": 142.188,
+"ih": 100.0,
+"il": -7.812,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"gl_onre": {
+"n": "Onre",
+"f": "gloom",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 3,
+"h": 3,
+"kw": [
+"flying",
+"poison"
+],
+"r": "epic",
+"tribe": "undead",
+"art": {
+"sheet": 1,
+"dead": 3,
+"ar": 0.4789,
+"iw": 170.588,
+"ih": 100.0,
+"il": -2.941,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"gl_vgirl": {
+"n": "Sand Viper",
+"f": "gloom",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 3,
+"h": 3,
+"kw": [
+"drain",
+"rush"
+],
+"r": "epic",
+"tribe": "undead",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.782,
+"iw": 158.654,
+"ih": 100.0,
+"il": -27.885,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"gl_countess": {
+"n": "Countess Vampire",
+"f": "gloom",
+"c": 6,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Your other units gain Drain.",
+"a": 5,
+"h": 5,
+"kw": [
+"drain"
+],
+"r": "legendary",
+"tribe": "undead",
+"arrive": [
+[
+"kw_others",
+"drain"
+]
+],
+"art": {
+"sheet": 1,
+"dead": 3,
+"ar": 0.7297,
+"iw": 129.63,
+"ih": 100.0,
+"il": -14.815,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"gl_dragon": {
+"n": "Shadow Dragon",
+"f": "gloom",
+"c": 8,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 6,
+"h": 6,
+"kw": [
+"flying",
+"drain"
+],
+"r": "legendary",
+"tribe": "dragon",
+"art": {
+"sheet": 1,
+"dead": 5,
+"ar": 1.9302,
+"iw": 104.217,
+"ih": 151.163,
+"il": 0.0,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"dw_nun": {
+"n": "Veiled Sister",
+"f": "dawn",
+"c": 2,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 1,
+"h": 4,
+"kw": [
+"guard",
+"renew"
+],
+"r": "rare",
+"tribe": "",
+"art": {
+"spell": 0,
+"n": 1,
+"bust": 0,
+"px": 1
+}
+},
+"dw_sentinel": {
+"n": "Tempest Knight",
+"f": "dawn",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 3,
+"h": 5,
+"kw": [
+"guard",
+"shield"
+],
+"r": "rare",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.6763,
+"iw": 156.383,
+"ih": 100.0,
+"il": -22.34,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"dw_cleric": {
+"n": "Solar Priestess",
+"f": "dawn",
+"c": 5,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Your other units get +1/+1.",
+"a": 3,
+"h": 5,
+"kw": [
+"renew"
+],
+"r": "epic",
+"tribe": "",
+"arrive": [
+[
+"buff_others",
+1,
+1
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.5252,
+"iw": 201.37,
+"ih": 100.0,
+"il": -43.836,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"dw_saint": {
+"n": "Saint Celestine",
+"f": "dawn",
+"c": 7,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Your other units gain Shield and Renew.",
+"a": 5,
+"h": 7,
+"kw": [
+"flying",
+"renew"
+],
+"r": "legendary",
+"tribe": "",
+"arrive": [
+[
+"kw_others",
+"shield"
+],
+[
+"kw_others",
+"renew"
+]
+],
+"art": {
+"spell": 0,
+"n": 1,
+"bust": 0,
+"px": 1
 }
 },
 "fg_dwarf": {
@@ -1018,6 +3520,7 @@
 "kw": [
 "armor"
 ],
+"tribe": "",
 "art": {
 "sheet": 1,
 "dead": 3,
@@ -1026,7 +3529,9 @@
 "ih": 100.0,
 "il": -10.204,
 "spell": 0,
-"n": 5
+"n": 5,
+"bust": 0,
+"px": 1
 }
 },
 "fg_steam": {
@@ -1039,9 +3544,12 @@
 "a": 1,
 "h": 3,
 "kw": [],
+"tribe": "",
 "arrive": [
+[
 "salvage",
 1
+]
 ],
 "art": {
 "sheet": 1,
@@ -1052,7 +3560,9 @@
 "ih": 100.0,
 "il": -31.169,
 "spell": 0,
-"n": 5
+"n": 5,
+"bust": 0,
+"px": 1
 }
 },
 "fg_infantry": {
@@ -1068,9 +3578,12 @@
 "guard",
 "reach"
 ],
+"tribe": "",
 "fall": [
+[
 "draw",
 1
+]
 ],
 "art": {
 "sheet": 1,
@@ -1081,7 +3594,9 @@
 "ih": 100.0,
 "il": -47.945,
 "spell": 0,
-"n": 5
+"n": 5,
+"bust": 0,
+"px": 1
 }
 },
 "fg_golem": {
@@ -1097,6 +3612,7 @@
 "armor",
 "guard"
 ],
+"tribe": "",
 "art": {
 "sheet": 1,
 "dead": 1,
@@ -1106,7 +3622,9 @@
 "ih": 100.0,
 "il": -21.519,
 "spell": 0,
-"n": 5
+"n": 5,
+"bust": 0,
+"px": 1
 }
 },
 "overclock": {
@@ -1116,9 +3634,12 @@
 "t": "spell",
 "tg": "friendlyUnit",
 "x": "Give one of your units +2 power. It can attack this turn.",
+"tribe": "",
 "cast": [
+[
 "power_ready",
 2
+]
 ],
 "art": {
 "item": 1,
@@ -1132,9 +3653,12 @@
 "t": "spell",
 "tg": "enemyAny",
 "x": "Deal 2 damage to an enemy unit or the enemy hero.",
+"tribe": "",
 "cast": [
+[
 "hit",
 2
+]
 ],
 "art": {
 "spell": 1,
@@ -1148,10 +3672,13 @@
 "t": "spell",
 "tg": "none",
 "x": "Add 2 Spare Parts to your hand. Draw a card.",
+"tribe": "",
 "cast": [
+[
 "salvage_draw",
 2,
 1
+]
 ],
 "art": {
 "spell": 1,
@@ -1168,9 +3695,12 @@
 "a": 2,
 "h": 2,
 "kw": [],
+"tribe": "",
 "arrive": [
+[
 "dmg_across",
 1
+]
 ],
 "art": {
 "sheet": 1,
@@ -1181,7 +3711,9 @@
 "ih": 100.0,
 "il": 0.0,
 "spell": 0,
-"n": 5
+"n": 5,
+"bust": 0,
+"px": 1
 }
 },
 "steamplate": {
@@ -1196,9 +3728,2394 @@
 "h": 1,
 "kw": "armor"
 },
+"tribe": "",
 "art": {
 "item": 1,
 "n": 1
+}
+},
+"dh_lilwiz": {
+"n": "Apprentice Tinker",
+"f": "ember",
+"c": 1,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Add Spare Parts to your hand.",
+"a": 1,
+"h": 2,
+"kw": [],
+"r": "rare",
+"tribe": "",
+"arrive": [
+[
+"salvage",
+1
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 3,
+"ar": 0.5098,
+"iw": 100.0,
+"ih": 100.0,
+"il": 0.0,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"dh_mimic": {
+"n": "Mimic Chest",
+"f": "dawn",
+"c": 2,
+"t": "unit",
+"tg": "none",
+"x": "Fall: Add 2 Spare Parts to your hand.",
+"a": 2,
+"h": 3,
+"kw": [
+"armor"
+],
+"r": "rare",
+"tribe": "",
+"fall": [
+[
+"salvage",
+2
+]
+],
+"art": {
+"n": 1,
+"paint": 1
+}
+},
+"dh_gunner": {
+"n": "Arc Gunner",
+"f": "ember",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Deal 1 damage to the unit across from it.",
+"a": 2,
+"h": 3,
+"kw": [
+"reach"
+],
+"r": "rare",
+"tribe": "",
+"arrive": [
+[
+"dmg_across",
+1
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"ar": 0.8824,
+"iw": 157.778,
+"ih": 176.471,
+"il": -28.889,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"arcbolt": {
+"n": "Arc Bolt",
+"f": "ember",
+"c": 1,
+"t": "spell",
+"tg": "enemyUnit",
+"x": "Deal 2 damage to an enemy unit.",
+"r": "rare",
+"tribe": "",
+"cast": [
+[
+"hit",
+2
+]
+],
+"art": {
+"spell": 1,
+"n": 1
+}
+},
+"repairs": {
+"n": "Field Repairs",
+"f": "dawn",
+"c": 2,
+"t": "spell",
+"tg": "friendlyUnit",
+"x": "Fully heal one of your units and give it Armor.",
+"r": "rare",
+"tribe": "",
+"cast": [
+[
+"repair"
+]
+],
+"art": {
+"spell": 1,
+"n": 1
+}
+},
+"aetherstaff": {
+"n": "Aether Staff",
+"f": "ember",
+"c": 2,
+"t": "gear",
+"tg": "friendlyUnit",
+"x": "Equip: +2/+0 and Reach.",
+"eq": {
+"a": 2,
+"h": 0,
+"kw": "reach"
+},
+"r": "rare",
+"tribe": "",
+"art": {
+"item": 1,
+"n": 1
+}
+},
+"runicband": {
+"n": "Runic Band",
+"f": "dawn",
+"c": 1,
+"t": "gear",
+"tg": "friendlyUnit",
+"x": "Equip: +1/+1 and Shield.",
+"eq": {
+"a": 1,
+"h": 1,
+"kw": "shield"
+},
+"r": "rare",
+"tribe": "",
+"art": {
+"item": 1,
+"n": 1
+}
+},
+"dh_cat": {
+"n": "Hex-Cat Familiar",
+"f": "burrow",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Draw a card.",
+"a": 2,
+"h": 3,
+"kw": [
+"flying"
+],
+"r": "epic",
+"tribe": "beast",
+"arrive": [
+[
+"draw",
+1
+]
+],
+"art": {
+"n": 1,
+"paint": 1
+}
+},
+"dh_weaver": {
+"n": "Aether Weaver",
+"f": "ember",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Your other units gain Armor.",
+"a": 3,
+"h": 4,
+"kw": [],
+"r": "epic",
+"tribe": "",
+"arrive": [
+[
+"kw_others",
+"armor"
+]
+],
+"art": {
+"spell": 0,
+"n": 1,
+"bust": 0,
+"px": 1
+}
+},
+"dh_chrono": {
+"n": "Chronomancer",
+"f": "ember",
+"c": 5,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Freeze each enemy unit.",
+"a": 3,
+"h": 5,
+"kw": [],
+"r": "epic",
+"tribe": "",
+"arrive": [
+[
+"freeze_enemies"
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 3,
+"ar": 0.4135,
+"iw": 100.0,
+"ih": 100.0,
+"il": 0.0,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"overload": {
+"n": "Arcane Overload",
+"f": "ember",
+"c": 4,
+"t": "spell",
+"tg": "none",
+"x": "Deal 2 damage to each enemy unit.",
+"r": "epic",
+"tribe": "",
+"cast": [
+[
+"dmg_enemies",
+2
+]
+],
+"art": {
+"spell": 1,
+"n": 1
+}
+},
+"mindengine": {
+"n": "Mind Engine",
+"f": "ember",
+"c": 4,
+"t": "spell",
+"tg": "none",
+"x": "Draw 3 cards.",
+"r": "epic",
+"tribe": "",
+"cast": [
+[
+"draw",
+3
+]
+],
+"art": {
+"spell": 1,
+"n": 1
+}
+},
+"voidlens": {
+"n": "Void Lens",
+"f": "ember",
+"c": 3,
+"t": "gear",
+"tg": "friendlyUnit",
+"x": "Equip: +2/+2 and Flying.",
+"eq": {
+"a": 2,
+"h": 2,
+"kw": "flying"
+},
+"r": "epic",
+"tribe": "",
+"art": {
+"item": 1,
+"n": 1
+}
+},
+"dh_archmage": {
+"n": "The Deep Archmage",
+"f": "ember",
+"c": 6,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Deal 3 damage to the enemy hero. Add 2 Spare Parts to your hand.",
+"a": 5,
+"h": 5,
+"kw": [],
+"r": "legendary",
+"tribe": "",
+"arrive": [
+[
+"dmg_hero",
+3
+],
+[
+"salvage",
+2
+]
+],
+"art": {
+"sheet": 1,
+"dead": 3,
+"ar": 0.5619,
+"iw": 277.966,
+"ih": 115.238,
+"il": -59.322,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"dh_vael": {
+"n": "Grand Artificer Vael",
+"f": "ember",
+"c": 7,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Your other units get +2/+2.",
+"a": 5,
+"h": 7,
+"kw": [
+"armor"
+],
+"r": "legendary",
+"tribe": "",
+"arrive": [
+[
+"buff_others",
+2,
+2
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 3,
+"ar": 0.6638,
+"iw": 100.0,
+"ih": 100.0,
+"il": 0.0,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"em_pyro": {
+"n": "Crimson Lotus Blademaster",
+"f": "ember",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Deal 2 damage to the enemy hero.",
+"a": 3,
+"h": 4,
+"kw": [
+"burn"
+],
+"r": "epic",
+"tribe": "samurai",
+"arrive": [
+[
+"dmg_hero",
+2
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.4892,
+"iw": 180.882,
+"ih": 100.0,
+"il": -33.824,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"gr_druid": {
+"n": "Herbalist",
+"f": "grove",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Your other units get +0/+1.",
+"a": 3,
+"h": 4,
+"kw": [],
+"r": "rare",
+"tribe": "",
+"arrive": [
+[
+"buff_others",
+0,
+1
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.9134,
+"iw": 150.862,
+"ih": 100.0,
+"il": -23.276,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"fp_berserker": {
+"n": "Oni Executioner",
+"f": "ember",
+"c": 2,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 3,
+"h": 1,
+"kw": [
+"rush"
+],
+"r": "rare",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.7402,
+"iw": 170.213,
+"ih": 100.0,
+"il": -24.468,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"fp_gladiator": {
+"n": "Crimson Hammer",
+"f": "ember",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Deal 1 damage to the unit across from it.",
+"a": 3,
+"h": 4,
+"kw": [],
+"r": "rare",
+"tribe": "",
+"arrive": [
+[
+"dmg_across",
+1
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.6165,
+"iw": 180.488,
+"ih": 100.0,
+"il": -31.707,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"fp_warlord": {
+"n": "Ember Warlord",
+"f": "ember",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Your other units get +1/+1.",
+"a": 3,
+"h": 4,
+"kw": [],
+"r": "epic",
+"tribe": "",
+"arrive": [
+[
+"buff_others",
+1,
+1
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 3,
+"ar": 0.63,
+"iw": 207.937,
+"ih": 100.0,
+"il": -95.238,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"fp_phoenixknight": {
+"n": "Phoenix Vanguard",
+"f": "ember",
+"c": 6,
+"t": "unit",
+"tg": "none",
+"x": "Fall: Deal 2 damage to each enemy unit.",
+"a": 5,
+"h": 5,
+"kw": [
+"flying",
+"burn"
+],
+"r": "legendary",
+"tribe": "",
+"fall": [
+[
+"dmg_enemies",
+2
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 3,
+"ar": 0.4696,
+"iw": 216.667,
+"ih": 101.739,
+"il": -88.889,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"fp_eagle": {
+"n": "Ridge Eagle",
+"f": "grove",
+"c": 2,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 2,
+"h": 3,
+"kw": [
+"flying"
+],
+"r": "rare",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 3,
+"ar": 1.1235,
+"iw": 109.89,
+"ih": 100.0,
+"il": -5.495,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"fp_ranger": {
+"n": "Wildfire Beast Hunter",
+"f": "grove",
+"c": 2,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Deal 1 damage to the unit across from it.",
+"a": 3,
+"h": 2,
+"kw": [
+"reach"
+],
+"r": "rare",
+"tribe": "",
+"arrive": [
+[
+"dmg_across",
+1
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.3858,
+"iw": 220.408,
+"ih": 100.0,
+"il": -55.102,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"fp_boar": {
+"n": "Tusked Boar",
+"f": "grove",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 3,
+"h": 3,
+"kw": [
+"rush"
+],
+"r": "rare",
+"tribe": "beast",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 3,
+"ar": 1.4571,
+"iw": 125.49,
+"ih": 100.0,
+"il": 0.0,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"fp_bear": {
+"n": "Ironhide Bear",
+"f": "grove",
+"c": 5,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 6,
+"h": 8,
+"kw": [
+"guard"
+],
+"r": "epic",
+"tribe": "beast",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 3,
+"ar": 1.6452,
+"iw": 100.0,
+"ih": 100.0,
+"il": 0.0,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"fp_treant": {
+"n": "Earth Guardian Monk",
+"f": "ember",
+"c": 7,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Your other units get +1/+2.",
+"a": 6,
+"h": 8,
+"kw": [
+"guard"
+],
+"r": "legendary",
+"tribe": "",
+"arrive": [
+[
+"buff_others",
+1,
+2
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.6331,
+"iw": 131.818,
+"ih": 100.0,
+"il": -4.545,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"fp_monk": {
+"n": "Thunder Monk",
+"f": "dawn",
+"c": 2,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Heal your hero 2.",
+"a": 1,
+"h": 3,
+"kw": [
+"renew"
+],
+"r": "rare",
+"tribe": "",
+"arrive": [
+[
+"heal_hero",
+2
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.4662,
+"iw": 195.161,
+"ih": 100.0,
+"il": -35.484,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"fp_knight": {
+"n": "Arcane Grand Wizard",
+"f": "dawn",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 2,
+"h": 4,
+"kw": [
+"guard",
+"shield"
+],
+"r": "rare",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.6165,
+"iw": 171.951,
+"ih": 100.0,
+"il": -35.366,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"fp_unicorn": {
+"n": "Dawn Unicorn",
+"f": "dawn",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Fully heal your other units.",
+"a": 3,
+"h": 4,
+"kw": [
+"renew"
+],
+"r": "epic",
+"tribe": "",
+"arrive": [
+[
+"heal_units",
+99
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 3,
+"ar": 1.4638,
+"iw": 104.95,
+"ih": 100.0,
+"il": -4.95,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"fp_crusader": {
+"n": "Arcane Spellblade",
+"f": "dawn",
+"c": 5,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Deal 3 damage to the unit across from it.",
+"a": 4,
+"h": 5,
+"kw": [
+"shield"
+],
+"r": "epic",
+"tribe": "",
+"arrive": [
+[
+"dmg_across",
+3
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.5923,
+"iw": 183.117,
+"ih": 100.0,
+"il": -38.961,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"fp_goldpal": {
+"n": "Vampire Slayer Duchess",
+"f": "dawn",
+"c": 6,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Your other units get +1/+1 and Renew.",
+"a": 4,
+"h": 6,
+"kw": [
+"guard",
+"shield"
+],
+"r": "legendary",
+"tribe": "undead",
+"arrive": [
+[
+"buff_others",
+1,
+1
+],
+[
+"kw_others",
+"renew"
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.6103,
+"iw": 166.265,
+"ih": 100.0,
+"il": -21.687,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"fp_miner": {
+"n": "Librarian",
+"f": "ember",
+"c": 1,
+"t": "unit",
+"tg": "none",
+"x": "Fall: Add Spare Parts to your hand.",
+"a": 1,
+"h": 2,
+"kw": [],
+"r": "rare",
+"tribe": "",
+"fall": [
+[
+"salvage",
+1
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.7,
+"iw": 174.725,
+"ih": 100.0,
+"il": -37.363,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"fp_alchemist": {
+"n": "Traveling Merchant",
+"f": "ember",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Draw a card. Add Spare Parts to your hand.",
+"a": 2,
+"h": 2,
+"kw": [],
+"r": "rare",
+"tribe": "",
+"arrive": [
+[
+"draw",
+1
+],
+[
+"salvage",
+1
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.6391,
+"iw": 174.118,
+"ih": 100.0,
+"il": -27.059,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"fp_dwarf": {
+"n": "Iron Fist",
+"f": "dawn",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 2,
+"h": 4,
+"kw": [
+"guard",
+"armor"
+],
+"r": "rare",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.5588,
+"iw": 186.842,
+"ih": 100.0,
+"il": -32.895,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"fp_colossus": {
+"n": "Champion Titan",
+"f": "dawn",
+"c": 7,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Your other units get +1/+1 and Armor.",
+"a": 6,
+"h": 7,
+"kw": [
+"armor"
+],
+"r": "legendary",
+"tribe": "",
+"arrive": [
+[
+"buff_others",
+1,
+1
+],
+[
+"kw_others",
+"armor"
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.5252,
+"iw": 180.822,
+"ih": 100.0,
+"il": -35.616,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"fp_shade": {
+"n": "Shadow Phantom",
+"f": "gloom",
+"c": 2,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 2,
+"h": 2,
+"kw": [
+"flying"
+],
+"r": "rare",
+"tribe": "undead",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.7744,
+"iw": 128.155,
+"ih": 100.0,
+"il": -11.65,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"fp_nightblade": {
+"n": "Shadow Ninja Master",
+"f": "gloom",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 3,
+"h": 3,
+"kw": [
+"poison"
+],
+"r": "rare",
+"tribe": "samurai",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.594,
+"iw": 193.671,
+"ih": 100.0,
+"il": -39.241,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"fp_warlock": {
+"n": "Bone Reaper",
+"f": "gloom",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Poison the unit across from it.",
+"a": 2,
+"h": 3,
+"kw": [],
+"r": "rare",
+"tribe": "undead",
+"arrive": [
+[
+"status_across",
+"poison"
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.5899,
+"iw": 174.39,
+"ih": 100.0,
+"il": -25.61,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"fp_deathknight": {
+"n": "Yurei Ghost Blade",
+"f": "gloom",
+"c": 5,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 4,
+"h": 4,
+"kw": [
+"guard",
+"drain"
+],
+"r": "epic",
+"tribe": "undead",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.6855,
+"iw": 151.765,
+"ih": 100.0,
+"il": -12.941,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"fp_lichlord": {
+"n": "Grandmother of Skulls",
+"f": "gloom",
+"c": 7,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Deal 2 damage to each enemy unit. Heal your hero 4.",
+"a": 4,
+"h": 5,
+"kw": [
+"drain"
+],
+"r": "legendary",
+"tribe": "undead",
+"arrive": [
+[
+"dmg_enemies",
+2
+],
+[
+"heal_hero",
+4
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.5489,
+"iw": 189.041,
+"ih": 100.0,
+"il": -47.945,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"fp_emberhunter": {
+"n": "Dust Hunter",
+"f": "ember",
+"c": 2,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 2,
+"h": 2,
+"kw": [
+"rush",
+"reach"
+],
+"r": "rare",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.9424,
+"iw": 126.718,
+"ih": 100.0,
+"il": -8.397,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"fp_centurion": {
+"n": "Road King",
+"f": "ember",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Your other units get +1/+0.",
+"a": 3,
+"h": 3,
+"kw": [],
+"r": "rare",
+"tribe": "",
+"arrive": [
+[
+"buff_others",
+1,
+0
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.6056,
+"iw": 166.279,
+"ih": 100.0,
+"il": -25.581,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"fp_executioner": {
+"n": "Infernal Dragon Tamer",
+"f": "ember",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Deal 2 damage to the unit across from it.",
+"a": 3,
+"h": 3,
+"kw": [],
+"r": "rare",
+"tribe": "dragon",
+"arrive": [
+[
+"dmg_across",
+2
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.5489,
+"iw": 191.781,
+"ih": 100.0,
+"il": -41.096,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"fp_livingflame": {
+"n": "Living Flame",
+"f": "ember",
+"c": 5,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 5,
+"h": 4,
+"kw": [
+"rush",
+"burn"
+],
+"r": "epic",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 3,
+"ar": 0.377,
+"iw": 271.739,
+"ih": 100.0,
+"il": -100.0,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"fp_warmaster": {
+"n": "Crimson Warmaster",
+"f": "ember",
+"c": 6,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Your other units get +2 power and can attack this turn.",
+"a": 4,
+"h": 5,
+"kw": [],
+"r": "legendary",
+"tribe": "",
+"arrive": [
+[
+"buff_others",
+2,
+0
+],
+[
+"ready_others"
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 3,
+"ar": 0.5565,
+"iw": 139.062,
+"ih": 100.87,
+"il": -7.812,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"fp_shaman": {
+"n": "Oasis Sorcerer",
+"f": "grove",
+"c": 2,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Heal your hero 3.",
+"a": 1,
+"h": 4,
+"kw": [],
+"r": "rare",
+"tribe": "",
+"arrive": [
+[
+"heal_hero",
+3
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.8345,
+"iw": 150.0,
+"ih": 100.0,
+"il": -25.0,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"fp_shambler": {
+"n": "Flower Gardener",
+"f": "grove",
+"c": 2,
+"t": "unit",
+"tg": "none",
+"x": "Fall: Heal your hero 2.",
+"a": 2,
+"h": 5,
+"kw": [
+"guard"
+],
+"r": "rare",
+"tribe": "",
+"fall": [
+[
+"heal_hero",
+2
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.4887,
+"iw": 193.846,
+"ih": 100.0,
+"il": -43.077,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"fp_hart": {
+"n": "Glen Hart",
+"f": "grove",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 3,
+"h": 4,
+"kw": [],
+"r": "rare",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 3,
+"ar": 0.925,
+"iw": 151.351,
+"ih": 100.0,
+"il": -14.865,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"fp_hunter": {
+"n": "Prairie Ranger",
+"f": "grove",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Freeze the unit across from it.",
+"a": 3,
+"h": 4,
+"kw": [
+"reach"
+],
+"r": "rare",
+"tribe": "",
+"arrive": [
+[
+"freeze_across"
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.5775,
+"iw": 173.171,
+"ih": 100.0,
+"il": -20.732,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"fp_alpha": {
+"n": "Snowpelt Alpha",
+"f": "grove",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Your other units get +1/+0.",
+"a": 5,
+"h": 5,
+"kw": [],
+"r": "epic",
+"tribe": "",
+"arrive": [
+[
+"buff_others",
+1,
+0
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 3,
+"ar": 1.2289,
+"iw": 102.941,
+"ih": 100.0,
+"il": -2.941,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"fp_silverknight": {
+"n": "Crimson Vampire Hunter",
+"f": "dawn",
+"c": 2,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 2,
+"h": 2,
+"kw": [
+"shield",
+"renew"
+],
+"r": "rare",
+"tribe": "undead",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.7744,
+"iw": 129.126,
+"ih": 100.0,
+"il": -12.621,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"fp_saffron": {
+"n": "Village Elder",
+"f": "dawn",
+"c": 2,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Heal your other units 2.",
+"a": 2,
+"h": 2,
+"kw": [],
+"r": "rare",
+"tribe": "",
+"arrive": [
+[
+"heal_units",
+2
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.5899,
+"iw": 184.146,
+"ih": 100.0,
+"il": -31.707,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"fp_watchcap": {
+"n": "Sheriff Blackwood",
+"f": "dawn",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 3,
+"h": 5,
+"kw": [
+"guard"
+],
+"r": "rare",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.4388,
+"iw": 221.311,
+"ih": 100.0,
+"il": -52.459,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"fp_valkyrie": {
+"n": "Neon Valkyrie",
+"f": "dawn",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 3,
+"h": 3,
+"kw": [
+"flying",
+"shield"
+],
+"r": "epic",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.4265,
+"iw": 229.31,
+"ih": 100.0,
+"il": -56.897,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"fp_sunking": {
+"n": "Texas King",
+"f": "dawn",
+"c": 7,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Heal your hero 5. Your other units gain Shield.",
+"a": 5,
+"h": 7,
+"kw": [
+"guard"
+],
+"r": "legendary",
+"tribe": "",
+"arrive": [
+[
+"heal_hero",
+5
+],
+[
+"kw_others",
+"shield"
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.482,
+"iw": 192.537,
+"ih": 100.0,
+"il": -31.343,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"fp_boltbuddy": {
+"n": "Tavern Keeper",
+"f": "dawn",
+"c": 1,
+"t": "unit",
+"tg": "none",
+"x": "Fall: Add Spare Parts to your hand.",
+"a": 1,
+"h": 1,
+"kw": [
+"armor"
+],
+"r": "rare",
+"tribe": "",
+"fall": [
+[
+"salvage",
+1
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.6115,
+"iw": 160.0,
+"ih": 100.0,
+"il": -30.588,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"fp_smith": {
+"n": "Master Blacksmith",
+"f": "dawn",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Add 2 Spare Parts to your hand.",
+"a": 2,
+"h": 3,
+"kw": [],
+"r": "rare",
+"tribe": "",
+"arrive": [
+[
+"salvage",
+2
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.4604,
+"iw": 193.75,
+"ih": 100.0,
+"il": -28.125,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"fp_steamsentinel": {
+"n": "Storm Breaker",
+"f": "dawn",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 2,
+"h": 3,
+"kw": [
+"armor",
+"reach"
+],
+"r": "rare",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.5489,
+"iw": 198.63,
+"ih": 100.0,
+"il": -39.726,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"fp_ghost": {
+"n": "Butterfly of Memory",
+"f": "gloom",
+"c": 1,
+"t": "unit",
+"tg": "none",
+"x": "Fall: Deal 1 damage to the enemy hero.",
+"a": 1,
+"h": 1,
+"kw": [
+"flying"
+],
+"r": "rare",
+"tribe": "undead",
+"fall": [
+[
+"dmg_hero",
+1
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.6241,
+"iw": 174.699,
+"ih": 100.0,
+"il": -39.759,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"fp_bogwitch": {
+"n": "Marigold Guardian",
+"f": "gloom",
+"c": 2,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 2,
+"h": 3,
+"kw": [
+"poison"
+],
+"r": "rare",
+"tribe": "undead",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.4388,
+"iw": 234.426,
+"ih": 100.0,
+"il": -55.738,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"fp_bonecaller": {
+"n": "Charro of the Beyond",
+"f": "gloom",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Summon a 3/3 Risen Headsman in an empty lane next to it.",
+"a": 3,
+"h": 3,
+"kw": [],
+"r": "rare",
+"tribe": "undead",
+"arrive": [
+[
+"summon_adj_one",
+"skeleton"
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.6331,
+"iw": 184.091,
+"ih": 100.0,
+"il": -29.545,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"fp_bloodmagus": {
+"n": "Mariachi of Souls",
+"f": "gloom",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Deal 2 damage to the enemy hero. Heal your hero 2.",
+"a": 3,
+"h": 3,
+"kw": [
+"drain"
+],
+"r": "epic",
+"tribe": "undead",
+"arrive": [
+[
+"dmg_hero",
+2
+],
+[
+"heal_hero",
+2
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.741,
+"iw": 175.728,
+"ih": 100.0,
+"il": -29.126,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"fp_abyssal": {
+"n": "La Catrina",
+"f": "gloom",
+"c": 7,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Deal 3 damage to the unit across from it.",
+"a": 5,
+"h": 4,
+"kw": [
+"flying",
+"drain"
+],
+"r": "legendary",
+"tribe": "undead",
+"arrive": [
+[
+"dmg_across",
+3
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.5468,
+"iw": 156.579,
+"ih": 100.0,
+"il": -22.368,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"xx_flamelotus": {
+"n": "Flame Lotus Adept",
+"f": "ember",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Deal 2 damage to the unit across from it and set it Burning.",
+"a": 3,
+"h": 4,
+"kw": [],
+"r": "epic",
+"tribe": "",
+"arrive": [
+[
+"dmg_across",
+2
+],
+[
+"status_across",
+"burn"
+]
+],
+"art": {
+"n": 1,
+"paint": 1
+}
+},
+"tr_warband": {
+"n": "Warband Troll",
+"f": "ember",
+"c": 5,
+"t": "unit",
+"tg": "none",
+"x": "Fall: Deal 2 damage to the enemy hero.",
+"a": 5,
+"h": 5,
+"kw": [],
+"r": "epic",
+"tribe": "",
+"fall": [
+[
+"dmg_hero",
+2
+]
+],
+"art": {
+"sheet": 1,
+"dead": 5,
+"ar": 1.4298,
+"iw": 206.936,
+"ih": 179.339,
+"il": -63.006,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"dm_seer": {
+"n": "Ashwind Seer",
+"f": "ember",
+"c": 2,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Draw a card.",
+"a": 1,
+"h": 3,
+"kw": [],
+"r": "rare",
+"tribe": "",
+"arrive": [
+[
+"draw",
+1
+]
+],
+"art": {
+"spell": 0,
+"n": 1,
+"bust": 0,
+"px": 1
+}
+},
+"dm_twinfang": {
+"n": "Twinfang Raider",
+"f": "ember",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Deal 1 damage to the unit across from it.",
+"a": 2,
+"h": 3,
+"kw": [
+"rush"
+],
+"r": "rare",
+"tribe": "",
+"arrive": [
+[
+"dmg_across",
+1
+]
+],
+"art": {
+"spell": 0,
+"n": 1,
+"bust": 0,
+"px": 1
+}
+},
+"dm_hellwing": {
+"n": "Hellwing Duelist",
+"f": "ember",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 3,
+"h": 2,
+"kw": [
+"flying"
+],
+"r": "rare",
+"tribe": "",
+"art": {
+"spell": 0,
+"n": 1,
+"bust": 0,
+"px": 1
+}
+},
+"dm_pyrewitch": {
+"n": "Pyre Witch",
+"f": "ember",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Deal 1 damage to the enemy hero.",
+"a": 2,
+"h": 3,
+"kw": [
+"burn"
+],
+"r": "rare",
+"tribe": "",
+"arrive": [
+[
+"dmg_hero",
+1
+]
+],
+"art": {
+"spell": 0,
+"n": 1,
+"bust": 0,
+"px": 1
+}
+},
+"xx_herbalist": {
+"n": "Herbalist Sage",
+"f": "grove",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Heal your hero 4. Draw a card.",
+"a": 3,
+"h": 5,
+"kw": [],
+"r": "epic",
+"tribe": "",
+"arrive": [
+[
+"heal_hero",
+4
+],
+[
+"draw",
+1
+]
+],
+"art": {
+"n": 1,
+"paint": 1
+}
+},
+"tr_moss": {
+"n": "Moss Troll",
+"f": "grove",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 4,
+"h": 6,
+"kw": [
+"guard"
+],
+"r": "rare",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 5,
+"ar": 1.475,
+"iw": 157.627,
+"ih": 173.333,
+"il": -36.723,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"kraken": {
+"n": "Deepwater Kraken",
+"f": "gloom",
+"c": 8,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Freeze each enemy unit.",
+"a": 7,
+"h": 8,
+"kw": [
+"reach"
+],
+"r": "legendary",
+"tribe": "undead",
+"arrive": [
+[
+"freeze_enemies"
+]
+],
+"art": {
+"n": 1,
+"paint": 1
+}
+},
+"xx_jadesword": {
+"n": "Jade Sword Saint",
+"f": "dawn",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 4,
+"h": 3,
+"kw": [
+"rush",
+"shield"
+],
+"r": "epic",
+"tribe": "",
+"art": {
+"n": 1,
+"paint": 1
+}
+},
+"xx_harmony": {
+"n": "Elder of Harmony",
+"f": "dawn",
+"c": 6,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Your other units gain Shield and Renew.",
+"a": 4,
+"h": 6,
+"kw": [
+"renew"
+],
+"r": "legendary",
+"tribe": "",
+"arrive": [
+[
+"kw_others",
+"shield"
+],
+[
+"kw_others",
+"renew"
+]
+],
+"art": {
+"n": 1,
+"paint": 1
+}
+},
+"dm_arachne": {
+"n": "Arachne Artificer",
+"f": "ember",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Add 2 Spare Parts to your hand.",
+"a": 3,
+"h": 4,
+"kw": [
+"reach"
+],
+"r": "epic",
+"tribe": "",
+"arrive": [
+[
+"salvage",
+2
+]
+],
+"art": {
+"spell": 0,
+"n": 1,
+"bust": 0,
+"px": 1
+}
+},
+"el_venom": {
+"n": "Venom Mistress",
+"f": "gloom",
+"c": 2,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Poison the unit across from it.",
+"a": 2,
+"h": 3,
+"kw": [],
+"r": "rare",
+"tribe": "undead",
+"arrive": [
+[
+"status_across",
+"poison"
+]
+],
+"art": {
+"spell": 0,
+"n": 1,
+"bust": 0,
+"px": 1
+}
+},
+"el_twinblade": {
+"n": "Shadow Twinblade",
+"f": "gloom",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 3,
+"h": 3,
+"kw": [
+"poison"
+],
+"r": "rare",
+"tribe": "undead",
+"art": {
+"spell": 0,
+"n": 1,
+"bust": 0,
+"px": 1
+}
+},
+"el_nightguard": {
+"n": "Nightguard Sentinel",
+"f": "gloom",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 2,
+"h": 3,
+"kw": [
+"guard",
+"drain"
+],
+"r": "rare",
+"tribe": "undead",
+"art": {
+"spell": 0,
+"n": 1,
+"bust": 0,
+"px": 1
+}
+},
+"tr_grave": {
+"n": "Grave Troll",
+"f": "gloom",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 3,
+"h": 4,
+"kw": [
+"drain"
+],
+"r": "rare",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 5,
+"ar": 1.4797,
+"iw": 174.725,
+"ih": 176.423,
+"il": -34.066,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"el_duskcap": {
+"n": "Duskblade Captain",
+"f": "gloom",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Your other units get +1/+0 and Poison.",
+"a": 3,
+"h": 4,
+"kw": [],
+"r": "epic",
+"tribe": "undead",
+"arrive": [
+[
+"buff_others",
+1,
+0
+],
+[
+"kw_others",
+"poison"
+]
+],
+"art": {
+"spell": 0,
+"n": 1,
+"bust": 0,
+"px": 1
+}
+},
+"fm_goblin": {
+"n": "Cave Goblin",
+"f": "ember",
+"c": 1,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Deal 1 damage to the unit across from it.",
+"a": 1,
+"h": 1,
+"kw": [],
+"r": "rare",
+"tribe": "",
+"arrive": [
+[
+"dmg_across",
+1
+]
+],
+"art": {
+"spell": 0,
+"n": 1,
+"bust": 0,
+"px": 1
 }
 },
 "dn_raptor": {
@@ -1213,6 +6130,7 @@
 "kw": [
 "rush"
 ],
+"tribe": "beast",
 "art": {
 "sheet": 1,
 "dead": 1,
@@ -1222,7 +6140,9 @@
 "ih": 100.0,
 "il": 0.0,
 "spell": 0,
-"n": 5
+"n": 5,
+"bust": 0,
+"px": 1
 }
 },
 "an_fox": {
@@ -1238,6 +6158,7 @@
 "rush",
 "kin"
 ],
+"tribe": "beast",
 "art": {
 "sheet": 1,
 "dead": 1,
@@ -1247,7 +6168,65 @@
 "ih": 100.0,
 "il": 0.0,
 "spell": 0,
-"n": 5
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"dn_rexknight": {
+"n": "Rex Knight",
+"f": "burrow",
+"c": 6,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 6,
+"h": 5,
+"kw": [
+"rush"
+],
+"r": "epic",
+"tribe": "beast",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 3,
+"ar": 0.8901,
+"iw": 100.0,
+"ih": 100.0,
+"il": 0.0,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"fm_dragon": {
+"n": "Crimson Wyrm",
+"f": "ember",
+"c": 7,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Deal 3 damage to the enemy hero.",
+"a": 6,
+"h": 6,
+"kw": [
+"flying",
+"burn"
+],
+"r": "legendary",
+"tribe": "dragon",
+"arrive": [
+[
+"dmg_hero",
+3
+]
+],
+"art": {
+"spell": 0,
+"n": 1,
+"bust": 0,
+"px": 1
 }
 },
 "an_rabbit": {
@@ -1262,6 +6241,7 @@
 "kw": [
 "kin"
 ],
+"tribe": "beast",
 "art": {
 "sheet": 1,
 "dead": 1,
@@ -1271,7 +6251,9 @@
 "ih": 100.0,
 "il": 0.0,
 "spell": 0,
-"n": 5
+"n": 5,
+"bust": 0,
+"px": 1
 }
 },
 "an_frog": {
@@ -1284,8 +6266,11 @@
 "a": 1,
 "h": 3,
 "kw": [],
+"tribe": "beast",
 "arrive": [
+[
 "freeze_across"
+]
 ],
 "art": {
 "sheet": 1,
@@ -1296,7 +6281,51 @@
 "ih": 100.0,
 "il": 0.0,
 "spell": 0,
-"n": 5
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"fm_sahagin": {
+"n": "Marsh Sahagin",
+"f": "burrow",
+"c": 2,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 2,
+"h": 4,
+"kw": [
+"reach"
+],
+"r": "rare",
+"tribe": "beast",
+"art": {
+"spell": 0,
+"n": 1,
+"bust": 0,
+"px": 1
+}
+},
+"fm_condor": {
+"n": "Peak Condor",
+"f": "grove",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 2,
+"h": 4,
+"kw": [
+"flying"
+],
+"r": "rare",
+"tribe": "",
+"art": {
+"spell": 0,
+"n": 1,
+"bust": 0,
+"px": 1
 }
 },
 "dn_ankylo": {
@@ -1311,6 +6340,7 @@
 "kw": [
 "guard"
 ],
+"tribe": "beast",
 "art": {
 "sheet": 1,
 "dead": 1,
@@ -1320,7 +6350,9 @@
 "ih": 100.0,
 "il": 0.0,
 "spell": 0,
-"n": 5
+"n": 5,
+"bust": 0,
+"px": 1
 }
 },
 "an_bear": {
@@ -1335,6 +6367,7 @@
 "kw": [
 "kin"
 ],
+"tribe": "beast",
 "art": {
 "sheet": 1,
 "dead": 1,
@@ -1344,7 +6377,44 @@
 "ih": 100.0,
 "il": 0.0,
 "spell": 0,
-"n": 5
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"dn_trike": {
+"n": "Hornshield Triceratops",
+"f": "burrow",
+"c": 5,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Your other units get +0/+1.",
+"a": 4,
+"h": 6,
+"kw": [
+"guard"
+],
+"r": "epic",
+"tribe": "beast",
+"arrive": [
+[
+"buff_others",
+0,
+1
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 3,
+"ar": 0.6484,
+"iw": 100.0,
+"ih": 100.0,
+"il": 0.0,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
 }
 },
 "an_dog": {
@@ -1359,6 +6429,7 @@
 "kw": [
 "guard"
 ],
+"tribe": "beast",
 "art": {
 "sheet": 1,
 "dead": 1,
@@ -1368,7 +6439,77 @@
 "ih": 100.0,
 "il": 0.0,
 "spell": 0,
-"n": 5
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"an_lion": {
+"n": "King Aurelius Mane",
+"f": "burrow",
+"c": 6,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Heal your hero 3. Your other units get +1/+1.",
+"a": 4,
+"h": 5,
+"kw": [
+"guard"
+],
+"r": "legendary",
+"tribe": "beast",
+"arrive": [
+[
+"heal_hero",
+3
+],
+[
+"buff_others",
+1,
+1
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 3,
+"ar": 0.6897,
+"iw": 100.0,
+"ih": 100.0,
+"il": 0.0,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"dn_ptero": {
+"n": "Skyrig Aviator",
+"f": "burrow",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 2,
+"h": 2,
+"kw": [
+"flying",
+"kin"
+],
+"r": "rare",
+"tribe": "beast",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 3,
+"ar": 0.8681,
+"iw": 100.0,
+"ih": 100.0,
+"il": 0.0,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
 }
 },
 "an_owl": {
@@ -1383,9 +6524,12 @@
 "kw": [
 "flying"
 ],
+"tribe": "beast",
 "arrive": [
+[
 "draw",
 1
+]
 ],
 "art": {
 "sheet": 1,
@@ -1396,7 +6540,70 @@
 "ih": 100.0,
 "il": 0.0,
 "spell": 0,
-"n": 5
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"dn_mage": {
+"n": "Saurian Runecaster",
+"f": "burrow",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Deal 2 damage to the unit across from it. Draw a card.",
+"a": 3,
+"h": 4,
+"kw": [],
+"r": "epic",
+"tribe": "beast",
+"arrive": [
+[
+"dmg_across",
+2
+],
+[
+"draw",
+1
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 3,
+"ar": 0.6316,
+"iw": 100.0,
+"ih": 100.0,
+"il": 0.0,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"fm_zombie": {
+"n": "Shambling Corpse",
+"f": "gloom",
+"c": 1,
+"t": "unit",
+"tg": "none",
+"x": "Fall: Summon a 2/1 Risen Thrall in its lane.",
+"a": 2,
+"h": 2,
+"kw": [],
+"r": "rare",
+"tribe": "undead",
+"fall": [
+[
+"summon_here",
+"thrall"
+]
+],
+"art": {
+"spell": 0,
+"n": 1,
+"bust": 0,
+"px": 1
 }
 },
 "an_raccoon": {
@@ -1409,9 +6616,12 @@
 "a": 2,
 "h": 2,
 "kw": [],
+"tribe": "beast",
 "arrive": [
+[
 "draw",
 1
+]
 ],
 "art": {
 "sheet": 1,
@@ -1422,7 +6632,163 @@
 "ih": 100.0,
 "il": 0.0,
 "spell": 0,
-"n": 5
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"fm_slime": {
+"n": "Grave Ooze",
+"f": "gloom",
+"c": 2,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 1,
+"h": 4,
+"kw": [
+"poison"
+],
+"r": "rare",
+"tribe": "",
+"art": {
+"spell": 0,
+"n": 1,
+"bust": 0,
+"px": 1
+}
+},
+"dn_dilo": {
+"n": "Venomfrill Spitter",
+"f": "burrow",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 2,
+"h": 3,
+"kw": [
+"poison",
+"reach"
+],
+"r": "rare",
+"tribe": "beast",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 3,
+"ar": 0.7579,
+"iw": 100.0,
+"ih": 100.0,
+"il": 0.0,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"dn_shadowraptor": {
+"n": "Nightclaw Raptor",
+"f": "burrow",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 3,
+"h": 2,
+"kw": [
+"drain"
+],
+"r": "rare",
+"tribe": "beast",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 3,
+"ar": 0.7692,
+"iw": 100.0,
+"ih": 100.0,
+"il": 0.0,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"fm_ghost": {
+"n": "Wailing Ghost",
+"f": "gloom",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "Fall: Draw a card.",
+"a": 2,
+"h": 3,
+"kw": [
+"flying"
+],
+"r": "rare",
+"tribe": "undead",
+"fall": [
+[
+"draw",
+1
+]
+],
+"art": {
+"spell": 0,
+"n": 1,
+"bust": 0,
+"px": 1
+}
+},
+"fm_golem": {
+"n": "Flesh Golem",
+"f": "gloom",
+"c": 5,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 4,
+"h": 7,
+"kw": [
+"guard"
+],
+"r": "epic",
+"tribe": "undead",
+"art": {
+"spell": 0,
+"n": 1,
+"bust": 0,
+"px": 1
+}
+},
+"fm_demonlord": {
+"n": "Demon Lord Vazgul",
+"f": "gloom",
+"c": 8,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Deal 2 damage to each enemy unit.",
+"a": 6,
+"h": 5,
+"kw": [
+"flying",
+"drain"
+],
+"r": "legendary",
+"tribe": "undead",
+"arrive": [
+[
+"dmg_enemies",
+2
+]
+],
+"art": {
+"spell": 0,
+"n": 1,
+"bust": 0,
+"px": 1
 }
 },
 "acornvolley": {
@@ -1432,9 +6798,12 @@
 "t": "spell",
 "tg": "enemyUnit",
 "x": "Deal 2 damage to an enemy unit.",
+"tribe": "",
 "cast": [
+[
 "hit",
 2
+]
 ],
 "art": {
 "spell": 1,
@@ -1448,10 +6817,13 @@
 "t": "spell",
 "tg": "none",
 "x": "Heal your hero 3. Draw a card.",
+"tribe": "",
 "cast": [
+[
 "heal_draw",
 3,
 1
+]
 ],
 "art": {
 "spell": 1,
@@ -1465,9 +6837,12 @@
 "t": "spell",
 "tg": "none",
 "x": "Summon a 1/1 Burrow Critter in up to two empty lanes.",
+"tribe": "",
 "cast": [
+[
 "critters",
 2
+]
 ],
 "art": {
 "spell": 1,
@@ -1486,9 +6861,2045 @@
 "h": 1,
 "ready": 1
 },
+"tribe": "",
 "art": {
 "item": 1,
 "n": 1
+}
+},
+"sl_pig": {
+"n": "Pebbles the Pig",
+"f": "burrow",
+"c": 1,
+"t": "unit",
+"tg": "none",
+"x": "Fall: Heal your hero 2.",
+"a": 1,
+"h": 2,
+"kw": [],
+"r": "rare",
+"tribe": "beast",
+"fall": [
+[
+"heal_hero",
+2
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.8235,
+"iw": 136.607,
+"ih": 100.0,
+"il": -8.929,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"fp_foxrogue": {
+"n": "Russet Duelist",
+"f": "burrow",
+"c": 2,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 2,
+"h": 1,
+"kw": [
+"rush",
+"kin"
+],
+"r": "rare",
+"tribe": "beast",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 3,
+"ar": 0.617,
+"iw": 100.0,
+"ih": 100.0,
+"il": 0.0,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"stickyfingers": {
+"n": "Sticky Fingers",
+"f": "burrow",
+"c": 2,
+"t": "spell",
+"tg": "none",
+"x": "Draw 2 cards.",
+"r": "rare",
+"tribe": "",
+"cast": [
+[
+"draw",
+2
+]
+],
+"art": {
+"spell": 1,
+"n": 1
+}
+},
+"fangtotem": {
+"n": "Fang Totem",
+"f": "burrow",
+"c": 2,
+"t": "gear",
+"tg": "friendlyUnit",
+"x": "Equip: +2/+1 and Drain.",
+"eq": {
+"a": 2,
+"h": 1,
+"kw": "drain"
+},
+"r": "rare",
+"tribe": "",
+"art": {
+"item": 1,
+"n": 1
+}
+},
+"hoard": {
+"n": "Hoard of the Burrow",
+"f": "burrow",
+"c": 4,
+"t": "spell",
+"tg": "none",
+"x": "Your units get +1/+1. Draw a card.",
+"r": "epic",
+"tribe": "",
+"cast": [
+[
+"buff_others",
+1,
+1
+],
+[
+"draw",
+1
+]
+],
+"art": {
+"spell": 1,
+"n": 1
+}
+},
+"rt_gray": {
+"n": "Biscuit the Farm Dog",
+"f": "burrow",
+"c": 1,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 1,
+"h": 1,
+"kw": [
+"kin"
+],
+"r": "rare",
+"tribe": "beast",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 1.0083,
+"iw": 136.885,
+"ih": 100.0,
+"il": -12.295,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"rt_brown": {
+"n": "Pumpkin the Barn Cat",
+"f": "burrow",
+"c": 2,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 2,
+"h": 1,
+"kw": [
+"poison"
+],
+"r": "rare",
+"tribe": "beast",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 1.0642,
+"iw": 131.897,
+"ih": 100.0,
+"il": -12.069,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"rt_white": {
+"n": "Clover the Rabbit",
+"f": "burrow",
+"c": 2,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Heal your hero 2.",
+"a": 1,
+"h": 3,
+"kw": [],
+"r": "rare",
+"tribe": "beast",
+"arrive": [
+[
+"heal_hero",
+2
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.5276,
+"iw": 155.224,
+"ih": 100.0,
+"il": -16.418,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"bk_tonguefrog": {
+"n": "Tonguelash Frog",
+"f": "burrow",
+"c": 2,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Deal 1 damage to the unit across from it.",
+"a": 1,
+"h": 2,
+"kw": [
+"kin"
+],
+"r": "rare",
+"tribe": "beast",
+"arrive": [
+[
+"dmg_across",
+1
+]
+],
+"art": {
+"sheet": 1,
+"dead": 5,
+"ar": 0.8039,
+"iw": 198.78,
+"ih": 100.98,
+"il": -82.927,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"bk_lilyknight": {
+"n": "Sir Lilywort",
+"f": "burrow",
+"c": 5,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Your other units gain Shield.",
+"a": 4,
+"h": 4,
+"kw": [
+"guard",
+"kin"
+],
+"r": "legendary",
+"tribe": "beast",
+"arrive": [
+[
+"kw_others",
+"shield"
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"ar": 1.2797,
+"iw": 100.0,
+"ih": 100.0,
+"il": 0.0,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"mu_warrior": {
+"n": "Capshroom Warrior",
+"f": "grove",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "Fall: Summon a 1/1 Sapling with Guard in its lane.",
+"a": 4,
+"h": 4,
+"kw": [],
+"r": "rare",
+"tribe": "",
+"fall": [
+[
+"summon_here",
+"sapling"
+]
+],
+"art": {
+"sheet": 1,
+"dead": 3,
+"ar": 0.8174,
+"iw": 144.681,
+"ih": 104.348,
+"il": -12.766,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"gl_moss": {
+"n": "Magmaheart Colossus",
+"f": "ember",
+"c": 8,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Deal 2 damage to each enemy unit.",
+"a": 7,
+"h": 9,
+"kw": [
+"guard",
+"armor"
+],
+"r": "legendary",
+"tribe": "",
+"arrive": [
+[
+"dmg_enemies",
+2
+]
+],
+"art": {
+"n": 1,
+"paint": 1
+}
+},
+"cw_warrior": {
+"n": "Crimson Blademaiden",
+"f": "ember",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 3,
+"h": 3,
+"kw": [
+"rush"
+],
+"r": "rare",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 3,
+"ar": 0.6269,
+"iw": 271.429,
+"ih": 117.91,
+"il": -50.0,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"ap_amon": {
+"n": "Amon, the Gilded Fiend",
+"f": "ember",
+"c": 6,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Deal 1 damage to each enemy unit and the enemy hero.",
+"a": 5,
+"h": 5,
+"kw": [
+"flying",
+"burn"
+],
+"r": "legendary",
+"tribe": "",
+"arrive": [
+[
+"dmg_enemies",
+1
+],
+[
+"dmg_hero",
+1
+]
+],
+"art": {
+"spell": 0,
+"n": 1,
+"bust": 0,
+"px": 1
+}
+},
+"ap_mantis": {
+"n": "Thicket Mantis",
+"f": "grove",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Deal 1 damage to the unit across from it.",
+"a": 3,
+"h": 3,
+"kw": [
+"reach"
+],
+"r": "rare",
+"tribe": "",
+"arrive": [
+[
+"dmg_across",
+1
+]
+],
+"art": {
+"spell": 0,
+"n": 1,
+"bust": 0,
+"px": 1
+}
+},
+"ap_moth": {
+"n": "Moonmoth Matriarch",
+"f": "grove",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Freeze the unit across from it.",
+"a": 4,
+"h": 4,
+"kw": [
+"flying"
+],
+"r": "epic",
+"tribe": "",
+"arrive": [
+[
+"freeze_across"
+]
+],
+"art": {
+"spell": 0,
+"n": 1,
+"bust": 0,
+"px": 1
+}
+},
+"fk_knight": {
+"n": "Errant Knight",
+"f": "dawn",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Heal your hero 2.",
+"a": 3,
+"h": 4,
+"kw": [
+"shield"
+],
+"r": "rare",
+"tribe": "",
+"arrive": [
+[
+"heal_hero",
+2
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.36,
+"iw": 330.556,
+"ih": 100.0,
+"il": -166.667,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"griffinaegis": {
+"n": "Griffin Aegis",
+"f": "dawn",
+"c": 2,
+"t": "gear",
+"tg": "friendlyUnit",
+"x": "Equip: +0/+3 and Guard.",
+"eq": {
+"a": 0,
+"h": 3,
+"kw": "guard"
+},
+"r": "rare",
+"tribe": "",
+"art": {
+"item": 1,
+"n": 1
+}
+},
+"ap_smith": {
+"n": "The Iron Smith",
+"f": "dawn",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "Arrive and Fall: Add Spare Parts to your hand.",
+"a": 2,
+"h": 5,
+"kw": [
+"armor"
+],
+"r": "rare",
+"tribe": "",
+"arrive": [
+[
+"salvage",
+1
+]
+],
+"fall": [
+[
+"salvage",
+1
+]
+],
+"art": {
+"spell": 0,
+"n": 1,
+"bust": 0,
+"px": 1
+}
+},
+"runeblade": {
+"n": "Runeblade",
+"f": "dawn",
+"c": 3,
+"t": "gear",
+"tg": "friendlyUnit",
+"x": "Equip: +3/+1 and Armor.",
+"eq": {
+"a": 3,
+"h": 1,
+"kw": "armor"
+},
+"r": "rare",
+"tribe": "",
+"art": {
+"item": 1,
+"n": 1
+}
+},
+"ap_lilith": {
+"n": "Lilith of the Blades",
+"f": "gloom",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 3,
+"h": 3,
+"kw": [
+"flying",
+"poison"
+],
+"r": "epic",
+"tribe": "undead",
+"art": {
+"spell": 0,
+"n": 1,
+"bust": 0,
+"px": 1
+}
+},
+"ap_behemoth": {
+"n": "Hollow Behemoth",
+"f": "gloom",
+"c": 6,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 5,
+"h": 6,
+"kw": [
+"guard",
+"drain"
+],
+"r": "epic",
+"tribe": "undead",
+"art": {
+"spell": 0,
+"n": 1,
+"bust": 0,
+"px": 1
+}
+},
+"bk_kitfox": {
+"n": "Thicket Kit",
+"f": "burrow",
+"c": 1,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 1,
+"h": 1,
+"kw": [
+"rush",
+"kin"
+],
+"r": "rare",
+"tribe": "beast",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 3,
+"ar": 1.3284,
+"iw": 100.0,
+"ih": 100.0,
+"il": 0.0,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"bk_bogcroaker": {
+"n": "Bog Croaker",
+"f": "burrow",
+"c": 2,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 1,
+"h": 3,
+"kw": [
+"reach",
+"kin"
+],
+"r": "rare",
+"tribe": "beast",
+"art": {
+"sheet": 1,
+"dead": 1,
+"ar": 1.459,
+"iw": 171.91,
+"ih": 159.016,
+"il": -34.831,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"bk_possum": {
+"n": "Playdead Possum",
+"f": "burrow",
+"c": 2,
+"t": "unit",
+"tg": "none",
+"x": "Fall: Draw a card.",
+"a": 2,
+"h": 2,
+"kw": [],
+"r": "rare",
+"tribe": "beast",
+"fall": [
+[
+"draw",
+1
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"ar": 1.3421,
+"iw": 129.412,
+"ih": 100.0,
+"il": -23.529,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"bk_bunny": {
+"n": "Carrot Thumper",
+"f": "burrow",
+"c": 2,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Heal your hero 2.",
+"a": 2,
+"h": 2,
+"kw": [
+"kin"
+],
+"r": "rare",
+"tribe": "beast",
+"arrive": [
+[
+"heal_hero",
+2
+]
+],
+"art": {
+"sheet": 1,
+"dead": 3,
+"ar": 0.8358,
+"iw": 117.857,
+"ih": 100.0,
+"il": 0.0,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"bk_mouser": {
+"n": "Barn Mouser",
+"f": "burrow",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Deal 1 damage to the unit across from it.",
+"a": 3,
+"h": 2,
+"kw": [
+"rush"
+],
+"r": "epic",
+"tribe": "beast",
+"arrive": [
+[
+"dmg_across",
+1
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 3,
+"ar": 1.0541,
+"iw": 100.0,
+"ih": 100.0,
+"il": 0.0,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"fm_toadstool": {
+"n": "Toadstool Brute",
+"f": "grove",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Freeze the unit across from it.",
+"a": 3,
+"h": 5,
+"kw": [
+"guard"
+],
+"r": "rare",
+"tribe": "beast",
+"arrive": [
+[
+"freeze_across"
+]
+],
+"art": {
+"sheet": 1,
+"dead": 3,
+"ar": 0.9254,
+"iw": 143.548,
+"ih": 100.0,
+"il": -16.129,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"fy_glade": {
+"n": "Glade Sprite",
+"f": "grove",
+"c": 2,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Heal your hero 2.",
+"a": 1,
+"h": 2,
+"kw": [
+"flying"
+],
+"r": "rare",
+"tribe": "",
+"arrive": [
+[
+"heal_hero",
+2
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.9897,
+"iw": 121.875,
+"ih": 100.0,
+"il": -21.875,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"fn_faun": {
+"n": "Faun Wanderer",
+"f": "grove",
+"c": 1,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 1,
+"h": 2,
+"kw": [
+"reach"
+],
+"r": "rare",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 5,
+"ar": 0.4605,
+"iw": 237.143,
+"ih": 100.0,
+"il": -34.286,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"fy_sun": {
+"n": "Sunwing Pixie",
+"f": "dawn",
+"c": 2,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 1,
+"h": 2,
+"kw": [
+"flying",
+"shield"
+],
+"r": "rare",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 1.2577,
+"iw": 122.131,
+"ih": 100.0,
+"il": -22.131,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"fy_hex": {
+"n": "Hexwing Sprite",
+"f": "gloom",
+"c": 2,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 1,
+"h": 2,
+"kw": [
+"flying",
+"poison"
+],
+"r": "rare",
+"tribe": "undead",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.9897,
+"iw": 122.917,
+"ih": 100.0,
+"il": -22.917,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"sk_seeker": {
+"n": "Void Seeker",
+"f": "gloom",
+"c": 2,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 2,
+"h": 2,
+"kw": [
+"rush"
+],
+"r": "rare",
+"tribe": "undead",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 3,
+"ar": 0.3462,
+"iw": 100.0,
+"ih": 100.0,
+"il": 0.0,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"sk_duelist": {
+"n": "Bone Duelist",
+"f": "gloom",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "Fall: Summon a 2/1 Risen Thrall in its lane.",
+"a": 2,
+"h": 2,
+"kw": [],
+"r": "rare",
+"tribe": "undead",
+"fall": [
+[
+"summon_here",
+"thrall"
+]
+],
+"art": {
+"sheet": 1,
+"dead": 3,
+"ar": 0.7527,
+"iw": 221.429,
+"ih": 115.054,
+"il": -52.857,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"dk_archdemon": {
+"n": "Duskborne Archdemon",
+"f": "gloom",
+"c": 6,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Deal 2 damage to the unit across from it and the enemy hero.",
+"a": 4,
+"h": 5,
+"kw": [
+"flying",
+"drain"
+],
+"r": "legendary",
+"tribe": "undead",
+"arrive": [
+[
+"dmg_across",
+2
+],
+[
+"dmg_hero",
+2
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.5,
+"iw": 200.0,
+"ih": 101.111,
+"il": -53.333,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"ew_crimson": {
+"n": "Crimson Sorceress",
+"f": "ember",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Deal 2 damage to the unit across from it.",
+"a": 3,
+"h": 4,
+"kw": [],
+"r": "epic",
+"tribe": "",
+"arrive": [
+[
+"dmg_across",
+2
+]
+],
+"art": {
+"sheet": 1,
+"dead": 3,
+"ar": 0.6916,
+"iw": 200.0,
+"ih": 122.43,
+"il": -9.459,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"hh_hound": {
+"n": "Hell Hound",
+"f": "ember",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 3,
+"h": 2,
+"kw": [
+"rush",
+"burn"
+],
+"r": "epic",
+"tribe": "beast",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 1.7959,
+"iw": 179.545,
+"ih": 161.224,
+"il": -28.409,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"dw_queen": {
+"n": "Moon Sultana",
+"f": "dawn",
+"c": 6,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Heal your hero 4. Your other units gain Renew.",
+"a": 4,
+"h": 6,
+"kw": [
+"guard"
+],
+"r": "legendary",
+"tribe": "",
+"arrive": [
+[
+"heal_hero",
+4
+],
+[
+"kw_others",
+"renew"
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.6835,
+"iw": 149.474,
+"ih": 100.0,
+"il": -6.316,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"dw_prince": {
+"n": "Nova Sentinel",
+"f": "dawn",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Heal your hero 2.",
+"a": 2,
+"h": 3,
+"kw": [
+"shield"
+],
+"r": "rare",
+"tribe": "",
+"arrive": [
+[
+"heal_hero",
+2
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.554,
+"iw": 158.442,
+"ih": 100.0,
+"il": -14.286,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"dw_spearman": {
+"n": "Sun Pharaoh",
+"f": "dawn",
+"c": 2,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 1,
+"h": 4,
+"kw": [
+"guard",
+"reach"
+],
+"r": "rare",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.5263,
+"iw": 175.714,
+"ih": 100.0,
+"il": -15.714,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"dw_guard": {
+"n": "Iron Marshal",
+"f": "dawn",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 2,
+"h": 5,
+"kw": [
+"guard"
+],
+"r": "rare",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.8129,
+"iw": 142.478,
+"ih": 100.0,
+"il": -16.814,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"dw_warhorse": {
+"n": "Barded Warhorse",
+"f": "dawn",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 4,
+"h": 4,
+"kw": [
+"rush",
+"shield"
+],
+"r": "epic",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 3,
+"ar": 1.54,
+"iw": 128.571,
+"ih": 110.0,
+"il": -16.883,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"dw_lion": {
+"n": "Sunmane Lion",
+"f": "dawn",
+"c": 5,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 5,
+"h": 5,
+"kw": [
+"renew"
+],
+"r": "epic",
+"tribe": "beast",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 3,
+"ar": 1.3433,
+"iw": 102.222,
+"ih": 100.0,
+"il": -1.111,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"dw_bard": {
+"n": "Hymnal Bard",
+"f": "dawn",
+"c": 2,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Your other units get +0/+1.",
+"a": 1,
+"h": 3,
+"kw": [],
+"r": "rare",
+"tribe": "",
+"arrive": [
+[
+"buff_others",
+0,
+1
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 3,
+"ar": 0.4737,
+"iw": 202.222,
+"ih": 100.0,
+"il": -62.222,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"dw_fairy": {
+"n": "Dawnlight Fairy",
+"f": "dawn",
+"c": 1,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 1,
+"h": 2,
+"kw": [
+"flying"
+],
+"r": "rare",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 3,
+"ar": 0.7647,
+"iw": 100.0,
+"ih": 100.0,
+"il": 0.0,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"em_dragonknight": {
+"n": "Dragon Knight Vargas",
+"f": "ember",
+"c": 5,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 4,
+"h": 4,
+"kw": [
+"rush",
+"burn"
+],
+"r": "epic",
+"tribe": "dragon",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 3,
+"ar": 0.6637,
+"iw": 100.0,
+"ih": 100.0,
+"il": 0.0,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"em_redcape": {
+"n": "Rose McGraw",
+"f": "ember",
+"c": 2,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 3,
+"h": 1,
+"kw": [
+"rush"
+],
+"r": "rare",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.5036,
+"iw": 190.0,
+"ih": 100.0,
+"il": -31.429,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"em_devil": {
+"n": "Crimson Devil",
+"f": "ember",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 4,
+"h": 3,
+"kw": [
+"flying"
+],
+"r": "rare",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 3,
+"ar": 0.4176,
+"iw": 252.632,
+"ih": 100.0,
+"il": -89.474,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"gv_ranger": {
+"n": "Thornwood Ranger",
+"f": "grove",
+"c": 2,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Deal 1 damage to the unit across from it.",
+"a": 2,
+"h": 2,
+"kw": [
+"reach"
+],
+"r": "rare",
+"tribe": "",
+"arrive": [
+[
+"dmg_across",
+1
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 3,
+"ar": 0.4945,
+"iw": 160.0,
+"ih": 101.099,
+"il": -22.222,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"gv_grizzly": {
+"n": "Old Grizzly",
+"f": "grove",
+"c": 5,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 5,
+"h": 7,
+"kw": [],
+"r": "epic",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 3,
+"ar": 1.4054,
+"iw": 101.923,
+"ih": 100.0,
+"il": 0.0,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"gv_puma": {
+"n": "Ridge Puma",
+"f": "grove",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 3,
+"h": 3,
+"kw": [
+"rush"
+],
+"r": "rare",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 3,
+"ar": 1.55,
+"iw": 120.43,
+"ih": 100.0,
+"il": 0.0,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"gv_troll": {
+"n": "Toxic Shaman",
+"f": "grove",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 3,
+"h": 5,
+"kw": [
+"renew"
+],
+"r": "rare",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.6015,
+"iw": 177.5,
+"ih": 100.0,
+"il": -27.5,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"gl_skelarcher": {
+"n": "Bone Archer",
+"f": "gloom",
+"c": 2,
+"t": "unit",
+"tg": "none",
+"x": "Fall: Deal 1 damage to the enemy hero.",
+"a": 2,
+"h": 2,
+"kw": [
+"reach"
+],
+"r": "rare",
+"tribe": "undead",
+"fall": [
+[
+"dmg_hero",
+1
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 3,
+"ar": 0.6022,
+"iw": 169.643,
+"ih": 104.301,
+"il": -44.643,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"gl_panther": {
+"n": "Shadow Panther",
+"f": "gloom",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 3,
+"h": 3,
+"kw": [
+"rush",
+"drain"
+],
+"r": "epic",
+"tribe": "undead",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 3,
+"ar": 1.5185,
+"iw": 108.537,
+"ih": 100.0,
+"il": -8.537,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"gl_witch": {
+"n": "Gothic Warrior",
+"f": "gloom",
+"c": 5,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Poison every enemy unit.",
+"a": 3,
+"h": 4,
+"kw": [],
+"r": "epic",
+"tribe": "undead",
+"arrive": [
+[
+"status_enemies",
+"poison"
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.5563,
+"iw": 186.076,
+"ih": 100.0,
+"il": -36.709,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"gl_phantom": {
+"n": "Phantom Thief",
+"f": "gloom",
+"c": 2,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Draw a card.",
+"a": 2,
+"h": 1,
+"kw": [],
+"r": "rare",
+"tribe": "undead",
+"arrive": [
+[
+"draw",
+1
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 3,
+"ar": 0.451,
+"iw": 243.478,
+"ih": 100.0,
+"il": -76.087,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"gl_goldbones": {
+"n": "Gilded Bones",
+"f": "gloom",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "Fall: Summon a 2/1 Risen Thrall in its lane.",
+"a": 3,
+"h": 3,
+"kw": [],
+"r": "rare",
+"tribe": "undead",
+"fall": [
+[
+"summon_here",
+"thrall"
+]
+],
+"art": {
+"sheet": 1,
+"dead": 3,
+"ar": 0.7527,
+"iw": 221.429,
+"ih": 115.054,
+"il": -52.857,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"bw_lizard": {
+"n": "Marsh Lizardfolk",
+"f": "burrow",
+"c": 2,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 2,
+"h": 2,
+"kw": [
+"reach",
+"kin"
+],
+"r": "rare",
+"tribe": "beast",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 3,
+"ar": 0.3936,
+"iw": 259.459,
+"ih": 101.064,
+"il": -94.595,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"bw_dino": {
+"n": "Sprout Rex",
+"f": "burrow",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 3,
+"h": 3,
+"kw": [
+"kin"
+],
+"r": "rare",
+"tribe": "beast",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 3,
+"ar": 0.6,
+"iw": 164.815,
+"ih": 100.0,
+"il": -25.926,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"tb_netter": {
+"n": "Volleyball Champion",
+"f": "grove",
+"c": 1,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Freeze the unit across from it.",
+"a": 1,
+"h": 2,
+"kw": [],
+"r": "rare",
+"tribe": "",
+"arrive": [
+[
+"freeze_across"
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.5489,
+"iw": 177.228,
+"ih": 100.0,
+"il": -40.594,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"tb_jelly": {
+"n": "Drift Jelly",
+"f": "burrow",
+"c": 1,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 1,
+"h": 2,
+"kw": [
+"flying"
+],
+"r": "rare",
+"tribe": "beast",
+"art": {
+"sheet": 1,
+"dead": 3,
+"ar": 0.8367,
+"iw": 190.244,
+"ih": 144.898,
+"il": -78.049,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"tb_deckhand": {
+"n": "Tropical Surfer",
+"f": "grove",
+"c": 2,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 3,
+"h": 3,
+"kw": [],
+"r": "rare",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.3923,
+"iw": 245.07,
+"ih": 100.0,
+"il": -59.155,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"tb_angler": {
+"n": "Resort Adventurer",
+"f": "grove",
+"c": 2,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Draw a card.",
+"a": 2,
+"h": 3,
+"kw": [],
+"r": "rare",
+"tribe": "",
+"arrive": [
+[
+"draw",
+1
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.5508,
+"iw": 197.087,
+"ih": 100.0,
+"il": -37.864,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"tb_eel": {
+"n": "Lightning Lee",
+"f": "ember",
+"c": 2,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Deal 1 damage to the unit across from it.",
+"a": 2,
+"h": 3,
+"kw": [],
+"r": "rare",
+"tribe": "",
+"arrive": [
+[
+"dmg_across",
+1
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.4586,
+"iw": 203.279,
+"ih": 100.0,
+"il": -52.459,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"tb_turtle": {
+"n": "Shellback Turtle",
+"f": "burrow",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 2,
+"h": 6,
+"kw": [
+"guard"
+],
+"r": "rare",
+"tribe": "beast",
+"art": {
+"sheet": 1,
+"dead": 3,
+"ar": 2.0645,
+"iw": 121.875,
+"ih": 100.0,
+"il": -15.625,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"tb_tidecaller": {
+"n": "Ronin Blade Master",
+"f": "ember",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 3,
+"h": 2,
+"kw": [
+"undertow"
+],
+"r": "rare",
+"tribe": "samurai",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.5324,
+"iw": 163.514,
+"ih": 100.0,
+"il": -17.568,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"tb_swordfish": {
+"n": "Spearfin",
+"f": "burrow",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 3,
+"h": 3,
+"kw": [
+"rush"
+],
+"r": "rare",
+"tribe": "beast",
+"art": {
+"sheet": 1,
+"dead": 3,
+"ar": 2.0222,
+"iw": 116.484,
+"ih": 100.0,
+"il": -16.484,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"tb_frostguard": {
+"n": "Moon Kitsune Archer",
+"f": "gloom",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 3,
+"h": 5,
+"kw": [
+"reach"
+],
+"r": "rare",
+"tribe": "undead",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.8489,
+"iw": 149.153,
+"ih": 100.0,
+"il": -23.729,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"tb_anglerfish": {
+"n": "Lantern Lurker",
+"f": "burrow",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 4,
+"h": 5,
+"kw": [],
+"r": "rare",
+"tribe": "beast",
+"art": {
+"sheet": 1,
+"dead": 3,
+"ar": 1.4651,
+"iw": 112.698,
+"ih": 104.651,
+"il": -3.175,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"tb_octo": {
+"n": "Grasping Octopus",
+"f": "burrow",
+"c": 5,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 4,
+"h": 6,
+"kw": [
+"undertow"
+],
+"r": "rare",
+"tribe": "beast",
+"art": {
+"sheet": 1,
+"dead": 3,
+"ar": 0.9351,
+"iw": 127.778,
+"ih": 100.0,
+"il": 0.0,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
 }
 },
 "tb_riptide": {
@@ -1498,12 +8909,17 @@
 "t": "spell",
 "tg": "enemyUnit",
 "x": "Return an enemy unit to its owner\u2019s hand.",
+"tribe": "",
 "cast": [
+[
 "bounce"
+]
 ],
 "art": {
 "spell": 1,
-"n": 1
+"n": 1,
+"bust": 0,
+"px": 0
 }
 },
 "tb_tides": {
@@ -1513,13 +8929,18 @@
 "t": "spell",
 "tg": "none",
 "x": "Draw 2 cards.",
+"tribe": "",
 "cast": [
+[
 "draw",
 2
+]
 ],
 "art": {
 "spell": 1,
-"n": 1
+"n": 1,
+"bust": 0,
+"px": 0
 }
 },
 "sg_ashigaru": {
@@ -1532,8 +8953,11 @@
 "a": 1,
 "h": 2,
 "kw": [],
+"tribe": "samurai",
 "arrive": [
+[
 "freeze_across"
+]
 ],
 "art": {
 "sheet": 1,
@@ -1544,7 +8968,9 @@
 "ih": 100.0,
 "il": 0.0,
 "spell": 0,
-"n": 5
+"n": 5,
+"bust": 0,
+"px": 1
 }
 },
 "sg_crowscout": {
@@ -1559,6 +8985,7 @@
 "kw": [
 "flying"
 ],
+"tribe": "undead",
 "art": {
 "sheet": 1,
 "dead": 1,
@@ -1568,7 +8995,9 @@
 "ih": 100.0,
 "il": 0.0,
 "spell": 0,
-"n": 5
+"n": 5,
+"bust": 0,
+"px": 1
 }
 },
 "sg_apprentice": {
@@ -1581,6 +9010,7 @@
 "a": 2,
 "h": 3,
 "kw": [],
+"tribe": "samurai",
 "art": {
 "sheet": 1,
 "dead": 1,
@@ -1590,7 +9020,9 @@
 "ih": 100.0,
 "il": 0.0,
 "spell": 0,
-"n": 5
+"n": 5,
+"bust": 0,
+"px": 1
 }
 },
 "sg_scribe": {
@@ -1603,9 +9035,12 @@
 "a": 2,
 "h": 2,
 "kw": [],
+"tribe": "undead",
 "arrive": [
+[
 "draw",
 1
+]
 ],
 "art": {
 "sheet": 1,
@@ -1616,7 +9051,9 @@
 "ih": 100.0,
 "il": 0.0,
 "spell": 0,
-"n": 5
+"n": 5,
+"bust": 0,
+"px": 1
 }
 },
 "sg_kunai": {
@@ -1629,9 +9066,12 @@
 "a": 2,
 "h": 3,
 "kw": [],
+"tribe": "samurai",
 "arrive": [
+[
 "dmg_across",
 1
+]
 ],
 "art": {
 "sheet": 1,
@@ -1642,7 +9082,9 @@
 "ih": 100.0,
 "il": 0.0,
 "spell": 0,
-"n": 5
+"n": 5,
+"bust": 0,
+"px": 1
 }
 },
 "sg_stoneguard": {
@@ -1657,6 +9099,7 @@
 "kw": [
 "guard"
 ],
+"tribe": "samurai",
 "art": {
 "sheet": 1,
 "dead": 1,
@@ -1666,7 +9109,9 @@
 "ih": 100.0,
 "il": 0.0,
 "spell": 0,
-"n": 5
+"n": 5,
+"bust": 0,
+"px": 1
 }
 },
 "sg_smokewalker": {
@@ -1681,6 +9126,7 @@
 "kw": [
 "undertow"
 ],
+"tribe": "samurai",
 "art": {
 "sheet": 1,
 "dead": 1,
@@ -1690,7 +9136,9 @@
 "ih": 100.0,
 "il": 0.0,
 "spell": 0,
-"n": 5
+"n": 5,
+"bust": 0,
+"px": 1
 }
 },
 "sg_archer": {
@@ -1705,6 +9153,7 @@
 "kw": [
 "reach"
 ],
+"tribe": "",
 "art": {
 "sheet": 1,
 "dead": 1,
@@ -1714,7 +9163,9 @@
 "ih": 100.0,
 "il": 0.0,
 "spell": 0,
-"n": 5
+"n": 5,
+"bust": 0,
+"px": 1
 }
 },
 "sg_lantern": {
@@ -1727,6 +9178,7 @@
 "a": 4,
 "h": 5,
 "kw": [],
+"tribe": "undead",
 "art": {
 "sheet": 1,
 "dead": 1,
@@ -1736,7 +9188,9 @@
 "ih": 100.0,
 "il": 0.0,
 "spell": 0,
-"n": 5
+"n": 5,
+"bust": 0,
+"px": 1
 }
 },
 "sg_oni": {
@@ -1751,6 +9205,7 @@
 "kw": [
 "undertow"
 ],
+"tribe": "",
 "art": {
 "sheet": 1,
 "dead": 1,
@@ -1760,7 +9215,5499 @@
 "ih": 100.0,
 "il": 0.0,
 "spell": 0,
-"n": 5
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"tb_imp": {
+"n": "Coconut Girl",
+"f": "grove",
+"c": 1,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Freeze the unit across from it.",
+"a": 2,
+"h": 2,
+"kw": [],
+"r": "rare",
+"tribe": "",
+"arrive": [
+[
+"freeze_across"
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.6421,
+"iw": 182.787,
+"ih": 100.0,
+"il": -31.967,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"tb_lad": {
+"n": "Jet Ski Champion",
+"f": "grove",
+"c": 1,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 2,
+"h": 2,
+"kw": [
+"rush"
+],
+"r": "rare",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.9053,
+"iw": 126.744,
+"ih": 100.0,
+"il": -11.047,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"tb_hatch": {
+"n": "Tide Hatchling",
+"f": "gloom",
+"c": 1,
+"t": "unit",
+"tg": "none",
+"x": "Fall: Draw a card.",
+"a": 1,
+"h": 1,
+"kw": [],
+"r": "rare",
+"tribe": "undead",
+"fall": [
+[
+"draw",
+1
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 3,
+"ar": 0.36,
+"iw": 208.333,
+"ih": 100.0,
+"il": -55.556,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"tb_icefisher": {
+"n": "Seashell Collector",
+"f": "dawn",
+"c": 2,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Freeze the unit across from it.",
+"a": 2,
+"h": 3,
+"kw": [],
+"r": "rare",
+"tribe": "",
+"arrive": [
+[
+"freeze_across"
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.4064,
+"iw": 239.474,
+"ih": 100.0,
+"il": -55.263,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"tb_netmaiden": {
+"n": "Beach Bar Hostess",
+"f": "dawn",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 2,
+"h": 3,
+"kw": [
+"reach",
+"undertow"
+],
+"r": "rare",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.4225,
+"iw": 217.722,
+"ih": 100.0,
+"il": -48.101,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"tb_frostbeast": {
+"n": "Silver Wolf",
+"f": "ember",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 3,
+"h": 4,
+"kw": [],
+"r": "rare",
+"tribe": "beast",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.4676,
+"iw": 207.692,
+"ih": 100.0,
+"il": -52.308,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"tb_frostbear": {
+"n": "Rime Bear",
+"f": "burrow",
+"c": 5,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 4,
+"h": 6,
+"kw": [
+"reach"
+],
+"r": "rare",
+"tribe": "beast",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 3,
+"ar": 1.4146,
+"iw": 124.138,
+"ih": 100.0,
+"il": -24.138,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"sg_mist": {
+"n": "Veil of Mist",
+"f": "gloom",
+"c": 2,
+"t": "spell",
+"tg": "none",
+"x": "Your Shadowstep units get +1/+1 and Shield.",
+"r": "rare",
+"tribe": "",
+"cast": [
+[
+"buff_kw",
+"undertow",
+1,
+1,
+"shield"
+]
+],
+"art": {
+"spell": 1,
+"n": 1,
+"bust": 0,
+"px": 0
+}
+},
+"ud_king": {
+"n": "Skeleton King",
+"f": "gloom",
+"c": 5,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 4,
+"h": 5,
+"kw": [
+"drain"
+],
+"r": "epic",
+"tribe": "undead",
+"art": {
+"sheet": 1,
+"dead": 1,
+"ar": 0.8378,
+"iw": 143.548,
+"ih": 100.0,
+"il": -10.484,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"ud_medusa": {
+"n": "Gorgon Wraith",
+"f": "gloom",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 3,
+"h": 3,
+"kw": [
+"poison"
+],
+"r": "epic",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 1,
+"ar": 0.6413,
+"iw": 169.492,
+"ih": 100.0,
+"il": -34.746,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"ud_brute": {
+"n": "Two-Headed Brute",
+"f": "gloom",
+"c": 5,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 4,
+"h": 6,
+"kw": [
+"guard"
+],
+"r": "rare",
+"tribe": "undead",
+"art": {
+"sheet": 1,
+"dead": 1,
+"ar": 0.7632,
+"iw": 151.034,
+"ih": 100.0,
+"il": -20.69,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"ud_bat": {
+"n": "Tomb Bat",
+"f": "gloom",
+"c": 2,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 2,
+"h": 1,
+"kw": [
+"flying"
+],
+"r": "rare",
+"tribe": "undead",
+"art": {
+"sheet": 1,
+"dead": 1,
+"ar": 1.3028,
+"iw": 136.62,
+"ih": 100.0,
+"il": -14.085,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"ud_imp": {
+"n": "Grave Imp",
+"f": "gloom",
+"c": 1,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 1,
+"h": 2,
+"kw": [
+"poison"
+],
+"r": "rare",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 1,
+"ar": 0.876,
+"iw": 138.679,
+"ih": 100.0,
+"il": -13.208,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"ud_zombie": {
+"n": "Drowned Zombie",
+"f": "gloom",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 3,
+"h": 4,
+"kw": [],
+"r": "rare",
+"tribe": "undead",
+"art": {
+"sheet": 1,
+"dead": 1,
+"ar": 0.5312,
+"iw": 177.647,
+"ih": 100.0,
+"il": -37.647,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"ud_zgirl": {
+"n": "Risen Scavenger",
+"f": "gloom",
+"c": 2,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 2,
+"h": 2,
+"kw": [
+"renew"
+],
+"r": "rare",
+"tribe": "undead",
+"art": {
+"sheet": 1,
+"dead": 1,
+"ar": 0.5,
+"iw": 203.75,
+"ih": 100.0,
+"il": -43.75,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"ud_mage": {
+"n": "Hooded Lich",
+"f": "gloom",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 3,
+"h": 4,
+"kw": [
+"reach"
+],
+"r": "epic",
+"tribe": "undead",
+"art": {
+"sheet": 1,
+"dead": 1,
+"ar": 0.768,
+"iw": 159.712,
+"ih": 100.0,
+"il": -19.424,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"ud_knight": {
+"n": "Barrow Knight",
+"f": "gloom",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 3,
+"h": 4,
+"kw": [
+"guard"
+],
+"r": "rare",
+"tribe": "undead",
+"art": {
+"sheet": 1,
+"dead": 1,
+"ar": 0.6928,
+"iw": 147.826,
+"ih": 100.0,
+"il": -15.652,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"ud_skel": {
+"n": "Bone Runner",
+"f": "gloom",
+"c": 1,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 2,
+"h": 1,
+"kw": [
+"rush"
+],
+"r": "rare",
+"tribe": "undead",
+"art": {
+"sheet": 1,
+"dead": 1,
+"ar": 0.5828,
+"iw": 162.105,
+"ih": 100.0,
+"il": -17.895,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"tb_dragonrite": {
+"n": "Dragonkin Rite",
+"f": "ember",
+"c": 3,
+"t": "spell",
+"tg": "none",
+"x": "Your Dragonkin get +2/+1 and can attack this turn.",
+"r": "epic",
+"tribe": "",
+"cast": [
+[
+"tribe_buff",
+"dragon",
+2,
+1,
+"ready"
+]
+],
+"art": {
+"spell": 1,
+"n": 1,
+"bust": 0,
+"px": 0
+}
+},
+"tb_oath": {
+"n": "Bushido Oath",
+"f": "ember",
+"c": 2,
+"t": "spell",
+"tg": "none",
+"x": "Your Samurai get +1/+1 and a Shield.",
+"r": "rare",
+"tribe": "",
+"cast": [
+[
+"tribe_buff",
+"samurai",
+1,
+1,
+"shield"
+]
+],
+"art": {
+"spell": 1,
+"n": 1,
+"bust": 0,
+"px": 0
+}
+},
+"tb_callwild": {
+"n": "Call of the Wild",
+"f": "burrow",
+"c": 3,
+"t": "spell",
+"tg": "none",
+"x": "Your Beasts get +1/+1 and can attack this turn.",
+"r": "epic",
+"tribe": "",
+"cast": [
+[
+"tribe_buff",
+"beast",
+1,
+1,
+"ready"
+]
+],
+"art": {
+"spell": 1,
+"n": 1,
+"bust": 0,
+"px": 0
+}
+},
+"tb_rallydead": {
+"n": "Rally the Dead",
+"f": "gloom",
+"c": 3,
+"t": "spell",
+"tg": "none",
+"x": "Your Undead get +1/+1 and Drain.",
+"r": "epic",
+"tribe": "",
+"cast": [
+[
+"tribe_buff",
+"undead",
+1,
+1,
+"drain"
+]
+],
+"art": {
+"spell": 1,
+"n": 1,
+"bust": 0,
+"px": 0
+}
+},
+"my_kraken": {
+"n": "Abyssal Kraken Lord",
+"f": "dawn",
+"c": 7,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Deal 3 damage to each enemy unit.",
+"a": 6,
+"h": 7,
+"kw": [
+"guard"
+],
+"r": "legendary",
+"tribe": "",
+"arrive": [
+[
+"dmg_enemies",
+3
+]
+],
+"art": {
+"spell": 1,
+"n": 1,
+"bust": 0,
+"px": 0
+}
+},
+"my_serpent": {
+"n": "Tidecoil Leviathan",
+"f": "dawn",
+"c": 6,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 5,
+"h": 6,
+"kw": [
+"flying",
+"drain"
+],
+"r": "legendary",
+"tribe": "",
+"art": {
+"spell": 1,
+"n": 1,
+"bust": 0,
+"px": 0
+}
+},
+"my_hare": {
+"n": "Warren Stampede Hare",
+"f": "burrow",
+"c": 5,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 4,
+"h": 4,
+"kw": [
+"rush",
+"kin"
+],
+"r": "legendary",
+"tribe": "beast",
+"art": {
+"spell": 1,
+"n": 1,
+"bust": 0,
+"px": 0
+}
+},
+"my_knight": {
+"n": "Sir Carrotblade",
+"f": "burrow",
+"c": 6,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Your other Burrowkin get +1/+1.",
+"a": 5,
+"h": 6,
+"kw": [
+"kin"
+],
+"r": "legendary",
+"tribe": "beast",
+"arrive": [
+[
+"buff_burrow_others",
+1,
+1
+]
+],
+"art": {
+"spell": 1,
+"n": 1,
+"bust": 0,
+"px": 0
+}
+},
+"my_reaper": {
+"n": "Grave Sovereign",
+"f": "gloom",
+"c": 6,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Deal 4 damage to the enemy unit with the most health.",
+"a": 5,
+"h": 6,
+"kw": [
+"drain"
+],
+"r": "legendary",
+"tribe": "undead",
+"arrive": [
+[
+"dmg_toughest",
+4
+]
+],
+"art": {
+"spell": 1,
+"n": 1,
+"bust": 0,
+"px": 0
+}
+},
+"my_wraith": {
+"n": "Chainbound Wraith",
+"f": "gloom",
+"c": 7,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Poison every enemy unit.",
+"a": 6,
+"h": 7,
+"kw": [
+"poison"
+],
+"r": "legendary",
+"tribe": "undead",
+"arrive": [
+[
+"status_enemies",
+"poison"
+]
+],
+"art": {
+"spell": 1,
+"n": 1,
+"bust": 0,
+"px": 0
+}
+},
+"my_blade": {
+"n": "Wandering Blade Saint",
+"f": "gloom",
+"c": 5,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 4,
+"h": 4,
+"kw": [
+"rush",
+"undertow"
+],
+"r": "legendary",
+"tribe": "samurai",
+"art": {
+"spell": 1,
+"n": 1,
+"bust": 0,
+"px": 0
+}
+},
+"my_shogun": {
+"n": "Crimson Shogun Eternal",
+"f": "ember",
+"c": 7,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Your Samurai get +1/+1.",
+"a": 6,
+"h": 6,
+"kw": [
+"guard"
+],
+"r": "legendary",
+"tribe": "samurai",
+"arrive": [
+[
+"tribe_buff",
+"samurai",
+1,
+1,
+""
+]
+],
+"art": {
+"spell": 1,
+"n": 1,
+"bust": 0,
+"px": 0
+}
+},
+"gm_stone": {
+"n": "Stoneheart Golem",
+"f": "dawn",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 3,
+"h": 6,
+"kw": [
+"guard"
+],
+"r": "epic",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 5,
+"ar": 1.0348,
+"iw": 173.95,
+"ih": 118.261,
+"il": -47.899,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"gm_ember": {
+"n": "Emberforged Golem",
+"f": "dawn",
+"c": 5,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 4,
+"h": 5,
+"kw": [
+"armor"
+],
+"r": "epic",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 3,
+"ar": 0.2844,
+"iw": 100.0,
+"ih": 100.0,
+"il": 0.0,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"lm_magister": {
+"n": "Magister of the Golden Circuit",
+"f": "dawn",
+"c": 6,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Deal 3 damage across and 1 to each other enemy unit.",
+"a": 5,
+"h": 5,
+"kw": [],
+"r": "legendary",
+"tribe": "",
+"arrive": [
+[
+"dmg_enemies_across",
+1,
+3
+]
+],
+"art": {
+"sheet": 1,
+"dead": 5,
+"ar": 0.6293,
+"iw": 186.301,
+"ih": 100.862,
+"il": -30.137,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 0
+}
+},
+"my_dragon": {
+"n": "Cindermaw the Ember Wyrm",
+"f": "ember",
+"c": 7,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Deal 2 damage to each enemy unit.",
+"a": 6,
+"h": 5,
+"kw": [
+"flying",
+"burn"
+],
+"r": "legendary",
+"tribe": "dragon",
+"arrive": [
+[
+"dmg_enemies",
+2
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.6031,
+"iw": 153.797,
+"ih": 101.145,
+"il": -27.215,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"gv_oakwarden": {
+"n": "Ancient Oakwarden",
+"f": "grove",
+"c": 7,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Your other units get +1/+2.",
+"a": 5,
+"h": 7,
+"kw": [
+"guard"
+],
+"r": "legendary",
+"tribe": "",
+"arrive": [
+[
+"buff_others",
+1,
+2
+]
+],
+"art": {
+"sheet": 1,
+"dead": 5,
+"ar": 0.6321,
+"iw": 137.313,
+"ih": 101.415,
+"il": -11.94,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 0
+}
+},
+"tb_blizzard": {
+"n": "Winter Gale",
+"f": "gloom",
+"c": 4,
+"t": "spell",
+"tg": "none",
+"x": "Deal 1 damage to each enemy unit and Freeze it.",
+"r": "rare",
+"tribe": "",
+"cast": [
+[
+"dmg_enemies",
+1
+],
+[
+"freeze_enemies"
+]
+],
+"art": {
+"spell": 1,
+"n": 1,
+"bust": 0,
+"px": 0
+}
+},
+"tb_harpoon": {
+"n": "Kunai Bundle",
+"f": "ember",
+"c": 1,
+"t": "gear",
+"tg": "friendlyUnit",
+"x": "Equip: +2/+0 and Reach.",
+"eq": {
+"a": 2,
+"h": 0,
+"kw": "reach"
+},
+"r": "rare",
+"tribe": "",
+"art": {
+"item": 1,
+"n": 1
+}
+},
+"tb_captain": {
+"n": "Lifeguard Captain",
+"f": "dawn",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Your other units get +1/+0.",
+"a": 3,
+"h": 4,
+"kw": [
+"rush"
+],
+"r": "epic",
+"tribe": "",
+"arrive": [
+[
+"buff_others",
+1,
+0
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.6467,
+"iw": 162.185,
+"ih": 100.0,
+"il": -36.975,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"tb_champion": {
+"n": "King Jab",
+"f": "ember",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 4,
+"h": 4,
+"kw": [
+"shield"
+],
+"r": "epic",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.3308,
+"iw": 263.636,
+"ih": 100.0,
+"il": -61.364,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"tb_horror": {
+"n": "Imperial Shogun Commander",
+"f": "ember",
+"c": 5,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 4,
+"h": 4,
+"kw": [
+"reach",
+"undertow"
+],
+"r": "epic",
+"tribe": "samurai",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.7194,
+"iw": 132.0,
+"ih": 100.0,
+"il": -10.0,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"tb_diver": {
+"n": "Coastal Fisherwoman",
+"f": "dawn",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Draw 2 cards.",
+"a": 2,
+"h": 3,
+"kw": [],
+"r": "epic",
+"tribe": "",
+"arrive": [
+[
+"draw",
+2
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.5241,
+"iw": 202.041,
+"ih": 100.0,
+"il": -43.878,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"tb_titan": {
+"n": "Dragon Clan Samurai",
+"f": "ember",
+"c": 6,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 5,
+"h": 6,
+"kw": [
+"guard"
+],
+"r": "epic",
+"tribe": "dragon",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.6069,
+"iw": 164.773,
+"ih": 100.0,
+"il": -28.409,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"tb_maelstrom": {
+"n": "Scatter the Ranks",
+"f": "gloom",
+"c": 5,
+"t": "spell",
+"tg": "none",
+"x": "Return each enemy unit with 3 or less power to its owner\u2019s hand.",
+"r": "epic",
+"tribe": "",
+"cast": [
+[
+"bounce_enemies_atk_le",
+3
+]
+],
+"art": {
+"spell": 1,
+"n": 1,
+"bust": 0,
+"px": 0
+}
+},
+"tb_icelord": {
+"n": "Storm Ronin",
+"f": "ember",
+"c": 7,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Deal 1 damage to each enemy unit and Freeze it.",
+"a": 6,
+"h": 5,
+"kw": [
+"guard"
+],
+"r": "legendary",
+"tribe": "samurai",
+"arrive": [
+[
+"dmg_enemies",
+1
+],
+[
+"freeze_enemies"
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.8,
+"iw": 150.962,
+"ih": 100.0,
+"il": -19.231,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"tb_frostqueen": {
+"n": "Sakura Blade Dancer",
+"f": "gloom",
+"c": 6,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Return the strongest enemy unit to its owner\u2019s hand.",
+"a": 4,
+"h": 5,
+"kw": [
+"flying"
+],
+"r": "legendary",
+"tribe": "samurai",
+"arrive": [
+[
+"bounce_best"
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.5986,
+"iw": 169.412,
+"ih": 100.0,
+"il": -35.294,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"tb_ancient": {
+"n": "Dragon Emperor",
+"f": "ember",
+"c": 8,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Freeze the unit across from it.",
+"a": 7,
+"h": 9,
+"kw": [
+"guard",
+"reach"
+],
+"r": "legendary",
+"tribe": "dragon",
+"arrive": [
+[
+"freeze_across"
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.741,
+"iw": 169.903,
+"ih": 100.0,
+"il": -29.126,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"lg_hellbeast": {
+"n": "Pit Scourge",
+"f": "ember",
+"c": 5,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Deal 2 damage to the unit across from it and set it Burning.",
+"a": 4,
+"h": 5,
+"kw": [],
+"r": "epic",
+"tribe": "",
+"arrive": [
+[
+"dmg_across",
+2
+],
+[
+"status_across",
+"burn"
+]
+],
+"art": {
+"sheet": 1,
+"dead": 3,
+"ar": 0.7424,
+"iw": 100.0,
+"ih": 100.0,
+"il": 0.0,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"lg_dragon": {
+"n": "Cinderwing Drake",
+"f": "ember",
+"c": 5,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 4,
+"h": 4,
+"kw": [
+"flying",
+"burn"
+],
+"r": "epic",
+"tribe": "dragon",
+"art": {
+"sheet": 1,
+"dead": 3,
+"ar": 1.8642,
+"iw": 149.669,
+"ih": 137.037,
+"il": -31.788,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"lg_skull": {
+"n": "Blazing Skull",
+"f": "ember",
+"c": 2,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 2,
+"h": 1,
+"kw": [
+"flying",
+"burn"
+],
+"r": "rare",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 3,
+"ar": 1.0,
+"iw": 100.0,
+"ih": 100.0,
+"il": 0.0,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"lg_eye": {
+"n": "Gazer Imp",
+"f": "ember",
+"c": 2,
+"t": "unit",
+"tg": "none",
+"x": "Fall: Deal 1 damage to the enemy hero.",
+"a": 2,
+"h": 2,
+"kw": [
+"flying"
+],
+"r": "rare",
+"tribe": "",
+"fall": [
+[
+"dmg_hero",
+1
+]
+],
+"art": {
+"sheet": 1,
+"dead": 3,
+"ar": 0.9659,
+"iw": 100.0,
+"ih": 100.0,
+"il": 0.0,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"lg_nightmare": {
+"n": "Nightmare Steed",
+"f": "gloom",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 4,
+"h": 3,
+"kw": [
+"rush",
+"drain"
+],
+"r": "epic",
+"tribe": "undead",
+"art": {
+"sheet": 1,
+"dead": 3,
+"ar": 1.2402,
+"iw": 120.721,
+"ih": 100.0,
+"il": -4.505,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"lg_demon": {
+"n": "Soulflame Tyrant",
+"f": "gloom",
+"c": 7,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Destroy the enemy unit across from it.",
+"a": 5,
+"h": 5,
+"kw": [
+"flying"
+],
+"r": "legendary",
+"tribe": "undead",
+"arrive": [
+[
+"destroy_across"
+]
+],
+"art": {
+"sheet": 1,
+"dead": 3,
+"ar": 1.136,
+"iw": 136.62,
+"ih": 134.4,
+"il": -21.127,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"lg_ghost": {
+"n": "Shrieking Wraith",
+"f": "gloom",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Freeze the unit across from it.",
+"a": 2,
+"h": 3,
+"kw": [
+"flying"
+],
+"r": "rare",
+"tribe": "undead",
+"arrive": [
+[
+"freeze_across"
+]
+],
+"art": {
+"sheet": 1,
+"dead": 3,
+"ar": 0.6292,
+"iw": 160.714,
+"ih": 100.0,
+"il": -37.5,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"lg_death": {
+"n": "Lantern Reaper",
+"f": "gloom",
+"c": 5,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Destroy the unit across from it if it has 3 or less health.",
+"a": 4,
+"h": 4,
+"kw": [
+"drain"
+],
+"r": "epic",
+"tribe": "undead",
+"arrive": [
+[
+"destroy_across_hp_le",
+3
+]
+],
+"art": {
+"sheet": 1,
+"dead": 3,
+"ar": 0.7835,
+"iw": 100.0,
+"ih": 100.0,
+"il": 0.0,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"lg_crow": {
+"n": "Carrion Crow",
+"f": "gloom",
+"c": 1,
+"t": "unit",
+"tg": "none",
+"x": "Fall: Draw a card.",
+"a": 1,
+"h": 1,
+"kw": [
+"flying"
+],
+"r": "rare",
+"tribe": "undead",
+"fall": [
+[
+"draw",
+1
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.7391,
+"iw": 100.0,
+"ih": 100.0,
+"il": 0.0,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"lg_mummy": {
+"n": "Tomb Mummy",
+"f": "gloom",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 2,
+"h": 4,
+"kw": [
+"guard",
+"poison"
+],
+"r": "rare",
+"tribe": "undead",
+"art": {
+"sheet": 1,
+"dead": 3,
+"ar": 0.8175,
+"iw": 100.0,
+"ih": 101.46,
+"il": 0.0,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"lg_ogre": {
+"n": "Cudgel Ogre",
+"f": "grove",
+"c": 5,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Deal 2 damage to the unit across from it.",
+"a": 5,
+"h": 6,
+"kw": [],
+"r": "epic",
+"tribe": "",
+"arrive": [
+[
+"dmg_across",
+2
+]
+],
+"art": {
+"sheet": 1,
+"dead": 3,
+"ar": 1.1453,
+"iw": 167.91,
+"ih": 130.769,
+"il": -45.522,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"lg_werewolf": {
+"n": "Greymane Werewolf",
+"f": "grove",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 4,
+"h": 3,
+"kw": [
+"rush"
+],
+"r": "rare",
+"tribe": "beast",
+"art": {
+"sheet": 1,
+"dead": 3,
+"ar": 1.4684,
+"iw": 144.828,
+"ih": 127.848,
+"il": 0.0,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"lg_treant": {
+"n": "Snapvine",
+"f": "grove",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 2,
+"h": 4,
+"kw": [
+"reach",
+"poison"
+],
+"r": "rare",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 3,
+"ar": 0.9701,
+"iw": 100.0,
+"ih": 100.0,
+"il": 0.0,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"lg_centaur": {
+"n": "Antlered Centaur",
+"f": "grove",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Your other units get +1/+0.",
+"a": 3,
+"h": 4,
+"kw": [
+"rush"
+],
+"r": "epic",
+"tribe": "",
+"arrive": [
+[
+"buff_others",
+1,
+0
+]
+],
+"art": {
+"sheet": 1,
+"dead": 3,
+"ar": 0.7446,
+"iw": 100.0,
+"ih": 100.0,
+"il": 0.0,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"lg_toad": {
+"n": "Mutant Toad",
+"f": "burrow",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Deal 1 damage to the unit across from it.",
+"a": 2,
+"h": 3,
+"kw": [
+"reach",
+"kin"
+],
+"r": "rare",
+"tribe": "beast",
+"arrive": [
+[
+"dmg_across",
+1
+]
+],
+"art": {
+"sheet": 1,
+"dead": 3,
+"ar": 1.3425,
+"iw": 134.694,
+"ih": 119.178,
+"il": -2.041,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"lg_heroine": {
+"n": "Dawnbridge Duelist",
+"f": "dawn",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 3,
+"h": 2,
+"kw": [
+"rush",
+"shield"
+],
+"r": "epic",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 3,
+"ar": 0.4578,
+"iw": 373.684,
+"ih": 112.048,
+"il": -23.684,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"lg_knight": {
+"n": "Crimson Oathkeeper",
+"f": "dawn",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Heal your hero 3.",
+"a": 3,
+"h": 5,
+"kw": [
+"guard"
+],
+"r": "rare",
+"tribe": "",
+"arrive": [
+[
+"heal_hero",
+3
+]
+],
+"art": {
+"sheet": 1,
+"dead": 3,
+"ar": 0.7407,
+"iw": 273.333,
+"ih": 100.0,
+"il": -75.0,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"lg_wizard": {
+"n": "Violet Hexmage",
+"f": "ember",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Deal 2 damage to the unit across from it. Add Spare Parts to your hand.",
+"a": 3,
+"h": 3,
+"kw": [],
+"r": "epic",
+"tribe": "",
+"arrive": [
+[
+"dmg_across",
+2
+],
+[
+"salvage",
+1
+]
+],
+"art": {
+"sheet": 1,
+"dead": 3,
+"ar": 0.7511,
+"iw": 101.124,
+"ih": 100.0,
+"il": 0.0,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"hf_blade": {
+"n": "Highforest Swordmaiden",
+"f": "grove",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 3,
+"h": 3,
+"kw": [
+"rush"
+],
+"r": "epic",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 3,
+"ar": 0.7423,
+"iw": 227.778,
+"ih": 135.052,
+"il": -101.389,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"hf_boar": {
+"n": "Bristleback Boar",
+"f": "burrow",
+"c": 2,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 3,
+"h": 2,
+"kw": [
+"kin"
+],
+"r": "rare",
+"tribe": "beast",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 1.561,
+"iw": 122.656,
+"ih": 107.317,
+"il": -17.188,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"hf_snail": {
+"n": "Redshell Snail",
+"f": "burrow",
+"c": 1,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 1,
+"h": 3,
+"kw": [
+"guard",
+"shield"
+],
+"r": "rare",
+"tribe": "beast",
+"art": {
+"sheet": 1,
+"dead": 3,
+"ar": 1.7612,
+"iw": 100.0,
+"ih": 135.821,
+"il": 0.0,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"hf_bee": {
+"n": "Hive Stinger",
+"f": "burrow",
+"c": 1,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 1,
+"h": 1,
+"kw": [
+"flying",
+"poison"
+],
+"r": "rare",
+"tribe": "beast",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.9136,
+"iw": 132.432,
+"ih": 102.469,
+"il": -32.432,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"ea_scout": {
+"n": "Leafwind Scout",
+"f": "grove",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Deal 2 damage to the unit across from it.",
+"a": 2,
+"h": 3,
+"kw": [
+"reach"
+],
+"r": "epic",
+"tribe": "",
+"arrive": [
+[
+"dmg_across",
+2
+]
+],
+"art": {
+"sheet": 1,
+"dead": 3,
+"ar": 0.4876,
+"iw": 318.644,
+"ih": 105.785,
+"il": -42.373,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"ea_axe": {
+"n": "Crimson Axemaiden",
+"f": "ember",
+"c": 5,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Your other units get +1/+0.",
+"a": 5,
+"h": 4,
+"kw": [
+"rush"
+],
+"r": "epic",
+"tribe": "",
+"arrive": [
+[
+"buff_others",
+1,
+0
+]
+],
+"art": {
+"sheet": 1,
+"dead": 3,
+"ar": 0.5702,
+"iw": 275.362,
+"ih": 100.826,
+"il": -104.348,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"oc_blue": {
+"n": "Obsidian Crab",
+"f": "burrow",
+"c": 2,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 2,
+"h": 5,
+"kw": [
+"guard"
+],
+"r": "rare",
+"tribe": "beast",
+"art": {
+"sheet": 1,
+"dead": 3,
+"ar": 1.2421,
+"iw": 116.949,
+"ih": 100.0,
+"il": 0.0,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"oc_gold": {
+"n": "Gilded Crab",
+"f": "burrow",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "Fall: Draw a card.",
+"a": 3,
+"h": 5,
+"kw": [
+"guard"
+],
+"r": "rare",
+"tribe": "beast",
+"fall": [
+[
+"draw",
+1
+]
+],
+"art": {
+"sheet": 1,
+"dead": 3,
+"ar": 1.2421,
+"iw": 116.949,
+"ih": 100.0,
+"il": 0.0,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"oc_purple": {
+"n": "Venomclaw Crab",
+"f": "burrow",
+"c": 2,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 3,
+"h": 3,
+"kw": [
+"poison"
+],
+"r": "rare",
+"tribe": "beast",
+"art": {
+"sheet": 1,
+"dead": 3,
+"ar": 1.2421,
+"iw": 116.949,
+"ih": 100.0,
+"il": 0.0,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"uw_brute": {
+"n": "Samurai Warlord",
+"f": "ember",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 5,
+"h": 5,
+"kw": [
+"guard"
+],
+"r": "rare",
+"tribe": "samurai",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.7,
+"iw": 132.967,
+"ih": 100.0,
+"il": -25.275,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"uw_spear": {
+"n": "Phantom Jab",
+"f": "ember",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 4,
+"h": 4,
+"kw": [
+"reach"
+],
+"r": "rare",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.5441,
+"iw": 183.784,
+"ih": 100.0,
+"il": -35.135,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"uw_archer": {
+"n": "El Tornado",
+"f": "ember",
+"c": 2,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Deal 1 damage to the unit across from it.",
+"a": 3,
+"h": 3,
+"kw": [],
+"r": "rare",
+"tribe": "",
+"arrive": [
+[
+"dmg_across",
+1
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.4388,
+"iw": 208.197,
+"ih": 100.0,
+"il": -39.344,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"uw_siren": {
+"n": "Coral Siren",
+"f": "burrow",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Freeze the unit across from it. Draw a card.",
+"a": 3,
+"h": 5,
+"kw": [],
+"r": "epic",
+"tribe": "beast",
+"arrive": [
+[
+"freeze_across"
+],
+[
+"draw",
+1
+]
+],
+"art": {
+"sheet": 1,
+"dead": 3,
+"ar": 0.5618,
+"iw": 210.0,
+"ih": 104.494,
+"il": -52.0,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"uw_serpent": {
+"n": "Reef Bladedancer",
+"f": "burrow",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 4,
+"h": 4,
+"kw": [
+"rush"
+],
+"r": "epic",
+"tribe": "beast",
+"art": {
+"sheet": 1,
+"dead": 3,
+"ar": 0.6067,
+"iw": 150.0,
+"ih": 104.494,
+"il": -16.667,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"uw_fish": {
+"n": "Spiny Puffer",
+"f": "burrow",
+"c": 1,
+"t": "unit",
+"tg": "none",
+"x": "Fall: Deal 1 damage to the enemy hero.",
+"a": 2,
+"h": 2,
+"kw": [],
+"r": "rare",
+"tribe": "beast",
+"fall": [
+[
+"dmg_hero",
+1
+]
+],
+"art": {
+"sheet": 1,
+"dead": 3,
+"ar": 1.4516,
+"iw": 213.333,
+"ih": 300.0,
+"il": -44.444,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"gv_ranger2": {
+"n": "Emerald Ranger",
+"f": "grove",
+"c": 2,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 2,
+"h": 2,
+"kw": [
+"reach"
+],
+"r": "rare",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.6364,
+"iw": 171.429,
+"ih": 100.0,
+"il": -33.766,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"gv_lunar": {
+"n": "Lunar Archer",
+"f": "grove",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Deal 1 damage to the unit across from it.",
+"a": 2,
+"h": 3,
+"kw": [
+"reach"
+],
+"r": "rare",
+"tribe": "",
+"arrive": [
+[
+"dmg_across",
+1
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.7638,
+"iw": 164.948,
+"ih": 100.0,
+"il": -23.711,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"gv_vine": {
+"n": "Vineblade Dancer",
+"f": "grove",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 3,
+"h": 3,
+"kw": [
+"rush"
+],
+"r": "rare",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.5726,
+"iw": 173.239,
+"ih": 100.0,
+"il": -30.986,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"gv_fairyq": {
+"n": "Fairy Queen",
+"f": "grove",
+"c": 5,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Restore 3 life to your hero.",
+"a": 4,
+"h": 6,
+"kw": [
+"flying"
+],
+"r": "epic",
+"tribe": "",
+"arrive": [
+[
+"heal_hero",
+3
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.6308,
+"iw": 146.341,
+"ih": 100.0,
+"il": -23.171,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"gv_oracle": {
+"n": "Nature Oracle",
+"f": "grove",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Draw a card.",
+"a": 2,
+"h": 4,
+"kw": [],
+"r": "epic",
+"tribe": "",
+"arrive": [
+[
+"draw",
+1
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.7519,
+"iw": 153.0,
+"ih": 100.0,
+"il": -25.0,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"gv_serpent": {
+"n": "Serpent Enchantress",
+"f": "grove",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 4,
+"h": 5,
+"kw": [
+"poison"
+],
+"r": "epic",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.8129,
+"iw": 115.929,
+"ih": 100.0,
+"il": -7.08,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"gv_druid": {
+"n": "Antler Druid",
+"f": "grove",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 3,
+"h": 5,
+"kw": [
+"guard"
+],
+"r": "rare",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.6835,
+"iw": 151.579,
+"ih": 100.0,
+"il": -18.947,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"gv_moonleaf": {
+"n": "Moonleaf Assassin",
+"f": "grove",
+"c": 2,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 3,
+"h": 1,
+"kw": [
+"rush"
+],
+"r": "rare",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.6115,
+"iw": 187.059,
+"ih": 100.0,
+"il": -42.353,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"gv_thorn": {
+"n": "Thornblade Knight",
+"f": "grove",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 5,
+"h": 5,
+"kw": [
+"armor"
+],
+"r": "rare",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.7172,
+"iw": 147.115,
+"ih": 100.0,
+"il": -17.308,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"gv_blossom": {
+"n": "Blossom Priestess",
+"f": "grove",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Your other units get +0/+2.",
+"a": 2,
+"h": 4,
+"kw": [],
+"r": "epic",
+"tribe": "",
+"arrive": [
+[
+"buff_others",
+0,
+2
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.7293,
+"iw": 152.577,
+"ih": 100.0,
+"il": -20.619,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"gv_butterfly": {
+"n": "Butterfly Witch",
+"f": "grove",
+"c": 2,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 1,
+"h": 2,
+"kw": [
+"flying"
+],
+"r": "rare",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.6471,
+"iw": 177.273,
+"ih": 100.0,
+"il": -40.909,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"gv_nature": {
+"n": "Nature Priestess",
+"f": "grove",
+"c": 2,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Restore 2 life to your hero.",
+"a": 1,
+"h": 3,
+"kw": [],
+"r": "rare",
+"tribe": "",
+"arrive": [
+[
+"heal_hero",
+2
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.8595,
+"iw": 143.269,
+"ih": 100.0,
+"il": -23.077,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"gv_titan": {
+"n": "Emerald Titan",
+"f": "grove",
+"c": 6,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 6,
+"h": 8,
+"kw": [
+"guard"
+],
+"r": "epic",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.5462,
+"iw": 177.465,
+"ih": 100.0,
+"il": -35.211,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"bw_mushroom": {
+"n": "Mushroom Alchemist",
+"f": "burrow",
+"c": 2,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 2,
+"h": 2,
+"kw": [
+"kin"
+],
+"r": "rare",
+"tribe": "beast",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.7914,
+"iw": 160.0,
+"ih": 100.0,
+"il": -24.545,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"bw_wolf": {
+"n": "Spirit Wolf Shaman",
+"f": "burrow",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 3,
+"h": 3,
+"kw": [
+"kin"
+],
+"r": "rare",
+"tribe": "beast",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.9209,
+"iw": 153.906,
+"ih": 100.0,
+"il": -22.656,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"bw_scorpion": {
+"n": "Scorpion Assassin",
+"f": "burrow",
+"c": 2,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 2,
+"h": 2,
+"kw": [
+"poison"
+],
+"r": "rare",
+"tribe": "beast",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.7231,
+"iw": 163.83,
+"ih": 100.0,
+"il": -31.915,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"bw_cobra": {
+"n": "Cobra Guardian",
+"f": "burrow",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 2,
+"h": 3,
+"kw": [
+"guard",
+"poison"
+],
+"r": "rare",
+"tribe": "beast",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.748,
+"iw": 142.105,
+"ih": 100.0,
+"il": -10.526,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"bw_djinn": {
+"n": "Desert Djinn",
+"f": "burrow",
+"c": 5,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 5,
+"h": 3,
+"kw": [
+"flying"
+],
+"r": "epic",
+"tribe": "beast",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.7868,
+"iw": 123.364,
+"ih": 100.0,
+"il": -9.346,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"bw_falcon": {
+"n": "Falcon Sentinel",
+"f": "burrow",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 2,
+"h": 2,
+"kw": [
+"flying"
+],
+"r": "rare",
+"tribe": "beast",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.6187,
+"iw": 155.814,
+"ih": 100.0,
+"il": -13.953,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"bw_tomb": {
+"n": "Tomb Guardian",
+"f": "burrow",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 3,
+"h": 5,
+"kw": [
+"guard"
+],
+"r": "rare",
+"tribe": "beast",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.7914,
+"iw": 138.182,
+"ih": 100.0,
+"il": -26.364,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"gl_necroking": {
+"n": "Necromancer King",
+"f": "gloom",
+"c": 6,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Summon a 3/3 Risen Headsman in each empty lane next to it.",
+"a": 4,
+"h": 4,
+"kw": [],
+"r": "epic",
+"tribe": "undead",
+"arrive": [
+[
+"summon_adj",
+"skeleton"
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.6056,
+"iw": 167.442,
+"ih": 100.0,
+"il": -19.767,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"gl_bonewarden": {
+"n": "Bonewarden",
+"f": "gloom",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "Fall: Summon a 3/3 Risen Headsman in its lane.",
+"a": 3,
+"h": 3,
+"kw": [],
+"r": "epic",
+"tribe": "undead",
+"fall": [
+[
+"summon_here",
+"skeleton"
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.7692,
+"iw": 149.0,
+"ih": 100.0,
+"il": -20.0,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"gl_shadowsorc": {
+"n": "Shadow Sorceress",
+"f": "gloom",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 3,
+"h": 2,
+"kw": [
+"drain"
+],
+"r": "epic",
+"tribe": "undead",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.6619,
+"iw": 158.696,
+"ih": 100.0,
+"il": -27.174,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"gl_raven": {
+"n": "Raven Priestess",
+"f": "gloom",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 3,
+"h": 3,
+"kw": [
+"drain"
+],
+"r": "rare",
+"tribe": "undead",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.5683,
+"iw": 186.076,
+"ih": 100.0,
+"il": -36.709,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"gl_executioner": {
+"n": "Black Coffin Executioner",
+"f": "gloom",
+"c": 5,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Deal 3 damage to the unit across from it.",
+"a": 4,
+"h": 4,
+"kw": [],
+"r": "epic",
+"tribe": "undead",
+"arrive": [
+[
+"dmg_across",
+3
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.5,
+"iw": 182.258,
+"ih": 100.0,
+"il": -25.806,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"gl_vamphuntress": {
+"n": "Moonlight Huntress",
+"f": "gloom",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 3,
+"h": 2,
+"kw": [
+"rush"
+],
+"r": "rare",
+"tribe": "undead",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.7132,
+"iw": 146.392,
+"ih": 100.0,
+"il": -17.526,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"gl_kitsune": {
+"n": "Kitsune Assassin",
+"f": "gloom",
+"c": 2,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 2,
+"h": 1,
+"kw": [
+"rush",
+"poison"
+],
+"r": "rare",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.9323,
+"iw": 140.323,
+"ih": 100.0,
+"il": -15.323,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"gl_corrupt": {
+"n": "Corrupted Knight",
+"f": "gloom",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 3,
+"h": 3,
+"kw": [
+"armor"
+],
+"r": "rare",
+"tribe": "undead",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.6103,
+"iw": 157.831,
+"ih": 100.0,
+"il": -10.843,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"gl_darkqueen": {
+"n": "Gothic Dark Queen",
+"f": "gloom",
+"c": 5,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Deal 2 damage to the enemy hero.",
+"a": 4,
+"h": 3,
+"kw": [
+"drain"
+],
+"r": "epic",
+"tribe": "undead",
+"arrive": [
+[
+"dmg_hero",
+2
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.5324,
+"iw": 177.027,
+"ih": 100.0,
+"il": -25.676,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"gl_demon": {
+"n": "Demonic Warrior",
+"f": "gloom",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 4,
+"h": 3,
+"kw": [
+"rush"
+],
+"r": "rare",
+"tribe": "undead",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.4604,
+"iw": 181.25,
+"ih": 100.0,
+"il": -23.438,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"dw_holyknight": {
+"n": "Knight of Dawn",
+"f": "dawn",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 3,
+"h": 4,
+"kw": [
+"guard"
+],
+"r": "rare",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.6552,
+"iw": 144.211,
+"ih": 100.0,
+"il": -10.526,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"dw_nun2": {
+"n": "Holy Exorcist",
+"f": "dawn",
+"c": 2,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Restore 2 life to your hero.",
+"a": 1,
+"h": 3,
+"kw": [],
+"r": "rare",
+"tribe": "",
+"arrive": [
+[
+"heal_hero",
+2
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.6371,
+"iw": 163.291,
+"ih": 100.0,
+"il": -22.785,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"dw_archmage": {
+"n": "Holy Archmage",
+"f": "dawn",
+"c": 5,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Restore 4 life to your hero.",
+"a": 4,
+"h": 4,
+"kw": [],
+"r": "epic",
+"tribe": "",
+"arrive": [
+[
+"heal_hero",
+4
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.7842,
+"iw": 165.138,
+"ih": 100.0,
+"il": -25.688,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"dw_solarknight": {
+"n": "Solar Knight",
+"f": "dawn",
+"c": 5,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 4,
+"h": 4,
+"kw": [
+"shield"
+],
+"r": "epic",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.7113,
+"iw": 159.406,
+"ih": 100.0,
+"il": -21.782,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"dw_seraph": {
+"n": "Wingborn Seraph",
+"f": "dawn",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 2,
+"h": 3,
+"kw": [
+"flying"
+],
+"r": "rare",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.5564,
+"iw": 193.243,
+"ih": 100.0,
+"il": -48.649,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"dw_moonsam": {
+"n": "Moonlight Samurai",
+"f": "ember",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 3,
+"h": 3,
+"kw": [
+"rush"
+],
+"r": "rare",
+"tribe": "samurai",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.8722,
+"iw": 139.655,
+"ih": 100.0,
+"il": -17.241,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"em_battlemage": {
+"n": "Fire Battlemage",
+"f": "ember",
+"c": 5,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Deal 2 damage to the unit across from it.",
+"a": 5,
+"h": 5,
+"kw": [],
+"r": "epic",
+"tribe": "",
+"arrive": [
+[
+"dmg_across",
+2
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.6835,
+"iw": 153.684,
+"ih": 100.0,
+"il": -16.842,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"em_magequeen": {
+"n": "Crimson Magic Queen",
+"f": "ember",
+"c": 6,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Deal 3 damage to the enemy hero.",
+"a": 5,
+"h": 5,
+"kw": [],
+"r": "epic",
+"tribe": "",
+"arrive": [
+[
+"dmg_hero",
+3
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.554,
+"iw": 151.948,
+"ih": 100.0,
+"il": -19.481,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"em_oni": {
+"n": "Oni Hunter",
+"f": "ember",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 4,
+"h": 4,
+"kw": [
+"rush"
+],
+"r": "rare",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.5971,
+"iw": 180.723,
+"ih": 100.0,
+"il": -24.096,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"em_shrine": {
+"n": "Shrine Flame Maiden",
+"f": "ember",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 3,
+"h": 2,
+"kw": [
+"burn"
+],
+"r": "rare",
+"tribe": "samurai",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.7194,
+"iw": 151.0,
+"ih": 100.0,
+"il": -23.0,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"ir_shogun": {
+"n": "Imperial Shogun",
+"f": "ember",
+"c": 5,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 5,
+"h": 4,
+"kw": [
+"armor"
+],
+"r": "epic",
+"tribe": "samurai",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.4338,
+"iw": 191.525,
+"ih": 100.0,
+"il": -33.898,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"tb_enchantress": {
+"n": "Frost Enchantress",
+"f": "grove",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Freeze the unit across from it.",
+"a": 5,
+"h": 4,
+"kw": [],
+"r": "epic",
+"tribe": "",
+"arrive": [
+[
+"freeze_across"
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.8583,
+"iw": 148.624,
+"ih": 100.0,
+"il": -22.018,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"tb_frostguardian": {
+"n": "Frost Guardian",
+"f": "dawn",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 3,
+"h": 5,
+"kw": [
+"guard"
+],
+"r": "rare",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.5489,
+"iw": 176.712,
+"ih": 100.0,
+"il": -15.068,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"tb_yokai": {
+"n": "Spirit Yokai Priestess",
+"f": "gloom",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Draw a card.",
+"a": 3,
+"h": 3,
+"kw": [],
+"r": "rare",
+"tribe": "undead",
+"arrive": [
+[
+"draw",
+1
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.7931,
+"iw": 147.826,
+"ih": 100.0,
+"il": -18.261,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"w_seraph": {
+"n": "Seraphim Vanguard",
+"f": "dawn",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 3,
+"h": 3,
+"kw": [
+"flying"
+],
+"r": "rare",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.6985,
+"iw": 176.842,
+"ih": 100.0,
+"il": -38.947,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"w_halo": {
+"n": "Halo Paladin",
+"f": "dawn",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 3,
+"h": 4,
+"kw": [
+"guard"
+],
+"r": "rare",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.6912,
+"iw": 141.489,
+"ih": 100.0,
+"il": -10.638,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"w_dawnarcher": {
+"n": "Dawn Archer",
+"f": "dawn",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 2,
+"h": 3,
+"kw": [
+"reach"
+],
+"r": "rare",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.6403,
+"iw": 177.528,
+"ih": 100.0,
+"il": -34.831,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"w_choir": {
+"n": "Choir Priest",
+"f": "dawn",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Restore 3 life to your hero.",
+"a": 1,
+"h": 4,
+"kw": [],
+"r": "rare",
+"tribe": "",
+"arrive": [
+[
+"heal_hero",
+3
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.5038,
+"iw": 195.522,
+"ih": 100.0,
+"il": -32.836,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"w_stormangel": {
+"n": "Storm Angel",
+"f": "dawn",
+"c": 5,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 4,
+"h": 3,
+"kw": [
+"flying"
+],
+"r": "epic",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.6324,
+"iw": 153.488,
+"ih": 100.0,
+"il": -32.558,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"w_templar": {
+"n": "Solar Templar",
+"f": "dawn",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 3,
+"h": 4,
+"kw": [
+"shield"
+],
+"r": "rare",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.5662,
+"iw": 157.143,
+"ih": 100.0,
+"il": -10.39,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"w_lion": {
+"n": "Lion Paladin",
+"f": "dawn",
+"c": 5,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 4,
+"h": 4,
+"kw": [
+"guard"
+],
+"r": "epic",
+"tribe": "beast",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.6985,
+"iw": 144.211,
+"ih": 100.0,
+"il": -9.474,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"w_dragonpaladin": {
+"n": "Dragon Paladin",
+"f": "ember",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 4,
+"h": 4,
+"kw": [
+"shield"
+],
+"r": "rare",
+"tribe": "dragon",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.6165,
+"iw": 176.829,
+"ih": 100.0,
+"il": -29.268,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"w_dragonpriest": {
+"n": "Dragon Priestess",
+"f": "ember",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Restore 3 life to your hero.",
+"a": 2,
+"h": 3,
+"kw": [],
+"r": "rare",
+"tribe": "dragon",
+"arrive": [
+[
+"heal_hero",
+3
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.5634,
+"iw": 161.25,
+"ih": 100.0,
+"il": -12.5,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"w_valkyrie": {
+"n": "Nova Valkyrie",
+"f": "dawn",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 3,
+"h": 2,
+"kw": [
+"flying"
+],
+"r": "epic",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.7143,
+"iw": 153.684,
+"ih": 100.0,
+"il": -18.947,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"w_stellar": {
+"n": "Stellar Oracle",
+"f": "dawn",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Draw a card.",
+"a": 1,
+"h": 3,
+"kw": [],
+"r": "epic",
+"tribe": "",
+"arrive": [
+[
+"draw",
+1
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.5252,
+"iw": 164.384,
+"ih": 100.0,
+"il": -23.288,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"w_astral": {
+"n": "Astral Blade Dancer",
+"f": "dawn",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 3,
+"h": 2,
+"kw": [
+"rush"
+],
+"r": "rare",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.9338,
+"iw": 149.606,
+"ih": 100.0,
+"il": -21.26,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"w_skylancer": {
+"n": "Sky Lancer",
+"f": "dawn",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 3,
+"h": 2,
+"kw": [
+"flying"
+],
+"r": "rare",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.8462,
+"iw": 128.182,
+"ih": 100.0,
+"il": -21.818,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"w_herald": {
+"n": "Storm Herald",
+"f": "dawn",
+"c": 5,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Deal 2 damage to the unit across from it.",
+"a": 4,
+"h": 4,
+"kw": [],
+"r": "epic",
+"tribe": "",
+"arrive": [
+[
+"dmg_across",
+2
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.8088,
+"iw": 132.727,
+"ih": 100.0,
+"il": -14.545,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"w_infernowitch": {
+"n": "Inferno Witch",
+"f": "ember",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Deal 2 damage to the unit across from it.",
+"a": 3,
+"h": 3,
+"kw": [],
+"r": "epic",
+"tribe": "",
+"arrive": [
+[
+"dmg_across",
+2
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.5588,
+"iw": 172.368,
+"ih": 100.0,
+"il": -21.053,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"w_hellknight": {
+"n": "Hell Knight",
+"f": "ember",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 4,
+"h": 4,
+"kw": [
+"armor"
+],
+"r": "rare",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.797,
+"iw": 146.226,
+"ih": 100.0,
+"il": -27.358,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"w_flamesorc": {
+"n": "Flame Sorcerer",
+"f": "ember",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Deal 1 damage to the unit across from it.",
+"a": 3,
+"h": 2,
+"kw": [],
+"r": "rare",
+"tribe": "",
+"arrive": [
+[
+"dmg_across",
+1
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.7113,
+"iw": 144.554,
+"ih": 100.0,
+"il": -6.931,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"w_dragonqueen": {
+"n": "Dragon Queen",
+"f": "ember",
+"c": 6,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 5,
+"h": 5,
+"kw": [
+"flying"
+],
+"r": "epic",
+"tribe": "dragon",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.5338,
+"iw": 202.817,
+"ih": 100.0,
+"il": -49.296,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"w_dragonmage": {
+"n": "Dragon Flame Mage",
+"f": "ember",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 2,
+"h": 3,
+"kw": [
+"burn"
+],
+"r": "rare",
+"tribe": "dragon",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.7077,
+"iw": 148.913,
+"ih": 100.0,
+"il": -10.87,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"w_pyra": {
+"n": "Pyra the Ember Witch",
+"f": "ember",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Deal 1 damage to the unit across from it.",
+"a": 3,
+"h": 2,
+"kw": [],
+"r": "epic",
+"tribe": "",
+"arrive": [
+[
+"dmg_across",
+1
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.6268,
+"iw": 170.787,
+"ih": 100.0,
+"il": -25.843,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"w_imp": {
+"n": "Shadow Imp",
+"f": "gloom",
+"c": 1,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 2,
+"h": 1,
+"kw": [],
+"r": "rare",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.4923,
+"iw": 184.375,
+"ih": 100.0,
+"il": -29.688,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"w_abyssexec": {
+"n": "Abyssal Executioner",
+"f": "gloom",
+"c": 6,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Deal 3 damage to the unit across from it.",
+"a": 5,
+"h": 5,
+"kw": [],
+"r": "epic",
+"tribe": "undead",
+"arrive": [
+[
+"dmg_across",
+3
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.4812,
+"iw": 173.438,
+"ih": 100.0,
+"il": -18.75,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"w_demonemp": {
+"n": "Demon Emperor",
+"f": "gloom",
+"c": 6,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Deal 2 damage to the enemy hero.",
+"a": 5,
+"h": 5,
+"kw": [],
+"r": "epic",
+"tribe": "undead",
+"arrive": [
+[
+"dmg_hero",
+2
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.7594,
+"iw": 133.663,
+"ih": 100.0,
+"il": -8.911,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"w_succubus": {
+"n": "Succubus Queen",
+"f": "gloom",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 3,
+"h": 2,
+"kw": [
+"drain"
+],
+"r": "epic",
+"tribe": "undead",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.705,
+"iw": 161.224,
+"ih": 100.0,
+"il": -18.367,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"w_bloodpriest": {
+"n": "Blood Priest",
+"f": "gloom",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 2,
+"h": 3,
+"kw": [
+"drain"
+],
+"r": "rare",
+"tribe": "undead",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.5564,
+"iw": 158.108,
+"ih": 100.0,
+"il": -10.811,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"w_abyssassassin": {
+"n": "Abyssal Assassin",
+"f": "gloom",
+"c": 2,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 3,
+"h": 1,
+"kw": [
+"rush"
+],
+"r": "rare",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.705,
+"iw": 140.816,
+"ih": 100.0,
+"il": -18.367,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"w_bonechamp": {
+"n": "Bone Champion",
+"f": "gloom",
+"c": 5,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 4,
+"h": 5,
+"kw": [],
+"r": "epic",
+"tribe": "undead",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.9353,
+"iw": 123.077,
+"ih": 100.0,
+"il": -14.615,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"w_morth": {
+"n": "Morth the Undead Knight",
+"f": "gloom",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 4,
+"h": 3,
+"kw": [
+"armor"
+],
+"r": "epic",
+"tribe": "undead",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.554,
+"iw": 162.338,
+"ih": 100.0,
+"il": -12.987,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"w_vexara": {
+"n": "Vexara the Sorceress",
+"f": "gloom",
+"c": 5,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Deal 2 damage to the unit across from it.",
+"a": 3,
+"h": 3,
+"kw": [
+"drain"
+],
+"r": "epic",
+"tribe": "undead",
+"arrive": [
+[
+"dmg_across",
+2
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.6268,
+"iw": 167.416,
+"ih": 100.0,
+"il": -21.348,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"w_kael": {
+"n": "Kael the Shadow Rogue",
+"f": "gloom",
+"c": 2,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 2,
+"h": 1,
+"kw": [
+"rush",
+"poison"
+],
+"r": "rare",
+"tribe": "undead",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.6617,
+"iw": 169.318,
+"ih": 100.0,
+"il": -19.318,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"w_gothknight": {
+"n": "Gothic Knight",
+"f": "gloom",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 3,
+"h": 4,
+"kw": [
+"guard"
+],
+"r": "rare",
+"tribe": "undead",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.3957,
+"iw": 227.273,
+"ih": 100.0,
+"il": -38.182,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"w_gothwitch": {
+"n": "Gothic Witch",
+"f": "gloom",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 3,
+"h": 2,
+"kw": [
+"drain"
+],
+"r": "rare",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.5147,
+"iw": 191.429,
+"ih": 100.0,
+"il": -32.857,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"w_eclipse": {
+"n": "Eclipse Sniper",
+"f": "gloom",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Deal 1 damage to the unit across from it.",
+"a": 2,
+"h": 2,
+"kw": [
+"reach"
+],
+"r": "rare",
+"tribe": "undead",
+"arrive": [
+[
+"dmg_across",
+1
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.7914,
+"iw": 147.273,
+"ih": 100.0,
+"il": -25.455,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"w_baron": {
+"n": "Iron Baron",
+"f": "dawn",
+"c": 6,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 6,
+"h": 6,
+"kw": [
+"armor"
+],
+"r": "epic",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.6912,
+"iw": 152.128,
+"ih": 100.0,
+"il": -15.957,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"w_steamknight": {
+"n": "Steam Knight",
+"f": "dawn",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 5,
+"h": 4,
+"kw": [
+"armor"
+],
+"r": "rare",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.531,
+"iw": 194.805,
+"ih": 100.0,
+"il": -48.052,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"w_brogar": {
+"n": "Brogar the Dwarven King",
+"f": "dawn",
+"c": 6,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 6,
+"h": 6,
+"kw": [
+"guard"
+],
+"r": "epic",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.6403,
+"iw": 156.18,
+"ih": 100.0,
+"il": -8.989,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"w_dragonguard": {
+"n": "Dragon Guardian",
+"f": "ember",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 3,
+"h": 5,
+"kw": [
+"guard"
+],
+"r": "rare",
+"tribe": "dragon",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.8592,
+"iw": 132.787,
+"ih": 100.0,
+"il": -8.197,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"w_root": {
+"n": "Root-404 Biotech",
+"f": "grove",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 4,
+"h": 4,
+"kw": [
+"guard"
+],
+"r": "rare",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.5489,
+"iw": 186.301,
+"ih": 100.0,
+"il": -38.356,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"w_lyrien": {
+"n": "Lyrien the Moon Elf",
+"f": "grove",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 3,
+"h": 3,
+"kw": [
+"reach"
+],
+"r": "epic",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.5263,
+"iw": 192.857,
+"ih": 100.0,
+"il": -31.429,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"w_tiger": {
+"n": "Tiger Samurai",
+"f": "grove",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 4,
+"h": 3,
+"kw": [
+"rush"
+],
+"r": "rare",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.5899,
+"iw": 165.854,
+"ih": 100.0,
+"il": -25.61,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"w_deer": {
+"n": "Deer Druid",
+"f": "grove",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Restore 2 life to your hero.",
+"a": 2,
+"h": 4,
+"kw": [],
+"r": "rare",
+"tribe": "",
+"arrive": [
+[
+"heal_hero",
+2
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.5352,
+"iw": 185.526,
+"ih": 100.0,
+"il": -32.895,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"w_owl": {
+"n": "Owl Sorceress",
+"f": "grove",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Draw a card.",
+"a": 3,
+"h": 3,
+"kw": [],
+"r": "epic",
+"tribe": "",
+"arrive": [
+[
+"draw",
+1
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.9339,
+"iw": 134.513,
+"ih": 100.0,
+"il": -7.965,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"w_wolfranger": {
+"n": "Wolf Ranger",
+"f": "burrow",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 2,
+"h": 2,
+"kw": [
+"kin"
+],
+"r": "rare",
+"tribe": "beast",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.6331,
+"iw": 168.182,
+"ih": 100.0,
+"il": -37.5,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"w_bear": {
+"n": "Bear Berserker",
+"f": "burrow",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 4,
+"h": 4,
+"kw": [],
+"r": "rare",
+"tribe": "beast",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.7574,
+"iw": 148.544,
+"ih": 100.0,
+"il": -25.243,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"w_fox": {
+"n": "Fox Shadowblade",
+"f": "burrow",
+"c": 2,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 2,
+"h": 2,
+"kw": [
+"rush"
+],
+"r": "rare",
+"tribe": "beast",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.7482,
+"iw": 157.692,
+"ih": 100.0,
+"il": -30.769,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"w_cat": {
+"n": "Cat Assassin",
+"f": "burrow",
+"c": 2,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 2,
+"h": 1,
+"kw": [
+"rush"
+],
+"r": "rare",
+"tribe": "beast",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.8705,
+"iw": 138.843,
+"ih": 100.0,
+"il": -19.835,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"w_rabbit": {
+"n": "Rabbit Elemental Mage",
+"f": "burrow",
+"c": 2,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 1,
+"h": 2,
+"kw": [
+"kin"
+],
+"r": "rare",
+"tribe": "beast",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.7194,
+"iw": 152.0,
+"ih": 100.0,
+"il": -15.0,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"w_fenr": {
+"n": "Fenr the Wolf Ranger",
+"f": "burrow",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 3,
+"h": 3,
+"kw": [
+"kin"
+],
+"r": "rare",
+"tribe": "beast",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.6547,
+"iw": 164.835,
+"ih": 100.0,
+"il": -23.077,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"w_gruk": {
+"n": "Gruk the Iron Tusk",
+"f": "burrow",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 4,
+"h": 3,
+"kw": [],
+"r": "rare",
+"tribe": "beast",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.4265,
+"iw": 227.586,
+"ih": 100.0,
+"il": -53.448,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"w_nib": {
+"n": "Nib the Goblin Alchemist",
+"f": "burrow",
+"c": 1,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Draw a card.",
+"a": 1,
+"h": 1,
+"kw": [],
+"r": "rare",
+"tribe": "beast",
+"arrive": [
+[
+"draw",
+1
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.6842,
+"iw": 173.626,
+"ih": 100.0,
+"il": -27.473,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"w_recruit": {
+"n": "Atlantis Recruit",
+"f": "dawn",
+"c": 1,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 1,
+"h": 2,
+"kw": [],
+"r": "rare",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.5324,
+"iw": 170.27,
+"ih": 100.0,
+"il": -13.514,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"w_crystalguard": {
+"n": "Crystal Guardian",
+"f": "dawn",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 3,
+"h": 5,
+"kw": [
+"guard"
+],
+"r": "rare",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.446,
+"iw": 211.29,
+"ih": 100.0,
+"il": -43.548,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"w_stormcaller": {
+"n": "Stormcaller Champion",
+"f": "dawn",
+"c": 5,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Freeze the unit across from it.",
+"a": 5,
+"h": 6,
+"kw": [],
+"r": "epic",
+"tribe": "",
+"arrive": [
+[
+"freeze_across"
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.705,
+"iw": 166.327,
+"ih": 100.0,
+"il": -34.694,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"w_princess": {
+"n": "Crystal Blade Princess",
+"f": "dawn",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 4,
+"h": 4,
+"kw": [],
+"r": "epic",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.6115,
+"iw": 167.059,
+"ih": 100.0,
+"il": -31.765,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"w_tidepriest": {
+"n": "Tide Priestess",
+"f": "dawn",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Restore 2 life to your hero.",
+"a": 3,
+"h": 3,
+"kw": [],
+"r": "rare",
+"tribe": "",
+"arrive": [
+[
+"heal_hero",
+2
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.6985,
+"iw": 166.316,
+"ih": 100.0,
+"il": -23.158,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"w_coralhunt": {
+"n": "Coral Huntress",
+"f": "grove",
+"c": 2,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 3,
+"h": 3,
+"kw": [
+"reach"
+],
+"r": "rare",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.7293,
+"iw": 156.701,
+"ih": 100.0,
+"il": -19.588,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"w_pearl": {
+"n": "Pearl Sentinel",
+"f": "dawn",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 3,
+"h": 6,
+"kw": [
+"guard"
+],
+"r": "rare",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.8615,
+"iw": 136.607,
+"ih": 100.0,
+"il": -9.821,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"w_abyssdance": {
+"n": "Abyss Dancer",
+"f": "grove",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 4,
+"h": 2,
+"kw": [
+"rush"
+],
+"r": "rare",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.625,
+"iw": 184.706,
+"ih": 100.0,
+"il": -34.118,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"w_trident": {
+"n": "Royal Trident Knight",
+"f": "dawn",
+"c": 5,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 5,
+"h": 5,
+"kw": [
+"armor"
+],
+"r": "epic",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.5141,
+"iw": 186.301,
+"ih": 100.0,
+"il": -32.877,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"w_oceanvan": {
+"n": "Ocean Vanguard",
+"f": "dawn",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 5,
+"h": 4,
+"kw": [],
+"r": "rare",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.6835,
+"iw": 165.263,
+"ih": 100.0,
+"il": -27.368,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"w_seadragon": {
+"n": "Sea Dragon Hunter",
+"f": "ember",
+"c": 6,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 6,
+"h": 7,
+"kw": [],
+"r": "epic",
+"tribe": "dragon",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.5986,
+"iw": 161.176,
+"ih": 100.0,
+"il": -23.529,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"w_stormdragon": {
+"n": "Storm Dragon Warden",
+"f": "ember",
+"c": 5,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 5,
+"h": 5,
+"kw": [
+"flying"
+],
+"r": "epic",
+"tribe": "dragon",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.8345,
+"iw": 148.276,
+"ih": 100.0,
+"il": -26.724,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"w_stormwarden": {
+"n": "Storm Warden",
+"f": "dawn",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 4,
+"h": 5,
+"kw": [
+"guard"
+],
+"r": "rare",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.8777,
+"iw": 145.902,
+"ih": 100.0,
+"il": -29.508,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"w_lightdance": {
+"n": "Lightning Dancer",
+"f": "ember",
+"c": 2,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 3,
+"h": 2,
+"kw": [
+"rush"
+],
+"r": "rare",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.5755,
+"iw": 191.25,
+"ih": 100.0,
+"il": -41.25,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"w_tempestsorc": {
+"n": "Tempest Sorcerer",
+"f": "ember",
+"c": 5,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Deal 3 damage to the unit across from it.",
+"a": 5,
+"h": 5,
+"kw": [],
+"r": "epic",
+"tribe": "",
+"arrive": [
+[
+"dmg_across",
+3
+]
+],
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.6466,
+"iw": 155.814,
+"ih": 100.0,
+"il": -11.628,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"w_snowleo": {
+"n": "Snow Leopard Huntress",
+"f": "grove",
+"c": 3,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 4,
+"h": 4,
+"kw": [],
+"r": "rare",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 2,
+"ar": 0.4366,
+"iw": 196.774,
+"ih": 100.0,
+"il": -37.097,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
 }
 },
 "critter": {
@@ -1774,6 +14721,7 @@
 "h": 1,
 "kw": [],
 "token": 1,
+"tribe": "",
 "art": {
 "sheet": 1,
 "dead": 1,
@@ -1783,7 +14731,63 @@
 "ih": 100.0,
 "il": 0.0,
 "spell": 0,
-"n": 5
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"sapling": {
+"n": "Sapling",
+"f": "grove",
+"c": 0,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 1,
+"h": 1,
+"kw": [
+"guard"
+],
+"token": 1,
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 3,
+"ar": 0.33,
+"iw": 100.0,
+"ih": 100.0,
+"il": 0.0,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+}
+},
+"thrall": {
+"n": "Risen Thrall",
+"f": "gloom",
+"c": 0,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 2,
+"h": 1,
+"kw": [],
+"token": 1,
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 1,
+"fx": 3,
+"ar": 0.3434,
+"iw": 100.0,
+"ih": 100.0,
+"il": 0.0,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
 }
 },
 "spareparts": {
@@ -1798,9 +14802,30 @@
 "h": 1
 },
 "token": 1,
+"tribe": "",
 "art": {
 "item": 1,
 "n": 1
+}
+},
+"spiderling": {
+"n": "Spiderling",
+"f": "grove",
+"c": 0,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 1,
+"h": 2,
+"kw": [
+"reach",
+"guard"
+],
+"token": 1,
+"tribe": "",
+"art": {
+"n": 1,
+"paint": 1
 }
 },
 "wolf": {
@@ -1814,6 +14839,7 @@
 "h": 2,
 "kw": [],
 "token": 1,
+"tribe": "",
 "art": {
 "sheet": 1,
 "dead": 1,
@@ -1823,7 +14849,9 @@
 "ih": 100.0,
 "il": 0.0,
 "spell": 0,
-"n": 5
+"n": 5,
+"bust": 0,
+"px": 1
 }
 },
 "skeleton": {
@@ -1837,6 +14865,7 @@
 "h": 3,
 "kw": [],
 "token": 1,
+"tribe": "",
 "art": {
 "sheet": 1,
 "dead": 1,
@@ -1845,7 +14874,9 @@
 "ih": 106.897,
 "il": -36.111,
 "spell": 0,
-"n": 5
+"n": 5,
+"bust": 0,
+"px": 1
 }
 }
 },
@@ -1943,5 +14974,707 @@
 "callwarren",
 "scoutboots"
 ]
+},
+"pools": {
+"ember": [
+"hound2",
+"phoenix",
+"dragon",
+"burnassassin",
+"wildfire",
+"gorgon_ember",
+"c_ronin",
+"c_flameadept",
+"c_bloodwolf",
+"c_storm",
+"c_minotaur",
+"c_shogun",
+"c_archer",
+"em_firespirit",
+"em_redslime",
+"em_orcwar",
+"em_shaman",
+"em_demon",
+"dh_lilwiz",
+"dh_gunner",
+"arcbolt",
+"aetherstaff",
+"dh_weaver",
+"dh_chrono",
+"overload",
+"mindengine",
+"voidlens",
+"dh_archmage",
+"dh_vael",
+"em_pyro",
+"fp_berserker",
+"fp_gladiator",
+"fp_warlord",
+"fp_phoenixknight",
+"fp_treant",
+"fp_miner",
+"fp_alchemist",
+"fp_emberhunter",
+"fp_centurion",
+"fp_executioner",
+"fp_livingflame",
+"fp_warmaster",
+"xx_flamelotus",
+"tr_warband",
+"dm_seer",
+"dm_twinfang",
+"dm_hellwing",
+"dm_pyrewitch",
+"dm_arachne",
+"fm_goblin",
+"fm_dragon",
+"gl_moss",
+"cw_warrior",
+"ap_amon",
+"ew_crimson",
+"hh_hound",
+"em_dragonknight",
+"em_redcape",
+"em_devil",
+"tb_eel",
+"tb_tidecaller",
+"tb_frostbeast",
+"tb_dragonrite",
+"tb_oath",
+"my_shogun",
+"my_dragon",
+"tb_harpoon",
+"tb_champion",
+"tb_horror",
+"tb_titan",
+"tb_icelord",
+"tb_ancient",
+"lg_hellbeast",
+"lg_dragon",
+"lg_skull",
+"lg_eye",
+"lg_wizard",
+"ea_axe",
+"uw_brute",
+"uw_spear",
+"uw_archer",
+"dw_moonsam",
+"em_battlemage",
+"em_magequeen",
+"em_oni",
+"em_shrine",
+"ir_shogun",
+"w_dragonpaladin",
+"w_dragonpriest",
+"w_infernowitch",
+"w_hellknight",
+"w_flamesorc",
+"w_dragonqueen",
+"w_dragonmage",
+"w_pyra",
+"w_dragonguard",
+"w_seadragon",
+"w_stormdragon",
+"w_lightdance",
+"w_tempestsorc"
+],
+"grove": [
+"griffin",
+"yeti",
+"spiderq",
+"mender",
+"thunderward",
+"gorgon_grove",
+"c_hobbit",
+"c_shield",
+"c_oath",
+"c_sage",
+"c_frostwolf",
+"c_captain",
+"c_golem",
+"gr_plent",
+"gr_woodcutter",
+"gr_satyr1",
+"gr_satyr3",
+"gr_satyr2",
+"gr_turtle",
+"gr_druid",
+"fp_eagle",
+"fp_ranger",
+"fp_boar",
+"fp_bear",
+"fp_shaman",
+"fp_shambler",
+"fp_hart",
+"fp_hunter",
+"fp_alpha",
+"xx_herbalist",
+"tr_moss",
+"fm_condor",
+"mu_warrior",
+"ap_mantis",
+"ap_moth",
+"fm_toadstool",
+"fy_glade",
+"fn_faun",
+"gv_ranger",
+"gv_grizzly",
+"gv_puma",
+"gv_troll",
+"tb_netter",
+"tb_deckhand",
+"tb_angler",
+"tb_imp",
+"tb_lad",
+"gv_oakwarden",
+"lg_ogre",
+"lg_werewolf",
+"lg_treant",
+"lg_centaur",
+"hf_blade",
+"ea_scout",
+"gv_ranger2",
+"gv_lunar",
+"gv_vine",
+"gv_fairyq",
+"gv_oracle",
+"gv_serpent",
+"gv_druid",
+"gv_moonleaf",
+"gv_thorn",
+"gv_blossom",
+"gv_butterfly",
+"gv_nature",
+"gv_titan",
+"tb_enchantress",
+"w_root",
+"w_lyrien",
+"w_tiger",
+"w_deer",
+"w_owl",
+"w_coralhunt",
+"w_abyssdance",
+"w_snowleo"
+],
+"gloom": [
+"lich",
+"pharaoh",
+"horror",
+"venomblade",
+"miasma",
+"gorgon_gloom",
+"c_peasant",
+"c_crow",
+"c_kitsune",
+"c_mtengu",
+"c_kunoichi",
+"c_bonewar",
+"c_gravearcher",
+"c_bonespear",
+"c_monk",
+"c_nightwolf",
+"c_labyrinth",
+"c_witchqueen",
+"dw_abbess",
+"gl_robber",
+"gl_yurei",
+"gl_converted",
+"gl_onre",
+"gl_vgirl",
+"gl_countess",
+"gl_dragon",
+"fp_shade",
+"fp_nightblade",
+"fp_warlock",
+"fp_deathknight",
+"fp_lichlord",
+"fp_ghost",
+"fp_bogwitch",
+"fp_bonecaller",
+"fp_bloodmagus",
+"fp_abyssal",
+"kraken",
+"el_venom",
+"el_twinblade",
+"el_nightguard",
+"tr_grave",
+"el_duskcap",
+"fm_zombie",
+"fm_slime",
+"fm_ghost",
+"fm_golem",
+"fm_demonlord",
+"ap_lilith",
+"ap_behemoth",
+"fy_hex",
+"sk_seeker",
+"sk_duelist",
+"dk_archdemon",
+"gl_skelarcher",
+"gl_panther",
+"gl_witch",
+"gl_phantom",
+"gl_goldbones",
+"tb_frostguard",
+"tb_hatch",
+"sg_mist",
+"ud_king",
+"ud_medusa",
+"ud_brute",
+"ud_bat",
+"ud_imp",
+"ud_zombie",
+"ud_zgirl",
+"ud_mage",
+"ud_knight",
+"ud_skel",
+"tb_rallydead",
+"my_reaper",
+"my_wraith",
+"my_blade",
+"tb_blizzard",
+"tb_maelstrom",
+"tb_frostqueen",
+"lg_nightmare",
+"lg_demon",
+"lg_ghost",
+"lg_death",
+"lg_crow",
+"lg_mummy",
+"gl_necroking",
+"gl_bonewarden",
+"gl_shadowsorc",
+"gl_raven",
+"gl_executioner",
+"gl_vamphuntress",
+"gl_kitsune",
+"gl_corrupt",
+"gl_darkqueen",
+"gl_demon",
+"tb_yokai",
+"w_imp",
+"w_abyssexec",
+"w_demonemp",
+"w_succubus",
+"w_bloodpriest",
+"w_abyssassassin",
+"w_bonechamp",
+"w_morth",
+"w_vexara",
+"w_kael",
+"w_gothknight",
+"w_gothwitch",
+"w_eclipse"
+],
+"dawn": [
+"dawn_blade",
+"sanctuary",
+"dawn_templar",
+"citadel",
+"sunlance",
+"dawn_oracle",
+"dawn_priestess",
+"dawn_champion",
+"dw_boy",
+"dw_girl",
+"dw_healer",
+"dw_slime",
+"dw_priest",
+"dw_jinn",
+"dw_nun",
+"dw_sentinel",
+"dw_cleric",
+"dw_saint",
+"dh_mimic",
+"repairs",
+"runicband",
+"fp_monk",
+"fp_knight",
+"fp_unicorn",
+"fp_crusader",
+"fp_goldpal",
+"fp_dwarf",
+"fp_colossus",
+"fp_silverknight",
+"fp_saffron",
+"fp_watchcap",
+"fp_valkyrie",
+"fp_sunking",
+"fp_boltbuddy",
+"fp_smith",
+"fp_steamsentinel",
+"xx_jadesword",
+"xx_harmony",
+"fk_knight",
+"griffinaegis",
+"ap_smith",
+"runeblade",
+"fy_sun",
+"dw_queen",
+"dw_prince",
+"dw_spearman",
+"dw_guard",
+"dw_warhorse",
+"dw_lion",
+"dw_bard",
+"dw_fairy",
+"tb_icefisher",
+"tb_netmaiden",
+"my_kraken",
+"my_serpent",
+"gm_stone",
+"gm_ember",
+"lm_magister",
+"tb_captain",
+"tb_diver",
+"lg_heroine",
+"lg_knight",
+"dw_holyknight",
+"dw_nun2",
+"dw_archmage",
+"dw_solarknight",
+"dw_seraph",
+"tb_frostguardian",
+"w_seraph",
+"w_halo",
+"w_dawnarcher",
+"w_choir",
+"w_stormangel",
+"w_templar",
+"w_lion",
+"w_valkyrie",
+"w_stellar",
+"w_astral",
+"w_skylancer",
+"w_herald",
+"w_baron",
+"w_steamknight",
+"w_brogar",
+"w_recruit",
+"w_crystalguard",
+"w_stormcaller",
+"w_princess",
+"w_tidepriest",
+"w_pearl",
+"w_trident",
+"w_oceanvan",
+"w_stormwarden"
+],
+"burrow": [
+"dawn_capy",
+"dawn_fox",
+"dh_cat",
+"dn_rexknight",
+"fm_sahagin",
+"dn_trike",
+"an_lion",
+"dn_ptero",
+"dn_mage",
+"dn_dilo",
+"dn_shadowraptor",
+"sl_pig",
+"fp_foxrogue",
+"stickyfingers",
+"fangtotem",
+"hoard",
+"rt_gray",
+"rt_brown",
+"rt_white",
+"bk_tonguefrog",
+"bk_lilyknight",
+"bk_kitfox",
+"bk_bogcroaker",
+"bk_possum",
+"bk_bunny",
+"bk_mouser",
+"bw_lizard",
+"bw_dino",
+"tb_jelly",
+"tb_turtle",
+"tb_swordfish",
+"tb_anglerfish",
+"tb_octo",
+"tb_frostbear",
+"tb_callwild",
+"my_hare",
+"my_knight",
+"lg_toad",
+"hf_boar",
+"hf_snail",
+"hf_bee",
+"oc_blue",
+"oc_gold",
+"oc_purple",
+"uw_siren",
+"uw_serpent",
+"uw_fish",
+"bw_mushroom",
+"bw_wolf",
+"bw_scorpion",
+"bw_cobra",
+"bw_djinn",
+"bw_falcon",
+"bw_tomb",
+"w_wolfranger",
+"w_bear",
+"w_fox",
+"w_cat",
+"w_rabbit",
+"w_fenr",
+"w_gruk",
+"w_nib"
+]
+},
+"powers": {
+"pw_kindle": {
+"n": "Kindle",
+"f": "ember",
+"c": 2,
+"tg": "enemyAny",
+"x": "Deal 1 damage to an enemy unit or the enemy hero.",
+"pas": 0
+},
+"pw_warcry": {
+"n": "Warcry",
+"f": "ember",
+"c": 2,
+"tg": "friendlyUnit",
+"x": "Give one of your units +1 power. It can attack this turn.",
+"pas": 0
+},
+"pw_firestarter": {
+"n": "Firestarter",
+"f": "ember",
+"c": 2,
+"tg": "enemyUnit",
+"x": "Set an enemy unit Burning.",
+"pas": 0
+},
+"pw_bloodlust": {
+"n": "Bloodlust",
+"f": "ember",
+"c": 0,
+"tg": "none",
+"x": "Always on: your units with Rush have +1 power.",
+"pas": 1
+},
+"pw_overgrowth": {
+"n": "Overgrowth",
+"f": "grove",
+"c": 2,
+"tg": "friendlyUnit",
+"x": "Give one of your units +0/+2.",
+"pas": 0
+},
+"pw_frostbite": {
+"n": "Frostbite",
+"f": "grove",
+"c": 3,
+"tg": "enemyUnit",
+"x": "Freeze an enemy unit.",
+"pas": 0
+},
+"pw_sprout": {
+"n": "Sprout",
+"f": "grove",
+"c": 2,
+"tg": "myLane",
+"x": "Summon a 1/1 Sapling with Guard in an empty lane.",
+"pas": 0
+},
+"pw_deeproots": {
+"n": "Deep Roots",
+"f": "grove",
+"c": 0,
+"tg": "none",
+"x": "Always on: your units with Guard have +0/+1.",
+"pas": 1
+},
+"pw_mend": {
+"n": "Mend",
+"f": "dawn",
+"c": 2,
+"tg": "friendlyAny",
+"x": "Heal one of your units 3, or your hero 2.",
+"pas": 0
+},
+"pw_ward": {
+"n": "Ward",
+"f": "dawn",
+"c": 2,
+"tg": "friendlyUnit",
+"x": "Give one of your units Shield.",
+"pas": 0
+},
+"pw_rally": {
+"n": "Rally",
+"f": "dawn",
+"c": 3,
+"tg": "none",
+"x": "Your units get +0/+1.",
+"pas": 0
+},
+"pw_blessing": {
+"n": "Blessing",
+"f": "dawn",
+"c": 0,
+"tg": "none",
+"x": "Always on: Renew heals 3 instead of 2.",
+"pas": 1
+},
+"pw_tinker": {
+"n": "Tinker",
+"f": "dawn",
+"c": 2,
+"tg": "none",
+"x": "Add Spare Parts to your hand.",
+"pas": 0
+},
+"pw_zap": {
+"n": "Zap",
+"f": "ember",
+"c": 2,
+"tg": "enemyUnit",
+"x": "Deal 1 damage to an enemy unit.",
+"pas": 0
+},
+"pw_reinforce": {
+"n": "Reinforce",
+"f": "dawn",
+"c": 2,
+"tg": "friendlyUnit",
+"x": "Give one of your units Armor.",
+"pas": 0
+},
+"pw_overclocked": {
+"n": "Overclocked",
+"f": "dawn",
+"c": 0,
+"tg": "none",
+"x": "Always on: Spare Parts give +2/+1 instead of +1/+1.",
+"pas": 1
+},
+"pw_siphon": {
+"n": "Siphon",
+"f": "gloom",
+"c": 2,
+"tg": "none",
+"x": "Deal 1 damage to the enemy hero and heal your hero 1.",
+"pas": 0
+},
+"pw_plague": {
+"n": "Plague",
+"f": "gloom",
+"c": 2,
+"tg": "enemyUnit",
+"x": "Poison an enemy unit.",
+"pas": 0
+},
+"pw_raise": {
+"n": "Raise",
+"f": "gloom",
+"c": 3,
+"tg": "myLane",
+"x": "Summon a 2/1 Risen Thrall in an empty lane.",
+"pas": 0
+},
+"pw_darkpact": {
+"n": "Dark Pact",
+"f": "gloom",
+"c": 0,
+"tg": "none",
+"x": "Always on: the first time one of your units falls each turn, draw a card.",
+"pas": 1
+},
+"pw_undertow": {
+"n": "Smoke Step",
+"f": "gloom",
+"c": 3,
+"tg": "enemyUnit",
+"x": "Return an enemy unit with 2 or less power to its owner's hand.",
+"pas": 0
+},
+"pw_spray": {
+"n": "Iai Cut",
+"f": "ember",
+"c": 2,
+"tg": "enemyUnit",
+"x": "Deal 1 damage to an enemy unit and Freeze it.",
+"pas": 0
+},
+"pw_insight": {
+"n": "Meditation",
+"f": "gloom",
+"c": 3,
+"tg": "none",
+"x": "Draw a card.",
+"pas": 0
+},
+"pw_bounty": {
+"n": "Bushido",
+"f": "ember",
+"c": 0,
+"tg": "none",
+"x": "Always on: the first time each turn you send an enemy unit back to hand, draw a card.",
+"pas": 1
+},
+"pw_warren": {
+"n": "Call the Burrow",
+"f": "burrow",
+"c": 2,
+"tg": "myLane",
+"x": "Summon a 1/1 Burrow Critter in an empty lane.",
+"pas": 0
+},
+"pw_pack": {
+"n": "Pack Tactics",
+"f": "burrow",
+"c": 2,
+"tg": "friendlyUnit",
+"x": "Give one of your units +1/+1.",
+"pas": 0
+},
+"pw_forage": {
+"n": "Forage",
+"f": "burrow",
+"c": 2,
+"tg": "none",
+"x": "Heal your hero 2. If you have 3 or more units, draw a card.",
+"pas": 0
+},
+"pw_bond": {
+"n": "Burrow Bond",
+"f": "burrow",
+"c": 0,
+"tg": "none",
+"x": "Always on: your Burrowkin units have +0/+1.",
+"pas": 1
 }
+},
+"skipped": [
+"tr_frozen",
+"tr_dojo",
+"tr_ash",
+"tr_rift",
+"tr_glade",
+"tr_harvest",
+"tr_hallow",
+"tr_lantern",
+"tr_clear",
+"tr_storm",
+"tr_workshop",
+"tr_boneyard",
+"tr_marsh",
+"tr_warren",
+"set_ambush",
+"set_thorn",
+"set_ward",
+"set_aegis",
+"set_mine",
+"set_coil",
+"set_grave",
+"set_pit",
+"set_vanish",
+"set_seal"
+]
 }
