@@ -60,7 +60,7 @@ GD=/home/claude/tools/Godot_v4.3-stable_linux.x86_64   # from /home/claude/summo
 timeout 170 $GD --headless --path . res://world.tscn --quit-after 60 -- --selftest   # 992 PASS / 0 FAIL at v0.42.0
 timeout 120 $GD --headless --path . res://combat.tscn --quit-after 60 -- --selftest  # 84/0
 timeout 120 $GD --headless --path . res://hub.tscn --quit-after 30 -- --selftest     # 129/0
-timeout 170 $GD --headless --path . res://cards.tscn --quit-after 600 -- --selftest # 34/0 (card table)
+timeout 170 $GD --headless --path . res://cards.tscn --quit-after 600 -- --selftest # 63/0 (card table, ~3 min incl. balance sims)
 ```
 Count with `grep -c '^PASS'` / `'^FAIL'`. Screenshot: `xvfb-run -a -s "-screen 0 1280x720x24" $GD --rendering-driver opengl3 --path . res://world.tscn -- --shot=<name>`. Delete shot_*.png and .godot before zipping.
 
@@ -73,4 +73,5 @@ Whenever the web Summonforge artifact changes (cards, art, rules), mirror it int
 2. Run tools/cardart/export_cards.py. It rewrites project/art/cards (cards.json + pictures). It translates each rare+ card's arrive/fall/cast JS into op lists via RULES and STOPS on anything untranslated: add a RULES entry (and the op in cards.gd run_op + ops_value + the selftest's known list) rather than skipping it.
 3. Rules changes (keywords, turn flow, powers) go into cards.gd by hand; check the web code for the same function names (dealUnit, combat, startTurn, POWERS, pw_* cards).
 4. Run the cards selftest + a --shot=board, bump G.VERSION, ship.
+5. Balance: `--powersim` (or `--powersim=<faction>`) on cards.tscn plays 1000 mirror games per hero power against no power and prints win rates (about 2 min). The selftest fails if any power leaves 50-64%.
 Not ported yet (export skips them): Terrain (tr_*) and Set traps (set_*), the Valley faction, hero portraits, packs/crafting/quests.

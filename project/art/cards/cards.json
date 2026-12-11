@@ -15431,7 +15431,7 @@
 "f": "ember",
 "c": 2,
 "tg": "enemyAny",
-"x": "Deal 1 damage to an enemy unit or the enemy hero.",
+"x": "Deal 1 damage to an enemy unit, or 2 damage to the enemy hero.",
 "pas": 0
 },
 "pw_warcry": {
@@ -15469,7 +15469,7 @@
 "pw_frostbite": {
 "n": "Frostbite",
 "f": "grove",
-"c": 3,
+"c": 2,
 "tg": "enemyUnit",
 "x": "Freeze an enemy unit.",
 "pas": 0
@@ -15519,7 +15519,7 @@
 "f": "dawn",
 "c": 0,
 "tg": "none",
-"x": "Always on: Renew heals 3 instead of 2.",
+"x": "Always on: at the start of each of your turns, heal your most damaged unit 1.",
 "pas": 1
 },
 "pw_tinker": {
@@ -15535,13 +15535,13 @@
 "f": "ember",
 "c": 2,
 "tg": "enemyUnit",
-"x": "Deal 1 damage to an enemy unit.",
+"x": "Deal 2 damage to an enemy unit.",
 "pas": 0
 },
 "pw_reinforce": {
 "n": "Reinforce",
 "f": "dawn",
-"c": 2,
+"c": 1,
 "tg": "friendlyUnit",
 "x": "Give one of your units Armor.",
 "pas": 0
@@ -15565,7 +15565,7 @@
 "pw_plague": {
 "n": "Plague",
 "f": "gloom",
-"c": 2,
+"c": 3,
 "tg": "enemyUnit",
 "x": "Poison an enemy unit.",
 "pas": 0
@@ -15583,7 +15583,7 @@
 "f": "gloom",
 "c": 0,
 "tg": "none",
-"x": "Always on: the first time one of your units falls each turn, draw a card.",
+"x": "Always on: the first time each turn one of your units falls, deal 1 damage to the enemy hero.",
 "pas": 1
 },
 "pw_undertow": {
@@ -15597,7 +15597,7 @@
 "pw_spray": {
 "n": "Iai Cut",
 "f": "ember",
-"c": 2,
+"c": 3,
 "tg": "enemyUnit",
 "x": "Deal 1 damage to an enemy unit and Freeze it.",
 "pas": 0
@@ -15605,9 +15605,9 @@
 "pw_insight": {
 "n": "Meditation",
 "f": "gloom",
-"c": 3,
+"c": 2,
 "tg": "none",
-"x": "Draw a card.",
+"x": "Heal each of your units 1 and your hero 1.",
 "pas": 0
 },
 "pw_bounty": {
@@ -15615,7 +15615,7 @@
 "f": "ember",
 "c": 0,
 "tg": "none",
-"x": "Always on: the first time each turn you send an enemy unit back to hand, draw a card.",
+"x": "Always on: the first time each turn one of your attackers destroys an enemy unit, draw a card.",
 "pas": 1
 },
 "pw_warren": {
@@ -15623,7 +15623,7 @@
 "f": "burrow",
 "c": 2,
 "tg": "myLane",
-"x": "Summon a 1/1 Burrow Critter in an empty lane.",
+"x": "Summon a 1/1 Burrow Critter with Kin in an empty lane.",
 "pas": 0
 },
 "pw_pack": {
@@ -15637,7 +15637,7 @@
 "pw_forage": {
 "n": "Forage",
 "f": "burrow",
-"c": 2,
+"c": 3,
 "tg": "none",
 "x": "Heal your hero 2. If you have 3 or more units, draw a card.",
 "pas": 0
@@ -15647,7 +15647,7 @@
 "f": "burrow",
 "c": 0,
 "tg": "none",
-"x": "Always on: your Burrowkin units have +0/+1.",
+"x": "Always on: your units with Kin have +0/+1.",
 "pas": 1
 }
 },

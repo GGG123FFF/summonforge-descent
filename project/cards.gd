@@ -69,6 +69,11 @@ func _ready() -> void:
 	test_mode = "--selftest" in a
 	if test_mode:
 		selftest(); get_tree().quit(0); return
+	for arg in a:
+		if arg.begins_with("--powersim"):
+			test_mode = true
+			await powersim(arg.substr(11) if arg.length() > 11 else "", 1000)
+			get_tree().quit(0); return
 	var d: Dictionary = G.card_duel
 	opp_id = String(d.get("opp", ""))
 	opp_name = String(G.NPCS[opp_id].n) if G.NPCS.has(opp_id) else "The Rival"
@@ -232,13 +237,11 @@ func summon(s: int, l: int, id: String) -> void:
 	p[s].lanes[l] = u
 	# always-on powers that shape a unit as it arrives
 	if p[s].pw == "pw_deeproots" and has(u, "guard"): u.hp += 1; u.maxhp += 1
-	if p[s].pw == "pw_bond" and C[id].f == "burrow": u.hp += 1; u.maxhp += 1
+	if p[s].pw == "pw_bond" and has(u, "kin"): u.hp += 1; u.maxhp += 1
 
 func bounce(s: int, l: int, by: int = -1) -> void:
 	var u = p[s].lanes[l]
 	if u == null: return
-	if by >= 0 and by != s and p[by].pw == "pw_bounty" and not p[by].bty:
-		p[by].bty = true; draw_cards(by, 1); float_at(hero_c(by), "Bushido: +1 card", BRASS)
 	p[s].lanes[l] = null
 	if not C[u.id].has("token") and p[s].hand.size() < HAND_MAX:
 		p[s].hand.append(u.id)
@@ -312,7 +315,14 @@ func start_turn(s: int) -> void:
 		if u.burn: u.burn = false; deal_unit(s, l, 2)
 		if u.poison: deal_unit(s, l, 1)
 		if u.hp > 0 and has(u, "renew") and u.hp < u.maxhp:
-			var h: int = mini(3 if pl.pw == "pw_blessing" else 2, u.maxhp - u.hp); u.hp += h; float_at(slot_c(s, l), "+%d" % h, HEAL)
+			var h: int = mini(2, u.maxhp - u.hp); u.hp += h; float_at(slot_c(s, l), "+%d" % h, HEAL)
+	if pl.pw == "pw_blessing":
+		var bl := -1
+		for x in each_unit(s):
+			var bu = pl.lanes[x]
+			if bu.hp < bu.maxhp and (bl < 0 or bu.maxhp - bu.hp > pl.lanes[bl].maxhp - pl.lanes[bl].hp): bl = x
+		if bl >= 0:
+			var bh: int = mini(1, pl.lanes[bl].maxhp - pl.lanes[bl].hp); pl.lanes[bl].hp += bh; float_at(slot_c(s, bl), "+%d" % bh, HEAL)
 	for l in LANES:
 		var u = pl.lanes[l]
 		if u != null:
@@ -356,8 +366,8 @@ func settle() -> void:
 			if inspect.get("side", -1) == d[0] and inspect.get("lane", -1) == d[1]: inspect = {}
 		for d in dead:
 			var pl: Dictionary = p[d[0]]
-			if pl.pw == "pw_darkpact" and not pl.pact and not C[d[2].id].has("token"):
-				pl.pact = true; draw_cards(d[0], 1); float_at(hero_c(d[0]), "Dark Pact: +1 card", BRASS)
+			if pl.pw == "pw_darkpact" and not pl.pact:
+				pl.pact = true; deal_hero(1 - d[0], 1)
 			run_fx(d[0], d[1], C[d[2].id].get("fall", []), {}, d[2])
 
 # card effects from cards.json: arrive / fall / cast are lists of ops, translated from the web build's code
@@ -566,7 +576,8 @@ func do_power(s: int, tg: Dictionary) -> void:
 	var u = null
 	if tg.get("kind", "") == "unit": u = p[int(tg.side)].lanes[int(tg.lane)]
 	match id:
-		"pw_kindle", "pw_zap": run_op(s, -1, ["hit", 1], tg)
+		"pw_kindle": run_op(s, -1, ["hit", 2 if tg.kind == "hero" else 1], tg)
+		"pw_zap": run_op(s, -1, ["hit", 2], tg)
 		"pw_warcry":
 			u.atk += 1
 			if not u.chilled: u.ready = true
@@ -577,7 +588,13 @@ func do_power(s: int, tg: Dictionary) -> void:
 		"pw_frostbite": freeze(int(tg.side), int(tg.lane))
 		"pw_sprout": summon(s, int(tg.lane), "sapling")
 		"pw_raise": summon(s, int(tg.lane), "thrall")
-		"pw_warren": summon(s, int(tg.lane), "critter")
+		"pw_warren":
+			summon(s, int(tg.lane), "critter")
+			var cu = p[s].lanes[int(tg.lane)]
+			var kn := 0
+			for x in each_unit(s):
+				if x != int(tg.lane) and C[p[s].lanes[x].id].f == "burrow": kn += 1
+			if cu != null and kn > 0: cu.atk += kn; cu.hp += kn; cu.maxhp += kn; float_at(slot_c(s, int(tg.lane)), "Kin +%d/+%d" % [kn, kn], BRASS)
 		"pw_mend":
 			if tg.kind == "hero": heal_hero(s, 2)
 			else:
@@ -594,7 +611,7 @@ func do_power(s: int, tg: Dictionary) -> void:
 		"pw_siphon": deal_hero(1 - s, 1); heal_hero(s, 1)
 		"pw_undertow": bounce(int(tg.side), int(tg.lane), s)
 		"pw_spray": deal_unit(int(tg.side), int(tg.lane), 1); freeze(int(tg.side), int(tg.lane))
-		"pw_insight": draw_cards(s, 1)
+		"pw_insight": heal_units(s, 1); heal_hero(s, 1)
 		"pw_pack": u.atk += 1; u.hp += 1; u.maxhp += 1; float_at(slot_c(s, int(tg.lane)), "+1/+1", BRASS)
 		"pw_forage":
 			heal_hero(s, 2)
@@ -617,14 +634,19 @@ func ai_power_target(s: int) -> Dictionary:
 		var u = p[int(tg.side)].lanes[int(tg.lane)] if tg.get("kind", "") == "unit" else null
 		match id:
 			"pw_kindle", "pw_zap", "pw_spray":
-				if u != null: v = (unit_val(u) * 0.5 + 3.0) if (int(u.hp) <= 1 and not u.shield) else 1.0
-				else: v = 4.0 if p[o].life <= 1 else 1.2
+				var dz: int = 2 if id == "pw_zap" else 1
+				if u != null: v = (unit_val(u) * 0.5 + 3.0) if (int(u.hp) <= dz and not u.shield) else 1.0
+				else: v = 20.0 if p[o].life <= 2 else 1.6
 			"pw_firestarter", "pw_plague":
 				v = (0.0 if (u.burn or u.poison) else 1.0 + unit_val(u) * 0.1)
 			"pw_frostbite": v = (unit_val(u) * 0.15 + 1.0) if u.ready or int(u.atk) >= 3 else 0.6
 			"pw_undertow": v = unit_val(u) * 0.2
 			"pw_warcry": v = 2.0 + float(u.atk) * 0.2 if not u.ready else 1.0
 			"pw_overgrowth", "pw_pack", "pw_ward", "pw_reinforce": v = 1.0 + unit_val(u) * 0.1
+			"pw_insight":
+				v = (1.0 if p[s].life < LIFE else 0.0)
+				for x in each_unit(s):
+					if p[s].lanes[x].hp < p[s].lanes[x].maxhp: v += 0.8
 			"pw_mend":
 				if u != null: v = float(mini(3, int(u.maxhp) - int(u.hp)))
 				else: v = 1.5 if p[s].life < LIFE else 0.0
@@ -715,6 +737,9 @@ func combat(s: int) -> bool:
 			if d2 > 0:
 				if has(b, "burn"): set_status(s, l, "burn")
 				if has(b, "poison"): set_status(s, l, "poison")
+			# Bushido: the first enemy your units cut down in a fight each turn draws you a card
+			if b.hp <= 0 and p[s].pw == "pw_bounty" and not p[s].bty:
+				p[s].bty = true; draw_cards(s, 1); float_at(hero_c(s), "Bushido: +1 card", BRASS)
 			msg = ("%s guards against %s" % [C[b.id].n, an]) if t.get("guard", false) else ("%s fights %s" % [an, C[b.id].n])
 		await wt(0.36)
 		await settle()
@@ -1451,6 +1476,65 @@ func _shot(name: String) -> void:
 	get_viewport().get_texture().get_image().save_png("res://shot_cards_%s.png" % name)
 	get_tree().quit()
 
+# ------------------------------------------------------------------ balance tool (dev only)
+# --powersim=<faction>: each of that faction's powers against no power at all, in mirror matches,
+# both sides using the villager AI and 10 random specials. Prints the win rate the power adds.
+func sim_game(f: String, pw_a: String, pw_b: String, gseed: int) -> String:
+	rng.seed = 5000 + gseed
+	var sp1: Array = POOLS[f].duplicate(); _shuffle(sp1)
+	var sp2: Array = POOLS[f].duplicate(); _shuffle(sp2)
+	p = [mk_player(f, sp1.slice(0, 10), pw_a), mk_player(f, sp2.slice(0, 10), pw_b)]
+	over = ""; round_n = 0; first = gseed % 2
+	p[1 - first].second = true
+	draw_cards(0, 4 if first == 0 else 5); draw_cards(1, 4 if first == 1 else 5)
+	mode = "play"
+	var s := first
+	for t in 80:
+		start_turn(s)
+		await settle()
+		if check_win(): break
+		for k in 12:
+			var m := best_move(s)
+			if not m.has("i"): break
+			await do_play(s, int(m.i), m.tg)
+			if over != "": break
+		if over != "": break
+		var ptg := ai_power_target(s)
+		if not ptg.is_empty(): await do_power(s, ptg)
+		if over != "": break
+		for l in LANES:
+			var u = p[s].lanes[l]
+			if u != null and u.ready and ai_should_hold(s, l): u.hold = true
+		await combat(s)
+		for l in LANES:
+			if p[s].lanes[l] != null: p[s].lanes[l].hold = false
+		if over != "" or check_win(): break
+		s = 1 - s
+	return over
+
+var decked_losses := 0
+func powersim(only: String, n: int) -> void:
+	fast = true
+	POW["pw_none"] = {"n": "None", "f": "", "c": 99, "tg": "none", "x": "", "pas": 1}
+	var all := {}
+	for f in FACS:
+		if only != "" and f != only: continue
+		all["pw_none@" + f] = f
+		for pw in POWERS[f]: all[pw] = f
+	if only == "" or only == "extra":
+		for pw in ["pw_insight", "pw_tinker", "pw_spray"]: all[pw + "@x"] = ("ember" if pw != "pw_spray" else "gloom")
+	for key in all:
+		var pw: String = String(key).split("@")[0]
+		var f: String = all[key]
+		var w := 0
+		for g in n:
+			var r := await sim_game(f, pw, "pw_none", g)
+			if r == "loss" and p[0].decked: decked_losses += 1
+			if r == "win": w += 1
+			elif r == "draw": w += 0
+		print("SIM %s %s %.1f%%   decked-out losses %d" % [f, pw, 100.0 * w / n, decked_losses])
+		decked_losses = 0
+
 # ------------------------------------------------------------------ tests
 var passes := 0
 func check(n: String, ok: bool) -> void:
@@ -1623,7 +1707,7 @@ func selftest() -> void:
 	p[0].pw = "pw_kindle"; p[0].energy = 2
 	check("Kindle can aim at the enemy hero", can_power(0))
 	await do_power(0, {"kind": "hero", "side": 1})
-	check("Kindle: 1 damage for 2 energy, once a turn", p[1].life == LIFE - 1 and p[0].energy == 0 and not can_power(0))
+	check("Kindle: 2 damage to the hero for 2 energy, once a turn", p[1].life == LIFE - 2 and p[0].energy == 0 and not can_power(0))
 	blank()
 	p[0].pw = "pw_bloodlust"
 	a = put(0, 1, "c_ronin") if C.c_ronin.get("kw", []).has("rush") else put(0, 1, "hound")
@@ -1640,7 +1724,39 @@ func selftest() -> void:
 	p[0].pw = "pw_darkpact"; p[0].deck = ["boar", "boar"]
 	put(0, 0, "boar"); put(0, 1, "boar")
 	destroy(0, 0); destroy(0, 1); await settle()
-	check("Dark Pact: the first fall each turn draws one card", p[0].hand.size() == 1)
+	check("Dark Pact: the first fall each turn hits the enemy hero for 1, and draws nothing", p[1].life == LIFE - 1 and p[0].hand.is_empty())
+	blank()
+	p[0].pw = "pw_bounty"; p[0].deck = ["boar", "boar"]
+	a = put(0, 0, "an_bear"); a.ready = true; a.atk = 9
+	put(1, 0, "boar"); var gg := put(1, 1, "boar"); gg.atk = 9
+	var df := put(0, 1, "thornling")
+	await combat(0)
+	check("Bushido: your attacker cutting one down draws a card", p[0].hand.size() == 1)
+	blank()
+	p[0].pw = "pw_blessing"
+	a = put(0, 0, "stag"); a.hp = 1
+	var b2 := put(0, 1, "stag"); b2.hp = 3
+	start_turn(0)
+	check("Blessing: the most damaged unit heals 1 each turn", a.hp == 2 and b2.hp == 3)
+	blank()
+	p[0].pw = "pw_bond"
+	summon(0, 0, "an_bear"); summon(0, 1, "an_rabbit")
+	check("Burrow Bond only helps units with Kin", p[0].lanes[0].hp == int(C.an_bear.h) + 1 and ("kin" in C.an_rabbit.get("kw", []) or p[0].lanes[1].hp == int(C.an_rabbit.h)))
+	blank()
+	p[0].pw = "pw_warren"; p[0].energy = 2
+	put(0, 0, "an_rabbit"); put(0, 1, "an_bear")
+	await do_power(0, {"kind": "lane", "side": 0, "lane": 3})
+	check("Call the Burrow: the Critter grows with Kin", p[0].lanes[3].atk == 3 and p[0].lanes[3].hp == 3)
+	blank()
+	p[0].pw = "pw_zap"; p[0].energy = 2
+	e = put(1, 0, "stag")
+	await do_power(0, {"kind": "unit", "side": 1, "lane": 0})
+	check("Zap: 2 damage to an enemy unit", e.hp == int(C.stag.h) - 2)
+	blank()
+	p[0].pw = "pw_insight"; p[0].energy = 2; p[0].life = 15
+	a = put(0, 0, "stag"); a.hp = 1
+	await do_power(0, {"kind": "none"})
+	check("Meditation: your units and hero heal 1, no card drawn", a.hp == 2 and p[0].life == 16 and p[0].hand.is_empty())
 	blank()
 	p[0].pw = "pw_undertow"; p[0].energy = 5
 	put(1, 0, "stag"); put(1, 1, "rat")
@@ -1650,6 +1766,22 @@ func selftest() -> void:
 	for id in spec_deck:
 		if C[id].has("r"): nspec += 1
 	check("a deck takes at most 15 specials and still has 30 cards", spec_deck.size() == 30 and nspec == 15)
+	# balance: every power should be worth having, and none should run away with it (300 mirror games each vs no power)
+	POW["pw_none"] = {"n": "None", "f": "", "c": 99, "tg": "none", "x": "", "pas": 1}
+	var lo := 100.0
+	var hi := 0.0
+	var lo_n := ""
+	var hi_n := ""
+	for f in FACS:
+		for pw in POWERS[f]:
+			var w := 0
+			for gi in 300:
+				if await sim_game(f, pw, "pw_none", gi) == "win": w += 1
+			var rate := 100.0 * w / 300.0
+			if rate < lo: lo = rate; lo_n = pw
+			if rate > hi: hi = rate; hi_n = pw
+	POW.erase("pw_none")
+	check("every hero power wins 50-64%% of mirror games against no power (lowest %s %.0f%%, highest %s %.0f%%)" % [lo_n, lo, hi_n, hi], lo >= 50.0 and hi <= 64.0)
 	# turn flow
 	blank()
 	p[0].max_e = 9
