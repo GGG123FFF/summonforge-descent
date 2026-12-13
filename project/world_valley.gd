@@ -16,6 +16,7 @@ extends "res://world_core.gd"
 
 const PASTURE_DOOR := Vector2(1480, 748)
 const SEEDHOUSE_DOOR := Vector2(180, 1500)
+const PADDOCK_TROUGH := Vector2(1680, 1046)   # v0.45: between the paddocks, one press feeds everyone outside
 const VX_ROOMS := ["pasture", "quarry", "seedhouse"]
 
 # pasture layout (room coordinates: the floor runs x 256-1024, y 140-620)
@@ -60,6 +61,13 @@ func quarry_gate() -> Vector2:
 	return pass_side(7, 1.0, PASS_HW + 40.0)
 
 func vx_world_targets(list: Array, pp: Vector2) -> void:
+	if pp.distance_to(PADDOCK_TROUGH) < 140.0 and not G.s.herd.is_empty():
+		var hungry := 0
+		for i in G.s.herd.size():
+			var a: Dictionary = G.s.herd[i]
+			if int(a.get("pen", 0)) != 3 and not a.fed and not vx_away(i): hungry += 1
+		list.append({"id": "vx:trough", "pos": PADDOCK_TROUGH, "r": 64.0,
+			"label": ("Paddock trough: feed %d animal%s  (%d feed)" % [hungry, "" if hungry == 1 else "s", int(G.s.feed)]) if hungry > 0 else "Paddock trough (everyone's fed)"})
 	if pp.distance_to(PASTURE_DOOR) < 140.0:
 		var lbl := "Thistledown Pasture"
 		if G.grazing_today() and float(G.s.time) < 18.0: lbl = "Thistledown Pasture (the herd is out at grass)"
@@ -70,6 +78,12 @@ func vx_world_targets(list: Array, pp: Vector2) -> void:
 
 func vx_world_interact(id: String) -> bool:
 	match id:
+		"vx:trough":
+			if int(G.s.feed) <= 0: toast("No feed. Craft it at the kitchen or buy it from Marta.", 2.2); return true
+			var n: int = G.paddock_feed_all()
+			toast("Fed %d animal%s at the trough." % [n, "" if n == 1 else "s"] if n > 0 else "Everyone outside is already fed.", 2.0)
+			if n > 0: Sfx.play("plant", -6.0)
+			G.save(); return true
 		"vx:pasture": pasture_gate_menu(); return true
 		"vx:seedhouse":
 			if not G.ledger_open():
@@ -119,10 +133,22 @@ func vx_draw_world_doors(vr: Rect2) -> void:
 
 # the seed house stands in the y-sort with trees and buildings, so you can walk behind its eaves
 func vx_world_ds(ds: Array, vis: Rect2) -> void:
+	if vis.grow(80).has_point(PADDOCK_TROUGH): ds.append({"y": PADDOCK_TROUGH.y, "k": "vxtrough"})
 	if vis.grow(160).has_point(SEEDHOUSE_DOOR):
 		ds.append({"y": SEEDHOUSE_DOOR.y - 2.0, "k": "ftree", "nm": "cl_hut", "p": SEEDHOUSE_DOOR + Vector2(0, -2), "sc": 0.85, "mod": Color(1, 1, 1) if G.ledger_open() else Color(0.86, 0.84, 0.80)})
 		for gi in 3:
 			ds.append({"y": SEEDHOUSE_DOOR.y + 20.0, "k": "ftree", "nm": "cl_tuftg", "p": SEEDHOUSE_DOOR + Vector2(-70.0 + gi * 64.0 + (40.0 if gi == 1 else 0.0), 24), "sc": 0.8, "mod": Color(0.9, 0.96, 0.78)})
+
+func vx_draw_trough() -> void:
+	var t := PADDOCK_TROUGH
+	draw_circle(t + Vector2(0, 4), 30, Color(0, 0, 0, 0.18))
+	for lx in [-30.0, 26.0]: draw_rect(Rect2(t + Vector2(lx, -10), Vector2(4, 14)), Color("5a4226"))
+	draw_colored_polygon(PackedVector2Array([t + Vector2(-36, -26), t + Vector2(36, -26), t + Vector2(30, -6), t + Vector2(-30, -6)]), Color("8a6a40"))
+	draw_rect(Rect2(t + Vector2(-32, -26), Vector2(64, 5)), Color("3a2a18"))
+	if int(G.s.feed) > 0:
+		for hk in 11: draw_line(t + Vector2(-28.0 + float(hk) * 5.4, -24), t + Vector2(-30.0 + float(hk) * 5.8, -30.0 - float(hk % 3)), Color("d8b860"), 2.0)
+	draw_line(t + Vector2(-34, -16), t + Vector2(34, -16), Color("6a4e2c"), 1.5)
+	Art.piece(self, "tf_feed", t + Vector2(46, 4), 1.0)
 
 func vx_map_labels(lab: Callable) -> void:
 	lab.call(PASTURE_DOOR, "Thistledown", Color("a8d070"))

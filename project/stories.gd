@@ -60,7 +60,7 @@ const STORIES := {
 			{"t": "Ask Brann about the quarry up the mountain pass.", "do": "talk", "npc": "brann",
 				"lines": [["Brann", "My grandfather cut stone up there. The good seam, the one that runs gold when it's wet."],
 					["Brann", "Bridge came down in a storm before I was apprenticed. Nobody's been over since, except whatever made its bed in the seam."],
-					["Brann", "Timber and iron. Bring me that and my lads will throw a bridge back over in a day."]]},
+					["Brann", "Stone and iron. Bring me the iron and my lads will throw a bridge back over in a day."]]},
 			{"t": "Bring Brann 400g and 10 ore for the new bridge.", "do": "bring", "npc": "brann", "gold": 400, "ore": 10,
 				"lines": [["Brann", "That's the stuff. We'll be up there at first light."]]},
 			{"t": "Brann's crew is rebuilding the quarry bridge. Give it a day.", "do": "wait", "days": 1},

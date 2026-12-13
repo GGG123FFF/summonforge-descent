@@ -258,11 +258,11 @@ const GH_COST := 4000
 # ---- the farm grows: you inherit the house and a tired old barn, and commission the rest from
 # Brann as you can afford it. Nothing stands on the farm on day one that you did not earn.
 const FARM_BUILDS := {
-	"coop": {"n": "Chicken coop", "gold": 600, "ore": 4, "d": "Room for hens, and somewhere to put the eggs."},
-	"silo": {"n": "Silo", "gold": 450, "ore": 6, "d": "Stores feed, so the animals eat without you buying it."},
-	"stable": {"n": "Stable", "gold": 1400, "ore": 10, "d": "Houses your companions, and a mount to ride.", "need": "coop"},
-	"mill": {"n": "Windmill", "gold": 1800, "ore": 12, "d": "Grinds wheat into flour for the kitchen.", "need": "silo"},
-	"green": {"n": "Greenhouse", "gold": 3500, "ore": 20, "d": "Grow anything, in any season.", "need": "mill", "flag": "glasshouse"},
+	"coop": {"n": "Chicken coop", "gold": 600, "stone": 20, "d": "Room for hens, and somewhere to put the eggs."},
+	"silo": {"n": "Silo", "gold": 450, "stone": 30, "d": "Stores feed and fills the troughs at dawn, so the animals eat without you lifting a sack."},
+	"stable": {"n": "Stable", "gold": 1400, "stone": 50, "d": "Houses your companions, and a mount to ride.", "need": "coop"},
+	"mill": {"n": "Windmill", "gold": 1800, "stone": 60, "d": "Grinds wheat into flour for the kitchen.", "need": "silo"},
+	"green": {"n": "Greenhouse", "gold": 3500, "stone": 100, "d": "Grow anything, in any season.", "need": "mill", "flag": "glasshouse"},
 }
 const FARM_BUILD_ORDER := ["coop", "silo", "stable", "mill", "green"]
 
@@ -282,11 +282,11 @@ func commission(k: String) -> String:
 	var lock := build_locked(k)
 	if lock != "": return lock
 	var b: Dictionary = FARM_BUILDS[k]
-	if int(s.gold) < int(b.gold) or int(s.ore) < int(b.ore): return "That costs %dg and %d ore." % [int(b.gold), int(b.ore)]
-	s.gold -= int(b.gold); s.ore -= int(b.ore)
+	if int(s.gold) < int(b.gold) or stone() < int(b.stone): return "That costs %dg and %d stone. (You have %d stone; Brann sells it at %dg.)" % [int(b.gold), int(b.stone), stone(), STONE_PRICE]
+	s.gold -= int(b.gold); stone_take(int(b.stone))
 	set_flag(build_flag(k))
 	stat_add("built")
-	return "Brann will have the %s up by morning. (%dg and %d ore)" % [String(b.n).to_lower(), int(b.gold), int(b.ore)]
+	return "Brann will have the %s up by morning. (%dg and %d stone)" % [String(b.n).to_lower(), int(b.gold), int(b.stone)]
 
 func gh_owned() -> bool:
 	return flag_get("glasshouse")
@@ -327,7 +327,8 @@ const HOUSE_NAMES := ["Cottage", "Homestead", "Manor"]
 const DANI_TIERS := [{"n": "Waterer", "cost": 150, "wage": 12}, {"n": "Harvester", "cost": 400, "wage": 25}, {"n": "Planter", "cost": 800, "wage": 40}]
 const DECOR := {"fern": {"n": "Green tuft", "cost": 15, "p": "cl_tuft", "sc": 0.9}, "flowers": {"n": "Golden grass", "cost": 20, "p": "cl_tuftg", "sc": 0.9}, "tuftb": {"n": "Wheat patch", "cost": 30, "p": "cl_tuftb", "sc": 0.9}, "stump": {"n": "Stump", "cost": 30, "p": "cl_stump", "sc": 1.0}, "log": {"n": "Log", "cost": 35, "p": "cl_log", "sc": 1.1}, "log2": {"n": "Branch", "cost": 35, "p": "cl_log2", "sc": 1.1}, "post": {"n": "Signpost", "cost": 40, "p": "cl_post", "sc": 0.8}, "boulder": {"n": "Boulder", "cost": 60, "p": "cl_boulder", "sc": 0.95}, "rock2": {"n": "Ore rock", "cost": 70, "p": "cl_rock2", "sc": 0.95}, "pine2": {"n": "Young pine", "cost": 70, "p": "cl_pine2", "sc": 0.8}, "pine": {"n": "Pine", "cost": 90, "p": "cl_pine", "sc": 0.75}, "apple": {"n": "Apple tree", "cost": 150, "p": "cl_apple", "sc": 0.9}, "cherry": {"n": "Cherry tree", "cost": 150, "p": "cl_cherry", "sc": 0.9}, "pear": {"n": "Pear tree", "cost": 150, "p": "cl_pear", "sc": 0.9}, "rockb": {"n": "Big rock", "cost": 40, "p": "cl_rockb", "sc": 0.9}, "rockb2": {"n": "Mossy rock", "cost": 40, "p": "cl_rockb2", "sc": 0.9}}
 # laid piece by piece on a 32px grid (hold Interact while walking): fences block, paths are ground tiles
-const LAY := {"fence": {"n": "Fence", "cost": 6, "p": "fp_post", "sc": 1.0, "solid": true}, "cobble": {"n": "Cobble path", "cost": 5, "p": "cl_cobble", "sc": 1.0, "tile": "cl_cobble"}, "dirt": {"n": "Brick path", "cost": 3, "p": "cl_cobbleR", "sc": 1.0, "tile": "cl_cobbleR"}}
+# fences and paths are laid in stone (one a piece) since v0.45, not bought with gold
+const LAY := {"fence": {"n": "Fence", "cost": 0, "stone": 1, "p": "fp_post", "sc": 1.0, "solid": true}, "cobble": {"n": "Cobble path", "cost": 0, "stone": 1, "p": "cl_cobble", "sc": 1.0, "tile": "cl_cobble"}, "dirt": {"n": "Brick path", "cost": 0, "stone": 1, "p": "cl_cobbleR", "sc": 1.0, "tile": "cl_cobbleR"}}
 # laid piece by piece on a 32px grid (hold Interact while walking): fences block, paths are ground tiles
 const GRID := {"fence": {"n": "Fence", "cost": 6, "p": "fp_post", "sc": 1.0, "solid": true}, "cobble": {"n": "Cobble path", "cost": 5, "p": "cl_cobble", "sc": 1.0, "tile": "cl_cobble"}, "dirt": {"n": "Brick path", "cost": 3, "p": "cl_cobbleR", "sc": 1.0, "tile": "cl_cobbleR"}}
 const PRODUCTS := {"egg": {"sell": 22}, "wool": {"sell": 45}, "milk": {"sell": 55}, "truffle": {"sell": 70}, "duck_egg": {"sell": 35}, "goat_milk": {"sell": 65}, "cream": {"sell": 90}, "ostrich_egg": {"sell": 110}, "honey": {"sell": 85}, "honey_clover": {"sell": 150}, "honey_meadow": {"sell": 185}, "honey_heather": {"sell": 230}, "honey_frost": {"sell": 300}, "bone": {"sell": 40}, "feather": {"sell": 35}, "bright_feather": {"sell": 75}, "trinket": {"sell": 60}, "banana": {"sell": 50}, "pearl": {"sell": 300}, "geode": {"sell": 30}, "ancient_coin": {"sell": 120}, "amber_shard": {"sell": 90}, "glass_orb": {"sell": 100}, "fossil_antler": {"sell": 140}, "old_relic": {"sell": 200}, "ember_crystal": {"sell": 160}, "blight_gem": {"sell": 180}, "clay_idol": {"sell": 80}}
@@ -410,6 +411,22 @@ func outdoor_count() -> int:
 	var n := 0
 	for a in s.herd:
 		if int(a.get("pen", 0)) != 3: n += 1
+	return n
+
+# the paddock trough (v0.45): one press feeds every animal outside, as the barn trough does inside
+func paddock_feed_all() -> int:
+	var n := 0
+	for i in s.herd.size():
+		if int(s.herd[i].get("pen", 0)) != 3 and feed_animal(i): n += 1
+	return n
+
+# the silo fills the troughs at dawn from the feed in stock: hungry animals first, as far as it goes
+func silo_dawn_feed() -> int:
+	if not has_build("silo"): return 0
+	var n := 0
+	for i in s.herd.size():
+		if int(s.feed) <= 0: break
+		if feed_animal(i): n += 1
 	return n
 
 func barn_feed_all() -> int:
@@ -576,7 +593,7 @@ func pet_day(news: Array) -> void:
 			s.gold += take
 			news.append("%s left %dg on the doorstep. You decide not to ask." % [p.name, take])
 
-const VERSION := "0.44.1"
+const VERSION := "0.45.0"
 const VERSION_DATE := "13 Dec 2026"
 # mine easter eggs by floor (found in the hidden chambers); EGGS holds what they say and give
 const MINE_EGGS := {2: "duck", 3: "frog", 4: "bell", 5: "ghost", 8: "cat", 9: "bat", 11: "totem", 13: "rock", 17: "bard", 21: "jon", 25: "map", 33: "dev", 42: "answer"}
@@ -1950,7 +1967,7 @@ const CART_STOPS := {
 	"village": {"n": "Lanternrest plaza", "pos": Vector2(1040, 1760)},
 	"pass": {"n": "Mountain pass", "pos": Vector2(1200, 430)},
 	"temple": {"n": "Temple gate", "pos": Vector2(1760, 900)}}
-const CART_COST_ORE := 6
+const CART_COST_STONE := 30
 const CART_COST_GOLD := 120
 
 func cart_built(k: String) -> bool:
@@ -1958,8 +1975,8 @@ func cart_built(k: String) -> bool:
 
 func cart_build(k: String) -> String:
 	if cart_built(k): return "Already built."
-	if int(s.ore) < CART_COST_ORE or int(s.gold) < CART_COST_GOLD: return "A cart stop needs %d ore and %dg." % [CART_COST_ORE, CART_COST_GOLD]
-	s.ore -= CART_COST_ORE; s.gold -= CART_COST_GOLD
+	if stone() < CART_COST_STONE or int(s.gold) < CART_COST_GOLD: return "A cart stop needs %d stone and %dg." % [CART_COST_STONE, CART_COST_GOLD]
+	stone_take(CART_COST_STONE); s.gold -= CART_COST_GOLD
 	if not s.has("cart_st"): s.cart_st = {}
 	s.cart_st[k] = true
 	stat_add("cart_stops")
@@ -2349,11 +2366,14 @@ func quarry_mine(i: int, pick_tier: int, r: RandomNumberGenerator) -> String:
 	s.qn[str(i)] = int(s.day)
 	var bonus: int = int(pstat("ore"))
 	var out := ""
+	# every face gives stone as well as its own yield; the loose-stone faces give the most
+	var st: int = (6 + r.randi() % 3) if k == "stone" else (2 + r.randi() % 3)
+	stone_add(st)
 	match k:
 		"stone":
 			var g := 1 if r.randf() < 0.22 + 0.03 * float(skill("mine")) else 0
 			if g > 0: inv_add("crops", "geode")
-			out = "Loose stone, and %s." % ("a geode in it" if g > 0 else "nothing in it but dust")
+			out = "Loose stone: %d stone, and %s." % [st, "a geode in it" if g > 0 else "nothing in it but dust"]
 		"copper":
 			var n := 1 + r.randi() % 2 + bonus
 			s.ore += n; out = "You break the copper face: %d ore." % n
@@ -2374,6 +2394,7 @@ func quarry_mine(i: int, pick_tier: int, r: RandomNumberGenerator) -> String:
 			out = "The obsidian knot cracks open: %d geode%s%s." % [gn, "" if gn == 1 else "s", " and an ember crystal" if cr else ""]
 	xp_add("mine", 3 + int(qk.tier) * 2)
 	stat_add("quarried")
+	if k != "stone": out += "  +%d stone." % st
 	return out
 
 # the seam: one glowing face a day, opened only with Brann's charges
@@ -2690,15 +2711,28 @@ func new_day(slept_well: bool = true) -> void:
 	# the herd went out to Thistledown yesterday: grass instead of hay, and a happier evening
 	var grazed: bool = int(s.get("graze", -1)) == int(s.day) - 1
 	if grazed: news.append("The herd came back from Thistledown Pasture fat and content.")
-	for a in s.herd:
+	var brought: Dictionary = {}
+	for ai in s.herd.size():
+		var a: Dictionary = s.herd[ai]
 		if grazed and not a.get("yg", false):
 			if not a.fed: a.fed = true; a.love = int(a.get("love", 0)) + 1
 			a.love = int(a.get("love", 0)) + 1
 		if a.get("yg", false):
 			a.age = int(a.get("age", 0)) + 1
 			if a.age >= 3: a.yg = false; news.append("A young %s grew up." % a.k)
-		elif a.fed and String(ANIMALS[a.k].prod) != "": a.ready = true
+		elif a.fed and String(ANIMALS[a.k].prod) != "":
+			a.ready = true
+			# a day at grass is a day off: what they made comes home in the shed basket, no rounds to walk
+			if grazed:
+				var gp: String = collect_animal(ai)
+				if gp != "": brought[item_name(gp)] = int(brought.get(item_name(gp), 0)) + 1
 		a.fed = false; a.pet = false
+	if not brought.is_empty():
+		var bl: Array = []
+		for bk in brought: bl.append("%d %s" % [brought[bk], String(bk).to_lower()])
+		news.append("The herd brought home: %s. It's in your bag." % ", ".join(bl))
+	var sf: int = silo_dawn_feed()
+	if sf > 0: news.append("The silo filled the troughs at dawn: %d animal%s fed." % [sf, "" if sf == 1 else "s"])
 	pet_day(news)
 	if fest_key() != "": news.append("Today is the %s! Find the stall on the village plaza." % FEST[fest_key()].n)
 	St.day_tick(news)
@@ -2730,17 +2764,95 @@ func sell_crops() -> int:
 	s.bin = int(s.bin) + g
 	return g
 
+# Brann pays full price for the first 10 ore a day, half for the next 10, then a token 5g. A bar counts as
+# the 3 ore it was smelted from, so the forge is no way round the curve. (v0.45: the quarry alone was
+# out-earning a year of farming nearly two to one.)
+const ORE_CURVE := [[10, 30], [10, 15], [1000000, 5]]
+const BAR_ORE := 3
+const BAR_PRICE := 70
+
+func ore_sold_today() -> int:
+	return int(s.get("ore_sold", 0)) if int(s.get("ore_day", -1)) == int(s.day) else 0
+
+# what n more ore would fetch today, starting from `from` already sold
+func ore_value(n: int, from: int = -1) -> int:
+	var at: int = ore_sold_today() if from < 0 else from
+	var g := 0
+	for k in n:
+		var x: int = at + k
+		var edge := 0
+		for step in ORE_CURVE:
+			edge += int(step[0])
+			if x < edge: g += int(step[1]); break
+	return g
+
+func ore_mark(n: int) -> void:
+	if int(s.get("ore_day", -1)) != int(s.day): s.ore_day = int(s.day); s.ore_sold = 0
+	s.ore_sold = int(s.ore_sold) + n
+
+# a bar's price today: 70g while the ore it stands for would still fetch full price, less as the curve drops
+func bar_value(nb: int) -> int:
+	var g := 0
+	var at: int = ore_sold_today()
+	for b in nb:
+		g += int(round(float(BAR_PRICE) * float(ore_value(BAR_ORE, at + b * BAR_ORE)) / float(BAR_ORE * 30)))
+	return g
+
 func sell_bars() -> int:
-	var gb := int(s.get("bars", 0)) * 70
+	var nb := int(s.get("bars", 0))
+	var gb := bar_value(nb)
+	ore_mark(nb * BAR_ORE)
 	s.bars = 0
 	s.gold += gb
 	return gb
 
 func sell_ore() -> int:
-	var g := int(s.ore) * 30
+	var n := int(s.ore)
+	var g := ore_value(n)
+	ore_mark(n)
 	s.ore = 0
 	s.gold += g
 	return g
+
+# ---- stone (v0.45): the building material. A counter like ore, never sold.
+const STONE_PRICE := 5
+
+func stone() -> int:
+	return int(s.get("stone", 0))
+
+func stone_add(n: int) -> void:
+	s.stone = stone() + n
+	if n > 0: stat_add("stone", n)
+
+func stone_take(n: int) -> bool:
+	if stone() < n: return false
+	s.stone = stone() - n
+	return true
+
+func stone_buy(n: int) -> String:
+	var c: int = n * STONE_PRICE
+	if int(s.gold) < c: return "%d stone costs %dg." % [n, c]
+	s.gold -= c; stone_add(n)
+	return "Brann's lads bring round %d stone. (%d in the yard)" % [n, stone()]
+
+# what placing a piece costs, paid in whatever it's paid in
+func place_cost_text(info: Dictionary) -> String:
+	if int(info.get("stone", 0)) > 0: return "%d stone" % int(info.stone)
+	return "%dg" % int(info.get("cost", 0))
+
+func can_place(info: Dictionary) -> bool:
+	if int(info.get("stone", 0)) > 0: return stone() >= int(info.stone)
+	return int(s.gold) >= int(info.get("cost", 0))
+
+func pay_place(info: Dictionary) -> bool:
+	if not can_place(info): return false
+	if int(info.get("stone", 0)) > 0: return stone_take(int(info.stone))
+	s.gold -= int(info.get("cost", 0)); return true
+
+# taking a piece up: half its gold back, or all of its stone
+func refund_place(info: Dictionary) -> void:
+	if int(info.get("stone", 0)) > 0: stone_add(int(info.stone))
+	else: s.gold += int(info.get("cost", 0)) / 2
 
 # ---------------------------------------------------------------- fights
 func start_fight(mode: String, floor_n: int) -> void:

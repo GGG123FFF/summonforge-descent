@@ -249,6 +249,15 @@ func _setup_shot() -> void:
 		"seedgate":
 			G.fresh(); G.s.intro = true
 			P.pos = SEEDHOUSE_DOOR + Vector2(90, 70); cam.position = cam_for(P.pos)
+		"trough":
+			G.fresh(); G.s.intro = true; G.s.ch1_done = true; G.s.stone = 46; G.s.ore = 12; G.s.feed = 9
+			G.s.herd = []
+			for tk in ["cow", "cow", "goat", "sheep"]: G.s.herd.append({"k": tk, "fed": false, "ready": false, "pet": false, "love": 3, "sh": "fr_%s_brown" % tk if tk != "sheep" else "fr_sheep_white", "yg": false, "age": 0, "pen": 0})
+			apos.clear(); sync_herd()
+			P.pos = PADDOCK_TROUGH + Vector2(-20, 44); P.face = Vector2.UP; cam.position = cam_for(P.pos)
+		"forge":
+			G.fresh(); G.s.intro = true; G.s.ch1_done = true; G.s.ore = 26; G.s.bars = 2; G.s.stone = 12; G.s.gold = 820
+			G.ore_mark(6); P.pos = Vector2(1500, 900); smith_menu()
 		"bag2":
 			G.fresh(); G.s.intro = true; G.s.ch1_done = true
 			var b2 := 0
@@ -435,7 +444,7 @@ func run_tests() -> void:
 	# smith
 	G.s.ore = 3; G.s.gold = 0; smith_menu(); menu_pick(0)
 	check("smith buys ore at 30g", G.s.gold == 90 and G.s.ore == 0)
-	G.s.gold = 1000; smith_menu(); menu_pick(2)
+	G.s.gold = 1000; smith_menu(); menu_pick(4)
 	check("whetstone upgrade raises damage", G.s.forge == 1 and abs(G.dmg_mult() - 1.05) < 0.001)
 	# fights
 	G.s.gold = 100; G.s.totem = 1
@@ -740,7 +749,7 @@ func run_tests() -> void:
 	check("nothing but the house and the old barn stands on day one", not G.has_build("coop") and not G.has_build("silo") and not G.has_build("green"))
 	check("an unbuilt building is not drawn or solid", not bld_up(_bld_by("coop")))
 	check("you cannot afford it on day one", G.commission("coop").contains("costs"))
-	G.s.gold = 10000; G.s.ore = 100
+	G.s.gold = 10000; G.s.stone = 1000
 	check("the stable waits on the coop", G.commission("stable").contains("coop"))
 	check("Brann raises the coop", G.commission("coop").contains("coop") and G.has_build("coop"))
 	check("and it is solid once it is up", bld_up(_bld_by("coop")))
@@ -1136,10 +1145,10 @@ func run_tests() -> void:
 	check("turning in pays and counts", G.s.gold > rg0 and G.stat("odd_jobs") >= 1)
 	G.s.day += 10; G.rad_refresh()
 	check("old jobs expire", G.rad_state().active.size() == 0)
-	G.s.ore = 20; G.s.gold = 1000
+	G.s.stone = 100; G.s.gold = 1000
 	check("cart stops start unbuilt", not G.cart_built("farm"))
 	G.cart_build("farm"); G.cart_build("village")
-	check("building two stops costs ore and gold", G.cart_built("farm") and G.cart_built("village") and G.s.ore == 8 and G.s.gold == 760)
+	check("building two stops costs stone and gold", G.cart_built("farm") and G.cart_built("village") and G.stone() == 40 and G.s.gold == 760)
 	check("built stops list each other", G.cart_dests("farm") == ["village"])
 	var stops_ok := true
 	for ck in G.CART_STOPS:
@@ -1533,10 +1542,10 @@ func run_tests() -> void:
 	check("hoe tills the soil", G.s.plots.has(G.plot_key(tk_cell)))
 	G.s.plots.erase(G.plot_key(tk_cell))
 	G.s.tool = "pick"
-	var dn0: int = G.s.decor.size(); var ore0: int = int(G.s.ore)
+	var dn0: int = G.s.decor.size(); var ore0: int = int(G.s.ore); var bst0: int = G.stone()
 	G.s.decor.append({"k": "boulder", "x": 900.0, "y": 1000.0})
 	debris_hit(G.s.decor.size() - 1)
-	check("pickaxe breaks a boulder for ore", G.s.decor.size() == dn0 and int(G.s.ore) > ore0)
+	check("pickaxe breaks a boulder for stone", G.s.decor.size() == dn0 and G.stone() == bst0 + 3 and int(G.s.ore) == ore0)
 	G.s.tool = "auto"
 	check("character sheets have tool blocks", Art.tex("chars/%s.png" % G.look_sheet()) != null and Art.tex("chars/%s.png" % G.look_sheet()).get_height() >= 17 * 128 and Art.tex("chars/wp_hoe1.png") != null)
 	# shovel, bug net, riding, animal states, villagers
@@ -1633,10 +1642,10 @@ func run_tests() -> void:
 	G.s.gold = edg; rebuild_fences()
 	# fence and path laying
 	var gold0: int = int(G.s.gold); var d0: int = G.s.decor.size()
-	G.s.gold = 500; mode = "play"; room = ""; flying = false
+	G.s.gold = 500; G.s.stone = 10; mode = "play"; room = ""; flying = false
 	P.pos = Vector2(1000, 760); P.face = Vector2(1, 0); lay_k = "fence"
 	lay_try()
-	check("holding interact lays a fence piece", G.s.decor.size() == d0 + 1 and int(G.s.gold) == 494 and fence_cells.size() >= 1)
+	check("holding interact lays a fence piece, for one stone and no gold", G.s.decor.size() == d0 + 1 and int(G.s.gold) == 500 and G.stone() == 9 and fence_cells.size() >= 1)
 	var fcell: Vector2 = Vector2(G.s.decor[d0].x, G.s.decor[d0].y)
 	check("a laid fence blocks the player", blocked(fcell))
 	lay_try()
@@ -2288,6 +2297,7 @@ func run_tests() -> void:
 	test_valley()
 	test_quarry_year()
 	test_paged_grid()
+	test_stone()
 
 # ---------------------------------------------------------------- v0.44: beyond the hedge
 func test_valley() -> void:
@@ -2383,7 +2393,8 @@ func test_valley() -> void:
 	leave_room()
 	check("v44: leaving the pasture brings you back to the gate", room == "" and P.pos.distance_to(PASTURE_DOOR) < 120.0)
 	G.new_day()
-	check("v44: a grazed animal comes home fed, with love to spare", G.s.herd[0].ready and int(G.s.herd[0].love) >= vlove0 + 3)
+	check("v44: a grazed animal comes home fed, with love to spare", int(G.s.herd[0].love) >= vlove0 + 3)
+	check("v45: a day at grass is a day off: the milk comes home in your bag", not G.s.herd[0].ready and G.crops_of("milk") >= 1)
 	check("v44: the herd is home again the next morning", not vx_away(0))
 	G.s.time = 15.0
 	check("v44: too late in the day to drive them out", G.graze_block().begins_with("Too late"))
@@ -2527,11 +2538,13 @@ func test_quarry_year() -> void:
 	var q_top: int = quarry_year([4])
 	print("BALANCE farming year %d   quarry year at pace %d   quarry year with the best pick %d   full-play year %d" % [bal_farm_gold, q_pace, q_top, bal_farm_gold + q_pace])
 	check("the quarry pays something across a year, after charges", q_pace > 0 and q_top >= q_pace)
-	# Bands set from the first measurement (v0.44.1: farming 24,216g, quarry at pace 47,896g, best pick
-	# 53,901g, full play 72,112g), each +-25%. The quarry out-earns a farming year almost two to one; the
-	# ore sale curve in the next phase is meant to pull it down, and these bands move with it on purpose.
-	check("balance: a quarry year at the usual pick pace stays near its measured 48,000g", q_pace > 36000 and q_pace < 60000)
-	check("balance: a full-play year (farming plus the quarry) stays near its measured 72,000g", bal_farm_gold + q_pace > 54000 and bal_farm_gold + q_pace < 90000)
+	# Bands set from measurement, each +-25%. v0.44.1 (no curve): farming 24,216g, quarry at pace 47,896g,
+	# full play 72,112g. v0.45 with the ore curve: farming 24,428g, quarry at pace 34,299g, best pick
+	# 38,050g, full play 58,727g. The curve took 29% off the quarry; what's left over the curve is mostly
+	# geodes (30g) and ember crystals (160g), which the bin buys at full price.
+	check("balance: a quarry year at the usual pick pace stays near its measured 34,300g", q_pace > 25700 and q_pace < 42900)
+	check("balance: a full-play year (farming plus the quarry) stays near its measured 58,700g", bal_farm_gold + q_pace > 44000 and bal_farm_gold + q_pace < 73400)
+	check("balance: the ore curve keeps the best pick's quarry year under 45,000g", q_top < 45000)
 	G.fresh()
 
 # ---------------------------------------------------------------- v0.44.1: the paged grid, the bag and the journal's sections
@@ -2579,3 +2592,65 @@ func test_paged_grid() -> void:
 	check("map: the bag, journal and map are all on the pause menu's tab bar", TABS.has("journal") and TABS.size() == 6)
 	journal_sub = "stories"; js_sel = 0; jb_sel = 0; bag_sel = 0
 	G.fresh()
+
+# ---------------------------------------------------------------- v0.45: stone, the ore curve and a shorter morning
+func test_stone() -> void:
+	G.fresh(); G.s.ch1_done = true; G.s.intro = true; mode = "play"; room = ""; _build_solids()
+	# the ore curve
+	check("ore curve: the first ten ore a day pay 30g each", G.ore_value(10) == 300 and G.ore_value(1) == 30)
+	check("ore curve: the next ten pay 15g, then 5g", G.ore_value(20) == 450 and G.ore_value(25) == 475)
+	G.s.ore = 25; G.s.gold = 0
+	check("selling 25 ore in one go walks down the curve", G.sell_ore() == 475 and int(G.s.gold) == 475 and G.ore_sold_today() == 25)
+	G.s.ore = 4
+	check("later sales that day start where the curve left off", G.ore_value(4) == 20)
+	G.s.day += 1
+	check("Brann's price is back to 30g the next morning", G.ore_value(4) == 120 and G.ore_sold_today() == 0)
+	G.s.bars = 3; G.s.gold = 0
+	check("a bar fetches 70g while its 3 ore would fetch full price", G.bar_value(3) == 210)
+	G.ore_mark(10)
+	check("a bar counts as 3 ore, so smelting can't dodge the curve", G.bar_value(1) == 35 and G.bar_value(4) < 4 * 70)
+	G.sell_bars()
+	check("selling bars pushes the day's ore count on by 3 a bar", G.ore_sold_today() == 19)
+	# stone
+	G.s.gold = 1000; G.s.stone = 0
+	check("stone: Brann sells it at 5g", G.stone_buy(10).contains("10 stone") and G.stone() == 10 and int(G.s.gold) == 950)
+	check("stone: you can't buy what you can't pay for", (func(): G.s.gold = 4; return G.stone_buy(1)).call().contains("costs") and G.stone() == 10)
+	G.s.gold = 1000
+	check("stone: never sold, so it isn't in the shipping bin's reach", not G.s.crops.has("stone") and G.item_sell("stone") <= 0)
+	check("stone: the coop costs gold and 20 stone", G.commission("coop").contains("costs") and G.stone() == 10)
+	G.s.stone = 20
+	check("stone: with 20 stone the coop goes up", G.commission("coop").contains("coop") and G.stone() == 0 and G.has_build("coop"))
+	check("stone: every farm building is priced in stone, not ore", (func():
+		for bk in G.FARM_BUILDS:
+			if not G.FARM_BUILDS[bk].has("stone") or G.FARM_BUILDS[bk].has("ore"): return false
+		return true).call())
+	check("stone: fences and paths cost one stone and no gold", G.place_cost_text(G.LAY.fence) == "1 stone" and int(G.LAY.cobble.cost) == 0 and G.place_cost_text(G.DECOR.boulder) == "60g")
+	G.s.stone = 1
+	check("stone: laying a piece takes the stone; taking it up gives it back", G.pay_place(G.LAY.cobble) and G.stone() == 0 and not G.pay_place(G.LAY.cobble) and (func(): G.refund_place(G.LAY.cobble); return G.stone()).call() == 1)
+	# quarry faces give stone
+	G.s.flags["quarry_bridge"] = true; G.s.tools[4] = 4; G.s.en = 100.0; G.s.stone = 0
+	var qr := RandomNumberGenerator.new(); qr.seed = 45
+	for qi in G.QUARRY_N: G.quarry_mine(qi, 4, qr)
+	check("stone: a full round of the quarry gives 20-60 stone", G.stone() >= 20 and G.stone() <= 60)
+	# the morning
+	G.s.herd = []
+	for k5 in 4: G.s.herd.append({"k": "cow", "fed": false, "ready": false, "pet": false, "love": 0, "sh": "fr_cow_brown", "yg": false, "age": 0, "pen": 0})
+	G.s.herd.append({"k": "goat", "fed": false, "ready": false, "pet": false, "love": 0, "sh": "fr_goat_brown", "yg": false, "age": 0, "pen": 3})
+	apos.clear(); sync_herd()
+	G.s.feed = 10; G.s.time = 8.0
+	P.pos = PADDOCK_TROUGH + Vector2(0, 40)
+	check("trough: the paddock trough is a target beside the pens", find_target().get("id", "") == "vx:trough" and String(find_target().label).contains("feed 4"))
+	check("trough: the paddock trough stands on open ground", not blocked(PADDOCK_TROUGH + Vector2(0, 40)))
+	interact(find_target())
+	check("trough: one press feeds every animal outside, and only them", int(G.s.feed) == 6 and G.s.herd[0].fed and G.s.herd[3].fed and not G.s.herd[4].fed)
+	G.s.flags.erase(G.build_flag("silo"))
+	G.new_day()
+	check("silo: without a silo nobody is fed at dawn", not G.s.herd[0].fed)
+	G.set_flag(G.build_flag("silo"))
+	G.s.feed = 3
+	G.new_day()
+	var fedn := 0
+	for a5 in G.s.herd: if a5.fed: fedn += 1
+	check("silo: the silo fills the troughs at dawn, as far as the feed goes", fedn == 3 and int(G.s.feed) == 0)
+	check("silo: it says so in the morning news", str(G.s.news).contains("silo"))
+	G.fresh(); apos.clear(); sync_herd(); _build_solids()

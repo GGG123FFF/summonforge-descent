@@ -401,8 +401,8 @@ func do_charged_action(tool: String) -> void:
 							if dc.k in ["boulder", "rock2", "rockb", "rockb2", "ore_rock"]:
 								if not G.spend(2.0): toast("Too tired.", 1.2); return
 								G.xp_add("mine", 5)
-								G.inv_add("crops", "stone"); got("+1 Stone", Color(0.85, 0.85, 0.92))
-								if dc.k == "ore_rock" or dc.k == "rock2": G.inv_add("crops", "ore"); got("+1 Ore", Color(1.0, 0.88, 0.45))
+								G.stone_add(2); got("+2 Stone", Color(0.85, 0.85, 0.92))
+								if dc.k == "ore_rock" or dc.k == "rock2": G.s.ore += 1; got("+1 Ore", Color(1.0, 0.88, 0.45))
 								G.s.decor.remove_at(di)
 								count += 1
 								break
@@ -542,7 +542,7 @@ func draw_bugs() -> void:
 const DEB_AXE := ["stump", "log", "log2", "pine", "pine2"]
 const DEB_PICK := ["boulder", "rock2"]
 
-# axe / pickaxe on placed debris: clears it for firewood money or ore
+# axe / pickaxe on placed debris: clears it for firewood money, or stone
 func debris_hit(di: int) -> void:
 	if di < 0 or di >= G.s.decor.size(): return
 	var axe: bool = tool_now() == "axe"
@@ -555,10 +555,13 @@ func debris_hit(di: int) -> void:
 			var g: int = int(G.DECOR[k0].cost) / 2 + 5
 			G.s.gold += g; G.xp_add("forage", 4); toast("Chopped it up. Sold the firewood for %dg." % g, 1.8)
 		else:
-			var o: int = 2 if k0 == "rock2" else 1
-			G.s.ore += o; G.xp_add("mine", 4)
-			if rng.randf() < 0.28: G.inv_add("crops", "geode"); toast("Broke it apart: +%d ore and a geode!" % o, 2.2)
-			else: toast("Broke it apart: +%d ore." % o, 1.8))
+			# rocks are stone now; the ore rock still gives an ore as well
+			var st: int = 2 if k0 == "rock2" else 3
+			var o: int = 1 if k0 == "rock2" else 0
+			G.stone_add(st); G.s.ore += o; G.xp_add("mine", 4)
+			var what: String = "+%d stone%s" % [st, (", +%d ore" % o) if o > 0 else ""]
+			if rng.randf() < 0.28: G.inv_add("crops", "geode"); toast("Broke it apart: %s and a geode!" % what, 2.2)
+			else: toast("Broke it apart: %s." % what, 1.8))
 
 func draw_me(feet: Vector2, tms: float) -> void:
 	var sh: String = G.look_sheet()
@@ -1124,7 +1127,7 @@ func find_target() -> Dictionary:
 	for ck in G.CART_STOPS:
 		var cp: Vector2 = G.CART_STOPS[ck].pos
 		if pp.distance_to(cp) < 90.0:
-			list.append({"id": "cart:" + ck, "pos": cp, "r": 80.0, "label": ("Mine cart: ride" if G.cart_built(ck) else "Build a cart stop (%d ore, %dg)" % [G.CART_COST_ORE, G.CART_COST_GOLD])})
+			list.append({"id": "cart:" + ck, "pos": cp, "r": 80.0, "label": ("Mine cart: ride" if G.cart_built(ck) else "Build a cart stop (%d stone, %dg)" % [G.CART_COST_STONE, G.CART_COST_GOLD])})
 	if pp.distance_to(Vector2(3400, 830)) < 110.0: list.append({"id": "statue", "pos": Vector2(3400, 830), "r": 100.0, "label": "Guardian statue"})
 	list.append({"id": "well", "pos": Vector2(1280, 1866), "r": 64.0, "label": "Wishing well (10g)" if int(G.s.get("wish_day", -1)) != int(G.s.day) else "Wishing well"})
 	list.append({"id": "fish", "pos": POND, "r": 168.0, "label": "Fish in the pond"})
@@ -1424,12 +1427,12 @@ func build_menu() -> void:
 	var its: Array = []
 	its.append({"label": "Open the FARM EDITOR  (grid, palette, move and erase)", "id": "editor"})
 	for k in G.MACHINES: its.append({"label": "Place a %s  %dg + %d ore  (makes %s)" % [G.MACHINES[k].n.to_lower(), G.MACHINES[k].cost, G.MACHINES[k].ore, G.MACHINES[k].word], "id": k})
-	for k in G.LAY: its.append({"label": "Lay %s  %dg each  (walk and hold Interact)" % [G.LAY[k].n.to_lower(), G.LAY[k].cost], "id": "lay:" + k})
+	for k in G.LAY: its.append({"label": "Lay %s  %s each  (walk and hold Interact)" % [G.LAY[k].n.to_lower(), G.place_cost_text(G.LAY[k])], "id": "lay:" + k})
 	for k in G.DECOR: its.append({"label": "Place %s  %dg" % [G.DECOR[k].n, G.DECOR[k].cost], "id": k})
 	its.append({"label": "Move a placed piece", "id": "mv"})
 	its.append({"label": "Remove nearest (refund half)", "id": "rm"})
 	its.append({"label": "Done", "id": "done"})
-	open_menu("Build   Gold: %d   Placed: %d/80   Fence and path pieces: %d" % [G.s.gold, decor_count(), G.s.decor.size() - decor_count()], its, func(i):
+	open_menu("Build   Gold: %d   Stone: %d   Placed: %d/80   Fence and path pieces: %d" % [G.s.gold, G.stone(), decor_count(), G.s.decor.size() - decor_count()], its, func(i):
 		if i == "done": return false
 		if i == "editor":
 			ed_open(); return false
@@ -1455,7 +1458,7 @@ func build_menu() -> void:
 			if bi < 0: toast("Nothing close enough to remove.", 1.4)
 			else:
 				var k0: String = G.s.decor[bi].k
-				G.s.gold += int(dinfo(k0).cost) / 2; G.s.decor.remove_at(bi); rebuild_fences(); toast("Removed.", 1.0)
+				G.refund_place(dinfo(k0)); G.s.decor.remove_at(bi); rebuild_fences(); toast("Removed.", 1.0)
 		elif decor_count() >= 80: toast("Too much decor already.", 1.4)
 		elif G.MACHINES.has(i):
 			var mc: Dictionary = G.MACHINES[i]
@@ -1814,7 +1817,7 @@ func raise_menu() -> void:
 			elif G.build_locked(k) != "":
 				out.append({"label": "%s  -  %s" % [b.n, G.build_locked(k)], "id": "x"})
 			else:
-				out.append({"label": "%s  %dg + %d ore  -  %s" % [b.n, int(b.gold), int(b.ore), b.d], "id": k})
+				out.append({"label": "%s  %dg + %d stone  -  %s" % [b.n, int(b.gold), int(b.stone), b.d], "id": k})
 		return out, func(c):
 			if c == "x": return
 			toast(G.commission(String(c)), 3.5); G.save(); _build_solids())
@@ -2093,7 +2096,7 @@ func ed_erase() -> void:
 	if bi < 0: return
 	var k0: String = G.s.decor[bi].k
 	if G.MACHINES.has(k0): return
-	G.s.gold += int(dinfo(k0).cost) / 2; G.s.decor.remove_at(bi); rebuild_fences(); ed_dirty = true
+	G.refund_place(dinfo(k0)); G.s.decor.remove_at(bi); rebuild_fences(); ed_dirty = true
 
 func ed_move() -> void:
 	if ed_hold.is_empty():
@@ -2114,8 +2117,7 @@ func ed_place(k: String) -> void:
 	if not ed_ok(at, k): return
 	if lay and G.s.decor.size() - decor_count() >= 800: toast("That is enough fence and path for one farm.", 1.5); return
 	if not lay and decor_count() >= 80: toast("Too much decor already (80 max).", 1.4); return
-	if int(G.s.gold) < int(gi.cost): toast("Not enough gold.", 1.0); return
-	G.s.gold -= int(gi.cost)
+	if not G.pay_place(gi): toast("Not enough %s." % ("stone" if int(gi.get("stone", 0)) > 0 else "gold"), 1.0); return
 	G.s.decor.append({"k": k, "x": at.x, "y": at.y})
 	if lay and gi.has("solid"): rebuild_fences()
 	ed_dirty = true
@@ -2139,7 +2141,7 @@ func draw_editor_world(f: Font) -> void:
 	elif k != "move" and k != "erase":
 		var lay: bool = G.LAY.has(k)
 		var at := ed_c if lay else ed_c + Vector2(0, 14)
-		ok = ed_ok(at, k) and int(G.s.gold) >= int(dinfo(k).cost)
+		ok = ed_ok(at, k) and G.can_place(dinfo(k))
 		var gi: Dictionary = dinfo(k)
 		var tint := Color(0.7, 1.0, 0.7, 0.8) if ok else Color(1.0, 0.5, 0.5, 0.6)
 		if lay and gi.has("tile"): Art.piece_tl(self, String(gi.tile), ed_c - Vector2(16, 16), Vector2(32, 32), tint)
@@ -2177,7 +2179,7 @@ func draw_editor_hud(o: Vector2, f: Font) -> void:
 				var kk: float = minf(1.0, 44.0 / maxf(ps.x, ps.y))
 				Art.piece(self, gi.p, cp + Vector2(0, 20), float(gi.sc) * kk)
 	var cur: String = ed_pal[ed_i]
-	var nm := "Move a building" if cur == "bmove" else "Move a piece" if cur == "move" else ("Erase (refund half)" if cur == "erase" else "%s   %dg" % [dinfo(cur).n, dinfo(cur).cost])
+	var nm := "Move a building" if cur == "bmove" else "Move a piece" if cur == "move" else ("Erase (refund half)" if cur == "erase" else "%s   %s" % [dinfo(cur).n, G.place_cost_text(dinfo(cur))])
 	hs(f, o, Vector2(250, 618), nm + "     Gold: %d     Decor %d/80" % [G.s.gold, decor_count()], 16, Art.UI_INK, HORIZONTAL_ALIGNMENT_LEFT, 500.0)
 	hs(f, o, Vector2(250, 692), "Move cursor: stick / WASD / mouse    Place: Interact / click (hold to paint)    Erase: Attack / right-click    Palette: Block / Next element    Exit: Lock-on / Esc", 13, Art.UI_INK, HORIZONTAL_ALIGNMENT_LEFT, 790.0)
 
@@ -2238,8 +2240,7 @@ func lay_try() -> void:
 	for d in G.s.decor:
 		if d.k == lay_k and cell_of(Vector2(d.x, d.y)) == cell: return
 	if G.s.decor.size() - decor_count() >= 800: toast("That is enough fence and path for one farm.", 2.0); lay_k = ""; return
-	if int(G.s.gold) < int(gi.cost): toast("Out of gold.", 1.5); lay_k = ""; return
-	G.s.gold -= int(gi.cost)
+	if not G.pay_place(gi): toast("Out of stone. Brann sells it at %dg, or break rocks and mine the quarry." % G.STONE_PRICE, 2.5); lay_k = ""; return
 	G.s.decor.append({"k": lay_k, "x": ctr.x, "y": ctr.y})
 	lay_dirty = true
 	if gi.has("solid"): rebuild_fences()
@@ -2791,7 +2792,7 @@ func room_target() -> Dictionary:
 	return room_pet_target(pp, best)
 
 # ---------------------------------------------------------------- the miner's camp: a safe cave workshop (buy, then upgrade), a forge, a bench and the mine cart
-const CAMP_COST := [[600, 0], [1800, 30], [5000, 80]]
+const CAMP_COST := [[600, 0], [1800, 150], [5000, 400]]   # gold, stone (v0.45: was ore)
 const CAMP_N := ["Rusted camp", "Miner's camp", "Foreman's camp", "Master's camp"]
 
 func enter_camp() -> void:
@@ -2874,6 +2875,7 @@ func vx_journal_input(_dir: String) -> bool: return false
 func vx_pond_catch(_fish: String) -> String: return ""
 func vx_map_labels(_lab: Callable) -> void: pass
 func vx_away(_i: int) -> bool: return false
+func vx_draw_trough() -> void: pass
 func vx_world_ds(_ds: Array, _vis: Rect2) -> void: pass
 func vx_pass_pieces(_behind: Array, _front: Array) -> void: pass
 
@@ -3872,17 +3874,17 @@ func camp_ledger() -> void:
 	var its: Array = []
 	if tier < 3:
 		var cs: Array = CAMP_COST[tier]
-		its.append({"label": ("%s  %dg%s" % ["Claim the camp" if tier == 0 else "Upgrade to %s" % CAMP_N[tier + 1], cs[0], (" + %d ore" % cs[1]) if int(cs[1]) > 0 else ""]), "id": "up"})
+		its.append({"label": ("%s  %dg%s" % ["Claim the camp" if tier == 0 else "Upgrade to %s" % CAMP_N[tier + 1], cs[0], (" + %d stone" % cs[1]) if int(cs[1]) > 0 else ""]), "id": "up"})
 	else: its.append({"label": "The camp is fully upgraded", "id": "no"})
 	if tier >= 1: its.append({"label": "Rest by the lamp (full energy, once a day)", "id": "rest"})
 	its.append({"label": "Done", "id": "done"})
-	open_menu("%s   Gold %d   Ore %d   Bars %d" % [CAMP_N[tier], G.s.gold, G.s.ore, int(G.s.get("bars", 0))], its, func(a):
+	open_menu("%s   Gold %d   Stone %d   Ore %d   Bars %d" % [CAMP_N[tier], G.s.gold, G.stone(), G.s.ore, int(G.s.get("bars", 0))], its, func(a):
 		if a == "up" and tier < 3:
 			var cs2: Array = CAMP_COST[tier]
-			if G.s.gold >= int(cs2[0]) and G.s.ore >= int(cs2[1]):
-				G.s.gold -= int(cs2[0]); G.s.ore -= int(cs2[1]); G.s.camp = tier + 1
+			if G.s.gold >= int(cs2[0]) and G.stone() >= int(cs2[1]):
+				G.s.gold -= int(cs2[0]); G.stone_take(int(cs2[1])); G.s.camp = tier + 1
 				toast("%s ready. %s" % [CAMP_N[tier + 1], ["Furnace, bench and mine cart are working.", "Bulk smelting and the Keen Edge are unlocked.", "Smelt everything, and the Crystal Lantern."][tier]], 3.0)
-			else: toast("Needs %dg%s." % [cs2[0], (" and %d ore" % cs2[1]) if int(cs2[1]) > 0 else ""], 1.8)
+			else: toast("Needs %dg%s." % [cs2[0], (" and %d stone" % cs2[1]) if int(cs2[1]) > 0 else ""], 1.8)
 		elif a == "rest":
 			if int(G.s.get("camp_rest", -1)) == int(G.s.day): toast("You have already rested here today.", 1.8)
 			else: G.s.camp_rest = int(G.s.day); G.s.en = float(G.max_en()); toast("You rest by the lamp. Your strength returns.", 2.2)
@@ -4513,12 +4515,21 @@ func shop_seeds() -> void:
 			toast("Not enough gold.", 1.2)
 		return true)
 
+# what Brann is paying for ore right now, as the day's sales push down his price
+func ore_rate_note() -> String:
+	var sold: int = G.ore_sold_today()
+	if sold < 10: return "30g each for %d more today, then 15g" % (10 - sold)
+	if sold < 20: return "15g each for %d more today, then 5g" % (20 - sold)
+	return "5g each: Brann's full up today"
+
 func smith_menu() -> void:
 	var fc: int = 300 * (int(G.s.forge) + 1)
 	var pc: int = 250 * (int(G.s.plate) + 1)
 	var its: Array = [
-		{"label": "Sell ore: %d x 30g = %dg" % [G.s.ore, int(G.s.ore) * 30], "id": "ore"},
-		{"label": "Sell bars: %d x 70g = %dg" % [int(G.s.get("bars", 0)), int(G.s.get("bars", 0)) * 70], "id": "bars"},
+		{"label": "Sell ore: %d for %dg   (%s)" % [G.s.ore, G.ore_value(int(G.s.ore)), ore_rate_note()], "id": "ore"},
+		{"label": "Sell bars: %d for %dg   (a bar counts as 3 ore)" % [int(G.s.get("bars", 0)), G.bar_value(int(G.s.get("bars", 0)))], "id": "bars"},
+		{"label": "Buy 10 stone  %dg   (have %d)" % [10 * G.STONE_PRICE, G.stone()], "id": "stone10"},
+		{"label": "Buy 50 stone  %dg" % [50 * G.STONE_PRICE], "id": "stone50"},
 		{"label": ("Whetstone +5%% damage  %dg  (rank %d/5)" % [fc, G.s.forge]) if G.s.forge < 5 else "Whetstone (max)", "id": "forge"},
 		{"label": ("Riveted Plates +1 health  %dg  (rank %d/5)" % [pc, G.s.plate]) if G.s.plate < 5 else "Plates (max)", "id": "plate"},
 		{"label": ("%s  %dg + %d ore" % [G.TOOL_NAMES[0][mini(int(G.s.tools[0]) + 1, 4)], G.tool_upgrade_cost(0)[0], G.tool_upgrade_cost(0)[1]]) if int(G.s.tools[0]) < 4 else "Hoe (iridium, max)", "id": "hoe"},
@@ -4536,6 +4547,8 @@ func smith_menu() -> void:
 		elif a == "bars":
 			if int(G.s.get("bars", 0)) <= 0: toast("No bars. Smelt ore at the miner's camp furnace.", 1.8)
 			else: toast("Sold bars for %dg." % G.sell_bars(), 2.0)
+		elif a == "stone10" or a == "stone50":
+			toast(G.stone_buy(10 if a == "stone10" else 50), 2.2)
 		elif a == "forge" and G.s.forge < 5:
 			if G.s.gold >= fc: G.s.gold -= fc; G.s.forge += 1; toast("Whetstone rank %d." % G.s.forge, 2.0)
 			else: toast("Not enough gold.", 1.2)
@@ -5204,6 +5217,7 @@ func _process(delta: float) -> void:
 	if bool(G.s.get("creative", false)):
 		if int(G.s.gold) < 99999: G.s.gold = 99999
 		if int(G.s.ore) < 999: G.s.ore = 999
+		if G.stone() < 999: G.s.stone = 999
 		if int(G.s.get("feed", 0)) < 999: G.s.feed = 999
 	if soak: soak_tick()
 	if shot != "":
@@ -5554,6 +5568,7 @@ func bag_items() -> Array:
 		if G.ITEM_ICON.has(k): icon = G.ITEM_ICON[k]
 		out.append({"n": G.item_name(k), "c": n2, "icon": icon, "sub": "", "id": k})
 	if int(G.s.ore) > 0: out.append({"n": "Ore", "c": int(G.s.ore), "icon": "", "sub": "", "ore": true})
+	if G.stone() > 0: out.append({"n": "Stone", "c": G.stone(), "icon": "g_m_stone", "sub": "", "stone": true})
 	if int(G.s.feed) > 0: out.append({"n": "Animal feed", "c": int(G.s.feed), "icon": "tf_feed", "sub": ""})
 	return out
 
@@ -5571,8 +5586,9 @@ func draw_bag(o: Vector2, f: Font) -> void:
 		for it in its:
 			var lines: Array = ["You have %d." % int(it.c)]
 			var sv: int = G.item_sell(String(it.get("id", ""))) if String(it.get("id", "")) != "" else 0
-			if it.get("ore", false): sv = 30
-			if sv > 0: lines.append("Sells for %dg each." % sv)
+			if it.get("ore", false): sv = G.ore_value(1)
+			if sv > 0: lines.append("Sells for %dg each%s." % [sv, " today (Brann pays less past 10 a day)" if it.get("ore", false) else ""])
+			if it.get("stone", false): lines.append("Builds farm buildings, paths, fences and cart stops. It can't be sold.")
 			var ev: int = G.eat_value(String(it.get("id", "")))
 			if ev > 0: lines.append("A: eat it for +%d energy." % ev)
 			cells.append({"n": it.n, "c": int(it.c), "icon": it.icon, "ore": it.get("ore", false), "lines": lines})
@@ -6333,6 +6349,7 @@ func draw_world(o: Vector2, f: Font) -> void:
 		match d.k:
 			"tree": draw_tree(d.p)
 			"ftree": Art.piece(self, d.nm, d.p, d.sc, d.mod)
+			"vxtrough": vx_draw_trough()
 			"circle": draw_circle_site(d.i, f)
 			"cpil": draw_circle_pillar(d.i, d.pk)
 			"bld":
@@ -7349,8 +7366,10 @@ func draw_hud(o: Vector2, f: Font) -> void:
 		hs(f, o, Vector2(110, 43), "%s %d  ·  %s%s" % [G.season_name(), G.day_of_season(), G.wx_name(), "  ·  FAIR" if G.is_fair() else ""], 13, Art.UI_BRASS if G.is_fair() else Art.UI_MUTED)
 		draw_circle(o + Vector2(32, 64), 8, Color("e8b84a")); draw_circle(o + Vector2(32, 64), 5, Color("c8922a"))
 		hs(f, o, Vector2(46, 70), "%d" % int(G.s.gold), 17, Art.UI_INK)
-		draw_colored_polygon(PackedVector2Array([o + Vector2(152, 56), o + Vector2(161, 62), o + Vector2(158, 72), o + Vector2(146, 72), o + Vector2(143, 62)]), Color("8a96a8"))
-		hs(f, o, Vector2(168, 70), "%d ore" % int(G.s.ore), 17, Art.UI_INK)
+		draw_colored_polygon(PackedVector2Array([o + Vector2(132, 56), o + Vector2(141, 62), o + Vector2(138, 72), o + Vector2(126, 72), o + Vector2(123, 62)]), Color("8a96a8"))
+		hs(f, o, Vector2(146, 70), "%d ore" % int(G.s.ore), 15, Art.UI_INK)
+		draw_rect(Rect2(o + Vector2(206, 58), Vector2(14, 12)), Color("a8a49a")); draw_rect(Rect2(o + Vector2(206, 58), Vector2(14, 12)), Color("6a665e"), false, 1.0)
+		hs(f, o, Vector2(224, 70), "%d stone" % G.stone(), 15, Art.UI_INK)
 		var ef: float = clampf(float(G.s.en) / float(G.max_en()), 0.0, 1.0)
 		draw_rect(Rect2(o + Vector2(24, 82), Vector2(262, 14)), Color(0, 0, 0, 0.55))
 		draw_rect(Rect2(o + Vector2(25, 83), Vector2(260.0 * ef, 12)), Color("6ad06a") if ef > 0.25 else Color("e05a4a"))
