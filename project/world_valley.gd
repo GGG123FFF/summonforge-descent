@@ -84,6 +84,12 @@ func vx_world_targets(list: Array, pp: Vector2) -> void:
 		var lbl := "Thistledown Pasture"
 		if G.grazing_today() and float(G.s.time) < 18.0: lbl = "Thistledown Pasture (the herd is out at grass)"
 		list.append({"id": "vx:pasture", "pos": PASTURE_DOOR, "r": 80.0, "label": lbl})
+	if G.has_build("fishpond") and pp.distance_to(fpond_at()) < 170.0:
+		var fp: Dictionary = G.fpond()
+		var fl := "Fish pond: stock it with a fish from your bag"
+		if String(fp.sp) != "":
+			fl = "Fish pond: %d %s%s" % [int(fp.n), G.item_name(String(fp.sp)).to_lower(), ("  (%d roe ready)" % int(fp.roe)) if int(fp.roe) > 0 else ""]
+		list.append({"id": "vx:fpond", "pos": fpond_at() + Vector2(0, 14), "r": 90.0, "label": fl})
 	if pp.distance_to(SEEDHOUSE_DOOR) < 140.0:
 		list.append({"id": "vx:seedhouse", "pos": SEEDHOUSE_DOOR + Vector2(0, 14), "r": 70.0,
 			"label": "The Old Seed House" if G.ledger_open() else "The Old Seed House (locked)"})
@@ -104,6 +110,7 @@ func vx_world_interact(id: String) -> bool:
 			if n > 0: Sfx.play("plant", -6.0)
 			G.save(); return true
 		"vx:pasture": pasture_gate_menu(); return true
+		"vx:fpond": fpond_menu(); return true
 		"vx:seedhouse":
 			if not G.ledger_open():
 				say_lines([{"who": "", "text": "A low stone house, ivy to the eaves. The door is locked and the windows are dark with dust."},
@@ -111,6 +118,104 @@ func vx_world_interact(id: String) -> bool:
 				return true
 			enter_room("seedhouse"); return true
 	return false
+
+# ---------------------------------------------------------------- the fish pond (v0.49)
+# which swimming koi stands for a species in the pond: 0 orange, 1 dark, 2 silver
+const KOI_OF := {"carp": 0, "rudd": 0, "salmon": 0, "trout": 0, "sunfish": 0, "gurnard": 0,
+	"pike": 1, "tench": 1, "eel": 1, "burbot": 1, "perch": 1, "bass": 1, "pollack": 1, "seabass": 1}
+
+func fpond_at() -> Vector2:
+	return bat(_bld_by("fishpond"))
+
+# the water's middle, for the fish swimming in it
+func fpond_mid() -> Vector2:
+	var b: Dictionary = _bld_by("fishpond")
+	return fpond_at() + Vector2(0, -Art.piece_size(String(b.p)).y * float(b.s) * 0.5)
+
+func fpond_menu() -> void:
+	var fp: Dictionary = G.fpond()
+	var its: Array = []
+	if String(fp.sp) == "":
+		for k in G.LOG_ORDER:
+			if G.fpond_ok(k) and G.crops_of(k) > 0:
+				its.append({"label": "Stock it with %s  (have %d)" % [G.item_name(k).to_lower(), G.crops_of(k)], "id": "stock:" + k})
+		if its.is_empty(): toast("Catch a fish and bring it here to stock the pond. Any common river or sea fish will do.", 3.0); return
+	else:
+		var nm: String = G.item_name(String(fp.sp)).to_lower()
+		if int(fp.n) > 1: its.append({"label": "Net %d %s  (one stays to breed)" % [int(fp.n) - 1, nm], "id": "take"})
+		if int(fp.roe) > 0: its.append({"label": "Collect %d %s roe" % [int(fp.roe), nm], "id": "roe"})
+		its.append({"label": "Empty the pond and start again", "id": "empty"})
+	its.append({"label": "Back", "id": "back"})
+	var title := "Fish pond" if String(fp.sp) == "" else "Fish pond: %d/%d %s, a new fish every %d days%s" % [int(fp.n), G.FPOND_MAX, G.item_name(String(fp.sp)).to_lower(), G.FPOND_DAYS, ", roe daily" if int(fp.n) >= G.FPOND_MAX else ""]
+	open_menu(title, its, func(c):
+		var cs := String(c)
+		if cs.begins_with("stock:"): toast(G.fpond_stock(cs.substr(6)), 3.0)
+		elif cs == "take": toast("Netted %d." % G.fpond_take(), 2.0)
+		elif cs == "roe": toast("Collected %d roe. The preserves jar will age it." % G.fpond_roe(), 2.5)
+		elif cs == "empty": toast("You net all %d and the pond is empty again." % G.fpond_empty(), 2.5)
+		if cs != "back": G.save()
+		return false)
+
+# ---------------------------------------------------------------- legendary sightings (v0.49)
+var sight: Dictionary = {}     # {"k": legend, "ms": when it began}
+const SIGHT_LINES := {
+	"dawnkoi": [["", "The pond is still and grey. Then, for a heartbeat, something the colour of sunrise turns just under the surface."],
+		["", "A koi, longer than your arm. It seems to look straight at you, then sinks without a ripple."]],
+	"lionmane": [["", "Under the harbour lamps, a shape drifts past the end of the pier: striped, slow, trailing spines like a mane."],
+		["", "Odo wasn't making it up."]],
+	"millqueen": [["", "Leaves turn on the millpond. Under them, something red and enormous coils past the old wheel, whiskers trailing like weed."],
+		["", "Tolly's gran's queen. She's real."]],
+	"frostfin": [["", "Through the ice hole: a pale blue glow, then a fin like cut glass, turning slowly in the dark water."],
+		["", "It doesn't hurry. Nothing under the ice ever does."]],
+}
+
+func sight_place(k: String) -> bool:
+	match String(G.LEGENDS[k].water):
+		"pond": return room == "" and P.pos.distance_to(POND) < 320.0
+		"sea": return room == "harbour"
+		"mill": return room == "pasture" and P.pos.distance_to(PA_POND) < 320.0
+	return false
+
+func sight_tick() -> void:
+	if not sight.is_empty(): return
+	for k in G.LEGENDS:
+		if G.leg_sight_now(String(k)) and sight_place(String(k)):
+			sight_start(String(k)); return
+
+func sight_start(k: String) -> void:
+	sight = {"k": k, "ms": Time.get_ticks_msec()}
+	var lines: Array = []
+	for ln in SIGHT_LINES[k]: lines.append({"who": String(ln[0]), "text": String(ln[1])})
+	var r: String = St.bump("sight_" + k)
+	if r != "": lines.append({"who": "", "text": r})
+	G.save()
+	say_lines(lines, func(): sight = {})
+
+# where the sighted legend is in its water, and which way it faces
+func sight_pose(k: String, ms: float) -> Array:
+	var q: float = fmod(ms / 6000.0, 1.0)
+	match k:
+		"dawnkoi": return [POND + Vector2(-110.0 + 220.0 * q, 10.0 * sin(q * TAU)), Vector2.RIGHT]
+		"lionmane": return [Vector2(330.0 + 320.0 * q, 250.0 + 12.0 * sin(q * TAU)), Vector2.RIGHT]
+		"millqueen": return [PA_POND + Vector2(130.0 - 260.0 * q, 8.0 * sin(q * TAU)), Vector2.LEFT]
+		"frostfin": return [pond_bank() + Vector2(-10.0 + 20.0 * sin(q * TAU), -42.0), Vector2.RIGHT if cos(q * TAU) > 0.0 else Vector2.LEFT]
+	return [Vector2.ZERO, Vector2.RIGHT]
+
+func draw_sight() -> void:
+	if sight.is_empty(): return
+	var k: String = String(sight.k)
+	var ms: float = float(Time.get_ticks_msec() - int(sight.ms))
+	var pose: Array = sight_pose(k, ms)
+	var fade: float = clampf(ms / 400.0, 0.0, 1.0)
+	var L: Dictionary = G.LEGENDS[k]
+	match k:
+		"lionmane":
+			# a dark shape under the water, not a clear look
+			Art.koi(self, 1, pose[0], pose[1], ms, 2.0, Color(0.05, 0.08, 0.12, 0.55 * fade))
+		"frostfin":
+			Art.koi(self, int(L.koi), pose[0], pose[1], ms, 0.7, Color(1, 1, 1, 0.85 * fade))
+		_:
+			Art.koi(self, int(L.koi), pose[0], pose[1], ms, 1.6, Color(1, 1, 1, 0.8 * fade))
 
 # the field gate by the pens: walk through, or drive the herd out first
 func pasture_gate_menu() -> void:
@@ -152,6 +257,9 @@ func vx_draw_world_doors(vr: Rect2) -> void:
 
 # the seed house stands in the y-sort with trees and buildings, so you can walk behind its eaves
 func vx_world_ds(ds: Array, vis: Rect2) -> void:
+	if G.has_build("fishpond") and vis.grow(120).has_point(fpond_at()) and String(G.fpond().sp) != "":
+		ds.append({"y": fpond_at().y - 399.0, "k": "vx", "w": "fpond"})
+	if not sight.is_empty() and room == "": ds.append({"y": POND.y - 399.0, "k": "vx", "w": "sight"})
 	if vis.grow(120).has_point(STALL_POS):
 		if G.stall_open(): ds.append({"y": STALL_POS.y + 4.0, "k": "npc_at", "id": G.stall_keeper(), "p": STALL_POS + Vector2(-84, 4)})
 		ds.append({"y": STALL_POS.y, "k": "ftree", "nm": "f_stall", "p": STALL_POS, "sc": 2.0, "mod": Color.WHITE if G.stall_open() else Color(0.75, 0.72, 0.68)})
@@ -260,6 +368,10 @@ func vx_draw_back() -> void:
 		"seedhouse": draw_seedhouse_back()
 
 func vx_room_ds(ds: Array) -> void:
+	if not sight.is_empty(): ds.append({"y": -1000.0, "k": "vx", "w": "sight"})
+	if room == "house":
+		var tr: Array = G.trophies()
+		for ti in tr.size(): ds.append({"y": 200.0, "k": "vx", "w": "trophy", "i": ti, "id": String(tr[ti])})
 	if room == "pasture":
 		for i in G.s.herd.size():
 			if vx_away(i): ds.append({"y": graze_at(i).pos.y, "k": "vx", "w": "graze", "i": i})
@@ -270,8 +382,24 @@ func vx_room_ds(ds: Array) -> void:
 		for i in G.QUARRY_N: ds.append({"y": qy_face(i).y, "k": "vx", "w": "face", "i": i})
 	for ci in scene_cast.size(): ds.append({"y": Vector2(scene_cast[ci][1]).y, "k": "vx", "w": "cast", "i": ci})
 
+const TROPHY_X := [360.0, 610.0, 700.0, 940.0]
 func vx_draw_ds(e: Dictionary, _f: Font, tms: float) -> void:
 	match String(e.get("w", "")):
+		"sight": draw_sight()
+		"fpond":
+			var fp: Dictionary = G.fpond()
+			var c := fpond_mid()
+			var kv: int = int(KOI_OF.get(String(fp.sp), 2))
+			for fi in mini(int(fp.n), G.FPOND_MAX):
+				var ph: float = tms / (5200.0 + float(fi) * 410.0) * TAU + float(fi) * 1.9
+				var rr := Vector2(28.0 + float(fi % 3) * 8.0, 14.0 + float(fi % 2) * 6.0)
+				var at := c + Vector2(cos(ph) * rr.x, sin(ph) * rr.y)
+				var fc := Vector2(-sin(ph) * rr.x, cos(ph) * rr.y)
+				Art.koi(self, kv, at, fc, tms + float(fi) * 137.0, 0.62, Color(1, 1, 1, 0.9))
+		"trophy":
+			var tx: float = float(TROPHY_X[int(e.i) % TROPHY_X.size()])
+			Art.piece(self, "fu_pt_wave", Vector2(tx, 224), 2.4)
+			Art.piece(self, "f_i_" + String(e.id), Vector2(tx, 210), 1.15)
 		"graze":
 			var gi: int = int(e.i)
 			if gi >= G.s.herd.size(): return
@@ -744,6 +872,22 @@ func journal_book_cells() -> Array:
 	studc.append({"n": "Blue ribbon" if G.stud_blue() else "???", "c": -1, "icon": "", "dim": not G.stud_blue(),
 		"lines": ["Best in show at the Thistledown Show." if G.stud_blue() else "Win the blue ribbon at the Thistledown Show (day %d, spring to autumn)." % G.SHOW_DAY]})
 	books.append({"head": "Bree's stud book  (%d/%d)" % [G.stud_count(), G.stud_total()], "cells": studc})
+	# Tolly's catch log: every species, how many and your biggest
+	var logc: Array = []
+	for fk in G.LOG_ORDER:
+		var cr: Dictionary = G.catch_rec(String(fk))
+		var cgot: bool = not cr.is_empty()
+		var leg: bool = G.is_leg(String(fk))
+		var hint := "Not caught yet."
+		if leg: hint = "A legend. %s has heard of it." % String(G.NPCS[String(St.STORIES[String(G.LEGENDS[fk].story)].who)].n)
+		elif bool(G.FISH[fk].get("pot", false)): hint = "Not caught yet. Crab pots only."
+		elif G.FISH[fk].has("se"):
+			var sn: Array = []
+			for si in G.FISH[fk].se: sn.append(String(G.SEASONS[int(si)]).to_lower())
+			hint = "Not caught yet. In season: %s." % ", ".join(sn)
+		logc.append({"n": G.item_name(String(fk)) if cgot else "???", "c": int(cr.get("n", 0)) if cgot else -1, "icon": "f_i_" + String(fk), "dim": not cgot,
+			"lines": (["Caught %d. Biggest: %dcm." % [int(cr.n), int(cr.best)], "Sells for %dg." % G.item_sell(String(fk)) if not leg else ("Mounted at home." if G.flag_get("trophy_" + String(fk)) else "")] if cgot else [hint])})
+	books.append({"head": "Tolly's catch log  (%d/%d)" % [G.fish_caught(), G.FISH.size()], "cells": logc})
 	var herb: Array = []
 	for st in G.HERB_SETS:
 		for it in st.items:
@@ -888,7 +1032,8 @@ func vx_tick(_dt: float) -> void:
 	if d.is_empty() and int(G.s.time) != scene_hour:
 		scene_hour = int(G.s.time)
 		d = Sc.due("hour", room)
-	if not d.is_empty(): scene_play(d)
+	if not d.is_empty(): scene_play(d); return
+	sight_tick()
 
 func scene_play(d: Dictionary) -> void:
 	if d.is_empty(): return

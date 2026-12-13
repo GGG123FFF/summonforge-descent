@@ -272,6 +272,38 @@ func _setup_shot() -> void:
 			G.s.herd = [cow(25), cow(25), cow(10)]; apos.clear(); sync_herd()
 			G.basket()["milk"] = 2; G.basket()["milk_g"] = 1
 			P.pos = DOG_BASKET + Vector2(0, 44); P.face = Vector2.UP; cam.position = cam_for(P.pos)
+		"fishbag":
+			G.fresh(); G.s.intro = true; G.s.ch1_done = true; G.s.crops = {}; G.s.seeds = {}
+			for fk in ["trout", "carp", "perch", "pike", "salmon", "goldfin", "eel", "tench", "mackerel", "tuna", "lanternfin", "crab", "lobster", "whelk", "roe_tench", "aged_roe_carp"]: G.inv_add("crops", fk, 1 + fk.length() % 4)
+			P.pos = Vector2(1500, 900); panel_kind = "bag"; mode = "panel"; bag_sel = 0
+		"jlog":
+			G.fresh(); G.s.intro = true; G.s.ch1_done = true
+			var lr := RandomNumberGenerator.new(); lr.seed = 3
+			for fk2 in ["minnow", "roach", "rudd", "perch", "carp", "tench", "bass", "trout", "salmon", "pike", "eel", "mirrorcarp", "goldfin"]:
+				for q in 1 + fk2.length() % 3: G.catch_note(fk2, G.fish_size(fk2, lr))
+			P.pos = Vector2(1500, 900); panel_kind = "journal"; mode = "panel"; journal_sub = "books"
+			var jcs2 := journal_book_cells()
+			for ji2 in jcs2.size():
+				if String(jcs2[ji2].get("book", "")).begins_with("Tolly"): jb_sel = ji2 + 4; break
+		"fpond":
+			G.fresh(); G.s.intro = true; G.s.ch1_done = true; G.set_flag("built_fishpond"); _build_solids()
+			G.s.fpond = {"sp": "carp", "n": 8, "t": 0, "roe": 0}
+			P.pos = Vector2(1800, 452); P.face = Vector2.UP
+		"trophies":
+			G.fresh(); G.s.intro = true; G.s.ch1_done = true
+			for tk in G.LEGENDS: G.set_flag("trophy_" + String(tk))
+			enter_room("house"); P.pos = Vector2(640, 420)
+		"sc_dawnkoi":
+			G.fresh(); G.s.intro = true; G.s.ch1_done = true; G.s.day = 10; G.s.time = 7.0; G.s.wx = 0
+			G.s.friend["wren"] = 100; St.npc_act("wren", "leg_dawn"); G.s.scenes = {}
+			for sc0 in Sc.SCENES: G.s.scenes[String(sc0.id)] = "once"
+			P.pos = POND + Vector2(-40, 190); P.face = Vector2.UP
+		"sc_frostfin":
+			G.fresh(); G.s.intro = true; G.s.ch1_done = true; G.s.day = G.SEASON_DAYS * 3 + 4; G.s.time = 10.0; G.s.wx = 0
+			G.s.friend["wick"] = 100; St.npc_act("wick", "leg_frost")
+			G.s.scenes = {}
+			for sc1 in Sc.SCENES: G.s.scenes[String(sc1.id)] = "once"
+			P.pos = PASTURE_DOOR + Vector2(0, 30); enter_room("pasture"); P.pos = Vector2(770, 500); P.face = Vector2.UP
 		"pasturew":
 			G.fresh(); G.s.intro = true; G.s.ch1_done = true; G.s.day = G.SEASON_DAYS * 3 + 4; G.s.time = 11.0; G.s.wx = 0
 			P.pos = PASTURE_DOOR + Vector2(0, 30); enter_room("pasture"); P.pos = Vector2(760, 470)
@@ -792,7 +824,7 @@ func run_tests() -> void:
 	check("and it is solid once it is up", bld_up(_bld_by("coop")))
 	check("you cannot buy the same one twice", G.commission("coop").contains("already"))
 	for bk in G.FARM_BUILD_ORDER: G.commission(bk)
-	check("the whole steading can be raised in order", G.stat("built") == 5 and G.gh_owned())
+	check("the whole steading can be raised in order", G.stat("built") == G.FARM_BUILD_ORDER.size() and G.gh_owned() and G.has_build("fishpond"))
 	G.s = _gbd; _build_solids()
 	# the ledger
 	var _cc: Array = G.completion()
@@ -2109,11 +2141,11 @@ func run_tests() -> void:
 	G.s.crops = {}; G.s.bush = {}; bush_pick(0)
 	check("a monkey at heel shakes more out of the berry bushes", G.crops_of("berry") >= 4)
 	G.s.pets = []; G.s.pet_on = -1; G.pet_buy("parrot", "pt_parrot_blue", "Pike"); G.pets()[0].love = G.PET_LOVE_MAX
-	start_fish(false)
+	rng.seed = 7; start_fish(false)
 	var pw: float = float(fs.wait); var pz: float = float(fs.zw)
 	mode = "play"; fs = {}
 	G.s.pet_on = -1
-	start_fish(false)
+	rng.seed = 7; start_fish(false)
 	check("a parrot on your shoulder means a faster bite and a wider window", pw < float(fs.wait) and pz > float(fs.zw))
 	mode = "play"; fs = {}
 	# the cat in the field
@@ -2205,11 +2237,12 @@ func run_tests() -> void:
 	check("a recipe gated on hearts still explains itself", G.dish_why("gratin").contains("hearts") and G.dish_why("gratin").contains("Marta"))
 	check("a recipe with no gate needs no explaining", G.dish_why("stew") == "")
 	# the fish
-	check("the fish table has grown by a dozen, to thirty-five", G.FISH.size() == 35)
+	check("the fish table: thirty-five to catch, plus the four legendaries", G.FISH.size() == 39 and G.FISH.keys().filter(func(k): return G.is_leg(String(k))).size() == 4)
 	var fish_ok := true
 	var by_season := [0, 0, 0, 0]
 	for fk in G.FISH:
 		var fv: Dictionary = G.FISH[fk]
+		if bool(fv.get("leg", false)): continue   # the legends are hunted, not rolled
 		if int(fv.sell) <= 0 or int(fv.rd) < 1 or int(fv.rd) > 3: fish_ok = false
 		if not bool(fv.get("pot", false)) and float(fv.w) <= 0.0: fish_ok = false
 		var se4: Array = fv.get("se", [0, 1, 2, 3])
@@ -2338,6 +2371,7 @@ func run_tests() -> void:
 	test_scenes()
 	test_stall()
 	test_winter_record()
+	test_fish_round()
 
 # ---------------------------------------------------------------- v0.44: beyond the hedge
 func test_valley() -> void:
@@ -2962,8 +2996,7 @@ func test_winter_record() -> void:
 		for wsx in G.SECRETS[wr2]: G.set_flag("sec_" + String(wsx.id))
 	for ak in G.ANIMALS: G.stud()[ak] = 1
 	G.s.shows = {"1_0": 0}
-	if not G.s.has("col"): G.s["col"] = {}
-	for fk in G.FISH: G.s.col[fk] = true
+	for fk in G.FISH: G.catch_note(String(fk), 10)
 	for id in G.NPCS: G.s.friend[id] = 100
 	for sk in G.SKILLS: G.s.xp[sk] = 999999
 	for sid in St.ORDER: St.st()[sid] = {"st": 99, "done": true}
@@ -2982,9 +3015,143 @@ func test_winter_record() -> void:
 	var jc := journal_book_cells()
 	var heads := {}
 	for c3 in jc: heads[String(c3.get("book", "")).split("  ")[0]] = true
-	check("journal: four books on the shelf (the catch log waits for its art)", heads.has("Hesper's ledger") and heads.has("Fenn's catalogue") and heads.has("Wren's herbarium") and heads.has("Bree's stud book"))
+	check("journal: five books on the shelf, Tolly's catch log among them", heads.has("Hesper's ledger") and heads.has("Fenn's catalogue") and heads.has("Wren's herbarium") and heads.has("Bree's stud book") and heads.has("Tolly's catch log"))
 	var nsec := 0
 	for c4 in jc: if String(c4.get("book", "")).begins_with("Fenn") and not bool(c4.get("pad", false)): nsec += 1
 	check("journal: Fenn's catalogue now lists the secrets as well as the relics", nsec == G.RELIC_ORDER.size() + G.secrets_total())
 	journal_sub = "stories"
 	G.fresh(); _build_solids()
+
+# ---------------------------------------------------------------- v0.49: the catch log, the legendaries and the fish pond
+func test_fish_round() -> void:
+	G.fresh(); _build_solids()
+	if not G.s.has("col"): G.s["col"] = {}
+	var r := RandomNumberGenerator.new(); r.seed = 49
+	# art: every species has an icon, and the log lists every species once
+	var noart: Array = []
+	for fk in G.FISH: if not Art.atlas.has("f_i_" + String(fk)): noart.append(fk)
+	check("fish art: every species has its own icon", noart.is_empty())
+	if not noart.is_empty(): print("  no icon: %s" % str(noart))
+	var lo := {}
+	for k in G.LOG_ORDER: lo[k] = true
+	check("catch log: lists every species exactly once", lo.size() == G.FISH.size() and G.LOG_ORDER.size() == G.FISH.size())
+	check("fish art: roe and aged roe have icons, and the koi sheet loads", Art.atlas.has("f_i_roe") and Art.atlas.has("f_i_aroe") and Art.tex("koi.png") != null)
+	check("fish art: 39 species, the four legendaries among them", G.FISH.size() == 39 and G.is_leg("dawnkoi") and G.is_leg("frostfin") and not G.is_leg("carp"))
+	# sizes and records
+	var sz_ok := true
+	for k2 in G.FISH:
+		var cm: int = G.fish_size(String(k2), r)
+		if cm < 1 or cm > int(G.FISH_CM[k2]) * 2: sz_ok = false
+	check("sizes: every species rolls a sensible length", sz_ok)
+	check("catch log: a first catch is noted, not a record", not G.catch_note("carp", 40) and int(G.catch_rec("carp").n) == 1 and int(G.catch_rec("carp").best) == 40)
+	check("catch log: a bigger one is a new record", G.catch_note("carp", 52) and int(G.catch_rec("carp").best) == 52)
+	check("catch log: a smaller one counts but isn't a record", not G.catch_note("carp", 30) and int(G.catch_rec("carp").n) == 3 and int(G.catch_rec("carp").best) == 52)
+	check("catch log: the Valley Record counts species in the log", G.fish_caught() == 1)
+	# legends are never rolled
+	var rolled := {}
+	for i in 3000:
+		for sea in [false, true]: rolled[G.fish_roll(r, sea)] = true
+		rolled[G.fish_roll_pond(r)] = true
+		rolled[G.pot_catch("sea" if i % 2 == 0 else "pond", r)] = true
+	var legr := false
+	for lk in G.LEGENDS: if rolled.has(lk): legr = true
+	check("legends: never come from an ordinary roll, a pot or the millpond", not legr)
+	G.hw_refresh()
+	var hwl := false
+	for e in G.s.hw.list: if G.is_leg(String(e.it)): hwl = true
+	check("legends: never asked for on the help-wanted board or at the stall", not hwl and (func():
+		for it in G.stall_pool(): if G.is_leg(String(it)): return false
+		return true).call())
+	# the Dawn koi: offered in spring once Wren trusts you
+	G.s.day = 10
+	G.s.friend["wren"] = 0
+	check("dawn koi: Wren waits for two hearts", St.status("leg_dawn") == "locked")
+	G.s.friend["wren"] = 100
+	check("dawn koi: offered in spring with two hearts", St.status("leg_dawn") == "ready")
+	G.s.day = G.SEASON_DAYS + 3
+	check("dawn koi: not offered outside spring", St.status("leg_dawn") == "locked")
+	G.s.day = 10
+	var a0: Dictionary = St.npc_act("wren", "leg_dawn")
+	check("dawn koi: the hunt starts at the sighting", St.status("leg_dawn") == "active" and String(St.stage("leg_dawn").key) == "sight_dawnkoi" and not a0.lines.is_empty())
+	G.s.time = 12.0
+	check("dawn koi: no sighting at noon", not G.leg_sight_now("dawnkoi"))
+	G.s.time = 7.0
+	check("dawn koi: a sighting at first light", G.leg_sight_now("dawnkoi"))
+	room = ""; P.pos = POND + Vector2(0, 200)
+	check("dawn koi: you have to be at the village pond", sight_place("dawnkoi") and not sight_place("lionmane"))
+	sight_start("dawnkoi")
+	check("dawn koi: the sighting moves the hunt on to the bait", String(St.stage("leg_dawn").do) == "bring" and not sight.is_empty())
+	mode = "play"; sight = {}
+	check("dawn koi: no bite before the bait", G.leg_bite("pond", r) == "")
+	G.inv_add("crops", "dandelion", 2); G.inv_add("crops", "egg", 1)
+	St.npc_act("wren", "leg_dawn")
+	check("dawn koi: Wren rolls blossom dough", G.crops_of("bait_dawnkoi") == 1 and G.crops_of("dandelion") == 0 and G.item_name("bait_dawnkoi") == "Blossom dough")
+	check("dawn koi: with the dough, the koi takes the village pond bait (and only there)", G.leg_bite("pond", r) == "dawnkoi" and G.leg_bite("mill", r) == "" and G.leg_bite("sea", r) == "")
+	# land it through the real rod
+	P.pos = POND + Vector2(0, -140); start_fish(); fs.phase = "bite"; fish_press()
+	check("dawn koi: the bite on the line is the legend, and it pulls harder", String(fs.fish) == "dawnkoi" and int(fs.need) == 4)
+	var guard := 0
+	while mode == "fish" and guard < 10:
+		guard += 1; fs.cur = fs.zone; fish_press()
+	check("dawn koi: landed, the bait is used and the hunt is done", St.status("leg_dawn") == "done" and G.crops_of("bait_dawnkoi") == 0)
+	check("dawn koi: the first one is a trophy, not stock", G.flag_get("trophy_dawnkoi") and G.crops_of("dawnkoi") == 0 and G.trophies() == ["dawnkoi"])
+	check("dawn koi: it's in the catch log with a size", int(G.catch_rec("dawnkoi").get("n", 0)) == 1 and int(G.catch_rec("dawnkoi").best) > 30)
+	var rep_n := 0
+	for i2 in 2000: if G.leg_bite("pond", r) == "dawnkoi": rep_n += 1
+	check("dawn koi: afterwards it turns up now and then (about 4%)", rep_n > 40 and rep_n < 140)
+	G.leg_landed("dawnkoi")
+	check("dawn koi: a later one goes in the bag for its record, worth about 50g", G.crops_of("dawnkoi") == 1 and G.item_sell("dawnkoi") == 50)
+	room = "house"
+	var tds: Array = []
+	vx_room_ds(tds)
+	check("trophies: the koi hangs on the house wall", tds.any(func(e): return String(e.get("w", "")) == "trophy"))
+	room = ""
+	# the queen waits for the Millpond Mirror, the lionmane for summer and Odo
+	G.s.day = G.SEASON_DAYS * 2 + 3
+	G.s.friend["tolly"] = 100
+	check("millpond queen: waits for the Millpond Mirror", St.status("leg_queen") == "locked")
+	G.set_flag("mirror_done")
+	check("millpond queen: offered in autumn once the mirror story's done", St.status("leg_queen") == "ready")
+	check("frostfin and lionmane: not in autumn", St.status("leg_frost") == "locked" and St.status("leg_lion") == "locked")
+	check("legends: each hunt has its own water and season", String(G.LEGENDS.frostfin.water) == "mill" and int(G.LEGENDS.frostfin.se) == 3 and String(G.LEGENDS.lionmane.water) == "sea")
+	# the fish pond
+	G.s.gold = 5000; G.s.stone = 100
+	check("fish pond: Brann digs it for gold and stone", G.commission("fishpond").contains("pond") and G.has_build("fishpond"))
+	_build_solids()
+	check("fish pond: it stands on the farm and is solid water", bld_up(_bld_by("fishpond")) and blocked(fpond_mid()))
+	check("fish pond: you can reach its bank", not blocked(fpond_at() + Vector2(0, 14)))
+	check("fish pond: no rare fish, pot creatures or legends", not G.fpond_ok("goldfin") and not G.fpond_ok("crab") and not G.fpond_ok("dawnkoi") and G.fpond_ok("carp"))
+	G.inv_add("crops", "tench", 1)
+	check("fish pond: stocked with one tench", G.fpond_stock("tench").contains("tench") and String(G.fpond().sp) == "tench" and int(G.fpond().n) == 1 and G.crops_of("tench") == 0)
+	var nw: Array = []
+	for d in 3: G.fpond_day(nw)
+	check("fish pond: a new fish every three days", int(G.fpond().n) == 2)
+	for d2 in 30: G.fpond_day(nw)
+	check("fish pond: stops at ten and says so", int(G.fpond().n) == 10 and nw.size() == 1)
+	for d3 in 5: G.fpond_day(nw)
+	check("fish pond: at ten it gives roe, three at most", int(G.fpond().roe) == 3)
+	check("fish pond: roe comes in the bag", G.fpond_roe() == 3 and G.crops_of("roe_tench") == 3 and G.item_name("roe_tench") == "Tench roe")
+	check("fish pond: netting leaves one to breed", G.fpond_take() == 9 and int(G.fpond().n) == 1 and G.crops_of("tench") == 9)
+	var jm: Dictionary = G.MACHINES.jar
+	check("roe: the preserves jar takes it, and aged roe is worth twice as much", G.machine_accepts(jm, "roe_tench") and G.machine_out(jm, "roe_tench") == "aged_roe_tench" and G.item_sell("aged_roe_tench") == 2 * G.item_sell("roe_tench") and G.item_name("aged_roe_tench") == "Aged tench roe")
+	check("roe: the jar still makes jam", G.machine_out(jm, "turnip") == "jam_turnip")
+	check("fish pond: emptying gives back the last fish", G.fpond_empty() == 1 and String(G.fpond().sp) == "")
+	# a full log: Tolly's last scene and his lure
+	for fk2 in G.FISH: G.catch_note(String(fk2), 5)
+	check("catch log: every species caught raises the flag", G.flag_get("catch_log_full"))
+	G.s.time = 10.0; G.s.scenes = {"he_tolly_bank": "once", "he_bree_rail": "once"}
+	var tl: Dictionary = Sc.due("enter", "pasture")
+	check("catch log: Tolly waits at the millpond with his gran's lure", String(tl.get("id", "")) == "tolly_log")
+	Sc.apply(tl)
+	check("catch log: the lure is yours", G.flag_get("tolly_lure"))
+	var mw := 0.0
+	for i3 in 40:
+		start_fish(); mw = maxf(mw, float(fs.wait)); fish_end("")
+	check("catch log: with the lure, no bite takes longer than 3.2s on a plain rod", mw <= 4.0 * G.LURE_BITE + 0.001)
+	journal_sub = "books"
+	var jc5 := journal_book_cells()
+	var lc := 0
+	for c5 in jc5: if String(c5.get("book", "")).begins_with("Tolly") and not bool(c5.get("pad", false)): lc += 1
+	check("journal: Tolly's catch log has a page for every species", lc == G.FISH.size())
+	journal_sub = "stories"
+	G.fresh(); _build_solids(); room = ""; mode = "play"

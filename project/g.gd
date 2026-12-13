@@ -263,8 +263,9 @@ const FARM_BUILDS := {
 	"stable": {"n": "Stable", "gold": 1400, "stone": 50, "d": "Houses your companions, and a mount to ride.", "need": "coop"},
 	"mill": {"n": "Windmill", "gold": 1800, "stone": 60, "d": "Grinds wheat into flour for the kitchen.", "need": "silo"},
 	"green": {"n": "Greenhouse", "gold": 3500, "stone": 100, "d": "Grow anything, in any season.", "need": "mill", "flag": "glasshouse"},
+	"fishpond": {"n": "Fish pond", "gold": 1000, "stone": 40, "d": "Stock it with one kind of fish. It breeds to ten, then gives roe."},
 }
-const FARM_BUILD_ORDER := ["coop", "silo", "stable", "mill", "green"]
+const FARM_BUILD_ORDER := ["coop", "silo", "stable", "mill", "green", "fishpond"]
 
 func build_flag(k: String) -> String:
 	return String(FARM_BUILDS[k].get("flag", "built_" + k))
@@ -355,6 +356,12 @@ const FISH := {
 	"anglerfish": {"sell": 430, "w": 1.6, "rd": 3, "sea": true, "se": [3]},
 	"prawn": {"sell": 40, "w": 0.0, "rd": 1, "pot": true, "sea": true},
 	"whelk": {"sell": 22, "w": 0.0, "rd": 1, "pot": true, "sea": true},
+	# the four legendaries (v0.49): never rolled. Each is hunted through its own storyline, and the first
+	# one landed is mounted in your house; after that one turns up now and then, worth a record, not money
+	"dawnkoi": {"n": "Dawn koi", "sell": 50, "w": 0.0, "rd": 4, "se": [0], "leg": true},
+	"lionmane": {"n": "Lionmane", "sell": 50, "w": 0.0, "rd": 4, "se": [1], "sea": true, "leg": true},
+	"millqueen": {"n": "Millpond queen", "sell": 50, "w": 0.0, "rd": 5, "se": [2], "leg": true},
+	"frostfin": {"n": "Frostfin", "sell": 50, "w": 0.0, "rd": 5, "se": [3], "leg": true},
 }
 const ANIMALS := {
 	"hen": {"cost": 80, "prod": "egg", "sheet": "fr_hen_white", "sc": 3.0, "verb": "egg", "sp": "chicken"},
@@ -594,7 +601,7 @@ func pet_day(news: Array) -> void:
 			s.gold += take
 			news.append("%s left %dg on the doorstep. You decide not to ask." % [p.name, take])
 
-const VERSION := "0.48.0"
+const VERSION := "0.49.0"
 const VERSION_DATE := "13 Dec 2026"
 # mine easter eggs by floor (found in the hidden chambers); EGGS holds what they say and give
 const MINE_EGGS := {2: "duck", 3: "frog", 4: "bell", 5: "ghost", 8: "cat", 9: "bat", 11: "totem", 13: "rock", 17: "bard", 21: "jon", 25: "map", 33: "dev", 42: "answer"}
@@ -2015,6 +2022,8 @@ func _sell_base(id: String) -> int:
 	if CROPS.has(id): return int(CROPS[id].sell)
 	if PRODUCTS.has(id): return int(PRODUCTS[id].sell)
 	if FISH.has(id): return int(FISH[id].sell)
+	if id.begins_with("aged_roe_") and FISH.has(id.substr(9)): return roe_value(id.substr(9)) * 2
+	if id.begins_with("roe_") and FISH.has(id.substr(4)): return roe_value(id.substr(4))
 	return 0
 
 func crop_worth() -> int:
@@ -2095,7 +2104,7 @@ func hw_refresh() -> void:
 	for c in CROP_ORDER:
 		if season() in CROPS[c].se: pool.append(c)
 	for f in FISH:
-		if fish_in(f) and f != "goldfin": pool.append(f)
+		if fish_in(f) and f != "goldfin" and not bool(FISH[f].get("leg", false)): pool.append(f)
 	pool.append("ore")
 	var list: Array = []
 	for i in 3:
@@ -2120,8 +2129,9 @@ func pot_set(spot: String) -> String:
 func pot_collect(spot: String) -> Array:
 	var got: Array = []
 	if not s.has("pot_c"): return got
+	var pr := RandomNumberGenerator.new(); pr.randomize()
 	for id in s["pot_c"].get(spot, []):
-		inv_add("crops", id); fish_note(id); got.append(id)
+		inv_add("crops", id); fish_note(id); catch_note(id, fish_size(id, pr)); got.append(id)
 	s["pot_c"][spot] = []
 	return got
 func pot_catch(spot: String, r: RandomNumberGenerator) -> String:
@@ -2151,7 +2161,7 @@ func fish_treasure(r: RandomNumberGenerator, rod_tier: int) -> String:
 	return item_name(it)
 
 func fish_ok(k: String, sea: bool) -> bool:
-	if bool(FISH[k].get("pot", false)): return false
+	if bool(FISH[k].get("pot", false)) or bool(FISH[k].get("leg", false)): return false
 	if bool(FISH[k].get("sea", false)) != sea: return false
 	if k == "lanternfin" and not flag_get("lantern_lit"): return false
 	return fish_in(k)
@@ -2211,7 +2221,8 @@ func isle_chest() -> String:
 # Three places that open the valley out: Thistledown Pasture (the herd's summer grazing, a
 # millpond and the season's show), the Old Quarry up the pass (surface mining and the seam),
 # and Hesper's Old Seed House (the crop ledger and heirloom strains). Storylines in stories.gd.
-const ITEM_ICON := {"quarry_charge": "cr_barrel", "pearl": "g_m_glass"}
+const ITEM_ICON := {"quarry_charge": "cr_barrel", "pearl": "g_m_glass",
+	"bait_dawnkoi": "tf_flower", "bait_lionmane": "f_i_herring", "bait_millqueen": "tf_nut", "bait_frostfin": "tf_holly"}
 
 # ---- seed ledger and heirloom strains
 const HEIR_EXTRA := 0.20      # chance of a spare crop at harvest
@@ -2714,7 +2725,7 @@ func stud_total() -> int:
 func fish_caught() -> int:
 	var n := 0
 	for k in FISH:
-		if s.get("col", {}).has(k): n += 1
+		if s.get("catch", {}).has(k): n += 1
 	return n
 
 # ---- the Valley Record: one number for everything the valley has to offer. Books 40, hearts 20,
@@ -2748,6 +2759,165 @@ func valley_pct() -> float:
 	var t := 0.0
 	for p in valley_parts(): t += float(p.w) * clampf(float(p.have) / float(maxi(1, int(p.of))), 0.0, 1.0)
 	return t
+
+# ---------------------------------------------------------------- the catch log, the legendaries and the fish pond (v0.49)
+# a typical length in cm for each species. A catch rolls around it, and Tolly's catch log keeps your biggest.
+const FISH_CM := {"minnow": 7, "carp": 45, "perch": 25, "trout": 40, "pike": 80, "goldfin": 30, "bass": 40, "sunfish": 18,
+	"salmon": 70, "eel": 60, "icefish": 25, "sardine": 18, "herring": 28, "mackerel": 35, "squid": 40, "seabass": 55,
+	"lobster": 35, "tuna": 140, "lanternfin": 45, "crayfish": 10, "crab": 18, "roach": 22, "rudd": 24, "gudgeon": 13,
+	"tench": 45, "grayling": 38, "burbot": 50, "mirrorcarp": 60, "mooneye": 32, "pollack": 55, "gurnard": 35,
+	"halibut": 120, "anglerfish": 90, "prawn": 9, "whelk": 8, "dawnkoi": 95, "lionmane": 70, "millqueen": 130, "frostfin": 110}
+# the order Tolly's catch log lists them in: river and pond, sea, pots, then the four legends
+const LOG_ORDER := ["minnow", "roach", "rudd", "gudgeon", "perch", "carp", "tench", "bass", "sunfish", "trout", "grayling",
+	"salmon", "pike", "eel", "icefish", "burbot", "mirrorcarp", "mooneye", "goldfin",
+	"sardine", "herring", "mackerel", "pollack", "gurnard", "squid", "seabass", "halibut", "tuna", "anglerfish", "lanternfin",
+	"crayfish", "crab", "prawn", "whelk", "lobster", "dawnkoi", "lionmane", "millqueen", "frostfin"]
+
+# water: "pond" the village pond, "sea" the pier and the isle, "mill" the Thistledown millpond.
+# koi: which swimming sprite shows it (0 orange, 1 dark, 2 silver, 3 red dragon, 4 cyan dragon)
+const LEGENDS := {
+	"dawnkoi": {"water": "pond", "se": 0, "story": "leg_dawn", "koi": 0, "hours": [6.0, 9.0], "where": "the village pond"},
+	"lionmane": {"water": "sea", "se": 1, "story": "leg_lion", "koi": 1, "hours": [18.0, 21.0], "where": "the harbour"},
+	"millqueen": {"water": "mill", "se": 2, "story": "leg_queen", "koi": 3, "hours": [6.0, 11.0], "where": "the millpond"},
+	"frostfin": {"water": "mill", "se": 3, "story": "leg_frost", "koi": 4, "hours": [6.0, 20.0], "where": "the ice hole"},
+}
+const BAIT := {"bait_dawnkoi": "Blossom dough", "bait_lionmane": "Harbour chum", "bait_millqueen": "Gran's paste", "bait_frostfin": "Frost lure"}
+const LEG_REPEAT := 0.04       # once a hunt is done, the chance a bite in the right water and season is the legend again
+const LURE_BITE := 0.8         # Tolly's lure, for finishing the catch log: every bite wait x0.8
+
+func fish_size(id: String, r: RandomNumberGenerator) -> int:
+	var base: float = float(FISH_CM.get(id, 20))
+	var k: float = 0.65 + 0.7 * pow(r.randf(), 1.6) + 0.006 * float(skill("fish"))
+	return maxi(1, int(round(base * k)))
+
+func catch_rec(id: String) -> Dictionary:
+	return s.get("catch", {}).get(id, {})
+
+# notes a catch in Tolly's log; true when it beats a record you already held
+func catch_note(id: String, cm: int) -> bool:
+	if not FISH.has(id): return false
+	if not s.has("catch"): s["catch"] = {}
+	var r: Dictionary = s.catch.get(id, {"n": 0, "best": 0})
+	var rec: bool = int(r.n) > 0 and cm > int(r.best)
+	r.n = int(r.n) + 1
+	r.best = maxi(int(r.best), cm)
+	s.catch[id] = r
+	if catch_log_full(): set_flag("catch_log_full")
+	return rec
+
+func catch_log_full() -> bool:
+	return fish_caught() >= FISH.size()
+
+func is_leg(id: String) -> bool:
+	return FISH.has(id) and bool(FISH[id].get("leg", false))
+
+func water_of(sea: bool, mill: bool) -> String:
+	return "sea" if sea else ("mill" if mill else "pond")
+
+# the legend's hunt is at its last step (bait in the bag, go and fish)
+func leg_hunting(k: String) -> bool:
+	var sg: Dictionary = St.stage(String(LEGENDS[k].story))
+	return not sg.is_empty() and String(sg.get("key", "")) == "leg_" + k
+
+# a hunt waiting on its sighting
+func leg_sighting(k: String) -> bool:
+	var sg: Dictionary = St.stage(String(LEGENDS[k].story))
+	return not sg.is_empty() and String(sg.get("key", "")) == "sight_" + k
+
+func leg_sight_now(k: String) -> bool:
+	var L: Dictionary = LEGENDS[k]
+	var h: float = float(s.time)
+	return leg_sighting(k) and season() == int(L.se) and h >= float(L.hours[0]) and h < float(L.hours[1])
+
+# which legend takes this bite, if any: during its hunt (with the bait) it always does; afterwards, now and then
+func leg_bite(water: String, r: RandomNumberGenerator) -> String:
+	for k in LEGENDS:
+		var L: Dictionary = LEGENDS[k]
+		if String(L.water) != water or season() != int(L.se): continue
+		if leg_hunting(k) and crops_of("bait_" + k) > 0: return k
+		if St.status(String(L.story)) == "done" and r.randf() < LEG_REPEAT: return k
+	return ""
+
+# a legend on the bank: the first is mounted in the house, later ones go in the bag
+func leg_landed(k: String) -> String:
+	var hunting: bool = leg_hunting(k)
+	if hunting: inv_take("crops", "bait_" + k)
+	var out: String
+	if not flag_get("trophy_" + k):
+		set_flag("trophy_" + k)
+		out = "You'll have it mounted on the wall at home."
+	else:
+		inv_add("crops", k)
+		out = "Back in the bag it goes, for the record."
+	if hunting:
+		var b: String = St.bump("leg_" + k)
+		if b != "": out += "  " + b
+	return out
+
+func trophies() -> Array:
+	var out: Array = []
+	for k in LEGENDS:
+		if flag_get("trophy_" + k): out.append(k)
+	return out
+
+# ---- the fish pond: one species, a fish every 3 days up to 10; at 10 it gives roe too
+const FPOND_MAX := 10
+const FPOND_DAYS := 3
+const FPOND_ROE_MAX := 3
+func fpond() -> Dictionary:
+	if not s.has("fpond") or typeof(s.fpond) != TYPE_DICTIONARY: s["fpond"] = {"sp": "", "n": 0, "t": 0, "roe": 0}
+	return s.fpond
+
+func fpond_ok(id: String) -> bool:
+	if not FISH.has(id): return false
+	var f: Dictionary = FISH[id]
+	return not bool(f.get("pot", false)) and not bool(f.get("leg", false)) and int(f.get("rd", 1)) <= 2
+
+func roe_value(id: String) -> int:
+	return 15 + int(FISH[id].sell) / 3
+
+func fpond_stock(id: String) -> String:
+	if not has_build("fishpond"): return "There's no fish pond yet. Brann can dig one."
+	var p := fpond()
+	if String(p.sp) != "": return "The pond already holds %s." % item_name(String(p.sp)).to_lower()
+	if not fpond_ok(id): return "That won't settle in a pond."
+	if not inv_take("crops", id): return "You have no %s." % item_name(id).to_lower()
+	p.sp = id; p.n = 1; p.t = 0; p.roe = 0
+	return "You slip the %s into the pond. Give it a few days." % item_name(id).to_lower()
+
+# take every fish but one (the one keeps the pond breeding)
+func fpond_take() -> int:
+	var p := fpond()
+	var n: int = maxi(0, int(p.n) - 1)
+	if n > 0:
+		inv_add("crops", String(p.sp), n); p.n = 1; p.t = 0
+	return n
+
+func fpond_roe() -> int:
+	var p := fpond()
+	var n: int = int(p.roe)
+	if n > 0: inv_add("crops", "roe_" + String(p.sp), n); p.roe = 0
+	return n
+
+func fpond_empty() -> int:
+	var p := fpond()
+	var n: int = int(p.n)
+	if String(p.sp) != "" and n > 0: inv_add("crops", String(p.sp), n)
+	fpond_roe()
+	p.sp = ""; p.n = 0; p.t = 0; p.roe = 0
+	return n
+
+func fpond_day(news: Array) -> void:
+	if not has_build("fishpond"): return
+	var p := fpond()
+	if String(p.sp) == "": return
+	if int(p.n) < FPOND_MAX:
+		p.t = int(p.t) + 1
+		if int(p.t) >= FPOND_DAYS:
+			p.t = 0; p.n = int(p.n) + 1
+			if int(p.n) == FPOND_MAX: news.append("The fish pond is full: ten %s. It'll give roe from tomorrow." % item_name(String(p.sp)).to_lower())
+	elif int(p.roe) < FPOND_ROE_MAX:
+		p.roe = int(p.roe) + 1
 
 # ---------------------------------------------------------------- farming
 func plot_key(c: Vector2i) -> String:
@@ -3044,6 +3214,7 @@ func new_day(slept_well: bool = true) -> void:
 		for bk in brought: bl.append("%d %s" % [brought[bk], String(bk).to_lower()])
 		news.append("The herd brought home: %s. It's in your bag." % ", ".join(bl))
 	dog_collect(news)
+	fpond_day(news)
 	stud_mark()
 	var sf: int = silo_dawn_feed()
 	if sf > 0: news.append("The silo filled the troughs at dawn: %d animal%s fed." % [sf, "" if sf == 1 else "s"])
@@ -3286,6 +3457,7 @@ const MACHINES := {"jar": {"n": "Preserves jar", "cost": 150, "ore": 1, "days": 
 	"seedmaker": {"n": "Seed Maker", "cost": 250, "ore": 2, "days": 1, "art": "g_d_bench", "sc": 1.2, "pre": "seed_", "word": "seeds", "seed": true}}
 
 func machine_accepts(m: Dictionary, id: String) -> bool:
+	if String(m.get("pre", "")) == "jam_" and id.begins_with("roe_"): return true   # the jar ages roe
 	if m.has("ins"): return id in m.ins
 	if m.get("seed", false): return CROPS.has(id)  # Seed Maker accepts any crop
 	return CROPS.has(id)
@@ -3395,6 +3567,10 @@ func seed_name(id: String) -> String:
 
 func item_name(id: String) -> String:
 	if HONEYS.has(id): return String(HONEYS[id].n)
+	if FISH.has(id) and FISH[id].has("n"): return String(FISH[id].n)
+	if BAIT.has(id): return String(BAIT[id])
+	if id.begins_with("aged_roe_") and FISH.has(id.substr(9)): return "Aged %s roe" % item_name(id.substr(9)).to_lower()
+	if id.begins_with("roe_") and FISH.has(id.substr(4)): return "%s roe" % item_name(id.substr(4))
 	if id.begins_with("dish_") and DISHES.has(id.substr(5)): return String(DISHES[id.substr(5)].n)
 	if FORAGE.has(id): return FORAGE[id].n
 	for m in MACHINES.values():
@@ -3427,6 +3603,11 @@ func weather_for(day: int) -> int:
 	s.day = d0
 	return w
 
+# what comes out: jam, juice, flour... and aged roe from the jar
+func machine_out(m: Dictionary, input: String) -> String:
+	if input.begins_with("roe_"): return "aged_" + input
+	return String(m.pre) + input
+
 func machine_put(i: int, crop: String) -> String:
 	var d: Dictionary = s.decor[i]
 	var m: Dictionary = MACHINES[d.k]
@@ -3441,7 +3622,7 @@ func machine_take(i: int) -> String:
 	var m: Dictionary = MACHINES[d.k]
 	if String(d.get("in", "")) == "" or int(d.get("days", 0)) > 0: return ""
 	var input_crop: String = String(d["in"])
-	var id: String = String(m.pre) + input_crop
+	var id: String = machine_out(m, input_crop)
 	# Seed Maker: 1 crop → 1-3 seeds
 	if m.get("seed", false):
 		var r := randf()

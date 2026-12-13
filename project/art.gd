@@ -63,6 +63,21 @@ func piece(ci: CanvasItem, name: String, at: Vector2, sc: float = 1.0, mod: Colo
 	var sz := Vector2(r[2], r[3]) * sc
 	ci.draw_texture_rect_region(t, Rect2(at - Vector2(sz.x * 0.5, sz.y), sz), Rect2(r[0], r[1], r[2], r[3]), mod)
 
+# the swimming koi sheet (art/koi.png, 48px cells, rows face down/left/right/up, three frames a fish):
+# 0 orange, 1 dark, 2 silver-blue koi; 3 red and 4 cyan dragon koi (the legendaries)
+const KOI_COL := [0, 3, 6, 0, 3]
+func koi(ci: CanvasItem, v: int, at: Vector2, face: Vector2, t_ms: float, sc: float = 1.0, mod: Color = Color.WHITE) -> void:
+	var t := tex("koi.png")
+	if t == null: return
+	v = clampi(v, 0, 4)
+	var row: int = 0
+	if absf(face.x) > absf(face.y): row = 2 if face.x > 0.0 else 1
+	else: row = 0 if face.y > 0.0 else 3
+	var fr: int = [0, 1, 2, 1][int(t_ms / 170.0) % 4]
+	var src := Rect2(float(KOI_COL[v] + fr) * 48.0, float((4 if v >= 3 else 0) + row) * 48.0, 48, 48)
+	var sz := Vector2(48, 48) * sc
+	ci.draw_texture_rect_region(t, Rect2(at - sz * 0.5, sz), src, mod)
+
 # draw an atlas piece with its top-left at `at`, stretched to `size`
 func piece_tl(ci: CanvasItem, name: String, at: Vector2, size: Vector2, mod: Color = Color.WHITE) -> void:
 	if not atlas.has(name): return

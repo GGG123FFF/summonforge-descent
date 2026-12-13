@@ -87,8 +87,53 @@ const STORIES := {
 					["Tolly", "I don't know how to thank you. Take this. Gran would want a fisher to have it."]]}],
 		"reward": {"gold": 500, "friend": {"tolly": 25}, "items": {"pearl": 1}, "flag": "mirror_done",
 			"text": "Tolly's gran's pearl, and her thanks. The millpond's mirror carp bite a little more often for you now."}},
+	# the four legendary fish (v0.49): sighting, bait, catch. Each is offered only in its own season.
+	"leg_dawn": {"n": "The Dawn Koi", "who": "wren", "sys": "Fishing", "hearts": 2, "day": 8, "se": 0,
+		"blurb": "Wren swears a koi the colour of sunrise rises in the village pond at first light. Only in spring, and only for a moment.",
+		"stages": [
+			{"t": "Watch the village pond at first light (6am to 9am, spring).", "do": "count", "key": "sight_dawnkoi", "goal": 1},
+			{"t": "Bring Wren 2 dandelions and an egg for blossom dough.", "do": "bring", "npc": "wren", "items": {"dandelion": 2, "egg": 1}, "give": {"bait_dawnkoi": 1},
+				"lines": [["Wren", "You saw her? Then she's real, and I'm not just a mad woman who gets up too early."],
+					["Wren", "Dandelion heads, an egg to bind it, rolled small. Koi are fussy. She'll smell the flowers before she sees the hook."],
+					["Wren", "Fish the pond in spring with that in your bag. She bites once. Don't waste it."]]},
+			{"t": "Fish the village pond in spring with the blossom dough in your bag.", "do": "count", "key": "leg_dawnkoi", "goal": 1}],
+		"reward": {"gold": 300, "friend": {"wren": 20},
+			"text": "The Dawn koi is mounted on your wall at home. Now and then, each spring, she rises in the village pond again."}},
+	"leg_lion": {"n": "The Lionmane", "who": "odo", "sys": "Fishing", "hearts": 3, "day": 1, "se": 1,
+		"blurb": "Odo has seen a fish with a mane like a lion's under the harbour lights on summer evenings. Nobody at the harbour believes him.",
+		"stages": [
+			{"t": "Watch the harbour on a summer evening (6pm to 9pm).", "do": "count", "key": "sight_lionmane", "goal": 1},
+			{"t": "Bring Odo 3 herring and a squid for his chum.", "do": "bring", "npc": "odo", "items": {"herring": 3, "squid": 1}, "give": {"bait_lionmane": 1},
+				"lines": [["Odo", "Ha! Told them. Thirty years I've told them."],
+					["Odo", "Herring for the smell, squid for the oil. Chop it fine and tip it off the end of the pier."],
+					["Odo", "Mind the spines when you land it. And you will land it. I've decided."]]},
+			{"t": "Fish from the pier in summer with Odo's chum in your bag.", "do": "count", "key": "leg_lionmane", "goal": 1}],
+		"reward": {"gold": 400, "friend": {"odo": 20},
+			"text": "The Lionmane is mounted in your house, spines and all. Odo tells everyone he found it first."}},
+	"leg_queen": {"n": "The Millpond Queen", "who": "tolly", "sys": "Fishing", "hearts": 3, "day": 1, "se": 2, "need": "mirror_done",
+		"blurb": "The locket wasn't the only thing in the millpond. Tolly says something much older than the mirror carp lives under the mill wheel.",
+		"stages": [
+			{"t": "Watch the millpond on an autumn morning (6am to 11am).", "do": "count", "key": "sight_millqueen", "goal": 1},
+			{"t": "Bring Tolly a mirror carp and 2 hazelnuts for Gran's paste.", "do": "bring", "npc": "tolly", "items": {"mirrorcarp": 1, "hazelnut": 2}, "give": {"bait_millqueen": 1},
+				"lines": [["Tolly", "Gran called her the queen. Said she ate the mirror carp's babies and nobody else's."],
+					["Tolly", "Gran's paste: carp, crushed hazelnut, a bit of patience. I've had the recipe in my head since I was six."],
+					["Tolly", "Autumn, the millpond, early. She comes up when the leaves are on the water."]]},
+			{"t": "Fish the millpond in autumn with Gran's paste in your bag.", "do": "count", "key": "leg_millqueen", "goal": 1}],
+		"reward": {"gold": 500, "friend": {"tolly": 20},
+			"text": "The Millpond queen is mounted in your house. Tolly came round to look at her and didn't say anything for a long time."}},
+	"leg_frost": {"n": "The Frostfin", "who": "wick", "sys": "Fishing", "hearts": 2, "day": 1, "se": 3,
+		"blurb": "Wick says the millpond keeps one fish awake all winter, and that it only ever bites through the ice.",
+		"stages": [
+			{"t": "Look through the ice hole at the millpond (winter, 6am to 8pm).", "do": "count", "key": "sight_frostfin", "goal": 1},
+			{"t": "Bring Wick 2 holly and a winter root for a frost lure.", "do": "bring", "npc": "wick", "items": {"holly": 2, "winterroot": 1}, "give": {"bait_frostfin": 1},
+				"lines": [["Wick", "So it showed itself to you. It doesn't, usually. Not to people who talk as much as you do."],
+					["Wick", "Holly for the red, root for the cold. I'll bind them with something you don't need to know about."],
+					["Wick", "Fish the ice hole before the thaw. It won't wait for spring."]]},
+			{"t": "Fish the ice hole in winter with Wick's frost lure in your bag.", "do": "count", "key": "leg_frostfin", "goal": 1}],
+		"reward": {"gold": 450, "friend": {"wick": 20},
+			"text": "The Frostfin is mounted in your house. Its scales stay cold to the touch, even by the fire."}},
 }
-const ORDER := ["seed", "stray", "quarry", "mirror"]
+const ORDER := ["seed", "stray", "quarry", "mirror", "leg_dawn", "leg_lion", "leg_queen", "leg_frost"]
 
 # ---------------------------------------------------------------- state
 func st() -> Dictionary:
@@ -107,6 +152,8 @@ func status(id: String) -> String:
 func can_start(id: String) -> bool:
 	var d: Dictionary = STORIES[id]
 	if not rec(id).is_empty(): return false
+	if d.has("se") and G.season() != int(d.se): return false
+	if d.has("need") and not G.flag_get(String(d.need)): return false
 	return G.hearts(String(d.who)) >= int(d.hearts) and int(G.s.day) >= int(d.day)
 
 func stage_i(id: String) -> int:
@@ -274,6 +321,7 @@ func npc_act(npc: String, id: String) -> Dictionary:
 		G.s.gold = int(G.s.gold) - int(sg.get("gold", 0))
 		G.s.ore = int(G.s.ore) - int(sg.get("ore", 0))
 		for it in sg.get("items", {}): G.inv_take("crops", String(it), int(sg.items[it]))
+		for gv in sg.get("give", {}): G.inv_add("crops", String(gv), int(sg.give[gv]))
 		var lines2: Array = (sg.get("lines", []) as Array).duplicate(true)
 		var fin2 := advance(id)
 		return {"lines": lines2, "toast": fin2 if fin2 != "" else "%s: %s" % [d.n, String(stage(id).get("t", ""))]}
@@ -297,5 +345,7 @@ func journal() -> Dictionary:
 			"done": done.append({"id": id, "n": d.n, "sys": d.sys, "t": String(d.reward.text)})
 			"locked":
 				var need := "Get to know %s (%d heart%s)." % [String(G.NPCS[d.who].n), int(d.hearts), "" if int(d.hearts) == 1 else "s"]
+				if d.has("need") and not G.flag_get(String(d.need)): need = "Finish %s first." % String(STORIES[String(d.need).replace("_done", "")].n) if STORIES.has(String(d.need).replace("_done", "")) else need
+				elif d.has("se") and G.hearts(String(d.who)) >= int(d.hearts): need = "%s will ask you in %s." % [String(G.NPCS[d.who].n), String(G.SEASONS[int(d.se)]).to_lower()]
 				ready.append({"id": id, "n": "???", "sys": d.sys, "t": need, "locked": true})
 	return {"active": act, "ready": ready, "done": done}

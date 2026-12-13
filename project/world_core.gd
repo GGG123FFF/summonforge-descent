@@ -83,6 +83,8 @@ const BUILD := [
 	{"p": "a9_mill", "at": Vector2(1150, 1166), "s": 2.0, "n": "", "id": "mill"},
 	{"p": "tf_green", "at": Vector2(1540, 620), "s": 2.0, "n": "", "id": "green"},
 	{"p": "tf_stable", "at": Vector2(990, 1030), "s": 2.0, "n": "", "id": "stable"},
+	# the fish pond (v0.49) lies flat: it sorts under everything and the whole of it is water
+	{"p": "cl_pool2", "at": Vector2(1800, 425), "s": 0.9, "n": "", "id": "fishpond", "flat": true},
 	# Lanternrest: the three shops step back from the square rather than standing in a rank
 	{"p": "cl_store", "at": Vector2(690, 1668), "s": 0.72, "n": "Market"},
 	{"p": "cl_smith", "at": Vector2(1350, 1672), "s": 0.72, "n": "Smithy"},
@@ -137,6 +139,7 @@ func bat(b: Dictionary) -> Vector2:
 
 func bld_rect(b: Dictionary, at: Vector2) -> Rect2:
 	var sz: Vector2 = Art.piece_size(b.p) * float(b.s)
+	if bool(b.get("flat", false)): return Rect2(at.x - sz.x * 0.42, at.y - sz.y * 0.88, sz.x * 0.84, sz.y * 0.8)
 	return Rect2(at.x - sz.x * 0.45, at.y - sz.y * 0.5, sz.x * 0.9, sz.y * 0.5)
 
 var P := {"pos": Vector2(1000, 760), "face": Vector2.DOWN, "walk": 0.0, "moving": false}
@@ -1101,7 +1104,7 @@ func find_target() -> Dictionary:
 		var dc: Dictionary = G.s.decor[di]
 		if G.MACHINES.has(dc.k):
 			var mn: String = G.MACHINES[dc.k].n
-			var lb: String = "Fill the %s" % mn.to_lower() if String(dc.get("in", "")) == "" else ("Collect the %s" % G.item_name(String(G.MACHINES[dc.k].pre) + String(dc["in"])).to_lower() if int(dc.get("days", 0)) <= 0 else "%s: %d day%s to go" % [mn, int(dc.days), "" if int(dc.days) == 1 else "s"])
+			var lb: String = "Fill the %s" % mn.to_lower() if String(dc.get("in", "")) == "" else ("Collect the %s" % G.item_name(G.machine_out(G.MACHINES[dc.k], String(dc["in"]))).to_lower() if int(dc.get("days", 0)) <= 0 else "%s: %d day%s to go" % [mn, int(dc.days), "" if int(dc.days) == 1 else "s"])
 			list.append({"id": "mc:%d" % di, "pos": Vector2(dc.x, dc.y), "r": 56.0, "label": lb})
 		elif (tool_now() == "axe" and dc.k in DEB_AXE) or (tool_now() == "pick" and dc.k in DEB_PICK):
 			list.append({"id": "deb:%d" % di, "pos": Vector2(dc.x, dc.y), "r": 56.0, "label": ("Chop the %s" if tool_now() == "axe" else "Break the %s") % G.DECOR[dc.k].n.to_lower()})
@@ -2265,10 +2268,13 @@ func machine_menu(i: int) -> void:
 	var d: Dictionary = G.s.decor[i]
 	var m: Dictionary = G.MACHINES[d.k]
 	var its: Array = []
-	var cand: Array = m.ins if m.has("ins") else G.CROP_ORDER
+	var cand: Array = (m.ins as Array).duplicate() if m.has("ins") else G.CROP_ORDER.duplicate()
+	if String(m.pre) == "jam_":
+		for rk in G.s.crops:
+			if String(rk).begins_with("roe_"): cand.append(String(rk))
 	for c in cand:
 		var n: int = int(G.s.crops.get(c, 0))
-		if n > 0: its.append({"label": "%s  (have %d)  ->  %s, sells %dg" % [c.capitalize().replace("_", " "), n, G.item_name(String(m.pre) + c).to_lower(), G.item_sell(String(m.pre) + c)], "id": c})
+		if n > 0: its.append({"label": "%s  (have %d)  ->  %s, sells %dg" % [G.item_name(c), n, G.item_name(G.machine_out(m, c)).to_lower(), G.item_sell(G.machine_out(m, c))], "id": c})
 	its.append({"label": "Not now", "id": "no"})
 	if its.size() == 1: toast("Put a crop in it. You have none in your bag.", 1.8); return
 	open_menu(m.n, its, func(c):
@@ -2714,7 +2720,7 @@ func enter_room(r: String) -> void:
 	if r == "glade": G.s.flags["glade_found"] = true
 	if r == "harbour": G.s.flags["harbour_found"] = true
 	var rn: String = String(ROOMS[r].n)
-	toast("You step inside %s." % (rn if rn.begins_with("The ") or rn.begins_with("the ") else "the " + rn), 1.5)
+	toast("You step inside %s." % (rn if rn.begins_with("The ") or rn.begins_with("the ") or rn.begins_with("your ") else "the " + rn), 1.5)
 	var sv: String = St.on_visit(r)
 	if sv != "": toast(sv, 3.5)
 	vx_scene_enter(r)
@@ -4072,7 +4078,7 @@ func draw_room(f: Font) -> void:
 			if int(G.s.herd[bi].get("pen", 0)) == 3 and not vx_away(bi): ds.append({"y": apos[bi].pos.y, "k": "banimal", "i": bi})
 	if room == "stable":
 		for si in G.pets().size(): ds.append({"y": stable_spot(si).y, "k": "spet", "i": si})
-	if vx_owns(room): vx_room_ds(ds)
+	vx_room_ds(ds)
 	if room != "" and pet_follows(): ds.append({"y": pet_pos.y, "k": "wpet"})
 	ds.append({"y": 9999.0 if sleep_lump else P.pos.y + 8.0, "k": "me"})
 	ds.sort_custom(func(a, b): return a.y < b.y)
@@ -4658,6 +4664,7 @@ func start_fish(sea: bool = false) -> void:
 	# Rod tier affects: wait time (cast distance), zone width, and bite chance
 	var wait_mod: float = 1.0 - rod_tier * 0.15  # Iridium: 40% faster bite
 	if G.pet_perk_is("parrot"): wait_mod *= 1.0 - 0.35 * G.pet_power()  # a lookout on your shoulder
+	if G.flag_get("tolly_lure"): wait_mod *= G.LURE_BITE  # Tolly's lure, for a full catch log
 	var zone_bonus: float = rod_tier * 0.03  # +0.03 zone width per tier
 	fs = {"sea": sea, "phase": "wait", "t": 0.0, "wait": rng.randf_range(1.5, 4.0) * wait_mod, "need": 1, "got": 0, "cur": 0.0, "zone": 0.5, "zw": 0.24 + 0.015 * G.skill("fish") + G.pstat("zone") + zone_bonus + (0.05 * G.pet_power() if G.pet_perk_is("parrot") else 0.0), "fish": "", "rod_tier": rod_tier}
 	mode = "fish"; Sfx.play("splash")
@@ -4695,19 +4702,35 @@ func fish_press() -> void:
 	match fs.phase:
 		"wait": fish_end("Too early. Nothing was biting.")
 		"bite":
-			fs.fish = G.fish_roll_pond(rng) if bool(fs.get("pond", false)) else G.fish_roll(rng, bool(fs.get("sea", false)))
+			var lg: String = G.leg_bite(G.water_of(bool(fs.get("sea", false)), bool(fs.get("pond", false))), rng)
+			if lg != "": fs.fish = lg
+			else: fs.fish = G.fish_roll_pond(rng) if bool(fs.get("pond", false)) else G.fish_roll(rng, bool(fs.get("sea", false)))
 			fs.need = int(G.FISH[fs.fish].rd); fs.got = 0; fs.phase = "reel"; fs.t = 0.0
 			fs.zone = rng.randf_range(0.2, 0.8)
+			if lg != "":
+				# a legend pulls harder: a narrower green, and you're told what's on the line
+				fs.zw = float(fs.zw) * 0.8
+				toast("Something enormous has the bait...", 1.6)
 		"reel":
 			if absf(fs.cur - fs.zone) <= fs.zw * 0.5:
 				fs.got += 1
 				if fs.got >= fs.need:
-					G.inv_add("crops", fs.fish); G.fish_note(String(fs.fish)); got("+1 %s" % G.item_name(String(fs.fish)), Color(0.62, 0.86, 1.0))
-					G.xp_add("fish", 5 + G.item_sell(fs.fish) / 8)
 					var nm: String = fs.fish
+					var cm: int = G.fish_size(nm, rng)
+					var rec: bool = G.catch_note(nm, cm)
+					var rtag: String = "  New record!" if rec else ""
+					if G.is_leg(nm):
+						G.xp_add("fish", 60)
+						var lmsg: String = G.leg_landed(nm)
+						got("%s, %dcm" % [G.item_name(nm), cm], Color(1.0, 0.86, 0.45))
+						fish_end("You landed the %s! %dcm.%s  %s" % [G.item_name(nm), cm, rtag, lmsg])
+						start_act("catch", "rcatch1", Callable())
+						return
+					G.inv_add("crops", nm); G.fish_note(nm); got("+1 %s" % G.item_name(nm), Color(0.62, 0.86, 1.0))
+					G.xp_add("fish", 5 + G.item_sell(nm) / 8)
 					var tre: String = G.fish_treasure(rng, int(fs.get("rod_tier", 0)))
 					var pst: String = vx_pond_catch(nm) if bool(fs.get("pond", false)) else ""
-					fish_end("Caught a %s! (%dg)%s%s" % [nm, G.item_sell(nm), "  Something came up with it: %s." % tre if tre != "" else "", pst])
+					fish_end("Caught a %s, %dcm! (%dg)%s%s%s" % [G.item_name(nm).to_lower(), cm, G.item_sell(nm), rtag, "  Something came up with it: %s." % tre if tre != "" else "", pst])
 					start_act("catch", "rcatch1", Callable())
 				else:
 					fs.zone = rng.randf_range(0.15, 0.85); toast("Good! Again...", 1.0)
@@ -5583,6 +5606,8 @@ func bag_items() -> Array:
 		var icon := "f_i_" + base if Art.atlas.has("f_i_" + base) else ""
 		if G.FORAGE.has(k): icon = G.FORAGE[k].icon
 		if G.ITEM_ICON.has(k): icon = G.ITEM_ICON[k]
+		if k.begins_with("roe_"): icon = "f_i_roe"
+		elif k.begins_with("aged_roe_"): icon = "f_i_aroe"
 		out.append({"n": G.item_name(k), "c": n2, "icon": icon, "sub": "", "id": k})
 	if int(G.s.ore) > 0: out.append({"n": "Ore", "c": int(G.s.ore), "icon": "", "sub": "", "ore": true})
 	if G.stone() > 0: out.append({"n": "Stone", "c": G.stone(), "icon": "g_m_stone", "sub": "", "stone": true})
@@ -6341,7 +6366,7 @@ func draw_world(o: Vector2, f: Font) -> void:
 		if not bld_up(b):
 			if on_farm: draw_plot_marker(b, vis)
 			continue
-		ds.append({"y": bat(b).y, "k": "bld", "b": b, "at": bat(b)})
+		ds.append({"y": bat(b).y - (400.0 if bool(b.get("flat", false)) else 0.0), "k": "bld", "b": b, "at": bat(b)})
 	var migd: bool = int(G.s.get("farm_mig", 0)) >= 1
 	for pr in PROPS:
 		if migd and MIG_PROPS.has(pr.p) and area_of(pr.at) == "farm": continue
@@ -6369,6 +6394,7 @@ func draw_world(o: Vector2, f: Font) -> void:
 			"tree": draw_tree(d.p)
 			"ftree": Art.piece(self, d.nm, d.p, d.sc, d.mod)
 			"vxtrough": vx_draw_trough()
+			"vx": vx_draw_ds(d, f, float(Time.get_ticks_msec()))
 			"circle": draw_circle_site(d.i, f)
 			"cpil": draw_circle_pillar(d.i, d.pk)
 			"bld":
@@ -7557,6 +7583,7 @@ func draw_plot_marker(b: Dictionary, vis: Rect2) -> void:
 	if not vis.grow(120).has_point(at): return
 	var sz: Vector2 = Art.piece_size(b.p) * float(b.s)
 	var r := Rect2(at.x - sz.x * 0.45, at.y - sz.y * 0.42, sz.x * 0.9, sz.y * 0.42)
+	if bool(b.get("flat", false)): r = bld_rect(b, at)
 	draw_rect(r, Color(0.42, 0.33, 0.22, 0.16))
 	var dash := Color(0.86, 0.80, 0.60, 0.55)
 	var step := 12.0
