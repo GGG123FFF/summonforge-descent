@@ -593,7 +593,7 @@ func pet_day(news: Array) -> void:
 			s.gold += take
 			news.append("%s left %dg on the doorstep. You decide not to ask." % [p.name, take])
 
-const VERSION := "0.45.0"
+const VERSION := "0.46.0"
 const VERSION_DATE := "13 Dec 2026"
 # mine easter eggs by floor (found in the hidden chambers); EGGS holds what they say and give
 const MINE_EGGS := {2: "duck", 3: "frog", 4: "bell", 5: "ghost", 8: "cat", 9: "bat", 11: "totem", 13: "rock", 17: "bard", 21: "jon", 25: "map", 33: "dev", 42: "answer"}
@@ -2271,10 +2271,68 @@ func love_band(a: Dictionary) -> String:
 func graze_block() -> String:
 	if s.herd.is_empty(): return "You have no animals to turn out."
 	if int(s.get("graze", -1)) == int(s.day): return "The herd is already out at grass today."
-	if int(s.wx) == 3: return "Not in this storm. They'd scatter."
+	if int(s.wx) == 2: return "Not in this storm. They'd scatter."
 	if season() == 3: return "The pasture's under snow. They'll stay in the barn till spring."
-	if float(s.time) > 14.0: return "Too late in the day to drive them out. Try before 2pm."
+	# a dog to bring them home means you can send them out later in the day
+	if dog_herds():
+		if float(s.time) > 17.0: return "Too late even for %s to bring them home before dark. Try before 5pm." % dog_name()
+	elif float(s.time) > 14.0: return "Too late in the day to drive them out. Try before 2pm."
 	return ""
+
+# ---- the dog's work (v0.46). Herding from the day you bring a dog home: turn the herd out from anywhere on
+# the farm, until 5pm, and the dog brings them back. Collecting once it's inseparable (love 17+): each
+# morning it gathers what every animal made into the basket by the paddock trough.
+const DOG_COLLECT_LOVE := 17
+
+func dog() -> int:
+	var best := -1
+	for i in pets().size():
+		if String(pets()[i].k) == "puppy" and (best < 0 or int(pets()[i].love) > int(pets()[best].love)): best = i
+	return best
+
+func dog_herds() -> bool:
+	return dog() >= 0
+
+func dog_collects() -> bool:
+	return dog() >= 0 and int(pets()[dog()].love) >= DOG_COLLECT_LOVE
+
+func dog_name() -> String:
+	return String(pets()[dog()].name) if dog() >= 0 else "the dog"
+
+func basket() -> Dictionary:
+	if not s.has("basket"): s["basket"] = {}
+	return s.basket
+
+func basket_count() -> int:
+	var n := 0
+	for k in basket(): n += int(basket()[k])
+	return n
+
+# everything in the basket into the bag, qualities and all
+func basket_take() -> int:
+	var n := 0
+	for k in basket():
+		s.crops[k] = int(s.crops.get(k, 0)) + int(basket()[k]); n += int(basket()[k])
+	s.basket = {}
+	return n
+
+# the dog's morning round: what's ready goes into the basket instead of waiting for you
+func dog_collect(news: Array) -> void:
+	if not dog_collects(): return
+	var before: Dictionary = s.crops.duplicate()
+	var nc := 0
+	for ai in s.herd.size():
+		if s.herd[ai].ready and collect_animal(ai) != "": nc += 1
+	if nc == 0: return
+	var got: Array = []
+	for k in s.crops.keys():
+		var dlt: int = int(s.crops[k]) - int(before.get(k, 0))
+		if dlt <= 0: continue
+		basket()[k] = int(basket().get(k, 0)) + dlt
+		got.append("%d %s" % [dlt, item_name(k).to_lower()])
+		if before.has(k): s.crops[k] = int(before[k])
+		else: s.crops.erase(k)
+	news.append("%s did the rounds at dawn: %s, in the basket by the paddock trough." % [dog_name(), ", ".join(got)])
 
 func graze_send() -> String:
 	var b := graze_block()
@@ -2731,6 +2789,7 @@ func new_day(slept_well: bool = true) -> void:
 		var bl: Array = []
 		for bk in brought: bl.append("%d %s" % [brought[bk], String(bk).to_lower()])
 		news.append("The herd brought home: %s. It's in your bag." % ", ".join(bl))
+	dog_collect(news)
 	var sf: int = silo_dawn_feed()
 	if sf > 0: news.append("The silo filled the troughs at dawn: %d animal%s fed." % [sf, "" if sf == 1 else "s"])
 	pet_day(news)

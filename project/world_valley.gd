@@ -17,6 +17,7 @@ extends "res://world_core.gd"
 const PASTURE_DOOR := Vector2(1480, 748)
 const SEEDHOUSE_DOOR := Vector2(180, 1500)
 const PADDOCK_TROUGH := Vector2(1680, 1046)   # v0.45: between the paddocks, one press feeds everyone outside
+const DOG_BASKET := Vector2(1612, 1050)       # v0.46: where the dog leaves the morning's produce
 const VX_ROOMS := ["pasture", "quarry", "seedhouse"]
 
 # pasture layout (room coordinates: the floor runs x 256-1024, y 140-620)
@@ -61,6 +62,8 @@ func quarry_gate() -> Vector2:
 	return pass_side(7, 1.0, PASS_HW + 40.0)
 
 func vx_world_targets(list: Array, pp: Vector2) -> void:
+	if pp.distance_to(DOG_BASKET) < 120.0 and G.basket_count() > 0:
+		list.append({"id": "vx:basket", "pos": DOG_BASKET, "r": 52.0, "label": "Produce basket: take %d thing%s %s gathered" % [G.basket_count(), "" if G.basket_count() == 1 else "s", G.dog_name()]})
 	if pp.distance_to(PADDOCK_TROUGH) < 140.0 and not G.s.herd.is_empty():
 		var hungry := 0
 		for i in G.s.herd.size():
@@ -78,6 +81,10 @@ func vx_world_targets(list: Array, pp: Vector2) -> void:
 
 func vx_world_interact(id: String) -> bool:
 	match id:
+		"vx:basket":
+			var bn: int = G.basket_take()
+			toast("Took %d thing%s from the basket. Good dog." % [bn, "" if bn == 1 else "s"], 2.0)
+			Sfx.play("harvest", -6.0); G.save(); return true
 		"vx:trough":
 			if int(G.s.feed) <= 0: toast("No feed. Craft it at the kitchen or buy it from Marta.", 2.2); return true
 			var n: int = G.paddock_feed_all()
@@ -133,6 +140,7 @@ func vx_draw_world_doors(vr: Rect2) -> void:
 
 # the seed house stands in the y-sort with trees and buildings, so you can walk behind its eaves
 func vx_world_ds(ds: Array, vis: Rect2) -> void:
+	if G.basket_count() > 0 and vis.grow(80).has_point(DOG_BASKET): ds.append({"y": DOG_BASKET.y, "k": "ftree", "nm": "a13_basket", "p": DOG_BASKET + Vector2(0, 2), "sc": 1.1, "mod": Color.WHITE})
 	if vis.grow(80).has_point(PADDOCK_TROUGH): ds.append({"y": PADDOCK_TROUGH.y, "k": "vxtrough"})
 	if vis.grow(160).has_point(SEEDHOUSE_DOOR):
 		ds.append({"y": SEEDHOUSE_DOOR.y - 2.0, "k": "ftree", "nm": "cl_hut", "p": SEEDHOUSE_DOOR + Vector2(0, -2), "sc": 0.85, "mod": Color(1, 1, 1) if G.ledger_open() else Color(0.86, 0.84, 0.80)})
@@ -245,6 +253,7 @@ func vx_room_ds(ds: Array) -> void:
 		if G.show_today(): ds.append({"y": PA_RING.y - PA_RING_R.y + 6.0, "k": "vx", "w": "bree"})
 	elif room == "quarry":
 		for i in G.QUARRY_N: ds.append({"y": qy_face(i).y, "k": "vx", "w": "face", "i": i})
+	for ci in scene_cast.size(): ds.append({"y": Vector2(scene_cast[ci][1]).y, "k": "vx", "w": "cast", "i": ci})
 
 func vx_draw_ds(e: Dictionary, _f: Font, tms: float) -> void:
 	match String(e.get("w", "")):
@@ -268,6 +277,11 @@ func vx_draw_ds(e: Dictionary, _f: Font, tms: float) -> void:
 					draw_line(PA_POST + Vector2(-16.0 + float(hk) * 4.0, 6), PA_POST + Vector2(-20.0 + float(hk) * 5.0, -4.0 + sin(float(hk)) * 3.0), Color("d8b860"), 2.0)
 		"bree":
 			Art.person(self, G.npc_sheet("bree"), PA_RING + Vector2(0, -PA_RING_R.y + 10.0), Vector2.DOWN, false, tms)
+		"cast":
+			var cc: Array = scene_cast[int(e.i)]
+			var cp: Vector2 = cc[1]
+			draw_circle(cp + Vector2(0, 2), 12, Color(0, 0, 0, 0.2))
+			Art.person(self, G.npc_sheet(String(cc[0])), cp, (P.pos - cp).normalized() if P.pos.distance_to(cp) < 200.0 else Vector2.DOWN, false, tms)
 		"face":
 			var fi: int = int(e.i)
 			var fp := qy_face(fi)
@@ -779,3 +793,44 @@ func _faces_left() -> int:
 	for i in G.QUARRY_N:
 		if G.quarry_ready(i): n += 1
 	return n
+
+# ---------------------------------------------------------------- scenes (v0.46): playing what Sc says is due
+var scene_cast: Array = []      # [[npc, pos]] drawn in the room while a scene plays
+var scene_hour := -1
+
+func vx_scene_enter(r: String) -> void:
+	if shot != "" and not shot.begins_with("sc_"): return
+	scene_play(Sc.due("enter", r))
+
+# the first quiet moment of a morning plays what's due (births, Wick's rounds), one scene at a time;
+# then, as each hour turns, anything hour-triggered
+func vx_tick(_dt: float) -> void:
+	if mode != "play" or test_mode or soak: return
+	if shot != "" and not shot.begins_with("sc_"): return   # screenshots stay as posed
+	var d: Dictionary = Sc.due("morning", room)
+	if d.is_empty() and int(G.s.time) != scene_hour:
+		scene_hour = int(G.s.time)
+		d = Sc.due("hour", room)
+	if not d.is_empty(): scene_play(d)
+
+func scene_play(d: Dictionary) -> void:
+	if d.is_empty(): return
+	scene_cast = (d.get("cast", []) as Array).duplicate()
+	var lines: Array = []
+	for ln in d.lines: lines.append({"who": String(ln[0]), "text": String(ln[1])})
+	var got: Array = Sc.apply(d)
+	sync_herd()
+	if not got.is_empty(): lines.append({"who": "", "text": "(%s)" % ", ".join(got)})
+	say_lines(lines, func():
+		scene_cast = []
+		if d.has("names"): call_deferred("birth_name_menu", d.names, String(d.get("young", "young one"))))
+
+func birth_name_menu(names: Array, young: String) -> void:
+	var its: Array = []
+	for nm in names: its.append({"label": String(nm), "id": String(nm)})
+	open_menu("Name the %s" % young, its, func(c):
+		Sc.name_newest(String(c))
+		apos.clear(); sync_herd()
+		toast("Welcome to the farm, %s." % String(c), 2.5)
+		G.save()
+		return false)

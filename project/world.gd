@@ -249,6 +249,29 @@ func _setup_shot() -> void:
 		"seedgate":
 			G.fresh(); G.s.intro = true
 			P.pos = SEEDHOUSE_DOOR + Vector2(90, 70); cam.position = cam_for(P.pos)
+		"sc_bree":
+			G.fresh(); G.s.intro = true; G.s.ch1_done = true; G.s.friend["bree"] = 40; G.s.time = 10.0; G.s.wx = 0
+			P.pos = PASTURE_DOOR + Vector2(0, 30); enter_room("pasture"); P.pos = Vector2(600, 470)
+			dlg_i = 2
+		"sc_wick":
+			G.fresh(); G.s.intro = true; G.s.ch1_done = true; G.s.day = 3; G.s.time = 8.0; G.s.wx = 1
+			G.s.herd = [cow(5, 0, "Daisy"), cow(30, 0, "Maud"), {"k": "goat", "fed": false, "ready": false, "pet": false, "love": 14, "sh": "fr_goat_brown", "yg": false, "age": 0, "pen": 0, "name": "Nettle"}]
+			apos.clear(); sync_herd(); P.pos = PADDOCK_TROUGH + Vector2(-40, 60); cam.position = cam_for(P.pos)
+		"sc_birth":
+			G.fresh(); G.s.intro = true; G.s.ch1_done = true; G.s.time = 8.0; G.s.wx = 3
+			G.s.herd = [cow(25, 3, "Daisy"), cow(22, 3, "Maud")]; apos.clear(); sync_herd()
+			for bd in G.SEASON_DAYS:
+				G.s.day = G.SEASON_DAYS * 3 + 1 + bd
+				if not Sc.make_birth().is_empty(): break
+			G.s.scenes = {"checkup": Sc.period_key("season")}
+			P.pos = PADDOCK_TROUGH + Vector2(-40, 60); cam.position = cam_for(P.pos)
+			birth_name_menu(Sc.birth_names(), "calf")
+		"basket":
+			G.fresh(); G.s.intro = true; G.s.ch1_done = true; G.s.time = 8.0
+			G.s.gold = 1000; G.pet_buy("puppy", "pt_dog_golden", "Rook"); G.pets()[0].love = 18
+			G.s.herd = [cow(25), cow(25), cow(10)]; apos.clear(); sync_herd()
+			G.basket()["milk"] = 2; G.basket()["milk_g"] = 1
+			P.pos = DOG_BASKET + Vector2(0, 44); P.face = Vector2.UP; cam.position = cam_for(P.pos)
 		"trough":
 			G.fresh(); G.s.intro = true; G.s.ch1_done = true; G.s.stone = 46; G.s.ore = 12; G.s.feed = 9
 			G.s.herd = []
@@ -2298,6 +2321,7 @@ func run_tests() -> void:
 	test_quarry_year()
 	test_paged_grid()
 	test_stone()
+	test_scenes()
 
 # ---------------------------------------------------------------- v0.44: beyond the hedge
 func test_valley() -> void:
@@ -2654,3 +2678,112 @@ func test_stone() -> void:
 	check("silo: the silo fills the troughs at dawn, as far as the feed goes", fedn == 3 and int(G.s.feed) == 0)
 	check("silo: it says so in the morning news", str(G.s.news).contains("silo"))
 	G.fresh(); apos.clear(); sync_herd(); _build_solids()
+
+# ---------------------------------------------------------------- v0.46: the scene engine, births, Wick's rounds, place heart events, the dog
+func cow(love: int, pen: int = 0, nm: String = "") -> Dictionary:
+	return {"k": "cow", "fed": false, "ready": false, "pet": false, "love": love, "sh": "fr_cow_brown", "yg": false, "age": 0, "pen": pen, "name": nm}
+
+func test_scenes() -> void:
+	G.fresh(); G.s.ch1_done = true; G.s.intro = true; mode = "play"; room = ""
+	var sids := {}
+	var sc_ok := true
+	for sc in Sc.SCENES:
+		if sids.has(sc.id): sc_ok = false
+		sids[sc.id] = true
+		if String(sc.trig) == "enter" and not ROOMS.has(String(sc.at)): sc_ok = false
+		for cc in sc.get("cast", []):
+			if not G.NPCS.has(String(cc[0])): sc_ok = false
+	check("scenes: unique ids, real rooms, real villagers in every cast", sc_ok and Sc.SCENES.size() >= 6)
+	# births: winter only, two fond adults, room to spare, once per kind per winter
+	G.s.herd = [cow(25, 0, "Daisy"), cow(22, 0, "Maud")]; apos.clear(); sync_herd()
+	G.s.day = 5; G.s.time = 8.0
+	check("births: never outside winter", Sc.birth_kind() == "")
+	G.s.day = G.SEASON_DAYS * 3 + 1
+	check("births: a fond pair in winter could have young", Sc.birth_kind() == "cow")
+	G.s.herd[1].love = 12
+	check("births: not unless both parents are fond of you (20+)", Sc.birth_kind() == "")
+	G.s.herd[1].love = 22
+	var bday := -1
+	for bd in G.SEASON_DAYS:
+		G.s.day = G.SEASON_DAYS * 3 + 1 + bd
+		if not Sc.make_birth().is_empty(): bday = int(G.s.day); break
+	check("births: a winter with a fond pair brings a birth within the season (about 1 in 3 mornings)", bday > 0)
+	var bd2: Dictionary = Sc.due("morning", "")
+	check("births: it comes up as the morning's scene, with three names to choose from", String(bd2.get("id", "")) == "births" and (bd2.names as Array).size() == 3)
+	Sc.apply(bd2); sync_herd()
+	check("births: a young calf joins the herd", G.s.herd.size() == 3 and bool(G.s.herd[2].yg) and String(G.s.herd[2].k) == "cow" and String(G.s.herd[2].sh) == "fr_cow_brown")
+	Sc.name_newest(String(bd2.names[0]))
+	check("births: the name you choose sticks", String(G.s.herd[2].name) == String(bd2.names[0]))
+	check("births: one per kind per winter", Sc.birth_kind() == "" and Sc.due("morning", "").get("id", "") != "births")
+	G.s.herd = [cow(25), cow(25)]
+	G.s.births = {}
+	var cap0: int = G.capacity()
+	while G.s.herd.size() < cap0: G.s.herd.append(cow(1))
+	check("births: never over capacity", Sc.birth_kind() == "")
+	# Wick's check-up: the first wet morning of each season, positive only
+	G.fresh(); G.s.herd = [cow(5, 0, "Daisy"), cow(30, 0, "Maud")]; apos.clear(); sync_herd()
+	G.s.day = 3; G.s.time = 8.0; G.s.wx = 0
+	check("check-up: Wick doesn't come on a dry morning", Sc.due("morning", "").is_empty())
+	G.s.wx = 1
+	var ck: Dictionary = Sc.due("morning", "")
+	check("check-up: the first rainy morning, Wick comes round", String(ck.get("id", "")) == "checkup" and str(ck.lines).contains("Daisy") and str(ck.lines).contains("Maud"))
+	Sc.apply(ck)
+	check("check-up: every animal +3 love, and Wick +5 friendship", int(G.s.herd[0].love) == 8 and int(G.s.herd[1].love) == 33 and int(G.s.friend.get("wick", 0)) >= 5)
+	G.s.day = 4
+	check("check-up: once a season", Sc.due("morning", "").is_empty())
+	G.s.day = G.SEASON_DAYS + 2
+	check("check-up: back again next season on a wet morning", String(Sc.due("morning", "").get("id", "")) == "checkup")
+	G.s.time = 13.0
+	check("check-up: only in the morning", Sc.due("morning", "").is_empty())
+	# place heart events
+	G.fresh(); G.s.time = 10.0; G.s.wx = 0
+	check("heart events: Bree's isn't at the pasture before 4 hearts", Sc.due("enter", "pasture").is_empty())
+	G.s.friend["bree"] = 40
+	var hb: Dictionary = Sc.due("enter", "pasture")
+	check("heart events: at 4 hearts, walking into the pasture plays Bree's", String(hb.get("id", "")) == "he_bree_rail" and (hb.cast as Array).size() == 1)
+	check("heart events: not in the quarry", Sc.due("enter", "quarry").is_empty())
+	Sc.apply(hb)
+	check("heart events: Bree's pays out and never plays again", G.crops_of("dish_tart") == 1 and Sc.due("enter", "pasture").is_empty())
+	G.s.friend["brann"] = 40; G.s.stone = 0
+	var hq: Dictionary = Sc.due("enter", "quarry")
+	Sc.apply(hq)
+	check("heart events: Brann's banker marks give 40 dressed stones", String(hq.id) == "he_brann_marks" and G.stone() == 40)
+	G.s.friend["pip"] = 30
+	var hp2: Dictionary = Sc.due("enter", "quarry")
+	Sc.apply(hp2)
+	check("heart events: Pip's map leaves a rumour of the guild vault", String(hp2.id) == "he_pip_map" and G.flag_get("pip_vault_rumour"))
+	G.s.friend["tolly"] = 30; G.s.time = 22.0
+	check("heart events: Tolly's only in daylight hours", Sc.due("enter", "pasture").is_empty())
+	G.s.time = 9.0
+	check("heart events: Tolly's on the bank at 3 hearts", String(Sc.due("enter", "pasture").get("id", "")) == "he_tolly_bank")
+	# the scene plays in the world, cast and all
+	mode = "play"; room = ""
+	scene_play(Sc.due("enter", "pasture"))
+	check("scenes: playing one opens the dialogue with its cast in the room", mode == "dlg" and scene_cast.size() == 1)
+	mode = "play"; scene_cast = []
+	# the dog
+	G.fresh(); G.s.herd = [cow(5), cow(5)]; apos.clear(); sync_herd(); G.s.time = 15.0; G.s.wx = 0
+	check("dog: without a dog, 2pm is too late to turn them out", G.graze_block().begins_with("Too late"))
+	G.s.gold = 1000; G.pet_buy("puppy", "pt_dog_golden", "Rook")
+	check("dog: with a dog, they can still go out at 3pm", G.dog_herds() and G.graze_block() == "")
+	G.s.time = 17.5
+	check("dog: but not after 5pm", G.graze_block().contains("5pm"))
+	G.s.time = 9.0; room = ""; P.pos = Vector2(1000, 760)
+	pause_menu()
+	var whis := false
+	for it in menu_items: if String(it.id) == "whistle": whis = true
+	check("dog: the pause menu offers the whistle on the farm", whis)
+	close_menu()
+	check("dog: no basket rounds until the dog is inseparable", not G.dog_collects())
+	G.pets()[G.dog()].love = 17
+	check("dog: at love 17 the dog collects", G.dog_collects())
+	G.s.herd[0].ready = true; G.s.herd[1].ready = true
+	var bnews: Array = []
+	G.dog_collect(bnews)
+	check("dog: the morning round fills the basket, not your bag", G.basket_count() == 2 and G.crops_of("milk") == 0 and str(bnews).contains("Rook"))
+	P.pos = DOG_BASKET + Vector2(0, 40)
+	check("dog: the basket is a target by the trough", find_target().get("id", "") == "vx:basket")
+	interact(find_target())
+	check("dog: one press empties the basket into your bag", G.basket_count() == 0 and G.crops_of("milk") == 2)
+	check("storm fix: a storm keeps the herd in, snow is winter's job", (func(): G.s.wx = 2; return G.graze_block()).call().contains("storm"))
+	G.fresh(); apos.clear(); sync_herd()

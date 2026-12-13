@@ -2716,6 +2716,7 @@ func enter_room(r: String) -> void:
 	toast("You step inside %s." % (rn if rn.begins_with("The ") or rn.begins_with("the ") else "the " + rn), 1.5)
 	var sv: String = St.on_visit(r)
 	if sv != "": toast(sv, 3.5)
+	vx_scene_enter(r)
 	autosave()
 
 func leave_room() -> void:
@@ -2875,6 +2876,8 @@ func vx_journal_input(_dir: String) -> bool: return false
 func vx_pond_catch(_fish: String) -> String: return ""
 func vx_map_labels(_lab: Callable) -> void: pass
 func vx_away(_i: int) -> bool: return false
+func vx_tick(_dt: float) -> void: pass
+func vx_scene_enter(_r: String) -> void: pass
 func vx_draw_trough() -> void: pass
 func vx_world_ds(_ds: Array, _vis: Rect2) -> void: pass
 func vx_pass_pieces(_behind: Array, _front: Array) -> void: pass
@@ -4735,6 +4738,8 @@ func say_lines(lines: Array, done: Callable = Callable()) -> void:
 	dlg = out; dlg_i = 0; dlg_c = 0.0; dlg_done = done; mode = "dlg"
 
 func open_menu(title: String, items: Array, cb: Callable) -> void:
+	# an item with an empty label is one that doesn't apply right now: leave it out
+	items = items.filter(func(it): return typeof(it) != TYPE_DICTIONARY or String(it.get("label", "x")) != "")
 	menu_title = title; menu_items = items; menu_sel = 0; menu_cb = cb; mode = "menu"; Sfx.play("open", -4.0)
 
 func close_menu() -> void:
@@ -5367,6 +5372,7 @@ func play_tick(dt: float) -> void:
 		G.s.seed_sel = ord[i]
 		toast("%s  (x%d)" % [G.seed_name(G.s.seed_sel), int(G.s.seeds.get(G.s.seed_sel, 0))], 1.2)
 	herd_tick(dt)
+	vx_tick(dt)
 	pet_tick(dt)
 	wild_tick(dt)
 	if room == "pass": pass_tick(dt)
@@ -5384,11 +5390,16 @@ func play_tick(dt: float) -> void:
 func pause_menu() -> void:
 	open_menu("Day %d  ·  %s  ·  %s" % [G.s.day, clock_s(), G.season_name()], [
 		{"label": "Resume", "id": "r"}, {"label": "Bag", "id": "bag"}, {"label": "Journal", "id": "journal"}, {"label": "Skills", "id": "skills"}, {"label": "Social", "id": "social"}, {"label": "Calendar", "id": "calendar"}, {"label": "Map", "id": "map"}, {"label": "Collections", "id": "coll"}, {"label": "Missions and journal%s" % (("  (%d ready!)" % G.missions_ready()) if G.missions_ready() > 0 else ""), "id": "next"},
+		{"label": ("Whistle for %s: turn the herd out" % G.dog_name()) if G.dog_herds() and room == "" and area_of(P.pos) == "farm" and not G.s.herd.is_empty() else "", "id": "whistle"},
 		{"label": "Totem: %s" % G.TOTEMS[int(G.s.get("totem", 0))].n, "id": "totem"}, {"label": "Farm editor (B)", "id": "editor"}, {"label": "Build on the farm", "id": "build"}, {"label": "Change look", "id": "look"},
 		{"label": "Game mode: %s" % ("Creative" if bool(G.s.get("creative", false)) else "Survival"), "id": "mode"},
 		{"label": "Options", "id": "opt"}, {"label": "Save and quit to title", "id": "quit"}], func(a):
 		match a:
 			"next": call_deferred("missions_menu")
+			"whistle":
+				var gm: String = G.graze_send()
+				toast(gm if not gm.begins_with("You drive") else "%s goes round the pens at a run, and the herd streams off towards Thistledown." % G.dog_name(), 3.5)
+				G.save()
 			"coll": call_deferred("collections_menu")
 			"bag", "journal", "skills", "social", "calendar", "map": panel_kind = a; mode = "panel"; bag_sel = 0
 			"look": look_menu()
