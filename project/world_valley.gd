@@ -18,6 +18,7 @@ const PASTURE_DOOR := Vector2(1480, 748)
 const SEEDHOUSE_DOOR := Vector2(180, 1500)
 const PADDOCK_TROUGH := Vector2(1680, 1046)   # v0.45: between the paddocks, one press feeds everyone outside
 const DOG_BASKET := Vector2(1612, 1050)       # v0.46: where the dog leaves the morning's produce
+const STALL_POS := Vector2(1372, 2040)        # v0.47: the market stall on the village plaza (foot of the counter)
 const VX_ROOMS := ["pasture", "quarry", "seedhouse"]
 
 # pasture layout (room coordinates: the floor runs x 256-1024, y 140-620)
@@ -50,6 +51,7 @@ func _build_solids() -> void:
 	super()
 	# the seed house itself: the door is at its foot, the walls are solid
 	solids.append(Rect2(SEEDHOUSE_DOOR.x - 62.0, SEEDHOUSE_DOOR.y - 74.0, 124.0, 58.0))
+	solids.append(Rect2(STALL_POS.x - 58.0, STALL_POS.y - 44.0, 116.0, 36.0))
 
 # the reach audit (selftest) walks to these too
 func audit_points() -> Dictionary:
@@ -62,6 +64,13 @@ func quarry_gate() -> Vector2:
 	return pass_side(7, 1.0, PASS_HW + 40.0)
 
 func vx_world_targets(list: Array, pp: Vector2) -> void:
+	if pp.distance_to(STALL_POS) < 150.0:
+		var sl := "Market stall (open 8am to 5pm)"
+		if G.stall_open():
+			var wn: Array = []
+			for it in G.stall_wants(): wn.append(G.item_name(it).to_lower())
+			sl = "Stall: %s wants %s" % [String(G.NPCS[G.stall_keeper()].n).split(" ")[0], ", ".join(wn)]
+		list.append({"id": "vx:stall", "pos": STALL_POS + Vector2(0, 30), "r": 70.0, "label": sl})
 	if pp.distance_to(DOG_BASKET) < 120.0 and G.basket_count() > 0:
 		list.append({"id": "vx:basket", "pos": DOG_BASKET, "r": 52.0, "label": "Produce basket: take %d thing%s %s gathered" % [G.basket_count(), "" if G.basket_count() == 1 else "s", G.dog_name()]})
 	if pp.distance_to(PADDOCK_TROUGH) < 140.0 and not G.s.herd.is_empty():
@@ -81,6 +90,9 @@ func vx_world_targets(list: Array, pp: Vector2) -> void:
 
 func vx_world_interact(id: String) -> bool:
 	match id:
+		"vx:stall":
+			if not G.stall_open(): toast("The stall's shut. It opens 8am to 5pm, and not in a storm.", 2.5); return true
+			stall_menu(); return true
 		"vx:basket":
 			var bn: int = G.basket_take()
 			toast("Took %d thing%s from the basket. Good dog." % [bn, "" if bn == 1 else "s"], 2.0)
@@ -140,6 +152,9 @@ func vx_draw_world_doors(vr: Rect2) -> void:
 
 # the seed house stands in the y-sort with trees and buildings, so you can walk behind its eaves
 func vx_world_ds(ds: Array, vis: Rect2) -> void:
+	if vis.grow(120).has_point(STALL_POS):
+		if G.stall_open(): ds.append({"y": STALL_POS.y + 4.0, "k": "npc_at", "id": G.stall_keeper(), "p": STALL_POS + Vector2(-84, 4)})
+		ds.append({"y": STALL_POS.y, "k": "ftree", "nm": "f_stall", "p": STALL_POS, "sc": 2.0, "mod": Color.WHITE if G.stall_open() else Color(0.75, 0.72, 0.68)})
 	if G.basket_count() > 0 and vis.grow(80).has_point(DOG_BASKET): ds.append({"y": DOG_BASKET.y, "k": "ftree", "nm": "a13_basket", "p": DOG_BASKET + Vector2(0, 2), "sc": 1.1, "mod": Color.WHITE})
 	if vis.grow(80).has_point(PADDOCK_TROUGH): ds.append({"y": PADDOCK_TROUGH.y, "k": "vxtrough"})
 	if vis.grow(160).has_point(SEEDHOUSE_DOOR):
@@ -698,6 +713,14 @@ func journal_book_cells() -> Array:
 	var nrel := 0
 	for k2 in G.RELIC_ORDER: if G.museum().has(k2): nrel += 1
 	books.append({"head": "Fenn's catalogue  (%d/%d)" % [nrel, G.RELIC_ORDER.size()], "cells": cat})
+	var herb: Array = []
+	for st in G.HERB_SETS:
+		for it in st.items:
+			var got: bool = G.herbarium().has(it)
+			var ic: String = String(G.FORAGE[it].get("icon", "")) if G.FORAGE.has(it) else ""
+			herb.append({"n": G.item_name(it), "c": -1, "icon": ic, "dim": not got,
+				"lines": ["%s page." % String(st.n), "Pressed in Wren's herbarium." if got else "Not pressed yet. Bring one to Wren.", "Finishing the page: %s." % String(st.d)]})
+	books.append({"head": "Wren's herbarium  (%d/%d)" % [G.herb_count(), G.herb_total()], "cells": herb})
 	var out: Array = []
 	for b in books:
 		for c2 in b.cells:
@@ -781,6 +804,11 @@ func draw_journal_valley(o: Vector2, f: Font) -> void:
 	if not G.s.herd.is_empty(): lines.append("The herd: out at grass today." if G.grazing_today() else "The herd: at home. Turn them out at the pasture gate before 2pm.")
 	if G.quarry_open(): lines.append("The quarry: %d of %d faces still standing today." % [_faces_left(), G.QUARRY_N])
 	if G.flag_get("quarry_charges"): lines.append("The seam: %s.   Charges: %d." % ["glowing" if G.seam_ready() else "spent for today", G.crops_of("quarry_charge")])
+	if G.stall_open():
+		var wn2: Array = []
+		for it in G.stall_wants(): wn2.append(G.item_name(it).to_lower())
+		lines.append("The market stall: %s is minding it today and wants %s." % [String(G.NPCS[G.stall_keeper()].n).split(" ")[0], ", ".join(wn2)])
+	else: lines.append("The market stall: open 8am to 5pm, minded by a different villager each day.")
 	lines.append("Secrets turned over: %d of %d." % [G.secrets_found(), G.secrets_total()])
 	var y: float = 176.0
 	for ln in lines:
@@ -834,3 +862,57 @@ func birth_name_menu(names: Array, young: String) -> void:
 		toast("Welcome to the farm, %s." % String(c), 2.5)
 		G.save()
 		return false)
+
+# ---------------------------------------------------------------- the daily stall (v0.47)
+# the keeper minds the stall in opening hours, so they aren't also wandering the village
+func vx_npc_away(id: String) -> bool:
+	return G.stall_open() and id == G.stall_keeper()
+
+func stall_menu() -> void:
+	var kid: String = G.stall_keeper()
+	var kn: String = String(G.NPCS[kid].n).split(" ")[0]
+	var its: Array = []
+	for it in G.stall_wants():
+		var have: int = int(G.s.crops.get(it, 0))
+		var left: int = G.stall_left(it)
+		var lab := "Sell %s  %dg each   (have %d, %s)" % [G.item_name(it).to_lower(), G.stall_price(it), have, ("wants %d more" % left) if left > 0 else "had enough today"]
+		its.append({"label": lab, "id": "sell:" + it})
+	for c in G.stall_seeds():
+		its.append({"label": "%s seeds for next season  %dg   (have %d)" % [String(c).capitalize(), G.stall_seed_price(c), int(G.s.seeds.get(c, 0))], "id": "seed:" + c})
+	if G.season() == 3:
+		for k in G.STALL_ANIMALS: its.append({"label": "A young %s for spring  %dg" % [k, G.stall_animal_price(k)], "id": "anim:" + k})
+	its.append({"label": "Talk to %s" % kn, "id": "talk"})
+	its.append({"label": "Done", "id": "done"})
+	var fest: String = "  (festival market!)" if G.fest_key() != "" else ""
+	open_menu("Market stall, minded by %s%s   Gold %d" % [kn, fest, int(G.s.gold)], its, func(c):
+		var cs := String(c)
+		if cs == "done": return false
+		if cs == "talk": call_deferred("npc_menu", kid); return false
+		if cs.begins_with("sell:"): toast(G.stall_sell(cs.substr(5)), 2.6)
+		elif cs.begins_with("seed:"): toast(G.stall_buy_seed(cs.substr(5)), 2.0)
+		elif cs.begins_with("anim:"): toast(G.stall_buy_animal(cs.substr(5)), 2.6); sync_herd()
+		G.save()
+		call_deferred("stall_menu")
+		return false)
+
+# ---------------------------------------------------------------- Wren's herbarium (v0.47)
+func vx_npc_items(id: String, its: Array) -> void:
+	if id == "wren": its.insert(1, {"label": "Wren's herbarium  (%d/%d pressed)" % [G.herb_count(), G.herb_total()], "id": "herb"})
+
+func vx_npc_pick(id: String, c: String) -> bool:
+	if c == "herb" and id == "wren": call_deferred("herb_menu"); return true
+	return false
+
+func herb_items() -> Array:
+	var out: Array = []
+	for it in G.herb_wants():
+		if G.crops_of(it) > 0: out.append({"label": "Press a %s  (%s page)" % [G.item_name(it).to_lower(), String(G.HERB_SETS[G.herb_set_of(it)].n).to_lower()], "id": it})
+	if out.is_empty(): out.append({"label": "You've nothing the herbarium needs. (The Journal's Books show what's missing.)", "id": "__none"})
+	return out
+
+func herb_menu() -> void:
+	paged_menu("Wren's herbarium  (%d/%d)" % [G.herb_count(), G.herb_total()], herb_items, func(c):
+		if c == "__none": return
+		toast(G.herb_press(String(c)), 4.0)
+		Sfx.play("plant", -6.0)
+		G.save())

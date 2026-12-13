@@ -593,7 +593,7 @@ func pet_day(news: Array) -> void:
 			s.gold += take
 			news.append("%s left %dg on the doorstep. You decide not to ask." % [p.name, take])
 
-const VERSION := "0.46.0"
+const VERSION := "0.47.0"
 const VERSION_DATE := "13 Dec 2026"
 # mine easter eggs by floor (found in the hidden chambers); EGGS holds what they say and give
 const MINE_EGGS := {2: "duck", 3: "frog", 4: "bell", 5: "ghost", 8: "cat", 9: "bat", 11: "totem", 13: "rock", 17: "bard", 21: "jon", 25: "map", 33: "dev", 42: "answer"}
@@ -1997,7 +1997,7 @@ func item_sell(id: String) -> int:
 	var b := _sell_base(id)
 	if b <= 0: return b
 	var m := 0.0
-	if FORAGE.has(id): m = pstat("sell_forage")
+	if FORAGE.has(id): m = pstat("sell_forage") + (0.10 if flag_get("herb_sell") else 0.0)
 	elif FISH.has(id): m = pstat("sell_fish")
 	elif CROPS.has(id): m = pstat("sell_crop")
 	elif id.begins_with("jam_") or id.begins_with("juice_") or id.begins_with("flour_") or id.begins_with("cloth_") or id.begins_with("cheese_"): m = pstat("sell_art")
@@ -2494,6 +2494,188 @@ func stray_hay() -> String:
 	s.feed -= 1; s.stray_hay_day = int(s.day)
 	var m := St.bump("stray_hay")
 	return "You leave an armful of hay by the post and walk away without looking back." + ("\n" + m if m != "" else "")
+
+# ---------------------------------------------------------------- the daily stall and Wren's herbarium (v0.47)
+# The stall on the village plaza: a different villager minds it each day and wants three things,
+# paying half again for up to five of each. Selling to them counts as a small kindness. On festival
+# day it wants five, and takes up to eight. It also sells next season's seeds early, and in winter,
+# young animals a little cheaper. Missing a day costs nothing: there's a new list tomorrow.
+const STALL_PAY := 1.5
+const STALL_CAP := 5
+const STALL_FEST_CAP := 8
+const STALL_HOURS := [8.0, 17.0]
+const STALL_PRODUCTS := ["egg", "duck_egg", "milk", "goat_milk", "wool", "truffle", "honey", "cheese_milk", "cloth_wool"]
+const STALL_ANIMALS := ["hen", "duck", "sheep", "goat"]
+
+func stall_open() -> bool:
+	return float(s.time) >= STALL_HOURS[0] and float(s.time) < STALL_HOURS[1] and int(s.wx) != 2
+
+func stall_keepers() -> Array:
+	var out: Array = []
+	for id in NPCS:
+		if id == "dani" or bool(NPCS[id].get("indoor", false)): continue
+		out.append(id)
+	return out
+
+# a different villager every day: steps of 3 through the list, never the same two days running
+func stall_keeper() -> String:
+	var ks := stall_keepers()
+	if ks.is_empty(): return ""
+	return String(ks[(int(s.day) * 3) % ks.size()])
+
+func stall_rng() -> RandomNumberGenerator:
+	var r := RandomNumberGenerator.new()
+	r.seed = hash("stall:%d" % int(s.day))
+	return r
+
+# everything someone might plausibly bring to market this season
+func stall_pool() -> Array:
+	var pool: Array = []
+	for c in CROP_ORDER:
+		if season() in (CROPS[c].se as Array): pool.append(c)
+	for k in FORAGE:
+		if season() in (FORAGE[k].se as Array): pool.append(k)
+	for k in FISH:
+		if int(FISH[k].get("rd", 1)) <= 2 and fish_in(k): pool.append(k)
+	for k in STALL_PRODUCTS: pool.append(k)
+	for c in CROP_ORDER:
+		if season() in (CROPS[c].se as Array) and int(CROPS[c].sell) >= 30: pool.append("jam_" + c)
+	return pool
+
+func stall_wants() -> Array:
+	var pool := stall_pool()
+	if pool.is_empty(): return []
+	var r := stall_rng()
+	var n: int = 5 if fest_key() != "" else 3
+	var out: Array = []
+	# the keeper asks for something they love, when the season has one
+	var keeper := stall_keeper()
+	var loved: Array = []
+	for it in pool:
+		if gift_taste(keeper, it) == "love": loved.append(it)
+	if not loved.is_empty(): out.append(loved[r.randi() % loved.size()])
+	var guard := 0
+	while out.size() < n and guard < 200:
+		guard += 1
+		var it2: String = pool[r.randi() % pool.size()]
+		if not out.has(it2) and gift_taste(keeper, it2) != "hate": out.append(it2)
+	return out
+
+func stall_state() -> Dictionary:
+	if not s.has("stall") or int(s.stall.get("day", -1)) != int(s.day): s["stall"] = {"day": int(s.day), "sold": {}}
+	return s.stall
+
+func stall_cap() -> int:
+	return STALL_FEST_CAP if fest_key() != "" else STALL_CAP
+
+func stall_left(it: String) -> int:
+	return maxi(0, stall_cap() - int(stall_state().sold.get(it, 0)))
+
+func stall_price(it: String) -> int:
+	return int(round(float(item_sell(it)) * STALL_PAY))
+
+# sells as many as you have, up to what the stall still wants today
+func stall_sell(it: String) -> String:
+	if not stall_open(): return "The stall's shut."
+	if not stall_wants().has(it): return "%s isn't after that today." % NPCS[stall_keeper()].n
+	var n: int = mini(int(s.crops.get(it, 0)), stall_left(it))
+	if n <= 0: return ("You haven't any %s." % item_name(it).to_lower()) if stall_left(it) > 0 else "They've had all the %s they need today." % item_name(it).to_lower()
+	inv_take("crops", it, n)
+	var g: int = n * stall_price(it)
+	s.gold += g
+	stall_state().sold[it] = int(stall_state().sold.get(it, 0)) + n
+	add_friend(stall_keeper(), 2)
+	stat_add("stall_sold", n)
+	return "Sold %d %s for %dg. %s looks pleased." % [n, item_name(it).to_lower(), g, String(NPCS[stall_keeper()].n).split(" ")[0]]
+
+# next season's seeds, a season early (Marta only sells what's in season)
+func stall_seeds() -> Array:
+	var ns: int = (season() + 1) % 4
+	var out: Array = []
+	for c in CROP_ORDER:
+		if ns in (CROPS[c].se as Array) and not season() in (CROPS[c].se as Array): out.append(c)
+	return out
+
+func stall_seed_price(c: String) -> int:
+	return int(round(float(seed_cost(c)) * 1.25))
+
+func stall_buy_seed(c: String) -> String:
+	if not stall_seeds().has(c): return "Not today."
+	var p: int = stall_seed_price(c)
+	if int(s.gold) < p: return "Not enough gold."
+	s.gold -= p; inv_add("seeds", c)
+	return "Bought a %s seed for next season. (%d in your bag)" % [c, int(s.seeds.get(c, 0))]
+
+func stall_animal_price(k: String) -> int:
+	return int(round(float(animal_price(k, true)) * 0.9))
+
+func stall_buy_animal(k: String) -> String:
+	if season() != 3: return "Young animals come to market in winter."
+	if s.herd.size() >= capacity(): return "You've no room for another."
+	var p: int = stall_animal_price(k)
+	if int(s.gold) < p: return "Not enough gold."
+	var full: int = animal_price(k, true)
+	if not buy_animal(k, "", true): return "Not enough gold."
+	s.gold += full - p
+	return "A young %s, ready for spring. (%dg)" % [k, p]
+
+# ---- Wren's herbarium: four seasonal sets of five, pressed into Wren's book one specimen at a time
+const HERB_SETS := [
+	{"n": "Spring", "items": ["leek", "dandelion", "bogbean", "berry", "orchardmint"], "reward": "seeds", "d": "a packet of summer seeds (6 grapes, 6 cucumber)"},
+	{"n": "Summer", "items": ["spiceberry", "sweetpea", "fenglass", "bramblehoney", "bf_monarch"], "reward": "sell", "d": "forage sells for 10% more, for good"},
+	{"n": "Autumn", "items": ["mushroom", "hazelnut", "quince", "bf_admiral", "bf_luna"], "reward": "dbl", "d": "forage spots give double 15% more often"},
+	{"n": "Winter", "items": ["holly", "winterroot", "marshcap", "crabapple", "reedmace"], "reward": "gold", "d": "600g from Wren's honey money"}]
+
+func herbarium() -> Dictionary:
+	if not s.has("herb"): s["herb"] = {}
+	return s.herb
+
+func herb_count() -> int:
+	return herbarium().size()
+
+func herb_total() -> int:
+	return HERB_SETS.size() * 5
+
+func herb_set_of(it: String) -> int:
+	for i in HERB_SETS.size():
+		if (HERB_SETS[i].items as Array).has(it): return i
+	return -1
+
+func herb_set_done(i: int) -> bool:
+	for it in HERB_SETS[i].items:
+		if not herbarium().has(it): return false
+	return true
+
+func herb_wants() -> Array:
+	var out: Array = []
+	for st in HERB_SETS:
+		for it in st.items:
+			if not herbarium().has(it): out.append(it)
+	return out
+
+func herb_press(it: String) -> String:
+	var si := herb_set_of(it)
+	if si < 0 or herbarium().has(it): return "Wren already has that one."
+	if crops_of(it) <= 0: return "You haven't one to give."
+	if not inv_take("crops", it):
+		for q in ["_s", "_g"]:
+			if inv_take("crops", it + q): break
+	herbarium()[it] = int(s.day)
+	add_friend("wren", 3)
+	var out := "Wren presses the %s between two sheets of blotting paper. (%d/%d)" % [item_name(it).to_lower(), herb_count(), herb_total()]
+	if herb_set_done(si):
+		var st: Dictionary = HERB_SETS[si]
+		match String(st.reward):
+			"seeds": inv_add("seeds", "grapes", 6); inv_add("seeds", "cucumber", 6)
+			"sell": set_flag("herb_sell")
+			"dbl": set_flag("herb_dbl")
+			"gold": s.gold += 600
+		out += "  The %s page is full: %s!" % [String(st.n).to_lower(), String(st.d)]
+	if herb_count() == herb_total():
+		set_flag("herbarium_done"); add_friend("wren", 25)
+		out += "  Wren closes the book and holds it for a long moment. Every page is full."
+	stat_add("herb")
+	return out
 
 # ---------------------------------------------------------------- farming
 func plot_key(c: Vector2i) -> String:

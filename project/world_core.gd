@@ -817,6 +817,7 @@ func blocked(p: Vector2) -> bool:
 # ---------------------------------------------------------------- npc helpers
 func npc_here(id: String) -> bool:
 	if bool(G.NPCS[id].get("indoor", false)): return false
+	if vx_npc_away(id): return false
 	var t: float = G.s.time
 	if not (t >= 6.5 and t < 21.0): return false
 	return not npc_sheltered(id)
@@ -2311,7 +2312,7 @@ func forage_spawn() -> void:
 
 func forage_pick(i: int) -> void:
 	var fo: Dictionary = G.s.forage[i]
-	var n := 2 if randf() < 0.05 * G.skill("forage") + G.pstat("dbl") else 1
+	var n := 2 if randf() < 0.05 * G.skill("forage") + G.pstat("dbl") + (0.15 if G.flag_get("herb_dbl") else 0.0) else 1
 	G.inv_add("crops", fo.id, n)
 	got("+%d %s" % [n, G.FORAGE[fo.id].n], Color(0.70, 1.0, 0.62))
 	G.s.forage.remove_at(i)
@@ -2876,6 +2877,9 @@ func vx_journal_input(_dir: String) -> bool: return false
 func vx_pond_catch(_fish: String) -> String: return ""
 func vx_map_labels(_lab: Callable) -> void: pass
 func vx_away(_i: int) -> bool: return false
+func vx_npc_away(_id: String) -> bool: return false
+func vx_npc_items(_id: String, _its: Array) -> void: pass
+func vx_npc_pick(_id: String, _c: String) -> bool: return false
 func vx_tick(_dt: float) -> void: pass
 func vx_scene_enter(_r: String) -> void: pass
 func vx_draw_trough() -> void: pass
@@ -4122,6 +4126,7 @@ func npc_menu(id: String) -> void:
 	var its: Array = [{"label": "Talk", "id": "talk"}, {"label": "Give a gift", "id": "gift"}, {"label": ("Request  (!)" if (not G.req_current(id).is_empty() and G.hearts(id) >= int(G.req_current(id).h)) else "Request"), "id": "req"}]
 	var so: Dictionary = St.npc_option(id)
 	if not so.is_empty(): its.insert(1, {"label": String(so.label), "id": "story"})
+	vx_npc_items(id, its)
 	if n.role == "shop" and not is_rest_day(id): its.append({"label": "Buy seeds", "id": "shop"})
 	if n.role == "smith" and not is_rest_day(id):
 		its.append({"label": "Smithy: ore and upgrades", "id": "smith"})
@@ -4157,6 +4162,7 @@ func npc_menu(id: String) -> void:
 					say_lines([{"who": n.n, "text": String(jj.text)}, {"who": "", "text": "(Progress %d/%d)" % [int(pj[0]), int(pj[1])]}])
 			"shop": shop_menu()
 			"cards": card_table(id)
+			"herb", "stall": vx_npc_pick(id, String(a))
 			"smith": smith_menu()
 			"next": say_lines([{"who": n.n, "text": objective()}])
 			"cloud":
@@ -6428,6 +6434,11 @@ func draw_world(o: Vector2, f: Font) -> void:
 				Art.person(self, "npc_" + String(d.id), np + Vector2(0, 8), npcs[d.id].face if npcs.has(d.id) else Vector2.DOWN, npcs[d.id].moving if npcs.has(d.id) else false, float(Time.get_ticks_msec()))
 				draw_fade_label(f, np + Vector2(-60, -66), n.n, label_fade(np, 70.0, 150.0), 120.0, 12)
 				draw_npc_cue(d.id, np, f)
+			"npc_at":
+				# a villager standing somewhere their schedule doesn't put them (minding the market stall)
+				var nap: Vector2 = d.p
+				Art.person(self, "npc_" + String(d.id), nap + Vector2(0, 8), (P.pos - nap).normalized() if P.pos.distance_to(nap) < 160.0 else Vector2.DOWN, false, float(Time.get_ticks_msec()))
+				draw_fade_label(f, nap + Vector2(-60, -66), G.NPCS[d.id].n, label_fade(nap, 70.0, 150.0), 120.0, 12)
 	flush_tags(f)
 	# target ring
 	if not target.is_empty() and mode == "play":
@@ -7416,7 +7427,11 @@ func draw_hud(o: Vector2, f: Font) -> void:
 		draw_goal_arrow(o, f)
 	if mode == "play" and not target.is_empty():
 		Art.button(self, Rect2(o + PILL.position, PILL.size), true)
-		hs(f, o, PILL.position + Vector2(0, 30), target.label, 20, Art.UI_BRASS_INK, HORIZONTAL_ALIGNMENT_CENTER, PILL.size.x)
+		# the label sits clear of the button glyph, and steps down a size or two before it would run under it
+		var tl: String = String(target.label)
+		var tsz := 20
+		while tsz > 14 and f.get_string_size(tl, HORIZONTAL_ALIGNMENT_LEFT, -1, tsz).x > PILL.size.x - 60.0: tsz -= 2
+		hs(f, o, PILL.position + Vector2(44, 30), tl, tsz, Art.UI_BRASS_INK, HORIZONTAL_ALIGNMENT_CENTER, PILL.size.x - 52.0)
 		draw_circle(o + PILL.position + Vector2(26, 23), 13, Art.UI_BRASS_INK)
 		var gl: String = Inp.glyph("interact")
 		hs(f, o, PILL.position + Vector2(16 if gl.length() < 2 else 14, 29 if gl.length() < 2 else 28), gl, 15 if gl.length() < 2 else 11, Art.UI_BRASS, HORIZONTAL_ALIGNMENT_CENTER, 20.0 if gl.length() < 2 else 24.0)

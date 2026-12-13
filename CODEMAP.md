@@ -61,15 +61,16 @@ Read this first. Find things with `grep -n 'func name' project/*.gd`, then read 
 - Stone and ore (v0.45): g.gd section "stone (v0.45)" and the ore curve above it (`ORE_CURVE`, `ore_value`, `bar_value`, `ore_mark`). Anything that's built: pay with `G.pay_place(info)` / `G.stone_take(n)`, show the price with `G.place_cost_text(info)`. Morning helpers: `paddock_feed_all`, `silo_dawn_feed` (called in `new_day`); the trough itself is `PADDOCK_TROUGH` in world_valley.gd.
 - A new scene or place heart event: one entry in `Sc.SCENES` (scenes.gd); dynamic ones get a `make_*` function. Screenshot presets for scenes start `sc_` (other presets suppress scenes).
 - The dog (v0.46): `G.dog()`, `dog_herds()` (whistle on the pause menu, graze until 5pm), `dog_collects()` (love 17+: `dog_collect` at dawn fills `G.basket()`, taken at `DOG_BASKET` in world_valley.gd).
+- The market stall and Wren's herbarium (v0.47): g.gd section "the daily stall and Wren's herbarium" (`stall_keeper`, `stall_wants`, `stall_sell`, `stall_seeds`, `stall_buy_animal`; `HERB_SETS`, `herb_press`). World side: `STALL_POS`, `stall_menu`, `herb_menu`, `vx_npc_away` (keeper isn't roaming while minding the stall), `vx_npc_items`/`vx_npc_pick` (extra villager menu options).
 - A new place: ROOMS + ROOM_MUSIC entries in core, then targets/interact/draw in world_valley.gd (`vx_room_target`, `vx_interact`, `vx_draw_back`, `vx_room_ds`).
 - Valley rules for the new places (ledger, grazing, show, quarry, seam, stray): g.gd section "beyond the hedge (v0.44)".
 
 ## Test and ship loop
 ```
 GD=/home/claude/tools/Godot_v4.3-stable_linux.x86_64   # from /home/claude/summonforge-descent/project
-timeout 170 $GD --headless --path . res://world.tscn --quit-after 60 -- --selftest   # 1146 PASS / 0 FAIL at v0.46.0 (prints a BALANCE line: farming year, quarry year, full-play year)
+timeout 170 $GD --headless --path . res://world.tscn --quit-after 60 -- --selftest   # 1171 PASS / 0 FAIL at v0.47.0 (prints a BALANCE line: farming year, quarry year, full-play year)
 timeout 120 $GD --headless --path . res://combat.tscn --quit-after 60 -- --selftest  # 85/0
-timeout 120 $GD --headless --path . res://hub.tscn --quit-after 30 -- --selftest     # 133/0
+timeout 120 $GD --headless --path . res://hub.tscn --quit-after 30 -- --selftest     # 129/0
 timeout 170 $GD --headless --path . res://cards.tscn --quit-after 600 -- --selftest # 63/0 (card table, ~3 min incl. balance sims)
 ```
 Count with `grep -c '^PASS'` / `'^FAIL'`. Screenshot: `xvfb-run -a -s "-screen 0 1280x720x24" $GD --rendering-driver opengl3 --path . res://world.tscn -- --shot=<name>`. Delete shot_*.png and .godot before zipping.

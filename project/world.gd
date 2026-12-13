@@ -272,6 +272,10 @@ func _setup_shot() -> void:
 			G.s.herd = [cow(25), cow(25), cow(10)]; apos.clear(); sync_herd()
 			G.basket()["milk"] = 2; G.basket()["milk_g"] = 1
 			P.pos = DOG_BASKET + Vector2(0, 44); P.face = Vector2.UP; cam.position = cam_for(P.pos)
+		"stall":
+			G.fresh(); G.s.intro = true; G.s.ch1_done = true; G.s.day = 3; G.s.time = 10.0
+			for it in G.stall_wants(): G.s.crops[it] = 3
+			P.pos = STALL_POS + Vector2(30, 60); P.face = Vector2.UP; cam.position = cam_for(P.pos)
 		"trough":
 			G.fresh(); G.s.intro = true; G.s.ch1_done = true; G.s.stone = 46; G.s.ore = 12; G.s.feed = 9
 			G.s.herd = []
@@ -2322,6 +2326,7 @@ func run_tests() -> void:
 	test_paged_grid()
 	test_stone()
 	test_scenes()
+	test_stall()
 
 # ---------------------------------------------------------------- v0.44: beyond the hedge
 func test_valley() -> void:
@@ -2787,3 +2792,103 @@ func test_scenes() -> void:
 	check("dog: one press empties the basket into your bag", G.basket_count() == 0 and G.crops_of("milk") == 2)
 	check("storm fix: a storm keeps the herd in, snow is winter's job", (func(): G.s.wx = 2; return G.graze_block()).call().contains("storm"))
 	G.fresh(); apos.clear(); sync_herd()
+
+# ---------------------------------------------------------------- v0.47: the market stall and Wren's herbarium
+func test_stall() -> void:
+	G.fresh(); G.s.ch1_done = true; G.s.intro = true; mode = "play"; room = ""; _build_solids()
+	G.s.time = 10.0; G.s.wx = 0
+	var keepers := {}
+	var prev := ""
+	var same_twice := false
+	for d in 28:
+		G.s.day = 1 + d
+		var kp: String = G.stall_keeper()
+		keepers[kp] = true
+		if kp == prev: same_twice = true
+		prev = kp
+	check("stall: a different villager minds it each day, and every village regular takes a turn", not same_twice and keepers.size() == G.stall_keepers().size() and keepers.size() >= 4 and not keepers.has("pip") and not keepers.has("dani"))
+	if same_twice or keepers.size() < 7: print("  keepers: %s  list %s" % [str(keepers.keys()), str(G.stall_keepers())])
+	G.s.day = 3
+	var wants: Array = G.stall_wants()
+	check("stall: three wanted goods a day, the same all day, none the keeper hates", wants.size() == 3 and G.stall_wants() == wants and (func():
+		for it in wants:
+			if G.gift_taste(G.stall_keeper(), it) == "hate": return false
+		return true).call())
+	G.s.day = G.FEST_DAY
+	check("stall: five on festival day, and a bigger cap", G.stall_wants().size() == 5 and G.stall_cap() == 8)
+	G.s.day = 3
+	check("stall: shut before 8am, after 5pm and in a storm", (func():
+		G.s.time = 7.0; var a1: bool = G.stall_open(); G.s.time = 17.5; var a2: bool = G.stall_open(); G.s.time = 10.0; G.s.wx = 2; var a3: bool = G.stall_open(); G.s.wx = 0
+		return not a1 and not a2 and not a3 and G.stall_open()).call())
+	var it0: String = String(wants[0])
+	G.s.crops[it0] = 8; G.s.gold = 0
+	var f0: int = int(G.s.friend.get(G.stall_keeper(), 0))
+	var sm: String = G.stall_sell(it0)
+	check("stall: sells up to five at half again the bin price", int(G.s.crops[it0]) == 3 and int(G.s.gold) == 5 * G.stall_price(it0) and G.stall_price(it0) == int(round(G.item_sell(it0) * 1.5)) and sm.begins_with("Sold 5"))
+	check("stall: selling to the keeper is a small kindness", int(G.s.friend.get(G.stall_keeper(), 0)) == f0 + 2)
+	check("stall: no more of that today", G.stall_sell(it0).contains("all the") and int(G.s.crops[it0]) == 3)
+	G.s.day += 1
+	check("stall: a new list and a fresh cap tomorrow", G.stall_left(it0) == G.stall_cap())
+	G.s.day = 3
+	var notw := ""
+	for k6 in G.FORAGE:
+		if not wants.has(k6): notw = k6; break
+	G.inv_add("crops", notw)
+	check("stall: it won't take what it doesn't want", G.stall_sell(notw).contains("isn't after"))
+	# seeds a season early, young animals in winter
+	var ss: Array = G.stall_seeds()
+	check("stall: sells next season's seeds that Marta can't yet", not ss.is_empty() and (func():
+		for c7 in ss:
+			if G.season() in (G.CROPS[c7].se as Array): return false
+		return true).call())
+	G.s.gold = 1000
+	var sp: int = G.stall_seed_price(String(ss[0]))
+	G.stall_buy_seed(String(ss[0]))
+	check("stall: an early seed costs a quarter more", int(G.s.gold) == 1000 - sp and sp > G.seed_cost(String(ss[0])))
+	check("stall: no young animals outside winter", G.stall_buy_animal("hen").contains("winter"))
+	G.s.day = G.SEASON_DAYS * 3 + 2; G.s.herd = []; G.s.gold = 1000
+	var ap: int = G.stall_animal_price("hen")
+	check("stall: in winter, a young hen at 10% off", G.stall_buy_animal("hen").contains("young hen") and int(G.s.gold) == 1000 - ap and ap < G.animal_price("hen", true) and G.s.herd.size() == 1)
+	G.s.day = 3; G.s.time = 10.0
+	# in the world
+	check("stall: it stands on the plaza, on open ground in front", blocked(STALL_POS + Vector2(0, -20)) and not blocked(STALL_POS + Vector2(0, 34)))
+	P.pos = STALL_POS + Vector2(0, 40)
+	check("stall: a target that names the keeper and what they want", find_target().get("id", "") == "vx:stall" and String(find_target().label).contains("wants"))
+	check("stall: the keeper is at the stall, not wandering the village", not npc_here(G.stall_keeper()) and vx_npc_away(G.stall_keeper()))
+	interact(find_target())
+	check("stall: the stall menu opens", mode == "menu" and menu_title.begins_with("Market stall"))
+	close_menu()
+	# Wren's herbarium
+	check("herbarium: four sets of five, twenty different specimens", G.herb_total() == 20 and (func():
+		var seen := {}
+		for st in G.HERB_SETS:
+			for it in st.items:
+				if seen.has(it) or not G.FORAGE.has(it): return false
+				seen[it] = true
+		return seen.size() == 20).call())
+	check("herbarium: every set can be found in its season", (func():
+		for si in 4:
+			for it in G.HERB_SETS[si].items:
+				var fse: Array = G.FORAGE[it].se
+				if not fse.is_empty() and not si in fse: return false
+		return true).call())
+	npc_menu("wren")
+	var hb := false
+	for it8 in menu_items: if String(it8.id) == "herb": hb = true
+	check("herbarium: Wren's menu has it", hb)
+	close_menu()
+	G.s.gold = 0
+	for it9 in G.HERB_SETS[3].items: G.inv_add("crops", it9)
+	for it9 in G.HERB_SETS[3].items: G.herb_press(it9)
+	check("herbarium: a full winter page pays 600g", G.herb_set_done(3) and int(G.s.gold) == 600 and G.herb_count() == 5)
+	check("herbarium: the same specimen can't be pressed twice", G.herb_press("holly").contains("already"))
+	for it10 in G.HERB_SETS[1].items: G.inv_add("crops", it10); G.herb_press(it10)
+	check("herbarium: the summer page makes forage sell 10% better", G.flag_get("herb_sell") and G.item_sell("quince") == int(round(G.FORAGE.quince.sell * 1.10)))
+	for si2 in [0, 2]:
+		for it11 in G.HERB_SETS[si2].items: G.inv_add("crops", it11); G.herb_press(it11)
+	check("herbarium: all twenty, and Wren's book is done", G.flag_get("herbarium_done") and G.flag_get("herb_dbl") and int(G.s.seeds.get("grapes", 0)) >= 6)
+	var jcells := journal_book_cells()
+	var hbk := false
+	for jc in jcells: if String(jc.get("book", "")).begins_with("Wren's herbarium"): hbk = true
+	check("herbarium: it's a book in the Journal", hbk)
+	G.fresh(); _build_solids()
