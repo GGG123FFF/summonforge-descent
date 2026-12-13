@@ -224,7 +224,7 @@ func mine_set() -> Array:
 
 func map_set() -> String:
 	if fmode == "descent": return REALM_SET[((maxi(ffloor, 1) - 1) / 5) % 8]
-	if fmode == "land": return ["ic", "em", "ro", "st"][clampi(ffloor, 0, 3)]
+	if fmode == "land": return ["ic", "em", "ro", "st", "ro"][clampi(ffloor, 0, 4)]
 	return "st"
 
 func prop_add(k: String, at: Vector2, solid: bool = true) -> void:
@@ -1821,7 +1821,7 @@ const DG_TOP := {"st": Color("1d1612"), "dr": Color("0b1a1c"), "ro": Color("150f
 
 func dg_key() -> String:
 	if fmode == "descent": return ["st", "dr", "ro", "em", "ic", "sg", "ar", "ec"][((maxi(ffloor, 1) - 1) / 5) % 8]
-	if fmode == "land": return ["ic", "em", "ro", "st"][clampi(ffloor, 0, 3)]
+	if fmode == "land": return ["ic", "em", "ro", "st", "ro"][clampi(ffloor, 0, 4)]
 	return "st"
 
 # a wall cell shows its stone face when any neighbour is floor; deeper rock is drawn as the realm's dark top colour
@@ -2397,6 +2397,11 @@ func run_tests() -> void:
 	P.pos = plateaus[0].get_center(); hurt_enemy(e0, 1.0, 0.0, P.pos); var hi: float = hp0 - e0.hp
 	P.pos = Vector2(640, 600); e0.hp = hp0; hurt_enemy(e0, 1.0, 0.0, P.pos); var lo: float = hp0 - e0.hp
 	check("standing on high ground adds 25% damage", hi > lo * 1.2)
+	G.start_fight("land", 4); _reset()
+	var qboss := false
+	for qe in enemies: if String(qe.get("type", "")) == "boss": qboss = true
+	check("the Old Seam (Brann's quarry) is a real field with the Colossus in it", enemies.size() >= 1 and qboss and String(G.LANDS[ffloor].id) == "quarry" and ledges.is_empty())
+	G.start_fight("land", 3); _reset()
 	P.pos = Vector2(300, 318)
 	check("ledges are solid", any_ledge(P.pos, 0.0) and push_out(P.pos, 14.0) != P.pos)
 	G.start_fight("mine", 3); _reset()

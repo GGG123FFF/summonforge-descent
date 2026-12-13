@@ -1,4 +1,4 @@
-extends "res://world_core.gd"
+extends "res://world_valley.gd"
 # The overworld's test layer. world_core.gd holds the game itself (data, logic, drawing, HUD); this file
 # extends it with the screenshot presets (--shot=<name>) and the self-test (--selftest).
 # The scene attaches THIS script, so the game runs through here - core calls run_tests()/_setup_shot()
@@ -219,6 +219,43 @@ func _setup_shot() -> void:
 			enter_room("orchard"); P.pos = Vector2(640, 560); pet_pos = P.pos + Vector2(-54, 16)
 		"harbour":
 			G.s.ch1_done = true; G.s.flags["ferry_fix"] = true; enter_room("harbour"); P.pos = Vector2(600, 480)
+		"pasture":
+			G.fresh(); G.s.intro = true
+			G.s.ch1_done = true; G.s.pets = [{"k": "puppy", "sh": "pt_dog_brown", "name": "Biscuit", "love": 5}]; G.s.pet_on = 0
+			G.s.day = G.SHOW_DAY; G.s.time = 10.0; G.s.wx = 0
+			G.s.herd = [{"k": "cow", "fed": true, "ready": true, "pet": false, "love": 30, "sh": "fr_cow_brown", "yg": false, "age": 0, "pen": 0},
+				{"k": "goat", "fed": true, "ready": false, "pet": false, "love": 12, "sh": "fr_goat_brown", "yg": false, "age": 0, "pen": 0},
+				{"k": "sheep", "fed": true, "ready": false, "pet": false, "love": 5, "sh": "fr_sheep_white", "yg": false, "age": 0, "pen": 0},
+				{"k": "hen", "fed": true, "ready": false, "pet": false, "love": 5, "sh": "fr_hen_white", "yg": false, "age": 0, "pen": 0}]
+			G.s.graze = int(G.s.day); apos.clear(); sync_herd()
+			G.s.friend["bree"] = 12; St.start("stray"); St.rec("stray").st = 1; St.rec("stray").n = 2
+			P.pos = PASTURE_DOOR + Vector2(0, 30); enter_room("pasture"); P.pos = Vector2(640, 520); pet_pos = P.pos + Vector2(-54, 16)
+		"pastgate":
+			G.fresh(); G.s.intro = true
+			G.s.herd = [{"k": "cow", "fed": true, "ready": false, "pet": false, "love": 3, "sh": "fr_cow_brown", "yg": false, "age": 0, "pen": 0}]; apos.clear(); sync_herd()
+			P.pos = PASTURE_DOOR + Vector2(60, 40); cam.position = cam_for(P.pos)
+		"quarry":
+			G.fresh(); G.s.intro = true
+			G.s.ch1_done = true; G.s.flags["quarry_bridge"] = true; G.s.flags["quarry_charges"] = true; G.s.tools[4] = 1
+			enter_pass(); P.pos = quarry_gate() + Vector2(12, 52); interact(find_target()); P.pos = Vector2(600, 540)
+			G.s.qn = {"1": int(G.s.day)}
+		"quarrygate":
+			G.fresh(); G.s.intro = true
+			G.s.flags["quarry_bridge"] = true; enter_pass(); P.pos = quarry_gate() + Vector2(12, 60); cam.position = cam_for(P.pos)
+		"seedhouse":
+			G.fresh(); G.s.intro = true
+			G.s.flags["seedhouse_open"] = true; G.s.seedbank = {"turnip": 1, "potato": 1, "carrot": 1, "pumpkin": 1, "wheat": 1}
+			P.pos = SEEDHOUSE_DOOR + Vector2(0, 34); enter_room("seedhouse"); P.pos = Vector2(640, 470)
+		"seedgate":
+			G.fresh(); G.s.intro = true
+			P.pos = SEEDHOUSE_DOOR + Vector2(90, 70); cam.position = cam_for(P.pos)
+		"journal":
+			G.fresh(); G.s.intro = true
+			G.s.ch1_done = true; G.s.day = 4; G.s.friend = {"marta": 15, "bree": 12, "brann": 22, "tolly": 3}
+			St.start("seed"); St.rec("seed").st = 2; G.s.seedbank = {"turnip": 1, "potato": 1}; G.s.flags["seedhouse_open"] = true
+			St.start("stray"); St.rec("stray").st = 1; St.rec("stray").n = 1
+			G.s.herd = [{"k": "cow", "fed": true, "ready": false, "pet": false, "love": 3, "sh": "fr_cow_brown", "yg": false, "age": 0, "pen": 0}]
+			P.pos = Vector2(1500, 900); panel_kind = "journal"; mode = "panel"
 		"isle":
 			G.s.ch1_done = true; G.s.flags["ferry_fix"] = true; G.s.flags["lantern_lit"] = true; enter_room("harbour"); room = "isle"; P.pos = Vector2(640, 540)
 		"harbgate":
@@ -1960,7 +1997,7 @@ func run_tests() -> void:
 	check("the valley secret is remembered and counted", G.osecret_found(String(G.OSECRETS[osc0].id)) and G.osecrets_found() >= 1)
 	check("it cannot be dug a second time", not bool(G.osecret_dig(osc0).ok))
 	check("today's scent has moved on", G.opet_scent() != osc0)
-	check("the ledger counts wild and valley secrets together", G.secrets_total() == 18 and G.secrets_found() >= 2)
+	check("the ledger counts wild and valley secrets together", G.secrets_total() == 20 and G.secrets_found() >= 2)
 	# digging costs energy, so an exhausted farmer is sent home empty-handed
 	G.s.en = 0.0
 	var tired: Dictionary = G.osecret_dig(G.opet_scent())
@@ -1970,7 +2007,7 @@ func run_tests() -> void:
 	for ose2 in G.OSECRETS: G.set_flag("sec_" + String(ose2.id))
 	for wk2 in G.SECRETS:
 		for wsx in G.SECRETS[wk2]: G.set_flag("sec_" + String(wsx.id))
-	check("with all eighteen found there is nothing left to smell", G.opet_scent() < 0 and G.pet_scent("fen") < 0 and G.secrets_found() == 18)
+	check("with all twenty found there is nothing left to smell", G.opet_scent() < 0 and G.pet_scent("fen") < 0 and G.pet_scent("pasture") < 0 and G.secrets_found() == 20)
 
 	# ---- companions: naming, the water bowl, love tiers and what each kind is good at
 	G.fresh(); G.s.gold = 9000; G.s.day = 5; room = ""
@@ -2235,4 +2272,216 @@ func run_tests() -> void:
 	check("a year-old save reloads with everything intact", int(G.s.gold) == before_gold and int(G.s.day) == before_day and friend_ok)
 	check("the reloaded year still knows which season it is in", G.year_of() == 2 and G.day_of_season() == 1)
 	G.crows_enabled = false
+	test_valley()
 
+# ---------------------------------------------------------------- v0.44: beyond the hedge
+func test_valley() -> void:
+	G.fresh(); G.s.ch1_done = true; G.s.intro = true; G.s.crops = {}; mode = "play"; room = ""; _build_solids()
+	# the overworld doors
+	check("v44: the pasture gate and seed house door stand on open ground", not blocked(PASTURE_DOOR + Vector2(0, 30)) and not blocked(SEEDHOUSE_DOOR + Vector2(0, 34)))
+	P.pos = PASTURE_DOOR + Vector2(0, 30)
+	check("v44: the pasture gate is a target from beside the pens", find_target().get("id", "") == "vx:pasture")
+	P.pos = SEEDHOUSE_DOOR + Vector2(0, 34)
+	check("v44: the seed house door is a target", find_target().get("id", "") == "vx:seedhouse")
+	interact(find_target())
+	check("v44: the seed house is locked before Marta's story", room == "" and mode == "dlg")
+	mode = "play"
+	var vaud: Dictionary = audit_reach()
+	var vbad := false
+	for b in vaud.bad:
+		if String(b).begins_with("pasture") or String(b).begins_with("seed house"): vbad = true
+	check("v44: both new doors can be walked to from the farm", not vbad)
+	check("v44: the journal is a tab", TABS.has("journal") and TAB_N.has("journal"))
+	check("v44: every new room has a tune", ROOM_MUSIC.has("pasture") and ROOM_MUSIC.has("quarry") and ROOM_MUSIC.has("seedhouse"))
+	# storylines are offered on hearts and day, by letter
+	check("v44: no storyline is offered on day one", St.status("seed") == "locked" and St.status("stray") == "locked")
+	G.s.friend["marta"] = 12; G.s.day = 3
+	check("v44: Marta's story is ready at one heart on day three", St.status("seed") == "ready")
+	var vmail0: int = G.s.mail.size()
+	G.new_day()
+	check("v44: a new storyline arrives as a letter, once", G.s.mail.size() > vmail0 and G.s.story_told.has("seed"))
+	var vmail1: int = G.s.mail.size()
+	G.new_day()
+	var vletters := 0
+	for ml in G.s.mail.slice(vmail1):
+		if String(ml.text).contains("The Seed Keeper"): vletters += 1
+	check("v44: the same offer is not posted twice", vletters == 0)
+	G.s.time = 10.0
+	npc_menu("marta")
+	var vhas := false
+	for it in menu_items: if String(it.id) == "story": vhas = true
+	check("v44: Marta's menu offers the storyline", vhas)
+	close_menu()
+	story_talk("marta")
+	check("v44: starting the story runs her first conversation and opens the seed house", St.status("seed") == "active" and St.stage_i("seed") == 1 and G.ledger_open() and mode == "dlg")
+	mode = "play"
+	# the seed house
+	P.pos = SEEDHOUSE_DOOR + Vector2(0, 34); interact(find_target())
+	check("v44: walking into the seed house moves the story on", room == "seedhouse" and St.stage_i("seed") == 2)
+	var vra: Array = audit_room("seedhouse")
+	check("v44: seed house: ledger, jars, notes and the door are reachable", vra.has("sh:ledger") and vra.has("sh:jars") and vra.has("sh:notes") and vra.has("r:out"))
+	for vc in ["turnip", "potato", "carrot"]: G.inv_add("crops", vc)
+	G.inv_add("crops", "turnip_s")
+	check("v44: the ledger lists what you carry", ledger_items().size() == G.CROPS.size() and ledger_items()[0].id != "")
+	G.ledger_donate("turnip"); G.ledger_donate("potato"); G.ledger_donate("carrot")
+	check("v44: three crops in the ledger, the fourth still wanted", G.seedbank().size() == 3 and St.count_of("seed") == 3 and St.stage_i("seed") == 2)
+	check("v44: a crop already laid in can't be laid again", not G.ledger_can("turnip") and G.ledger_donate("turnip").begins_with("Nothing"))
+	G.inv_add("crops", "pumpkin")
+	var vld: String = G.ledger_donate("pumpkin")
+	check("v44: the fourth crop sends you to Wren", St.stage_i("seed") == 3 and vld.contains("Wren"))
+	check("v44: a crop in the ledger is an heirloom strain", G.heir("pumpkin") and not G.heir("wheat"))
+	leave_room()
+	check("v44: stepping out of the seed house puts you at its door", room == "" and P.pos.distance_to(SEEDHOUSE_DOOR) < 80.0)
+	story_talk("wren"); mode = "play"
+	check("v44: Wren reads the ledger and the count carries on from four", St.stage_i("seed") == 4 and St.count_of("seed") == 4)
+	for vcrop in G.CROPS:
+		if not G.heir(vcrop): G.inv_add("crops", vcrop); G.ledger_donate(vcrop)
+	check("v44: a full ledger sends you back to Marta", St.stage_i("seed") == 6 and G.seedbank().size() == G.CROPS.size())
+	var vseed0: int = G.seed_cost("turnip")
+	var vgold0: int = int(G.s.gold)
+	story_talk("marta"); mode = "play"
+	check("v44: the Seed Keeper: story done, 1200g, seed a fifth cheaper", St.status("seed") == "done" and int(G.s.gold) == vgold0 + 1200 and G.seed_cost("turnip") < vseed0 and G.flag_get("seed_keeper"))
+	# heirloom harvests sometimes give one more
+	var vextra := 0
+	for vh in 200:
+		if G.heir_bonus("pumpkin") != "": vextra += 1
+	check("v44: heirloom strains give a spare crop now and then (about one in five)", vextra > 15 and vextra < 70)
+	# Thistledown Pasture and grazing
+	G.s.herd = [{"k": "cow", "fed": false, "ready": false, "pet": false, "love": 4, "sh": "fr_cow_brown", "yg": false, "age": 0, "pen": 0},
+		{"k": "hen", "fed": false, "ready": false, "pet": false, "love": 0, "sh": "fr_hen_white", "yg": false, "age": 0, "pen": 0},
+		{"k": "hen", "fed": false, "ready": false, "pet": false, "love": 0, "sh": "fr_hen_white", "yg": true, "age": 0, "pen": 0}]
+	apos.clear(); sync_herd()
+	G.s.time = 9.0; G.s.wx = 0
+	check("v44: turning the herd out works in the morning", G.graze_block() == "" and G.graze_send().begins_with("You drive"))
+	check("v44: grazing animals leave the pens, the young stay home", vx_away(0) and vx_away(1) and not vx_away(2))
+	check("v44: you can't turn them out twice", G.graze_block() != "")
+	P.pos = PASTURE_DOOR + Vector2(0, 30); enter_room("pasture")
+	vra = audit_room("pasture")
+	check("v44: pasture: pond, show ring, post, mill and exit are reachable", vra.has("pa:fish") and vra.has("pa:show") and vra.has("pa:post") and vra.has("pa:mill") and vra.has("r:out"))
+	var vnodes := 0
+	for vid in vra: if String(vid).begins_with("w:node:"): vnodes += 1
+	check("v44: pasture forage is reachable", vnodes >= 4)
+	check("v44: the grazing herd is at the pasture to pet", vra.has("pa:an:0") and vra.has("pa:an:1") and not vra.has("pa:an:2"))
+	var vlove0: int = int(G.s.herd[0].love)
+	pasture_interact("pa:an:0")
+	check("v44: petting a grazing cow raises love", int(G.s.herd[0].love) == vlove0 + 1 and G.s.herd[0].pet)
+	leave_room()
+	check("v44: leaving the pasture brings you back to the gate", room == "" and P.pos.distance_to(PASTURE_DOOR) < 120.0)
+	G.new_day()
+	check("v44: a grazed animal comes home fed, with love to spare", G.s.herd[0].ready and int(G.s.herd[0].love) >= vlove0 + 3)
+	check("v44: the herd is home again the next morning", not vx_away(0))
+	G.s.time = 15.0
+	check("v44: too late in the day to drive them out", G.graze_block().begins_with("Too late"))
+	# love sets produce quality
+	var vq := [0, 0, 0, 0]
+	for vi in 300: vq[G.animal_quality({"love": 40}) + 1] += 1
+	var vq0 := [0, 0, 0, 0]
+	for vi2 in 300: vq0[G.animal_quality({"love": 0}) + 1] += 1
+	check("v44: a devoted animal gives iridium produce, a wary one never does", vq[3] > 60 and vq0[0] == 300)
+	# the Thistledown Show
+	G.s.day = G.SHOW_DAY
+	G.s.herd[0].love = 40
+	G.s.herd.append({"k": "goat", "fed": true, "ready": false, "pet": false, "love": 10, "sh": "fr_goat_brown", "yg": false, "age": 0, "pen": 0})
+	var vsg: int = int(G.s.gold)
+	check("v44: show day is day six", G.show_today() and G.show_score().score >= 36)
+	var vsr: Dictionary = G.show_enter()
+	check("v44: a loved, varied herd takes the blue ribbon", bool(vsr.ok) and int(vsr.tier) == 0 and int(G.s.gold) == vsg + 400)
+	check("v44: one entry a season", G.show_entered() and not bool(G.show_enter().ok))
+	G.s.day = G.SHOW_DAY + 1
+	check("v44: no show the day after", not G.show_today())
+	G.s.day = G.SEASON_DAYS * 3 + G.SHOW_DAY
+	check("v44: no show in winter", not G.show_today())
+	# the stray
+	G.s.day = 10; G.s.friend["bree"] = 12; G.s.feed = 5
+	story_talk("bree"); mode = "play"
+	check("v44: Bree's story starts with leaving hay", St.status("stray") == "active" and stray_stage() == "stray_hay")
+	enter_room("pasture"); P.pos = PA_POST + Vector2(0, 50)
+	check("v44: the post offers hay", find_target().get("id", "") == "pa:post" and String(find_target().label).begins_with("Leave hay"))
+	pasture_interact("pa:post")
+	check("v44: hay once a day", int(G.s.feed) == 4 and G.stray_hay().begins_with("You've left hay"))
+	G.s.day += 1; G.stray_hay(); G.s.day += 1; G.stray_hay()
+	check("v44: three days of hay and she trusts you", St.stage_i("stray") == 2 and int(G.s.feed) == 2)
+	G.s.gold = 1000; G.s.ore = 10
+	story_talk("bree"); mode = "play"
+	check("v44: paying for the fence starts a day's wait", St.stage_i("stray") == 3 and int(G.s.ore) == 7)
+	G.new_day()
+	check("v44: next morning, bring the stray home", stray_stage() == "stray_home")
+	var vherd: int = G.s.herd.size()
+	pasture_interact("pa:post"); mode = "play"
+	var vth := false
+	for va in G.s.herd: if String(va.get("name", "")) == "Thistle": vth = true
+	check("v44: Thistle the goat joins the herd, already devoted", vth and G.s.herd.size() == vherd + 1 and St.status("stray") == "done" and apos.size() == G.s.herd.size())
+	leave_room()
+	# the millpond and Tolly
+	G.s.friend["tolly"] = 12
+	story_talk("tolly"); mode = "play"
+	check("v44: Tolly's story starts at the millpond", St.status("mirror") == "active" and String(St.stage("mirror").key) == "pond_fish")
+	var vpf := {}
+	var vrng := RandomNumberGenerator.new(); vrng.seed = 44
+	for vi3 in 400: vpf[G.fish_roll_pond(vrng)] = true
+	check("v44: the millpond has its own fish, mirror carp among them", vpf.has("mirrorcarp") and vpf.has("carp") and not vpf.has("tench") and not vpf.has("tuna"))
+	for vi4 in 5: vx_pond_catch("roach")
+	check("v44: five millpond fish and it's the mirror carp's turn", String(St.stage("mirror").key) == "pond_mirror")
+	check("v44: the mirror carp gives up the locket", vx_pond_catch("mirrorcarp").contains("locket") and String(St.stage("mirror").do) == "talk")
+	story_talk("tolly"); mode = "play"
+	check("v44: Tolly's thanks: a pearl and the story done", St.status("mirror") == "done" and G.crops_of("pearl") == 1)
+	enter_room("pasture"); P.pos = pond_bank() + Vector2(0, 10)
+	interact(find_target())
+	check("v44: casting at the millpond marks the line as a pond line", mode == "fish" and bool(fs.get("pond", false)))
+	mode = "play"; fs = {}; leave_room()
+	# Brann's quarry
+	G.s.friend["brann"] = 25
+	check("v44: the quarry is shut before Brann's bridge", not G.quarry_open())
+	story_talk("brann"); mode = "play"
+	G.s.gold = 1000; G.s.ore = 20
+	story_talk("brann"); mode = "play"
+	check("v44: the bridge is paid for and building", St.stage_i("quarry") == 2 and int(G.s.ore) == 10 and not G.quarry_open())
+	G.new_day()
+	check("v44: next day the bridge is up", G.quarry_open())
+	enter_pass(); P.pos = quarry_gate() + Vector2(12, 52)
+	check("v44: the bridge is reachable from the pass trail", not pass_blocked(P.pos) and find_target().get("id", "") == "vx:quarry")
+	interact(find_target())
+	check("v44: crossing into the quarry moves Brann's story on", room == "quarry" and String(St.stage("quarry").do) == "flag")
+	vra = audit_room("quarry")
+	var vfaces := 0
+	for vid2 in vra: if String(vid2).begins_with("q:face:"): vfaces += 1
+	check("v44: quarry: all nine faces, the seam, the lair and the bridge are reachable", vfaces == G.QUARRY_N and vra.has("q:seam") and vra.has("q:lair") and vra.has("r:out"))
+	G.s.tools[4] = 0; G.s.en = 100.0
+	var vsoft := -1
+	var vhard := -1
+	for vi5 in G.QUARRY_N:
+		var vk: String = G.quarry_kind(vi5)
+		if int(G.QUARRY_KINDS[vk].tier) == 0 and vsoft < 0: vsoft = vi5
+		if int(G.QUARRY_KINDS[vk].tier) > 0 and vhard < 0: vhard = vi5
+	var vore0: int = int(G.s.ore)
+	if vsoft >= 0:
+		quarry_interact("q:face:%d" % vsoft)
+		check("v44: a basic pick breaks a soft face, once a day", not G.quarry_ready(vsoft) and G.quarry_mine(vsoft, 0, rng).begins_with("Picked"))
+	if vhard >= 0:
+		check("v44: a rich face needs a better pick", G.quarry_mine(vhard, 0, rng).begins_with("Your pick") and G.quarry_ready(vhard))
+		G.s.tools[4] = 4
+		G.quarry_mine(vhard, 4, rng)
+		check("v44: with an iridium pick the rich face pays", not G.quarry_ready(vhard) and int(G.s.ore) + G.crops_of("geode") > vore0)
+	G.s.day += 1
+	check("v44: the faces come back overnight", G.quarry_ready(0) and G.quarry_ready(vsoft if vsoft >= 0 else 0))
+	G.set_flag("land_quarry"); St.refresh()
+	story_talk("brann"); mode = "play"
+	check("v44: beat the Colossus, tell Brann: charges for sale", St.status("quarry") == "done" and G.flag_get("quarry_charges") and G.crops_of("quarry_charge") == 3)
+	var vso: int = int(G.s.ore)
+	check("v44: a charge opens the seam", G.seam_blast(rng).begins_with("BOOM") and int(G.s.ore) >= vso + 6 and G.crops_of("quarry_charge") == 2)
+	check("v44: once a day", not G.seam_ready() and G.seam_blast(rng).begins_with("The seam's spent"))
+	G.s.gold = 100
+	check("v44: Brann sells charges", G.charge_buy().contains("oilcloth") and G.crops_of("quarry_charge") == 3 and int(G.s.gold) == 40)
+	check("v44: the Colossus is the fifth expedition", G.LANDS.size() == 5 and String(G.LANDS[4].id) == "quarry")
+	leave_room()
+	check("v44: leaving the quarry puts you back on the pass trail", room == "pass" and not pass_blocked(P.pos))
+	room = ""
+	# the journal knows all of it, and all of it survives a reload
+	var vj: Dictionary = St.journal()
+	check("v44: the journal lists every finished story", (vj.done as Array).size() == 4)
+	G.save()
+	var vbank: int = G.seedbank().size()
+	G.s = {}
+	Save.load_game(); G.reload()
+	check("v44: stories, ledger, shows and herd survive a save and reload", St.status("seed") == "done" and St.status("quarry") == "done" and G.seedbank().size() == vbank and G.show_entered() == false and (G.s.shows as Dictionary).size() == 1 and G.flag_get("stray_kept"))
+	G.fresh(); mode = "play"; room = ""; apos.clear(); sync_herd()

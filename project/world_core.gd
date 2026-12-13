@@ -1114,6 +1114,7 @@ func find_target() -> Dictionary:
 			"label": "%s is digging at something here" % pn if tool_now() in ["auto", "shovel"] else "%s is digging here (needs the shovel)" % pn})
 	list.append({"id": "orchard", "pos": ORCHARD_DOOR, "r": 80.0, "label": "The Old Orchard"})
 	if G.wild_open("fen"): list.append({"id": "fen", "pos": FEN_DOOR, "r": 80.0, "label": "The Hollow Fen"})
+	vx_world_targets(list, pp)
 	var names := ["Ember", "Tide", "Gale", "Stone"]
 	for i in 4:
 		var done: bool = G.s.runes[i]
@@ -1128,7 +1129,7 @@ func find_target() -> Dictionary:
 	list.append({"id": "well", "pos": Vector2(1280, 1866), "r": 64.0, "label": "Wishing well (10g)" if int(G.s.get("wish_day", -1)) != int(G.s.day) else "Wishing well"})
 	list.append({"id": "fish", "pos": POND, "r": 168.0, "label": "Fish in the pond"})
 	for i in G.s.herd.size():
-		if i < apos.size() and int(G.s.herd[i].get("pen", 0)) != 3: list.append({"id": "an:%d" % i, "pos": apos[i].pos, "r": 58.0, "label": animal_label(i)})
+		if i < apos.size() and int(G.s.herd[i].get("pen", 0)) != 3 and not vx_away(i): list.append({"id": "an:%d" % i, "pos": apos[i].pos, "r": 58.0, "label": animal_label(i)})
 	list.append({"id": "dani", "pos": dani.pos, "r": 70.0, "label": "Talk to Dani"})
 	for id in G.NPCS:
 		if npc_here(id):
@@ -1147,6 +1148,7 @@ func find_target() -> Dictionary:
 func interact(t: Dictionary) -> void:
 	if t.is_empty(): return
 	var id: String = t.id
+	if vx_owns(room) and vx_interact(id): return
 	if room == "pass" and pass_interact(id): return
 	if room == "camp" and camp_interact(id): return
 	if room == "guild" and guild_interact(id): return
@@ -1283,6 +1285,7 @@ func interact(t: Dictionary) -> void:
 			return false)
 	elif id == "orchard": enter_room("orchard")
 	elif id == "fen": enter_room("fen")
+	elif vx_world_interact(id): pass
 	elif id == "gate":
 		if not G.s.ch1_done:
 			say_lines([{"who": "", "text": "The gate is sealed, and there is no keyhole in it."},
@@ -1742,7 +1745,8 @@ func wild_kill(m: Dictionary) -> void:
 const ROOM_MUSIC := {"house": ["22"], "market": ["22"], "smith": ["22"], "healer": ["18"], "elder": ["28"], "pass": ["10"], "camp": ["10"],
 	"glade": ["n_peaceful", "n_sunny"], "barn": ["n_goodtime"], "stable": ["n_goodtime"], "guild": ["n_adventure"], "cellar": ["n_quiet"],
 	"museum": ["n_calmvillage"], "harbour": ["n_boat", "n_aquatic"], "isle": ["n_mystical"],
-	"fen": ["n_mystical", "n_quiet"], "orchard": ["n_peaceful", "n_sunny"]}
+	"fen": ["n_mystical", "n_quiet"], "orchard": ["n_peaceful", "n_sunny"],
+	"pasture": ["n_sunny", "n_goodtime"], "quarry": ["10", "n_adventure"], "seedhouse": ["n_calmvillage", "n_quiet"]}
 
 func world_music() -> void:
 	if room != "":
@@ -2368,6 +2372,9 @@ const ROOMS := {
 	"isle": {"n": "Lantern Isle", "fl": "ci_plank"},
 	"fen": {"n": "The Hollow Fen", "fl": "ci_stone"},
 	"orchard": {"n": "The Old Orchard", "fl": "ci_plank"},
+	"pasture": {"n": "Thistledown Pasture", "fl": "ci_plank"},
+	"quarry": {"n": "The Old Quarry", "fl": "ci_stone"},
+	"seedhouse": {"n": "the Old Seed House", "fl": "ci_parq"},
 }
 const HARBOUR_DOOR := Vector2(1700, 3280)
 const MUSEUM_DOOR := Vector2(1560, 1900)
@@ -2512,6 +2519,7 @@ func pass_target(pp: Vector2) -> Dictionary:
 	list.append({"id": "plook", "pos": pass_sp.look, "r": 80.0, "label": "Read the lookout board"})
 	for gi in pgoats.size(): list.append({"id": "pgoat:%d" % gi, "pos": pgoats[gi].pos, "r": 54.0, "label": "Pet the mountain goat"})
 	list.append({"id": "mine", "pos": PASS_PTS[PASS_PTS.size() - 1], "r": 90.0, "label": "Enter the Old Mine"})
+	vx_pass_targets(list)
 	list.append({"id": "r:out", "pos": PASS_PTS[0], "r": 64.0, "label": "Climb back down to the farm"})
 	for t in list:
 		var d: float = pp.distance_to(t.pos)
@@ -2519,6 +2527,7 @@ func pass_target(pp: Vector2) -> Dictionary:
 	return best
 
 func pass_interact(id: String) -> bool:
+	if vx_pass_interact(id): return true
 	if id.begins_with("pore:"):
 		var oi: int = int(id.substr(5))
 		if int(G.s.pv[oi]) == int(G.s.day): toast("Nothing left in this vein today.", 1.6)
@@ -2673,6 +2682,7 @@ func cross_temple(into: bool) -> void:
 func room_blocked(p: Vector2) -> bool:
 	if room == "pass": return pass_blocked(p)
 	if p.x < RM_X0 or p.x > RM_X1 or p.y < RM_Y0 or p.y > RM_Y1: return true
+	if vx_owns(room) and vx_blocked(p): return true
 	if room == "harbour":
 		var onpier: bool = p.x >= 596.0 and p.x <= 684.0 or (p.y <= 350.0 and p.x >= 560.0 and p.x <= 720.0)
 		if p.y < 440.0 and not onpier: return true
@@ -2703,9 +2713,12 @@ func enter_room(r: String) -> void:
 	if r == "harbour": G.s.flags["harbour_found"] = true
 	var rn: String = String(ROOMS[r].n)
 	toast("You step inside %s." % (rn if rn.begins_with("The ") or rn.begins_with("the ") else "the " + rn), 1.5)
+	var sv: String = St.on_visit(r)
+	if sv != "": toast(sv, 3.5)
 	autosave()
 
 func leave_room() -> void:
+	if vx_leave(): return
 	if room == "cellar":
 		room = "house"; P.pos = Vector2(440, 540); P.face = Vector2.DOWN
 		fade = 1.0; fade_to = 0.0
@@ -2741,6 +2754,7 @@ func room_pet_target(pp: Vector2, best: Dictionary) -> Dictionary:
 
 func room_target() -> Dictionary:
 	var pp: Vector2 = P.pos
+	if vx_owns(room): return vx_room_target(pp)
 	if room == "pass": return pass_target(pp)
 	if room == "camp": return camp_target(pp)
 	if room == "guild": return guild_target(pp)
@@ -2839,15 +2853,51 @@ func glade_interact(id: String) -> bool:
 		toast(G.glade_herb_pick(int(id.substr(8))), 1.8); return true
 	return false
 
+# ---------------------------------------------------------------- hooks for world_valley.gd
+# The layer above (world_valley.gd: Thistledown Pasture, the Old Quarry, the Old Seed House and the
+# journal) overrides these. Core can't see that layer, so it calls through these empty stand-ins.
+func vx_owns(_r: String) -> bool: return false
+func vx_room_target(_pp: Vector2) -> Dictionary: return {}
+func vx_interact(_id: String) -> bool: return false
+func vx_blocked(_p: Vector2) -> bool: return false
+func vx_leave() -> bool: return false
+func vx_draw_back() -> void: pass
+func vx_room_ds(_ds: Array) -> void: pass
+func vx_draw_ds(_e: Dictionary, _f: Font, _tms: float) -> void: pass
+func vx_world_targets(_list: Array, _pp: Vector2) -> void: pass
+func vx_world_interact(_id: String) -> bool: return false
+func vx_draw_world_doors(_vr: Rect2) -> void: pass
+func vx_pass_targets(_list: Array) -> void: pass
+func vx_pass_interact(_id: String) -> bool: return false
+func vx_draw_journal(_o: Vector2, _f: Font) -> void: pass
+func vx_pond_catch(_fish: String) -> String: return ""
+func vx_map_labels(_lab: Callable) -> void: pass
+func vx_away(_i: int) -> bool: return false
+func vx_world_ds(_ds: Array, _vis: Rect2) -> void: pass
+func vx_pass_pieces(_behind: Array, _front: Array) -> void: pass
+
+# a villager's storyline: offer, conversation or hand-over, then the result as a toast
+func story_talk(id: String) -> void:
+	var so: Dictionary = St.npc_option(id)
+	if so.is_empty(): return
+	var r: Dictionary = St.npc_act(id, String(so.id))
+	var lines: Array = []
+	for ln in r.lines: lines.append({"who": String(ln[0]), "text": String(ln[1])})
+	if not lines.is_empty(): say_lines(lines)
+	if String(r.toast) != "": toast(String(r.toast), 4.0)
+	G.save()
+
 # ---------------------------------------------------------------- the wider valley
 # Node and secret positions inside the two new rooms. Laid out by hand so nothing lands on the
 # way out or on top of anything else.
 const WILD_NODES := {
 	"fen": [Vector2(380, 330), Vector2(560, 470), Vector2(820, 300), Vector2(930, 470), Vector2(430, 560), Vector2(760, 560)],
-	"orchard": [Vector2(300, 352), Vector2(470, 256), Vector2(620, 462), Vector2(890, 352), Vector2(386, 576), Vector2(884, 576)]}
+	"orchard": [Vector2(300, 352), Vector2(470, 256), Vector2(620, 462), Vector2(890, 352), Vector2(386, 576), Vector2(884, 576)],
+	"pasture": [Vector2(330, 300), Vector2(520, 250), Vector2(300, 560), Vector2(560, 590), Vector2(980, 300)]}
 const WILD_SECRETS := {
 	"fen": [Vector2(320, 470), Vector2(1000, 330), Vector2(640, 250)],
-	"orchard": [Vector2(978, 468), Vector2(300, 262), Vector2(466, 506)]}
+	"orchard": [Vector2(978, 468), Vector2(300, 262), Vector2(466, 506)],
+	"pasture": [Vector2(420, 430), Vector2(1000, 560)]}
 
 # the gatherables, and the one spot your companion has decided is interesting today
 func draw_wild_room() -> void:
@@ -3314,7 +3364,7 @@ func barn_target(pp: Vector2) -> Dictionary:
 		{"id": "b:ledger", "pos": Vector2(640, 392), "r": 90.0, "label": "Barn ledger: upgrade (%s)" % G.BARN_NAMES[G.barn_lv()]},
 		{"id": "b:trough", "pos": Vector2(860, 392), "r": 90.0, "label": "Feed trough (feed the barn animals)"}]
 	for i in G.s.herd.size():
-		if i < apos.size() and int(G.s.herd[i].get("pen", 0)) == 3: list.append({"id": "an:%d" % i, "pos": apos[i].pos, "r": 58.0, "label": animal_label(i)})
+		if i < apos.size() and int(G.s.herd[i].get("pen", 0)) == 3 and not vx_away(i): list.append({"id": "an:%d" % i, "pos": apos[i].pos, "r": 58.0, "label": animal_label(i)})
 	var best := {}
 	var bd := 1e9
 	for t in list:
@@ -3672,6 +3722,7 @@ func draw_glade_gate() -> void:
 
 func draw_wild_gates() -> void:
 	var vr := Rect2(cam.position - Vector2(760, 440), Vector2(1520, 880))
+	vx_draw_world_doors(vr)
 	if vr.has_point(ORCHARD_DOOR):
 		Art.piece(self, "cl_apple", ORCHARD_DOOR + Vector2(-46, 8), 1.1)
 		Art.piece(self, "cl_pear", ORCHARD_DOOR + Vector2(46, 2), 1.1)
@@ -3974,6 +4025,7 @@ func draw_room(f: Font) -> void:
 	if room == "camp": draw_camp_back()
 	elif room == "fen": draw_fen_back()
 	elif room == "orchard": draw_orchard_back()
+	elif vx_owns(room): vx_draw_back()
 	elif room == "glade": draw_glade_back()
 	elif room == "harbour" or room == "isle": draw_sea_back()
 	else:
@@ -4007,9 +4059,10 @@ func draw_room(f: Font) -> void:
 	if rd.has("npc"): ds.append({"y": rd.np.y + 8.0, "k": "n"})
 	if room == "barn":
 		for bi in mini(apos.size(), G.s.herd.size()):
-			if int(G.s.herd[bi].get("pen", 0)) == 3: ds.append({"y": apos[bi].pos.y, "k": "banimal", "i": bi})
+			if int(G.s.herd[bi].get("pen", 0)) == 3 and not vx_away(bi): ds.append({"y": apos[bi].pos.y, "k": "banimal", "i": bi})
 	if room == "stable":
 		for si in G.pets().size(): ds.append({"y": stable_spot(si).y, "k": "spet", "i": si})
+	if vx_owns(room): vx_room_ds(ds)
 	if room != "" and pet_follows(): ds.append({"y": pet_pos.y, "k": "wpet"})
 	ds.append({"y": 9999.0 if sleep_lump else P.pos.y + 8.0, "k": "me"})
 	ds.sort_custom(func(a, b): return a.y < b.y)
@@ -4034,6 +4087,7 @@ func draw_room(f: Font) -> void:
 				Art.animal(self, String(wph.sh), pet_pos + Vector2(0, 6), pet_face, pet_moving, tms, 1.5)
 				draw_string(f, pet_pos + Vector2(-40, -34), String(wph.name), HORIZONTAL_ALIGNMENT_CENTER, 80, 11, Color(1, 1, 1, 0.8))
 			"ghost": draw_place(f)
+			"vx": vx_draw_ds(e, f, tms)
 			"p": Art.piece(self, e.d[0], Vector2(e.d[1], e.d[2]), e.d[3])
 			"n": Art.person(self, G.npc_sheet(String(rd.npc)), rd.np + Vector2(0, 8), Vector2.DOWN, false, tms)
 			"me":
@@ -4060,11 +4114,14 @@ func c2_feast() -> void:
 func npc_menu(id: String) -> void:
 	var n: Dictionary = G.NPCS[id]
 	var its: Array = [{"label": "Talk", "id": "talk"}, {"label": "Give a gift", "id": "gift"}, {"label": ("Request  (!)" if (not G.req_current(id).is_empty() and G.hearts(id) >= int(G.req_current(id).h)) else "Request"), "id": "req"}]
+	var so: Dictionary = St.npc_option(id)
+	if not so.is_empty(): its.insert(1, {"label": String(so.label), "id": "story"})
 	if n.role == "shop" and not is_rest_day(id): its.append({"label": "Buy seeds", "id": "shop"})
 	if n.role == "smith" and not is_rest_day(id):
 		its.append({"label": "Smithy: ore and upgrades", "id": "smith"})
 		its.append({"label": "Commission a farm building", "id": "raise"})
 		if G.ring_offer() != "": its.append({"label": G.ring_offer(), "id": "ring"})
+		if G.flag_get("quarry_charges"): its.append({"label": "Buy a quarry charge  %dg   (have %d)" % [G.CHARGE_COST, G.crops_of("quarry_charge")], "id": "charge"})
 	if id == "ashe" and G.flag_get("land_peaks") and not G.s.get("cloud", false): its.append({"label": "Buy a Cloudwing  1800g", "id": "cloud"})
 	if id == "odo" and not G.ferry_fixed(): its.append({"label": "Mend the ferry  %dg" % G.FERRY_COST, "id": "mend"})
 	if id == "ashe" and G.c2_all() and not G.flag_get("c2_feast"): its.append({"label": "Host the village feast", "id": "feast"})
@@ -4080,6 +4137,8 @@ func npc_menu(id: String) -> void:
 			"talk": npc_talk(id)
 			"gift": npc_gift(id)
 			"req": npc_request(id)
+			"story": story_talk(id)
+			"charge": toast(G.charge_buy(), 2.5); G.save()
 			"raise": call_deferred("raise_menu")
 			"ring": toast(G.buy_ring(), 4.0); G.save()
 			"feast": c2_feast()
@@ -4395,9 +4454,9 @@ func shop_seeds() -> void:
 	var current_season := G.season()
 	for c in G.CROP_ORDER:
 		if current_season in G.CROPS[c].se:
-			its.append({"label": "%s seeds  %dg   (have %d)" % [c, G.CROPS[c].seed, int(G.s.seeds.get(c, 0))], "id": c})
+			its.append({"label": "%s seeds  %dg   (have %d)" % [c, G.seed_cost(c), int(G.s.seeds.get(c, 0))], "id": c})
 		else:
-			its.append({"label": "%s seeds  %dg  (out of season)" % [c, G.CROPS[c].seed], "id": "__oos_" + c})
+			its.append({"label": "%s seeds  %dg  (out of season)" % [c, G.seed_cost(c)], "id": "__oos_" + c})
 	its.append({"label": "Scarecrow  %dg   (have %d)" % [G.SCARE_COST, int(G.s.seeds.get("scarecrow", 0))], "id": "scarecrow"})
 	its.append({"label": "Sprinkler  150g + 1 ore   (have %d)" % int(G.s.seeds.get("sprinkler", 0)), "id": "sprinkler"})
 	its.append({"label": "Crab pot  %dg   (have %d)" % [G.POT_COST, int(G.s.seeds.get("crab_pot", 0))], "id": "crab_pot"})
@@ -4442,12 +4501,12 @@ func shop_seeds() -> void:
 			else:
 				toast("Not enough gold.", 1.2)
 			return true
-		if G.s.gold >= int(G.CROPS[c].seed):
-			G.s.gold -= int(G.CROPS[c].seed); G.inv_add("seeds", c)
+		if G.s.gold >= G.seed_cost(c):
+			G.s.gold -= G.seed_cost(c); G.inv_add("seeds", c)
 			G.s.seed_sel = c
 			menu_title = "Marta's stall   Gold: %d" % G.s.gold
 			for it in menu_items:
-				if it.id == c: it.label = "%s seeds  %dg   (have %d)" % [c, G.CROPS[c].seed, int(G.s.seeds.get(c, 0))]
+				if it.id == c: it.label = "%s seeds  %dg   (have %d)" % [c, G.seed_cost(c), int(G.s.seeds.get(c, 0))]
 			toast("Bought 1 %s seed." % c, 1.0)
 		else:
 			toast("Not enough gold.", 1.2)
@@ -4613,7 +4672,7 @@ func fish_press() -> void:
 	match fs.phase:
 		"wait": fish_end("Too early. Nothing was biting.")
 		"bite":
-			fs.fish = G.fish_roll(rng, bool(fs.get("sea", false)))
+			fs.fish = G.fish_roll_pond(rng) if bool(fs.get("pond", false)) else G.fish_roll(rng, bool(fs.get("sea", false)))
 			fs.need = int(G.FISH[fs.fish].rd); fs.got = 0; fs.phase = "reel"; fs.t = 0.0
 			fs.zone = rng.randf_range(0.2, 0.8)
 		"reel":
@@ -4624,7 +4683,8 @@ func fish_press() -> void:
 					G.xp_add("fish", 5 + G.item_sell(fs.fish) / 8)
 					var nm: String = fs.fish
 					var tre: String = G.fish_treasure(rng, int(fs.get("rod_tier", 0)))
-					fish_end("Caught a %s! (%dg)%s" % [nm, G.item_sell(nm), "  Something came up with it: %s." % tre if tre != "" else ""])
+					var pst: String = vx_pond_catch(nm) if bool(fs.get("pond", false)) else ""
+					fish_end("Caught a %s! (%dg)%s%s" % [nm, G.item_sell(nm), "  Something came up with it: %s." % tre if tre != "" else "", pst])
 					start_act("catch", "rcatch1", Callable())
 				else:
 					fs.zone = rng.randf_range(0.15, 0.85); toast("Good! Again...", 1.0)
@@ -5406,8 +5466,8 @@ func autosave(loud: bool = false) -> void:
 # ---------------------------------------------------------------- full-screen panels: bag, map, controls
 var panel_kind := ""
 
-const TABS := ["bag", "skills", "social", "calendar", "map"]
-const TAB_N := {"bag": "Bag", "skills": "Skills", "social": "Social", "calendar": "Calendar", "map": "Map"}
+const TABS := ["bag", "journal", "skills", "social", "calendar", "map"]
+const TAB_N := {"bag": "Bag", "journal": "Journal", "skills": "Skills", "social": "Social", "calendar": "Calendar", "map": "Map"}
 var bag_sel := 0
 
 func panel_close_pressed() -> bool:
@@ -5457,6 +5517,7 @@ func draw_panel(o: Vector2, f: Font) -> void:
 			draw_string(f, r.position + Vector2(0, 24), TAB_N[TABS[i]], HORIZONTAL_ALIGNMENT_CENTER, 132, 16, Art.UI_BRASS_INK if TABS[i] == panel_kind else Art.UI_INK)
 		hs(f, o, Vector2(0, 706), "Tabs: LB / Q / left-right     Close: B / Start", 13, Art.UI_MUTED, HORIZONTAL_ALIGNMENT_CENTER, 1280.0)
 	match panel_kind:
+		"journal": vx_draw_journal(o, f)
 		"controls": Inp.draw_controls(self, Rect2(o + Vector2(240, 120), Vector2(800, 480)))
 		"bag": draw_bag(o, f)
 		"map": draw_map(o, f)
@@ -5476,6 +5537,7 @@ func bag_items() -> Array:
 		var base: String = k.split("_")[0] if k.ends_with("_s") or k.ends_with("_g") else k
 		var icon := "f_i_" + base if Art.atlas.has("f_i_" + base) else ""
 		if G.FORAGE.has(k): icon = G.FORAGE[k].icon
+		if G.ITEM_ICON.has(k): icon = G.ITEM_ICON[k]
 		out.append({"n": G.item_name(k), "c": n2, "icon": icon, "sub": "", "id": k})
 	if int(G.s.ore) > 0: out.append({"n": "Ore", "c": int(G.s.ore), "icon": "", "sub": "", "ore": true})
 	if int(G.s.feed) > 0: out.append({"n": "Animal feed", "c": int(G.s.feed), "icon": "tf_feed", "sub": ""})
@@ -5644,6 +5706,7 @@ func draw_map(o: Vector2, f: Font) -> void:
 	lab.call(GLADE_DOOR, "Greenwood Glade", Color("8ad06a"))
 	lab.call(HARBOUR_DOOR, "Harbour", Color("6ab0d0"))
 	lab.call(MUSEUM_DOOR, "Curator's Hall", Art.UI_INK)
+	vx_map_labels(lab)
 	# secrets: a dug one is marked for good, today's scent pulses so you know where to take the dog
 	var scent: int = G.opet_scent()
 	for oi in OSPOTS.size():
@@ -6143,8 +6206,9 @@ func draw_world(o: Vector2, f: Font) -> void:
 	for id in G.NPCS:
 		if npc_here(id): ds.append({"y": npc_pos(id).y, "k": "npc", "id": id})
 	for i in mini(apos.size(), G.s.herd.size()):
-		if int(G.s.herd[i].get("pen", 0)) != 3: ds.append({"y": apos[i].pos.y, "k": "animal", "i": i})
+		if int(G.s.herd[i].get("pen", 0)) != 3 and not vx_away(i): ds.append({"y": apos[i].pos.y, "k": "animal", "i": i})
 	if G.pet_active() >= 0: ds.append({"y": pet_pos.y, "k": "pet"})
+	vx_world_ds(ds, vis)
 	ds.sort_custom(func(a, b): return a.y < b.y)
 	for d in ds:
 		if d.k in SIDE_KINDS and side_hidden(float(d.y)): continue
@@ -6740,6 +6804,7 @@ func draw_pass(f: Font) -> void:
 	for k in 6:
 		var rp: Vector2 = DP.lerp(DP2, float(k) / 7.0) + Vector2(0, 6)
 		draw_line(rp + Vector2(-16, 0), rp + Vector2(16, 0), Color("6b4a2a"), 3.0)
+	vx_pass_pieces(behind, front)
 	var drawer := func(arr: Array):
 		arr.sort_custom(func(a, b): return a[1].y < b[1].y)
 		for e in arr:

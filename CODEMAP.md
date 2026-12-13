@@ -7,7 +7,9 @@ Read this first. Find things with `grep -n 'func name' project/*.gd`, then read 
 | file | what | ~lines |
 |---|---|---|
 | world_core.gd | THE GAME: overworld data, logic, input, process loop, drawing, HUD, panels | 7494 |
-| world.gd | test layer ONLY: extends world_core. `_setup_shot()` presets (--shot=name) and `run_tests()` (--selftest, ~1900 checks in one function; use unique local names). The scene attaches this file. | 2232 |
+| world_valley.gd | v0.44 "beyond the hedge": Thistledown Pasture, the Old Quarry (off the pass), the Old Seed House, the Journal tab. Extends world_core and overrides its `vx_*` hooks (grep `hooks for world_valley.gd` in core: every hook is an empty stand-in there). Also overrides `_build_solids`, `room_pieces`, `audit_points` via super(). | 683 |
+| stories.gd | autoload St: storylines (STORIES/ORDER). Stage kinds talk/bring/visit/count/flag/wait; `count` may read a live G function (`"live"`). Hooks: `St.bump(key)`, `St.on_visit(room)`, `St.refresh()`, `St.day_tick(news)` (offers by letter), `St.npc_option/npc_act` (villager menu "Story"), `St.journal()`. State in `G.s.story`. | 301 |
+| world.gd | test layer ONLY: extends world_valley (which extends world_core). `_setup_shot()` presets (--shot=name) and `run_tests()` (--selftest, ~1900 checks in one function; use unique local names). The scene attaches this file. | 2232 |
 | g.gd | autoload G: save state `G.s`, all data tables (crops, fish, dishes, pets, villagers, heart events, achievements), economy rules | 2761 |
 | combat.gd | combat scene (Descent floors, bosses) + its own --selftest | 2442 |
 | cards.gd | the card table: Summonforge (the web card game) played natively vs a villager. Rules engine (op-list effects, Burn/Poison, tribes, hero powers incl. passives), villager AI (ops_value scoring), board drawing, mouse+pad input, collection (win a villager's card; G.s.cg.own), --selftest (56 checks incl. 120 AI-vs-AI games) and --shot=board/pick/hand. Data+art: art/cards/cards.json + <id>.png, 528 cards. Entry: npc_menu -> world_core card_table(id). Prize/decks: G.CARD_RIVALS, G.CARD_PRIZE, G.card_reward, cards.gd win_card. | 1500 |
@@ -52,20 +54,23 @@ Read this first. Find things with `grep -n 'func name' project/*.gd`, then read 
 - HUD / quickbar: `draw_quickbar`, `hb_pitch`, `hb_x0` (fits 1280 wide; resize safe for any item count).
 - Game data / balance: g.gd (`G.SEASON_DAYS`, `CROPS`, `FISH`, `DISHES`, `PET_*`, `HEART_EVENTS`, `BDAYS`).
 - Updater: hub.gd (`_on_zip_done`, `copy_tree`, `same_file`, `write_helper`, `upd_report`).
-- A new screenshot preset: `_setup_shot()` in world.gd (add a `"name":` arm).
+- A new screenshot preset: `_setup_shot()` in world.gd (add a `"name":` arm). Start it with `G.fresh()`: the selftest leaves its last save on disk.
+- A new storyline: add it to `St.STORIES` + `St.ORDER`; hook its counters with `St.bump("key")` where the thing happens; tests in world.gd `test_valley()`.
+- A new place: ROOMS + ROOM_MUSIC entries in core, then targets/interact/draw in world_valley.gd (`vx_room_target`, `vx_interact`, `vx_draw_back`, `vx_room_ds`).
+- Valley rules for the new places (ledger, grazing, show, quarry, seam, stray): g.gd section "beyond the hedge (v0.44)".
 
 ## Test and ship loop
 ```
 GD=/home/claude/tools/Godot_v4.3-stable_linux.x86_64   # from /home/claude/summonforge-descent/project
-timeout 170 $GD --headless --path . res://world.tscn --quit-after 60 -- --selftest   # 992 PASS / 0 FAIL at v0.42.0
-timeout 120 $GD --headless --path . res://combat.tscn --quit-after 60 -- --selftest  # 84/0
-timeout 120 $GD --headless --path . res://hub.tscn --quit-after 30 -- --selftest     # 129/0
+timeout 170 $GD --headless --path . res://world.tscn --quit-after 60 -- --selftest   # 1065 PASS / 0 FAIL at v0.44.0
+timeout 120 $GD --headless --path . res://combat.tscn --quit-after 60 -- --selftest  # 85/0
+timeout 120 $GD --headless --path . res://hub.tscn --quit-after 30 -- --selftest     # 133/0
 timeout 170 $GD --headless --path . res://cards.tscn --quit-after 600 -- --selftest # 63/0 (card table, ~3 min incl. balance sims)
 ```
 Count with `grep -c '^PASS'` / `'^FAIL'`. Screenshot: `xvfb-run -a -s "-screen 0 1280x720x24" $GD --rendering-driver opengl3 --path . res://world.tscn -- --shot=<name>`. Delete shot_*.png and .godot before zipping.
 
 ## GDScript gotchas that have cost time
-Lambdas capture by value (use plain locals). No `a ? b : c`. `draw_circle(pos, r, col)` only. "Already declared in this scope" in run_tests: use unique names. JSON reload turns ints into floats. core cannot call functions defined in world.gd except via `call("name")`.
+Lambdas capture by value (use plain locals). No `a ? b : c`. `draw_circle(pos, r, col)` only. "Already declared in this scope" in run_tests: use unique names. JSON reload turns ints into floats. core cannot call functions defined in world.gd except via `call("name")`; for world_valley.gd it uses the `vx_*` stubs instead.
 
 ## Keeping the card table in step with the web card game (Jon's standing rule)
 Whenever the web Summonforge artifact changes (cards, art, rules), mirror it into Descent in the same job:

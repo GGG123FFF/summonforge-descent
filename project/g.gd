@@ -576,8 +576,8 @@ func pet_day(news: Array) -> void:
 			s.gold += take
 			news.append("%s left %dg on the doorstep. You decide not to ask." % [p.name, take])
 
-const VERSION := "0.43.1"
-const VERSION_DATE := "11 Dec 2026"
+const VERSION := "0.44.0"
+const VERSION_DATE := "13 Dec 2026"
 # mine easter eggs by floor (found in the hidden chambers); EGGS holds what they say and give
 const MINE_EGGS := {2: "duck", 3: "frog", 4: "bell", 5: "ghost", 8: "cat", 9: "bat", 11: "totem", 13: "rock", 17: "bard", 21: "jon", 25: "map", 33: "dev", 42: "answer"}
 const EGGS := {
@@ -651,6 +651,7 @@ const LANDS := [
 	{"id": "dunes", "n": "Sunscar Dunes", "boss": "Sunscar Sand Wyrm", "q": "The sand has teeth.", "el": 0, "ground": Color("c8a868"), "wash": Color(0.5, 0.3, 0.05, 0.2), "tile": "f5_t0", "mon": "tr_demonessB", "g": "tf_slime_gold", "a": "tf_gob_archer", "b": "tf_gob_spear", "gold": 550, "item": "Blast charm"},
 	{"id": "fen", "n": "Drownfen", "boss": "Fenhulk", "q": "Come closer. The water is warm.", "el": 3, "ground": Color("3a4a2a"), "wash": Color(0.1, 0.2, 0.05, 0.4), "tile": "e2_g0", "mon": "tr_stonegolem", "g": "tf_slime_green", "a": "tf_gob_archer", "b": "tf_myco_green", "gold": 600, "item": "Vampire ring"},
 	{"id": "peaks", "n": "Greyspine Peaks", "boss": "Old Greytusk", "q": "Nobody climbs this far for a friendly word.", "el": 3, "ground": Color("6a7480"), "wash": Color(0.6, 0.7, 0.85, 0.2), "tile": "f5_t2", "mon": "tr_flamegolem", "g": "tf_slime_purple", "a": "tf_gob_archer", "b": "tf_gob_spear", "gold": 700, "item": "Greytusk band (regen)"},
+	{"id": "quarry", "n": "The Old Seam", "boss": "Quarry Colossus", "q": "You cut me out of the hill once. Try it again.", "el": 3, "ground": Color("8a7a66"), "wash": Color(0.45, 0.38, 0.28, 0.25), "tile": "f5_t2", "mon": "tr_stonegolem", "g": "tf_slime_gold", "a": "tf_gob_archer", "b": "tf_gob_spear", "gold": 450, "item": "Seam shard"}
 ]
 
 func realm(fl: int) -> Dictionary:
@@ -1209,7 +1210,7 @@ func mission_prog(m: Dictionary) -> Array:
 # second or so while playing and announced with a toast. Stored as s.ach = {id: day unlocked}.
 const ACHIEVEMENTS := [
 	{"id": "a_fish3", "n": "Deep Pockets", "d": "Pull 10 treasures out of the water.", "kind": "stat", "key": "fish_treasure", "goal": 10},
-	{"id": "a_secrets", "n": "Turned Over", "d": "Dig up every secret in the valley.", "kind": "stat", "key": "secrets", "goal": 18},
+	{"id": "a_secrets", "n": "Turned Over", "d": "Dig up every secret in the valley.", "kind": "stat", "key": "secrets", "goal": 20},
 	{"id": "a_bees", "n": "Forty Thousand Opinions", "d": "Fill five hives in the glade.", "kind": "stat", "key": "hives_built", "goal": 5},
 	{"id": "a_wed", "n": "A Year of Mud", "d": "Marry Dani.", "kind": "stat", "key": "wedding", "goal": 1},
 	{"id": "a_build", "n": "Steading", "d": "Commission all five farm buildings.", "kind": "stat", "key": "built", "goal": 5},
@@ -1545,7 +1546,8 @@ func fest_enter() -> String:
 # daily like the glade's herbs; the secrets are found once and stay found.
 const WILDS := {
 	"fen": {"n": "The Hollow Fen", "nodes": 6, "items": ["reedmace", "bogbean", "marshcap", "fenglass"]},
-	"orchard": {"n": "The Old Orchard", "nodes": 6, "items": ["crabapple", "quince", "orchardmint", "bramblehoney"]}}
+	"orchard": {"n": "The Old Orchard", "nodes": 6, "items": ["crabapple", "quince", "orchardmint", "bramblehoney"]},
+	"pasture": {"n": "Thistledown Pasture", "nodes": 5, "items": ["dandelion", "sweetpea", "hazelnut", "winterroot", "berry"]}}
 
 const SECRETS := {
 	"fen": [
@@ -1555,7 +1557,10 @@ const SECRETS := {
 	"orchard": [
 		{"id": "orc_cellar", "n": "the orchard cellar", "item": "clay_idol", "text": "Steps down to a door nobody has opened in forty years. Inside: shelves, jars, and something small and clay-coloured watching the stairs."},
 		{"id": "orc_hive", "n": "the wall hive", "item": "amber_shard", "text": "Bees have been living in the orchard wall since before you were born. The comb has gone hard as resin."},
-		{"id": "orc_grave", "n": "Aldric's bench", "item": "fossil_antler", "text": "A bench facing the best tree, worn in one spot. Under it, wrapped in oilcloth, something he meant to keep."}]}
+		{"id": "orc_grave", "n": "Aldric's bench", "item": "fossil_antler", "text": "A bench facing the best tree, worn in one spot. Under it, wrapped in oilcloth, something he meant to keep."}],
+	"pasture": [
+		{"id": "pas_bell", "n": "the cow bell", "item": "ancient_coin", "text": "A bell on a rotted strap, packed with earth. Somebody's best milker, years ago, and a coin wedged in the clapper for luck."},
+		{"id": "pas_wheel", "n": "the mill wheel's pin", "item": "old_relic", "text": "The iron pin from the old mill wheel, sunk in the bank where it fell. The mill's mark is cast into it, and a date older than the village."}]}
 
 # ---- the valley's own secrets: twelve places across the overworld where something is buried.
 # Your companion picks one a day and will not shut up about it until you dig.
@@ -2031,6 +2036,8 @@ func collect_animal(i: int) -> String:
 	var p: String = ANIMALS[a.k].prod
 	inv_add("crops", p)
 	xp_add("farm", 5)
+	var qt := animal_quality(a)
+	if qt >= 0: add_q(p, qt)
 	return p
 
 func fish_in(k: String) -> bool:
@@ -2131,6 +2138,22 @@ func fish_ok(k: String, sea: bool) -> bool:
 	if k == "lanternfin" and not flag_get("lantern_lit"): return false
 	return fish_in(k)
 
+# Thistledown millpond: still water only. Carp and tench like it; the mirror carp is the pond's
+# own trophy, and bites better once Tolly's story is done.
+const POND_FISH := {"carp": 26.0, "tench": 16.0, "rudd": 18.0, "roach": 20.0, "perch": 14.0, "mirrorcarp": 6.0}
+func fish_roll_pond(rng: RandomNumberGenerator) -> String:
+	var tot := 0.0
+	var w := {}
+	for k in POND_FISH:
+		if not fish_in(k): continue
+		var wk: float = float(POND_FISH[k]) * (2.0 if k == "mirrorcarp" and flag_get("mirror_done") else 1.0)
+		w[k] = wk; tot += wk
+	var r := rng.randf() * tot
+	for k in w:
+		r -= float(w[k])
+		if r <= 0.0: return k
+	return "carp"
+
 func fish_roll(rng: RandomNumberGenerator, sea: bool = false) -> String:
 	var tot := 0.0
 	for k in FISH:
@@ -2165,6 +2188,233 @@ func isle_chest() -> String:
 	s.flags["isle_chest"] = true; s.gold += ISLE_CHEST_GOLD
 	inv_add("crops", "pearl", 2)
 	return "Inside: %dg and two pearls!" % ISLE_CHEST_GOLD
+
+# ---------------------------------------------------------------- beyond the hedge (v0.44)
+# Three places that open the valley out: Thistledown Pasture (the herd's summer grazing, a
+# millpond and the season's show), the Old Quarry up the pass (surface mining and the seam),
+# and Hesper's Old Seed House (the crop ledger and heirloom strains). Storylines in stories.gd.
+const ITEM_ICON := {"quarry_charge": "cr_barrel", "pearl": "g_m_glass"}
+
+# ---- seed ledger and heirloom strains
+const HEIR_EXTRA := 0.20      # chance of a spare crop at harvest
+const HEIR_Q := 0.05          # added to the quality roll
+func seedbank() -> Dictionary:
+	if not s.has("seedbank") or typeof(s.seedbank) != TYPE_DICTIONARY: s["seedbank"] = {}
+	return s.seedbank
+
+func heir(crop: String) -> bool:
+	return seedbank().has(crop)
+
+func heir_bonus(crop: String) -> String:
+	if not heir(crop) or randf() >= HEIR_EXTRA: return ""
+	inv_add("crops", crop)
+	return " Heirloom strain: +1 %s." % crop
+
+func ledger_open() -> bool:
+	return flag_get("seedhouse_open")
+
+func ledger_count() -> int:
+	return seedbank().size()
+
+func ledger_can(crop: String) -> bool:
+	return CROPS.has(crop) and not heir(crop) and crops_of(crop) > 0
+
+func ledger_donate(crop: String) -> String:
+	if not ledger_can(crop): return "Nothing to lay in the ledger."
+	inv_take("crops", crop)
+	seedbank()[crop] = int(s.day)
+	xp_add("farm", 12)
+	var msg := "%s laid in Hesper's ledger. It will grow as an heirloom strain from now on. (%d/%d)" % [crop.capitalize(), seedbank().size(), CROPS.size()]
+	var st := St.bump("ledger")
+	if st != "": msg += "\n" + st
+	return msg
+
+func seed_cost(c: String) -> int:
+	var base: int = int(CROPS[c].seed)
+	return int(round(float(base) * 0.8)) if flag_get("seed_keeper") else base
+
+# ---- produce quality follows love: fed, petted, grazed animals give better milk and eggs
+const LOVE_Q := [10, 20, 32]  # silver / gold / iridium thresholds
+func animal_quality(a: Dictionary) -> int:
+	var lv: int = int(a.get("love", 0))
+	var r := randf()
+	if lv >= LOVE_Q[2] and r < 0.35: return 2
+	if lv >= LOVE_Q[1] and r < 0.55: return 1
+	if lv >= LOVE_Q[0] and r < 0.60: return 0
+	return -1
+
+func love_band(a: Dictionary) -> String:
+	var lv: int = int(a.get("love", 0))
+	if lv >= LOVE_Q[2]: return "devoted (iridium produce)"
+	if lv >= LOVE_Q[1]: return "fond of you (gold produce)"
+	if lv >= LOVE_Q[0]: return "content (silver produce)"
+	return "wary"
+
+# ---- grazing: turn the herd out at Thistledown and they feed themselves, and love you for it
+func graze_block() -> String:
+	if s.herd.is_empty(): return "You have no animals to turn out."
+	if int(s.get("graze", -1)) == int(s.day): return "The herd is already out at grass today."
+	if int(s.wx) == 3: return "Not in this storm. They'd scatter."
+	if season() == 3: return "The pasture's under snow. They'll stay in the barn till spring."
+	if float(s.time) > 14.0: return "Too late in the day to drive them out. Try before 2pm."
+	return ""
+
+func graze_send() -> String:
+	var b := graze_block()
+	if b != "": return b
+	s.graze = int(s.day)
+	stat_add("grazed")
+	return "You drive the herd out to Thistledown. They'll feed themselves today and come home happy."
+
+func grazing_today() -> bool:
+	return int(s.get("graze", -1)) == int(s.day)
+
+# ---- The Thistledown Show: day 6 of every season but winter, Bree judges the herd
+const SHOW_DAY := 6
+const SHOW_PRIZE := [400, 200, 80]
+const SHOW_RIBBON := ["blue", "red", "white"]
+func show_today() -> bool:
+	return day_of_season() == SHOW_DAY and season() != 3
+
+func show_key() -> String:
+	return "%d_%d" % [year_of(), season()]
+
+func show_entered() -> bool:
+	return s.get("shows", {}).has(show_key())
+
+func show_score() -> Dictionary:
+	# best single animal (love, capped) + variety of the herd + quality of what they make
+	var best := 0
+	var best_a := {}
+	var kinds := {}
+	for a in s.herd:
+		if a.get("yg", false): continue
+		kinds[a.k] = true
+		var lv: int = mini(int(a.get("love", 0)), 40)
+		if lv > best or best_a.is_empty(): best = lv; best_a = a
+	var sc: int = best + 4 * kinds.size()
+	return {"score": sc, "a": best_a, "kinds": kinds.size()}
+
+func show_enter() -> Dictionary:
+	if not show_today(): return {"ok": false, "text": "The show is on day %d of spring, summer and autumn." % SHOW_DAY}
+	if show_entered(): return {"ok": false, "text": "You've already shown this season. Bree's judged you."}
+	var r := show_score()
+	if (r.a as Dictionary).is_empty(): return {"ok": false, "text": "You need a grown animal to enter."}
+	var tier: int = 0 if int(r.score) >= 36 else (1 if int(r.score) >= 20 else 2)
+	if not s.has("shows"): s["shows"] = {}
+	s.shows[show_key()] = tier
+	s.gold = int(s.gold) + SHOW_PRIZE[tier]
+	add_friend("bree", 6 - tier * 2)
+	stat_add("ribbons_" + SHOW_RIBBON[tier])
+	var a: Dictionary = r.a
+	var nm: String = String(a.get("name", "your " + String(a.k)))
+	return {"ok": true, "tier": tier, "text": "Bree pins a %s ribbon on %s. (score %d: love %d, %d kinds in your herd)  +%dg" % [SHOW_RIBBON[tier], nm, int(r.score), mini(int(a.get("love", 0)), 40), int(r.kinds), SHOW_PRIZE[tier]]}
+
+# ---- the Old Quarry: nine faces that come back every morning, and the seam
+const QUARRY_N := 9
+const QUARRY_KINDS := {
+	"stone": {"n": "loose stone", "node": "g_n_stone", "tier": 0, "en": 2.0},
+	"copper": {"n": "copper face", "node": "g_n_copper", "tier": 0, "en": 2.5},
+	"iron": {"n": "iron face", "node": "g_n_iron", "tier": 1, "en": 3.0},
+	"gold": {"n": "gold face", "node": "g_n_gold", "tier": 2, "en": 3.5},
+	"obsid": {"n": "obsidian knot", "node": "g_n_obsid", "tier": 3, "en": 4.0}}
+const CHARGE_COST := 60
+
+func quarry_open() -> bool:
+	# the bridge is up once Brann's crew has had its day (stage 3 of his story) or the story is done
+	if flag_get("quarry_bridge"): return true
+	var stt: String = St.status("quarry")
+	return stt == "done" or (stt == "active" and St.stage_i("quarry") >= 3)
+
+func quarry_kind(i: int) -> String:
+	# the quarry reshuffles itself overnight, richer the deeper the faces sit (the high indices)
+	var h: int = abs(hash(Vector2i(int(s.day), i))) % 100
+	var deep: int = i / 3
+	if h < 6 + deep * 6: return "obsid"
+	if h < 18 + deep * 8: return "gold"
+	if h < 42 + deep * 8: return "iron"
+	if h < 74: return "copper"
+	return "stone"
+
+func quarry_ready(i: int) -> bool:
+	return int(s.get("qn", {}).get(str(i), -1)) != int(s.day)
+
+func quarry_mine(i: int, pick_tier: int, r: RandomNumberGenerator) -> String:
+	if not quarry_ready(i): return "Picked clean. It'll be back tomorrow."
+	var k := quarry_kind(i)
+	var qk: Dictionary = QUARRY_KINDS[k]
+	if pick_tier < int(qk.tier): return "Your pick just skids off the %s. You need a %s." % [qk.n, String(TOOL_NAMES[4][int(qk.tier)]).to_lower()]
+	if not spend(float(qk.en)): return "Too tired to swing a pick."
+	if not s.has("qn"): s["qn"] = {}
+	s.qn[str(i)] = int(s.day)
+	var bonus: int = int(pstat("ore"))
+	var out := ""
+	match k:
+		"stone":
+			var g := 1 if r.randf() < 0.22 + 0.03 * float(skill("mine")) else 0
+			if g > 0: inv_add("crops", "geode")
+			out = "Loose stone, and %s." % ("a geode in it" if g > 0 else "nothing in it but dust")
+		"copper":
+			var n := 1 + r.randi() % 2 + bonus
+			s.ore += n; out = "You break the copper face: %d ore." % n
+		"iron":
+			var n2 := 2 + r.randi() % 3 + bonus
+			s.ore += n2; out = "The iron face comes away in slabs: %d ore." % n2
+		"gold":
+			var n3 := 3 + r.randi() % 3 + bonus
+			s.ore += n3
+			var bar := r.randf() < 0.30
+			if bar: s.bars = int(s.bars) + 1
+			out = "Gold-streaked stone: %d ore%s." % [n3, " and a bar's worth of clean metal" if bar else ""]
+		"obsid":
+			var gn := 1 + r.randi() % 2
+			inv_add("crops", "geode", gn)
+			var cr := r.randf() < 0.20 + 0.04 * luck()
+			if cr: inv_add("crops", "ember_crystal")
+			out = "The obsidian knot cracks open: %d geode%s%s." % [gn, "" if gn == 1 else "s", " and an ember crystal" if cr else ""]
+	xp_add("mine", 3 + int(qk.tier) * 2)
+	stat_add("quarried")
+	return out
+
+# the seam: one glowing face a day, opened only with Brann's charges
+func seam_ready() -> bool:
+	return flag_get("quarry_charges") and int(s.get("seam", -1)) != int(s.day)
+
+func charge_buy() -> String:
+	if not flag_get("quarry_charges"): return "Brann hasn't any charges to spare yet."
+	if int(s.gold) < CHARGE_COST: return "A charge costs %dg." % CHARGE_COST
+	s.gold -= CHARGE_COST; inv_add("crops", "quarry_charge")
+	return "Brann wraps a quarry charge in oilcloth. (%d in your bag)" % crops_of("quarry_charge")
+
+func seam_blast(r: RandomNumberGenerator) -> String:
+	if not flag_get("quarry_charges"): return "The seam glows. You'll need Brann's help to open it."
+	if not seam_ready(): return "The seam's spent for today. It glows again by morning."
+	if crops_of("quarry_charge") <= 0: return "You need a quarry charge. Brann sells them."
+	inv_take("crops", "quarry_charge")
+	s.seam = int(s.day)
+	var ore := 6 + r.randi() % 5 + int(pstat("ore")) * 2
+	var geo := 1 + r.randi() % 3
+	s.ore += ore; inv_add("crops", "geode", geo)
+	var extra := ""
+	if r.randf() < 0.22 + 0.05 * luck(): inv_add("crops", "ember_crystal"); extra = ", an ember crystal"
+	if r.randf() < 0.35: s.bars = int(s.bars) + 2; extra += ", two clean bars"
+	xp_add("mine", 25)
+	stat_add("seams")
+	return "BOOM. The seam opens like a book: %d ore, %d geode%s%s." % [ore, geo, "" if geo == 1 else "s", extra]
+
+# ---- the stray: hay at the pasture post, once a day while her story wants it
+func stray_hay_ok() -> String:
+	if St.stage("stray").get("key", "") != "stray_hay": return "There's an old post here, gnawed at the bottom."
+	if int(s.get("stray_hay_day", -1)) == int(s.day): return "You've left hay today. She'll come for it after dark."
+	if int(s.feed) <= 0: return "You've no hay. Buy animal feed from Bree."
+	return ""
+
+func stray_hay() -> String:
+	var b := stray_hay_ok()
+	if b != "": return b
+	s.feed -= 1; s.stray_hay_day = int(s.day)
+	var m := St.bump("stray_hay")
+	return "You leave an armful of hay by the post and walk away without looking back." + ("\n" + m if m != "" else "")
 
 # ---------------------------------------------------------------- farming
 func plot_key(c: Vector2i) -> String:
@@ -2304,6 +2554,7 @@ func plot_act(c: Vector2i) -> String:
 			return "GIANT %s harvested! %d %s%s!" % [giant_crop.capitalize(), count, giant_crop, qn]
 		# Normal harvest
 		inv_add("crops", c0)
+		var heir_extra := heir_bonus(c0)
 		s.hv = int(s.hv) + 1
 		xp_add("farm", 3 + int(CROPS[c0].sell) / 4)
 		var lv := farm_level()
@@ -2311,6 +2562,7 @@ func plot_act(c: Vector2i) -> String:
 		var fboost: float = 0.0
 		if p.has("fert") and FERTILIZERS.has(p.fert):
 			fboost = float(FERTILIZERS[p.fert].qboost)
+		if heir(c0): fboost += HEIR_Q
 		var r := randf()
 		var qn := ""
 		# iridium: 0.5% base + 0.5% per farm level + 1.5% per watering can tier + fertilizer
@@ -2324,10 +2576,10 @@ func plot_act(c: Vector2i) -> String:
 			add_q(c0, 0); qn = " (silver quality)"
 		if CROPS[c0].get("rg", false):
 			p.age = int(CROPS[c0].days / 2); p.wet = false
-			return "Harvested a %s%s! It regrows." % [c0, qn]
+			return "Harvested a %s%s! It regrows.%s" % [c0, qn, heir_extra]
 		s.plots.erase(k)
 		s.plots[k] = {"crop": "", "age": 0, "wet": false, "fert": ""}
-		return "Harvested a %s%s!" % [c0, qn]
+		return "Harvested a %s%s!%s" % [c0, qn, heir_extra]
 	if not p.wet:
 		if not spend(tool_cost(1.2, can)): return "Too tired. Sleep to recover."
 		p.wet = true
@@ -2435,7 +2687,13 @@ func new_day(slept_well: bool = true) -> void:
 	s.shipped = {}
 	if int(s.bin) > 0:
 		s.gold += int(s.bin); news.append("The shipping bin paid %dg." % int(s.bin)); s.bin = 0
+	# the herd went out to Thistledown yesterday: grass instead of hay, and a happier evening
+	var grazed: bool = int(s.get("graze", -1)) == int(s.day) - 1
+	if grazed: news.append("The herd came back from Thistledown Pasture fat and content.")
 	for a in s.herd:
+		if grazed and not a.get("yg", false):
+			if not a.fed: a.fed = true; a.love = int(a.get("love", 0)) + 1
+			a.love = int(a.get("love", 0)) + 1
 		if a.get("yg", false):
 			a.age = int(a.get("age", 0)) + 1
 			if a.age >= 3: a.yg = false; news.append("A young %s grew up." % a.k)
@@ -2443,6 +2701,7 @@ func new_day(slept_well: bool = true) -> void:
 		a.fed = false; a.pet = false
 	pet_day(news)
 	if fest_key() != "": news.append("Today is the %s! Find the stall on the village plaza." % FEST[fest_key()].n)
+	St.day_tick(news)
 	s.talked = {}; s.gifted = {}; s.gave = {}
 	s.en = float(max_en()) * (0.55 if not slept_well else 1.0)
 	if not slept_well:
@@ -2493,7 +2752,7 @@ func finish_fight(won: bool, kills: int, ore: int) -> String:
 	var fl: int = fight.get("floor", 1)
 	var out := ""
 	if mode == "land":
-		var L: Dictionary = LANDS[clampi(fl, 0, 3)]
+		var L: Dictionary = LANDS[clampi(fl, 0, LANDS.size() - 1)]
 		if won:
 			var first2: bool = not flag_get("land_" + L.id)
 			s.gold += L.gold if first2 else L.gold / 4
@@ -2501,6 +2760,7 @@ func finish_fight(won: bool, kills: int, ore: int) -> String:
 				set_flag("land_" + L.id)
 				s.flags["item_" + L.id] = true
 			out = "%s falls. +%dg%s" % [L.boss, L.gold if first2 else L.gold / 4, ". You take the %s." % L.item if first2 else "."]
+			for sl in St.refresh(): out += "\n" + String(sl)
 		else:
 			var lost2 := int(int(s.gold) * 0.1); s.gold -= lost2
 			out = "The %s drove you back. Lost %dg." % [L.n, lost2]

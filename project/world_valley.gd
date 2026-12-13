@@ -1,0 +1,683 @@
+extends "res://world_core.gd"
+# ---------------------------------------------------------------- beyond the hedge (v0.44)
+# The valley's three new places, plus the storyline journal. Core calls in through the vx_* hooks
+# (empty stand-ins in world_core.gd); everything here overrides them. world.gd sits on top of this.
+#
+#   Thistledown Pasture  north of the pens. Turn the herd out to graze (no hay, extra love), fish the
+#                        millpond, forage, dig secrets, enter the Thistledown Show (day 6, Bree judges),
+#                        and win over the stray goat.
+#   The Old Quarry       off the mountain pass, over Brann's rebuilt bridge. Nine faces that reshuffle
+#                        every night (pick tier gates the rich ones), the glowing seam you open with
+#                        Brann's charges, and the Quarry Colossus asleep in the old workings.
+#   The Old Seed House   the west end of the village. Hesper's ledger: lay one of every crop in it and that crop
+#                        grows as an heirloom strain for good.
+#
+# Data and rules live in g.gd ("beyond the hedge") and stories.gd; this file is places, drawing and input.
+
+const PASTURE_DOOR := Vector2(1480, 748)
+const SEEDHOUSE_DOOR := Vector2(180, 1500)
+const VX_ROOMS := ["pasture", "quarry", "seedhouse"]
+
+# pasture layout (room coordinates: the floor runs x 256-1024, y 140-620)
+const PA_POND := Vector2(800, 320)
+const PA_POND_R := Vector2(150, 72)
+const PA_MILL := Vector2(664, 286)
+const PA_RING := Vector2(430, 392)
+const PA_RING_R := Vector2(104, 56)
+const PA_POST := Vector2(960, 548)
+const PA_GRAZE := Rect2(330, 470, 560, 90)
+const PA_LO := Color(0.56, 0.72, 0.40)
+const PA_HI := Color(0.96, 1.02, 0.70)
+
+# quarry layout
+const QY_SEAM := Vector2(912, 250)
+const QY_LAIR := Vector2(930, 470)
+const QY_LO := Color(0.58, 0.54, 0.48)
+const QY_HI := Color(0.90, 0.84, 0.74)
+
+# seed house layout
+const SH_DESK := Vector2(640, 352)
+const SH_JARS := Vector2(372, 300)
+const SH_NOTES := Vector2(910, 300)
+
+func vx_owns(r: String) -> bool:
+	return r in VX_ROOMS
+
+# ---------------------------------------------------------------- the overworld side
+func _build_solids() -> void:
+	super()
+	# the seed house itself: the door is at its foot, the walls are solid
+	solids.append(Rect2(SEEDHOUSE_DOOR.x - 62.0, SEEDHOUSE_DOOR.y - 74.0, 124.0, 58.0))
+
+# the reach audit (selftest) walks to these too
+func audit_points() -> Dictionary:
+	var pts: Dictionary = super()
+	pts["pasture gate"] = PASTURE_DOOR + Vector2(0, 30)
+	pts["seed house door"] = SEEDHOUSE_DOOR + Vector2(0, 34)
+	return pts
+
+func quarry_gate() -> Vector2:
+	return pass_side(7, 1.0, PASS_HW + 40.0)
+
+func vx_world_targets(list: Array, pp: Vector2) -> void:
+	if pp.distance_to(PASTURE_DOOR) < 140.0:
+		var lbl := "Thistledown Pasture"
+		if G.grazing_today() and float(G.s.time) < 18.0: lbl = "Thistledown Pasture (the herd is out at grass)"
+		list.append({"id": "vx:pasture", "pos": PASTURE_DOOR, "r": 80.0, "label": lbl})
+	if pp.distance_to(SEEDHOUSE_DOOR) < 140.0:
+		list.append({"id": "vx:seedhouse", "pos": SEEDHOUSE_DOOR + Vector2(0, 14), "r": 70.0,
+			"label": "The Old Seed House" if G.ledger_open() else "The Old Seed House (locked)"})
+
+func vx_world_interact(id: String) -> bool:
+	match id:
+		"vx:pasture": pasture_gate_menu(); return true
+		"vx:seedhouse":
+			if not G.ledger_open():
+				say_lines([{"who": "", "text": "A low stone house, ivy to the eaves. The door is locked and the windows are dark with dust."},
+					{"who": "", "text": "Through the glass: shelves of jars, and a big book open on a desk. Marta might know who kept it."}])
+				return true
+			enter_room("seedhouse"); return true
+	return false
+
+# the field gate by the pens: walk through, or drive the herd out first
+func pasture_gate_menu() -> void:
+	var its: Array = [{"label": "Go through to the pasture", "id": "go"}]
+	if not G.s.herd.is_empty():
+		var b: String = G.graze_block()
+		its.append({"label": "Turn the herd out to graze" if b == "" else "Turn the herd out  (%s)" % b, "id": "graze"})
+	its.append({"label": "Back", "id": "back"})
+	open_menu("Thistledown Pasture", its, func(c):
+		if c == "go": call_deferred("enter_room", "pasture")
+		elif c == "graze":
+			var msg: String = G.graze_send()
+			toast(msg, 3.5)
+			if G.grazing_today(): Sfx.play("open", -4.0)
+			G.save()
+		return false)
+
+func vx_draw_world_doors(vr: Rect2) -> void:
+	var f := ThemeDB.fallback_font
+	if vr.has_point(PASTURE_DOOR):
+		# a field gate in a hawthorn hedge, with the pasture's name burned into the board
+		for hx in 9:
+			if hx == 4: continue
+			var hp := PASTURE_DOOR + Vector2(-152.0 + float(hx) * 38.0, -4.0)
+			Art.piece(self, "cl_tuft", hp + Vector2(0, 2), 1.1, Color(0.62, 0.80, 0.46))
+		Art.piece(self, "fp_post", PASTURE_DOOR + Vector2(-26, 4), 1.0)
+		Art.piece(self, "fp_post", PASTURE_DOOR + Vector2(26, 4), 1.0)
+		var open: bool = G.grazing_today() and float(G.s.time) < 18.0
+		if open:
+			draw_line(PASTURE_DOOR + Vector2(26, -26), PASTURE_DOOR + Vector2(50, -6), Color("8a6a40"), 4.0)
+			draw_line(PASTURE_DOOR + Vector2(26, -14), PASTURE_DOOR + Vector2(50, 6), Color("8a6a40"), 4.0)
+		else:
+			for gy in 3:
+				draw_line(PASTURE_DOOR + Vector2(-22, -30.0 + gy * 11.0), PASTURE_DOOR + Vector2(22, -30.0 + gy * 11.0), Color("8a6a40"), 4.0)
+		Art.piece(self, "a11_sign", PASTURE_DOOR + Vector2(-70, 10), 0.9)
+		draw_string(f, PASTURE_DOOR + Vector2(-90, -58), "Thistledown Pasture", HORIZONTAL_ALIGNMENT_CENTER, 180, 13, Color("ffe08a"))
+	if vr.has_point(SEEDHOUSE_DOOR):
+		draw_string(f, SEEDHOUSE_DOOR + Vector2(-80, -150), "The Old Seed House", HORIZONTAL_ALIGNMENT_CENTER, 160, 13, Color("ffe08a") if G.ledger_open() else Color("c8c0a8"))
+
+# the seed house stands in the y-sort with trees and buildings, so you can walk behind its eaves
+func vx_world_ds(ds: Array, vis: Rect2) -> void:
+	if vis.grow(160).has_point(SEEDHOUSE_DOOR):
+		ds.append({"y": SEEDHOUSE_DOOR.y - 2.0, "k": "ftree", "nm": "cl_hut", "p": SEEDHOUSE_DOOR + Vector2(0, -2), "sc": 0.85, "mod": Color(1, 1, 1) if G.ledger_open() else Color(0.86, 0.84, 0.80)})
+		for gi in 3:
+			ds.append({"y": SEEDHOUSE_DOOR.y + 20.0, "k": "ftree", "nm": "cl_tuftg", "p": SEEDHOUSE_DOOR + Vector2(-70.0 + gi * 64.0 + (40.0 if gi == 1 else 0.0), 24), "sc": 0.8, "mod": Color(0.9, 0.96, 0.78)})
+
+func vx_map_labels(lab: Callable) -> void:
+	lab.call(PASTURE_DOOR, "Thistledown", Color("a8d070"))
+	lab.call(SEEDHOUSE_DOOR, "Seed House", Color("d0b070") if G.ledger_open() else Art.UI_MUTED)
+
+# the herd is away at grass from when you turn them out until the evening
+func vx_away(i: int) -> bool:
+	if i == mounted or i >= G.s.herd.size(): return false
+	if bool(G.s.herd[i].get("yg", false)): return false
+	return G.grazing_today() and float(G.s.time) < 18.0
+
+# ---------------------------------------------------------------- the mountain pass: the quarry bridge
+func vx_pass_targets(list: Array) -> void:
+	var qg := quarry_gate()
+	if G.quarry_open(): list.append({"id": "vx:quarry", "pos": qg, "r": 90.0, "label": "Cross the bridge to the Old Quarry"})
+	else: list.append({"id": "vx:quarry", "pos": qg, "r": 90.0, "label": "A fallen bridge over a gully"})
+
+func vx_pass_interact(id: String) -> bool:
+	if id != "vx:quarry": return false
+	if not G.quarry_open():
+		var lines: Array = [{"who": "", "text": "Rotten rope and half a plank, hanging over a gully. On the far side, cut stone steps lead up to a quarry."}]
+		if St.status("quarry") == "active" and St.stage_i("quarry") == 2: lines.append({"who": "", "text": "Brann's crew are hard at it. \"Tomorrow!\" one of them shouts."})
+		elif St.status("quarry") != "done": lines.append({"who": "", "text": "Brann the smith would know who built it."})
+		say_lines(lines)
+		return true
+	enter_room("quarry")
+	room_out = MINE_DOOR + Vector2(0, 50)   # if you leave from a fight, you come home at the pass foot
+	return true
+
+func vx_pass_pieces(behind: Array, front: Array) -> void:
+	var qg := quarry_gate()
+	(behind if qg.y < P.pos.y else front).append(["cl_adit", qg + Vector2(-6, -6), 1.0])
+	(behind if qg.y + 30.0 < P.pos.y else front).append(["a11_sign" if G.quarry_open() else "cl_signw2", qg + Vector2(44, 24), 0.9])
+
+# ---------------------------------------------------------------- rooms: shared plumbing
+func vx_leave() -> bool:
+	if room == "quarry":
+		room = "pass"; P.pos = quarry_gate() + Vector2(12, 52); P.face = Vector2.DOWN
+		if pass_blocked(P.pos): P.pos = PASS_PTS[7]
+		fade = 1.0; fade_to = 0.0
+		return true
+	if room == "seedhouse":
+		room = ""; P.pos = SEEDHOUSE_DOOR + Vector2(0, 44); P.face = Vector2.DOWN
+		fade = 1.0; fade_to = 0.0
+		return true
+	return false   # the pasture is a wild room: core sends you back to where you came in
+
+func vx_room_target(pp: Vector2) -> Dictionary:
+	var list: Array = []
+	match room:
+		"pasture": pasture_targets(list)
+		"quarry": quarry_targets(list)
+		"seedhouse": seedhouse_targets(list)
+	var best := {}
+	var bd := 1e9
+	for t in list:
+		var d: float = pp.distance_to(t.pos)
+		if d <= t.r and d < bd: bd = d; best = t
+	return room_pet_target(pp, best)
+
+func vx_interact(id: String) -> bool:
+	match room:
+		"pasture": return pasture_interact(id)
+		"quarry": return quarry_interact(id)
+		"seedhouse": return seedhouse_interact(id)
+	return false
+
+func vx_blocked(p: Vector2) -> bool:
+	match room:
+		"pasture":
+			var e: Vector2 = (p - PA_POND) / (PA_POND_R + Vector2(10, 8))
+			if e.length() < 1.0: return true
+			if p.distance_to(PA_MILL + Vector2(0, -6)) < 30.0: return true
+			if p.distance_to(PA_POST) < 14.0: return true
+		"quarry":
+			if p.y < 268.0: return true
+			for i in G.QUARRY_N:
+				if G.quarry_ready(i) and p.distance_to(qy_face(i) + Vector2(0, -6)) < 24.0: return true
+			if p.distance_to(QY_LAIR + Vector2(0, -34)) < 52.0: return true
+	return false
+
+func vx_draw_back() -> void:
+	match room:
+		"pasture": draw_pasture_back()
+		"quarry": draw_quarry_back()
+		"seedhouse": draw_seedhouse_back()
+
+func vx_room_ds(ds: Array) -> void:
+	if room == "pasture":
+		for i in G.s.herd.size():
+			if vx_away(i): ds.append({"y": graze_at(i).pos.y, "k": "vx", "w": "graze", "i": i})
+		ds.append({"y": PA_POST.y, "k": "vx", "w": "post"})
+		if stray_here(): ds.append({"y": stray_pos().y, "k": "vx", "w": "stray"})
+		if G.show_today(): ds.append({"y": PA_RING.y - PA_RING_R.y + 6.0, "k": "vx", "w": "bree"})
+	elif room == "quarry":
+		for i in G.QUARRY_N: ds.append({"y": qy_face(i).y, "k": "vx", "w": "face", "i": i})
+
+func vx_draw_ds(e: Dictionary, _f: Font, tms: float) -> void:
+	match String(e.get("w", "")):
+		"graze":
+			var gi: int = int(e.i)
+			if gi >= G.s.herd.size(): return
+			var a: Dictionary = G.s.herd[gi]
+			var g: Dictionary = graze_at(gi)
+			draw_circle(g.pos + Vector2(0, 2), 12, Color(0, 0, 0, 0.2))
+			Art.animal(self, G.sheet_of(a), g.pos + Vector2(0, 6), g.face, g.moving, tms + float(gi) * 300.0, float(G.ANIMALS[a.k].sc) * 0.9)
+			if a.ready: draw_circle(g.pos + Vector2(0, -44), 5.0, Color(1.0, 0.9, 0.4, 0.8 + 0.2 * sin(tms * 0.006)))
+		"stray":
+			var sp := stray_pos()
+			draw_circle(sp + Vector2(0, 2), 12, Color(0, 0, 0, 0.2))
+			var near: bool = P.pos.distance_to(sp) < 150.0
+			Art.animal(self, "fr_goat_blonde", sp + Vector2(0, 6), (P.pos - sp).normalized() if near else Vector2.LEFT, false, tms, float(G.ANIMALS["goat"].sc) * 0.9)
+		"post":
+			Art.piece(self, "fp_post", PA_POST + Vector2(0, 4), 1.2)
+			if int(G.s.get("stray_hay_day", -1)) == int(G.s.day):
+				for hk in 9:
+					draw_line(PA_POST + Vector2(-16.0 + float(hk) * 4.0, 6), PA_POST + Vector2(-20.0 + float(hk) * 5.0, -4.0 + sin(float(hk)) * 3.0), Color("d8b860"), 2.0)
+		"bree":
+			Art.person(self, G.npc_sheet("bree"), PA_RING + Vector2(0, -PA_RING_R.y + 10.0), Vector2.DOWN, false, tms)
+		"face":
+			var fi: int = int(e.i)
+			var fp := qy_face(fi)
+			if not G.quarry_ready(fi):
+				Art.piece(self, "cc_rock%d" % (fi % 6), fp + Vector2(0, 4), 1.1, Color(0.80, 0.76, 0.70))
+				return
+			var k: String = G.quarry_kind(fi)
+			var qk: Dictionary = G.QUARRY_KINDS[k]
+			draw_circle(fp + Vector2(0, 4), 22, Color(0, 0, 0, 0.22))
+			Art.piece(self, "%s%d" % [String(qk.node), fi % 3], fp + Vector2(0, 8), 0.95)
+			if int(qk.tier) > int(G.s.tools[4]):
+				# a face your pick can't take yet wears a faint red hatch, so you can see what to upgrade for
+				draw_arc(fp + Vector2(0, -16), 26, 0, TAU, 20, Color(0.9, 0.3, 0.2, 0.35), 2.0)
+
+# ---------------------------------------------------------------- Thistledown Pasture
+func graze_at(i: int) -> Dictionary:
+	var hx: float = hash_f(i * 13 + 5, 71)
+	var hy: float = hash_f(i * 7 + 3, 73)
+	var base := Vector2(PA_GRAZE.position.x + hx * PA_GRAZE.size.x, PA_GRAZE.position.y + hy * PA_GRAZE.size.y)
+	var t: float = float(Time.get_ticks_msec()) / 1000.0 * 0.22 + hx * 6.3
+	var pos := base + Vector2(sin(t) * 46.0, sin(t * 0.7 + 1.3) * 16.0)
+	var vel := Vector2(cos(t) * 46.0, 0.7 * cos(t * 0.7 + 1.3) * 16.0)
+	var moving: bool = vel.length() > 26.0
+	return {"pos": pos, "face": vel.normalized() if moving else (Vector2.LEFT if vel.x < 0.0 else Vector2.RIGHT), "moving": moving}
+
+func stray_stage() -> String:
+	if St.status("stray") != "active": return ""
+	return String(St.stage("stray").get("key", ""))
+
+# she keeps her distance at first, and comes in closer the more hay you leave
+func stray_here() -> bool:
+	var k := stray_stage()
+	if k == "stray_home": return true
+	if St.status("stray") == "active" and St.stage_i("stray") >= 2: return true
+	return k == "stray_hay" and St.count_of("stray") > 0
+
+func stray_pos() -> Vector2:
+	if stray_stage() == "stray_home" or St.stage_i("stray") >= 2: return PA_POST + Vector2(-46, 10)
+	return Vector2(990, 230).lerp(PA_POST + Vector2(-60, -30), clampf(float(St.count_of("stray")) / 3.0, 0.0, 1.0))
+
+func pond_bank() -> Vector2:
+	return PA_POND + Vector2(-30, PA_POND_R.y + 30.0)
+
+func pasture_targets(list: Array) -> void:
+	wild_targets(list)   # forage, today's secret, and the way out
+	list.append({"id": "pa:fish", "pos": pond_bank(), "r": 80.0, "label": "Fish the millpond"})
+	list.append({"id": "pa:mill", "pos": PA_MILL + Vector2(0, 30), "r": 50.0, "label": "The old mill wheel"})
+	var sl := "The show ring  (next show: day %d)" % G.SHOW_DAY
+	if G.season() == 3: sl = "The show ring  (no shows in winter)"
+	elif G.show_today(): sl = "Thistledown Show: you've shown this season" if G.show_entered() else "Thistledown Show: enter your herd!"
+	list.append({"id": "pa:show", "pos": PA_RING, "r": 100.0, "label": sl})
+	var pk := stray_stage()
+	var pl := "An old post, gnawed at the bottom"
+	if pk == "stray_hay": pl = "Leave hay by the old post  (%d feed)" % int(G.s.feed)
+	elif pk == "stray_home": pl = "Lead the stray home"
+	list.append({"id": "pa:post", "pos": PA_POST, "r": 64.0, "label": pl})
+	if stray_here() and pk != "stray_home": list.append({"id": "pa:stray", "pos": stray_pos(), "r": 50.0, "label": "The stray goat (she watches you)"})
+	for i in G.s.herd.size():
+		if not vx_away(i): continue
+		var a: Dictionary = G.s.herd[i]
+		var nm: String = String(a.get("name", a.k))
+		var lbl := "Collect %s from %s" % [G.ANIMALS[a.k].verb, nm] if a.ready else ("Pet %s" % nm if not a.pet else "%s is grazing, %s" % [nm, G.love_band(a).split(" (")[0]])
+		list.append({"id": "pa:an:%d" % i, "pos": graze_at(i).pos, "r": 54.0, "label": lbl})
+
+func pasture_interact(id: String) -> bool:
+	if id.begins_with("pa:an:"):
+		var i: int = int(id.substr(6))
+		if i >= G.s.herd.size(): return true
+		var a: Dictionary = G.s.herd[i]
+		var nm: String = String(a.get("name", a.k))
+		if a.ready:
+			var p := G.collect_animal(i)
+			toast("Got %s (%dg)." % [G.item_name(p), G.item_sell(p)], 2.0)
+		elif not a.pet:
+			a.pet = true; a.love = int(a.love) + 1
+			toast("%s leans into your hand, smelling of clover." % nm, 2.0)
+		else:
+			toast("%s is %s." % [nm, G.love_band(a)], 2.4)
+		G.save(); return true
+	match id:
+		"pa:fish":
+			P.face = Vector2.UP
+			start_fish(false); fs["pond"] = true
+			return true
+		"pa:mill":
+			var ml: Array = [{"who": "", "text": "The wheel hasn't turned in years. Moss on every paddle, and the race has silted up."}]
+			if St.status("mirror") == "active": ml.append({"who": "", "text": "Tolly's gran stood here when the locket went in. The water below is dark and slow, and something big turns in it."})
+			elif G.flag_get("mirror_done"): ml.append({"who": "", "text": "Somebody has tied a ribbon round the axle. Tolly, probably."})
+			say_lines(ml); return true
+		"pa:show": show_menu(); return true
+		"pa:post":
+			var pk := stray_stage()
+			if pk == "stray_hay": toast(G.stray_hay(), 3.5); G.save(); return true
+			if pk == "stray_home":
+				var r: String = St.bump("stray_home")
+				sync_herd()
+				say_lines([{"who": "", "text": "You open the new gate. She looks at you for a long moment, then walks through it on her own, as if it were her idea."},
+					{"who": "", "text": "You decide to call her Thistle."}, {"who": "", "text": r if r != "" else "Thistle has joined your herd."}])
+				G.save(); return true
+			toast("An old fence post. Something has been chewing it.", 2.0); return true
+		"pa:stray":
+			toast("She skitters back a few steps. Don't chase her. Leave the hay and let her come to you." if stray_stage() == "stray_hay" else "She watches you, chewing.", 3.0)
+			return true
+	return false
+
+func show_menu() -> void:
+	if G.season() == 3:
+		say_lines([{"who": "", "text": "The show ring is frozen hard. Bree holds the Thistledown Show on day %d of spring, summer and autumn." % G.SHOW_DAY}]); return
+	if not G.show_today():
+		var past: Dictionary = G.s.get("shows", {})
+		var rib := ""
+		if past.has(G.show_key()): rib = " You took a %s ribbon this season." % G.SHOW_RIBBON[int(past[G.show_key()])]
+		var sc: Dictionary = G.show_score()
+		say_lines([{"who": "", "text": "A ring of hurdles, trodden flat. Bree judges the Thistledown Show here on day %d of the season.%s" % [G.SHOW_DAY, rib]},
+			{"who": "", "text": "Bree scores your best-loved animal and how many kinds you keep. Your herd today would score %d (blue at 36, red at 20)." % int(sc.score)}])
+		return
+	if G.show_entered():
+		say_lines([{"who": "Bree", "text": "You've had your turn this season. Come and watch the others, they're terrible."}]); return
+	var sc2: Dictionary = G.show_score()
+	open_menu("Thistledown Show  (your herd scores %d)" % int(sc2.score), [{"label": "Enter the show", "id": "in"}, {"label": "Not yet", "id": "no"}], func(c):
+		if c == "in": call_deferred("show_run")
+		return false)
+
+func show_run() -> void:
+	var r: Dictionary = G.show_enter()
+	if not bool(r.ok): say_lines([{"who": "Bree", "text": String(r.text)}]); return
+	var lead: String = ["Now that is an animal somebody loves. Best in show.", "Lovely condition. A second, and close.", "Healthy enough. Bring me a happier herd next time."][int(r.tier)]
+	say_lines([{"who": "Bree", "text": lead}, {"who": "", "text": String(r.text)}])
+	Sfx.play("levelup", -6.0)
+	G.save()
+
+func vx_pond_catch(fish: String) -> String:
+	var out := ""
+	var m1: String = St.bump("pond_fish")
+	if fish == "mirrorcarp":
+		var m2: String = St.bump("pond_mirror")
+		if m2 != "": out += "  Something rattles inside it. A locket!"
+	elif m1 != "": out += "  (" + m1 + ")"
+	return out
+
+func draw_pasture_back() -> void:
+	var tms := float(Time.get_ticks_msec()) / 1000.0
+	draw_rect(Rect2(0, 0, 1280, 720), Color("10180a"))
+	for ty in 15:
+		for tx in 24:
+			var at := Vector2(256 + tx * 32, 140 + ty * 32)
+			var dk: float = vnoise(float(tx) / 5.0 + 21.0, float(ty) / 5.0 + 7.0) * 0.75 + vnoise(float(tx) / 1.6, float(ty) / 1.6) * 0.25
+			_tile_tint("gr%d" % (int(hash_f(tx * 3 + 11, ty * 5 + 1) * 977.0) % 5), at, PA_LO.lerp(PA_HI, dk))
+	# a hedge along the back and the fell rising beyond it
+	draw_rect(Rect2(256, 140, 768, 56), Color(0.30, 0.42, 0.26))
+	for hx in 20:
+		Art.piece(self, "cl_tuft", Vector2(268.0 + float(hx) * 40.0, 196.0 + hash_f(hx, 3) * 6.0), 1.3, Color(0.52, 0.70, 0.40))
+	# the millpond: a dark bed, the water, a bright rim and slow rings where the fish rise
+	var pts := PackedVector2Array()
+	var rim := PackedVector2Array()
+	for k in 33:
+		var a: float = float(k) / 32.0 * TAU
+		var wob: float = 1.0 + 0.04 * sin(a * 3.0 + 1.0)
+		pts.append(PA_POND + Vector2(cos(a) * PA_POND_R.x, sin(a) * PA_POND_R.y) * wob)
+		rim.append(PA_POND + Vector2(cos(a) * (PA_POND_R.x + 8.0), sin(a) * (PA_POND_R.y + 6.0)) * 1.0)
+	draw_colored_polygon(rim, Color(0.42, 0.36, 0.24))
+	draw_colored_polygon(pts, Color(0.18, 0.32, 0.36))
+	for ri in 3:
+		var rp := PA_POND + Vector2((hash_f(ri, 5) - 0.5) * 180.0, (hash_f(ri, 9) - 0.5) * 70.0)
+		var ph: float = fmod(tms * 0.4 + float(ri) * 0.33, 1.0)
+		draw_arc(rp, 6.0 + ph * 22.0, 0, TAU, 18, Color(0.75, 0.88, 0.90, 0.35 * (1.0 - ph)), 1.5)
+	for li in 5:
+		var lp := PA_POND + Vector2(-90.0 + float(li) * 46.0, 20.0 + sin(float(li) * 2.1) * 24.0)
+		draw_circle(lp, 7.0, Color(0.36, 0.56, 0.30))
+		draw_line(lp, lp + Vector2(6, -2), Color(0.18, 0.32, 0.36), 2.0)
+	draw_rect(Rect2(PA_POND.x - PA_POND_R.x * 0.6, PA_POND.y - 8.0, PA_POND_R.x * 1.2, 3), Color(1, 1, 1, 0.08 + 0.04 * sin(tms)))
+	for rd in 6:
+		Art.piece(self, "a13_reedL" if rd % 2 == 0 else "a13_reedS", PA_POND + Vector2(PA_POND_R.x * (0.55 + 0.08 * float(rd % 3)), -10.0 + float(rd) * 9.0), 0.7)
+	# the show ring: a trodden oval and a ring of hurdles
+	draw_colored_polygon(_oval(PA_RING, PA_RING_R), Color(0.62, 0.54, 0.36, 0.55))
+	for hk in 14:
+		var ha: float = float(hk) / 14.0 * TAU
+		if absf(ha - PI * 0.5) < 0.3: continue   # the gap you walk in by
+		Art.piece(self, "fp_post", PA_RING + Vector2(cos(ha) * PA_RING_R.x, sin(ha) * PA_RING_R.y + 8.0), 0.7)
+	if G.show_today():
+		# bunting between three poles, and a table for the ribbons
+		var poles := [PA_RING + Vector2(-PA_RING_R.x - 10.0, -PA_RING_R.y - 10.0), PA_RING + Vector2(0, -PA_RING_R.y - 24.0), PA_RING + Vector2(PA_RING_R.x + 10.0, -PA_RING_R.y - 10.0)]
+		for pi in 3: draw_line(poles[pi], poles[pi] + Vector2(0, -40), Color("6a4a26"), 3.0)
+		for seg in 2:
+			var a0: Vector2 = poles[seg] + Vector2(0, -38)
+			var a1: Vector2 = poles[seg + 1] + Vector2(0, -38)
+			for fl in 7:
+				var q: float = (float(fl) + 0.5) / 7.0
+				var fp := a0.lerp(a1, q) + Vector2(0, sin(q * PI) * 10.0)
+				var cols := [Color("3a6ad0"), Color("d04a3a"), Color("f0f0e8")]
+				draw_colored_polygon(PackedVector2Array([fp + Vector2(-5, 0), fp + Vector2(5, 0), fp + Vector2(0, 9)]), cols[fl % 3])
+	# a few wildflowers in the grass
+	for u in 40:
+		var up := Vector2(270.0 + hash_f(u, 51) * 740.0, 230.0 + hash_f(u, 53) * 370.0)
+		if ((up - PA_POND) / (PA_POND_R + Vector2(20, 20))).length() < 1.0: continue
+		if ((up - PA_RING) / PA_RING_R).length() < 1.1: continue
+		Art.piece(self, "cl_tuftg", up, 0.5 + hash_f(u, 55) * 0.4, Color(0.86, 0.96, 0.66))
+		if hash_f(u, 57) < 0.4: draw_circle(up + Vector2(4, -10), 2.5, [Color("f0e070"), Color("e8a0c8"), Color("f8f8f0")][u % 3])
+
+func _oval(c: Vector2, r: Vector2) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for k in 24:
+		var a: float = float(k) / 24.0 * TAU
+		out.append(c + Vector2(cos(a) * r.x, sin(a) * r.y))
+	return out
+
+# ---------------------------------------------------------------- The Old Quarry
+func qy_face(i: int) -> Vector2:
+	var row: int = 2 - i / 3     # the deep faces, where the gold and obsidian turn up, are at the back
+	var col: int = i % 3
+	return Vector2(360.0 + float(col) * 170.0 + float(row % 2) * 44.0, 310.0 + float(row) * 96.0)
+
+func quarry_targets(list: Array) -> void:
+	list.append({"id": "r:out", "pos": Vector2(640, 600), "r": 70.0, "label": "Back over the bridge to the pass"})
+	var tier: int = int(G.s.tools[4])
+	for i in G.QUARRY_N:
+		var fp := qy_face(i)
+		if not G.quarry_ready(i):
+			list.append({"id": "q:face:%d" % i, "pos": fp, "r": 50.0, "label": "Rubble (picked clean today)"}); continue
+		var qk: Dictionary = G.QUARRY_KINDS[G.quarry_kind(i)]
+		var lbl := "Mine the %s" % String(qk.n)
+		if int(qk.tier) > tier: lbl = "A %s  (needs a %s)" % [String(qk.n), String(G.TOOL_NAMES[4][int(qk.tier)]).to_lower()]
+		list.append({"id": "q:face:%d" % i, "pos": fp, "r": 54.0, "label": lbl})
+	var sl := "The seam glows in the rock"
+	if G.flag_get("quarry_charges"):
+		sl = "Set a charge in the seam  (%d charges)" % G.crops_of("quarry_charge") if G.seam_ready() else "The seam is spent for today"
+	list.append({"id": "q:seam", "pos": QY_SEAM + Vector2(0, 40), "r": 70.0, "label": sl})
+	var won: bool = G.flag_get("land_quarry")
+	list.append({"id": "q:lair", "pos": QY_LAIR, "r": 84.0, "label": "Face the Quarry Colossus again" if won else "Something sleeps in the old workings"})
+
+func quarry_interact(id: String) -> bool:
+	if id.begins_with("q:face:"):
+		var i: int = int(id.substr(7))
+		var msg: String = G.quarry_mine(i, int(G.s.tools[4]), rng)
+		toast(msg, 2.6)
+		if not msg.begins_with("Your pick") and not msg.begins_with("Too tired") and not msg.begins_with("Picked"): Sfx.play("rock", -3.0)
+		G.save(); return true
+	match id:
+		"q:seam":
+			if not G.flag_get("quarry_charges"):
+				say_lines([{"who": "", "text": "A seam of something bright runs through the back wall, warm to the touch. Your pick won't even mark it."},
+					{"who": "", "text": "Brann's grandfather worked this. He'd know how to open it."}])
+				return true
+			var r: String = G.seam_blast(rng)
+			toast(r, 4.0)
+			if r.begins_with("BOOM"): Sfx.play("storm", -6.0); shake_mag = 8.0
+			G.save(); return true
+		"q:lair":
+			var won: bool = G.flag_get("land_quarry")
+			var its: Array = [{"label": "Wake it" if not won else "Wake it again", "id": "fight"}, {"label": "Leave it be", "id": "no"}]
+			open_menu("The Quarry Colossus" if won else "Something sleeps here", its, func(c):
+				if c == "fight": call_deferred("quarry_fight")
+				return false)
+			return true
+	return false
+
+func quarry_fight() -> void:
+	G.s.pos = [float(MINE_DOOR.x), float(MINE_DOOR.y) + 50.0]
+	go_fight("land", 4)
+
+func draw_quarry_back() -> void:
+	var tms := float(Time.get_ticks_msec()) / 1000.0
+	draw_rect(Rect2(0, 0, 1280, 720), Color("12100c"))
+	for ty in 15:
+		for tx in 24:
+			var at := Vector2(256 + tx * 32, 140 + ty * 32)
+			var dk: float = vnoise(float(tx) / 4.0 + 31.0, float(ty) / 4.0 + 13.0) * 0.7 + vnoise(float(tx) / 1.5, float(ty) / 1.5) * 0.3
+			_tile_tint("ci_stone" if hash_f(tx, ty * 3) < 0.7 else "ci_stone2", at, QY_LO.lerp(QY_HI, dk))
+	# the cut face at the back: stepped benches of stone, each a shade darker
+	for b in 4:
+		var by: float = 140.0 + float(b) * 30.0
+		draw_rect(Rect2(256, by, 768, 32), Color(0.36, 0.32, 0.28).lerp(Color(0.52, 0.47, 0.40), float(b) / 3.0))
+		draw_rect(Rect2(256, by + 28.0, 768, 4), Color(0.22, 0.19, 0.16))
+		for cx in 16:
+			if hash_f(cx, b + 40) < 0.5: draw_line(Vector2(260.0 + float(cx) * 48.0 + hash_f(cx, b) * 20.0, by + 4.0), Vector2(262.0 + float(cx) * 48.0 + hash_f(cx, b) * 20.0, by + 26.0), Color(0.22, 0.19, 0.16, 0.6), 2.0)
+	# the seam: a vein of light in the back wall, brighter when it's ready to blast
+	var live: bool = G.seam_ready() or not G.flag_get("quarry_charges")
+	var glow: float = (0.55 + 0.35 * sin(tms * 2.2)) if live else 0.15
+	var vein := PackedVector2Array([QY_SEAM + Vector2(-70, -80), QY_SEAM + Vector2(-38, -54), QY_SEAM + Vector2(-46, -30), QY_SEAM + Vector2(-8, -12), QY_SEAM + Vector2(12, 8), QY_SEAM + Vector2(40, 2), QY_SEAM + Vector2(70, 14)])
+	draw_polyline(vein, Color(1.0, 0.74, 0.30, glow * 0.4), 14.0)
+	draw_polyline(vein, Color(1.0, 0.86, 0.46, glow), 5.0)
+	draw_polyline(vein, Color(1.0, 0.98, 0.84, glow), 2.0)
+	# the old workings where the Colossus sleeps: a black adit with a cart and some timbers
+	Art.piece(self, "cl_adit", QY_LAIR + Vector2(0, -6), 1.15, Color(0.82, 0.76, 0.70))
+	if not G.flag_get("land_quarry"):
+		for ei in 2:
+			draw_circle(QY_LAIR + Vector2(-12.0 + float(ei) * 24.0, -62.0), 3.0, Color(1.0, 0.58, 0.24, 0.5 + 0.4 * sin(tms * 1.3)))
+	Art.piece(self, "dp_cm_cartA", QY_LAIR + Vector2(-84, 30), 1.0)
+	Art.piece(self, "cr_barrels", Vector2(300, 600), 1.0)
+	Art.piece(self, "cr_crate", Vector2(1000, 590), 1.0)
+	# loose stone underfoot
+	for u in 50:
+		var up := Vector2(270.0 + hash_f(u, 61) * 740.0, 280.0 + hash_f(u, 63) * 320.0)
+		draw_rect(Rect2(up, Vector2(3 + hash_f(u, 65) * 4.0, 2 + hash_f(u, 67) * 3.0)), Color(0.36, 0.32, 0.27, 0.8))
+	# Brann's new bridge, at the way you came in
+	for pl in 7:
+		draw_rect(Rect2(604, 572.0 + float(pl) * 7.0, 72, 5), Color("8a6a40"))
+	draw_line(Vector2(602, 570), Vector2(602, 620), Color("5a4226"), 3.0)
+	draw_line(Vector2(678, 570), Vector2(678, 620), Color("5a4226"), 3.0)
+
+# ---------------------------------------------------------------- The Old Seed House
+func room_pieces(r: String) -> Array:
+	if r != "seedhouse": return super(r)
+	return [
+		["cr_shelfL", 340, 270, 1.6, true], ["cr_shelfS", 440, 262, 1.6, true],
+		["cr_shelfL", 940, 270, 1.6, true], ["fu_shelf_bk", 840, 262, 2.0, true],
+		["fu_desk_l", SH_DESK.x, SH_DESK.y, 2.2, true], ["fu_lamp1", SH_DESK.x + 76.0, SH_DESK.y - 6.0, 1.6, false],
+		["fu_potsh", 330, 470, 1.6, true], ["cr_barrel", 960, 470, 1.4, true],
+		["fu_books1", 760, 520, 1.4, false]]
+
+func seedhouse_targets(list: Array) -> void:
+	list.append({"id": "r:out", "pos": Vector2(640, 596), "r": 60.0, "label": "Step outside"})
+	list.append({"id": "sh:ledger", "pos": SH_DESK + Vector2(0, 44), "r": 80.0, "label": "Hesper's ledger  (%d/%d crops)" % [G.seedbank().size(), G.CROPS.size()]})
+	list.append({"id": "sh:jars", "pos": SH_JARS + Vector2(0, 36), "r": 80.0, "label": "The seed jars"})
+	list.append({"id": "sh:notes", "pos": SH_NOTES + Vector2(0, 36), "r": 80.0, "label": "Hesper's notebooks"})
+
+func seedhouse_interact(id: String) -> bool:
+	match id:
+		"sh:ledger": ledger_menu(); return true
+		"sh:jars":
+			var hs2: Array = []
+			for c in G.CROP_ORDER:
+				if G.heir(c): hs2.append(String(c).capitalize())
+			say_lines([{"who": "", "text": "Rows of stoppered jars, each with a label in a small careful hand."},
+				{"who": "", "text": ("Heirloom strains so far: %s." % ", ".join(hs2)) if not hs2.is_empty() else "Most of them are empty. Hesper's ledger says what goes in them."}])
+			return true
+		"sh:notes":
+			var tips: Array = ["\"Keep back the best of every crop, and the next year's will be kinder to you.\"",
+				"\"Spring sorts the patient from the hasty. Summer sorts the watered from the dry.\"",
+				"\"An heirloom strain will now and then give you one more than you planted for, and finer more often.\"",
+				"\"The ledger wants one of each. Quality doesn't matter. Honesty does.\""]
+			say_lines([{"who": "", "text": "Hesper's notebooks, damp at the corners."}, {"who": "Hesper's hand", "text": tips[int(G.s.day) % tips.size()]}])
+			return true
+	return false
+
+func ledger_items() -> Array:
+	var its: Array = []
+	for c in G.CROP_ORDER:
+		if G.heir(c): continue
+		var have: int = G.crops_of(c)
+		its.append({"label": ("Lay in %s  (have %d)" % [String(c).capitalize(), have]) if have > 0 else "%s  (none in your bag)" % String(c).capitalize(), "id": c if have > 0 else "__none"})
+	if its.is_empty(): its.append({"label": "Every page is full.", "id": "__none"})
+	return its
+
+func ledger_menu() -> void:
+	paged_menu("Hesper's ledger  (%d/%d)" % [G.seedbank().size(), G.CROPS.size()], ledger_items, func(c):
+		if c == "__none": return
+		var msg: String = G.ledger_donate(String(c))
+		toast(msg, 4.0)
+		Sfx.play("coin", -6.0)
+		G.save())
+
+func draw_seedhouse_back() -> void:
+	for ty in 15:
+		for tx in 24:
+			var at := Vector2(256 + tx * 32, 140 + ty * 32)
+			if ty < 4:
+				Art.piece_tl(self, "ci_wt%d" % ty, at, Vector2(32, 32))
+			else:
+				var fk2: float = vnoise(float(tx) / 5.0 + 12.0, float(ty) / 5.0 + 4.0)
+				_tile_tint("ci_parq", at, FLOOR_LO.lerp(FLOOR_HI, fk2) * Color(0.94, 0.90, 0.84))
+	# bunches of drying seed heads hung from the beam
+	for bx in 9:
+		var hp := Vector2(330.0 + float(bx) * 76.0, 150.0)
+		draw_line(hp, hp + Vector2(0, 26), Color("6a4a26"), 1.5)
+		for k in 4:
+			draw_circle(hp + Vector2(-5.0 + float(k) * 3.5, 30.0 + float(k % 2) * 5.0), 3.0, [Color("c8a040"), Color("a87838"), Color("d8c070")][(bx + k) % 3])
+	# dust in the light from the door
+	var tms := float(Time.get_ticks_msec()) / 1000.0
+	for m in 18:
+		var mp := Vector2(560.0 + hash_f(m, 3) * 160.0, 300.0 + fmod(hash_f(m, 7) * 260.0 + tms * 6.0, 260.0))
+		draw_circle(mp, 1.2, Color(1.0, 0.94, 0.74, 0.35))
+	# jars on the shelves, filled as the ledger fills
+	var nfill: int = G.seedbank().size()
+	for j in 13:
+		var shelf: int = j / 7
+		var jp := Vector2(316.0 + float(j % 7) * 18.0 + (0.0 if shelf == 0 else 600.0), 214.0)
+		draw_rect(Rect2(jp, Vector2(12, 16)), Color(0.80, 0.86, 0.84, 0.55))
+		if j < nfill: draw_rect(Rect2(jp + Vector2(1, 6), Vector2(10, 9)), [Color("c8a040"), Color("8a6a30"), Color("6a8a40")][j % 3])
+		draw_rect(Rect2(jp + Vector2(2, -3), Vector2(8, 3)), Color("6a4a26"))
+
+# ---------------------------------------------------------------- the journal tab
+func vx_draw_journal(o: Vector2, f: Font) -> void:
+	var r := Rect2(o + Vector2(140, 90), Vector2(1000, 560))
+	Art.panel(self, r, 0.97)
+	hs(f, o, Vector2(140, 126), "Journal", 22, Art.UI_BRASS, HORIZONTAL_ALIGNMENT_CENTER, 1000.0)
+	var j: Dictionary = St.journal()
+	var y: float = 160.0
+	var x0: float = 176.0
+	var col_w: float = 600.0
+	if not (j.active as Array).is_empty():
+		hs(f, o, Vector2(x0, y), "Under way", 15, Art.UI_BRASS_INK); y += 22.0
+		for e in j.active:
+			hs(f, o, Vector2(x0, y), "%s   %s" % [String(e.n), String(e.step)], 15, Art.UI_INK)
+			hs(f, o, Vector2(x0 + col_w - 70.0, y), String(e.sys), 12, Art.UI_MUTED)
+			y += 18.0
+			draw_multiline_string(f, o + Vector2(x0 + 14.0, y), String(e.t), HORIZONTAL_ALIGNMENT_LEFT, col_w - 20.0, 13, 2, Art.UI_INK)
+			y += 40.0
+	if not (j.ready as Array).is_empty():
+		hs(f, o, Vector2(x0, y), "Waiting for you", 15, Art.UI_BRASS_INK); y += 22.0
+		for e2 in j.ready:
+			var lk: bool = bool(e2.get("locked", false))
+			hs(f, o, Vector2(x0, y), String(e2.n), 15, Art.UI_MUTED if lk else Art.UI_INK)
+			hs(f, o, Vector2(x0 + 150.0, y), String(e2.t), 13, Art.UI_MUTED)
+			y += 22.0
+		y += 6.0
+	if not (j.done as Array).is_empty():
+		hs(f, o, Vector2(x0, y), "Finished", 15, Art.UI_BRASS_INK); y += 22.0
+		for e3 in j.done:
+			hs(f, o, Vector2(x0, y), "%s   (done)" % String(e3.n), 14, Art.UI_INK)
+			y += 18.0
+			draw_multiline_string(f, o + Vector2(x0 + 14.0, y), String(e3.t), HORIZONTAL_ALIGNMENT_LEFT, col_w - 20.0, 12, 2, Art.UI_MUTED)
+			y += 34.0
+	# the right column: the valley's calendar of things this journal cares about
+	var rx: float = 820.0
+	var ry: float = 160.0
+	hs(f, o, Vector2(rx, ry), "Around the valley", 15, Art.UI_BRASS_INK); ry += 26.0
+	var lines: Array = []
+	if G.season() == 3: lines.append("Thistledown Show: back in spring.")
+	elif G.show_today(): lines.append("Thistledown Show: TODAY, at the pasture." if not G.show_entered() else "Thistledown Show: you've shown this season.")
+	elif G.day_of_season() < G.SHOW_DAY: lines.append("Thistledown Show: day %d (in %d days)." % [G.SHOW_DAY, G.SHOW_DAY - G.day_of_season()])
+	else: lines.append("Thistledown Show: next season, day %d." % G.SHOW_DAY)
+	var shows: Dictionary = G.s.get("shows", {})
+	var ribs := [0, 0, 0]
+	for sk in shows: ribs[clampi(int(shows[sk]), 0, 2)] += 1
+	if not shows.is_empty(): lines.append("Ribbons: %d blue, %d red, %d white." % ribs)
+	if G.ledger_open(): lines.append("Hesper's ledger: %d/%d crops." % [G.seedbank().size(), G.CROPS.size()])
+	if not G.s.herd.is_empty(): lines.append("Herd: out at grass today." if G.grazing_today() else "Herd: at home. Turn them out at the pasture gate.")
+	if G.quarry_open(): lines.append("Quarry: %d of %d faces still standing today." % [_faces_left(), G.QUARRY_N])
+	if G.flag_get("quarry_charges"): lines.append("The seam: %s.  Charges: %d." % ["glowing" if G.seam_ready() else "spent", G.crops_of("quarry_charge")])
+	for ln in lines:
+		draw_multiline_string(f, o + Vector2(rx, ry), String(ln), HORIZONTAL_ALIGNMENT_LEFT, 300.0, 13, 2, Art.UI_INK)
+		ry += 40.0
+
+func _faces_left() -> int:
+	var n := 0
+	for i in G.QUARRY_N:
+		if G.quarry_ready(i): n += 1
+	return n

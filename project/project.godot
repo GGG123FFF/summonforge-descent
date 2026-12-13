@@ -12,6 +12,7 @@ G="*res://g.gd"
 Art="*res://art.gd"
 Mus="*res://mus.gd"
 Sfx="*res://sfx.gd"
+St="*res://stories.gd"
 
 [display]
 window/size/viewport_width=1280
