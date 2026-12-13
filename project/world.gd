@@ -249,6 +249,18 @@ func _setup_shot() -> void:
 		"seedgate":
 			G.fresh(); G.s.intro = true
 			P.pos = SEEDHOUSE_DOOR + Vector2(90, 70); cam.position = cam_for(P.pos)
+		"bag2":
+			G.fresh(); G.s.intro = true; G.s.ch1_done = true
+			var b2 := 0
+			for fk in G.FISH:
+				if b2 >= 30: break
+				G.inv_add("crops", fk, 1 + b2 % 5); b2 += 1
+			P.pos = Vector2(1500, 900); panel_kind = "bag"; mode = "panel"; bag_sel = 26
+		"jbooks", "jvalley":
+			G.fresh(); G.s.intro = true; G.s.ch1_done = true; G.s.flags["seedhouse_open"] = true
+			G.s.seedbank = {"turnip": 1, "potato": 1, "carrot": 1, "pumpkin": 1}; G.museum()["ancient_coin"] = true; G.museum()["glass_orb"] = true
+			G.s.herd = [{"k": "cow", "fed": true, "ready": false, "pet": false, "love": 3, "sh": "fr_cow_brown", "yg": false, "age": 0, "pen": 0}]
+			P.pos = Vector2(1500, 900); panel_kind = "journal"; mode = "panel"; journal_sub = "books" if shot == "jbooks" else "valley"; jb_sel = 2
 		"journal":
 			G.fresh(); G.s.intro = true
 			G.s.ch1_done = true; G.s.day = 4; G.s.friend = {"marta": 15, "bree": 12, "brann": 22, "tolly": 3}
@@ -2253,6 +2265,7 @@ func run_tests() -> void:
 	# If a change sends these out of band the economy has moved, and somebody should know why.
 	check("a year of honest farming earns a sane amount, not a pittance and not a fortune",
 		int(G.s.gold) > 8000 and int(G.s.gold) < 80000)
+	bal_farm_gold = int(G.s.gold)
 	check("a year of farming gets you most of the way up the farming skill", G.skill("farm") >= 4 and G.skill("farm") <= 8)
 	check("a year of that much planting brings in a real harvest count", G.stat("harvest") >= 45)
 	check("foraging levels up alongside it", G.skill("forage") >= 3)
@@ -2273,6 +2286,8 @@ func run_tests() -> void:
 	check("the reloaded year still knows which season it is in", G.year_of() == 2 and G.day_of_season() == 1)
 	G.crows_enabled = false
 	test_valley()
+	test_quarry_year()
+	test_paged_grid()
 
 # ---------------------------------------------------------------- v0.44: beyond the hedge
 func test_valley() -> void:
@@ -2485,3 +2500,82 @@ func test_valley() -> void:
 	Save.load_game(); G.reload()
 	check("v44: stories, ledger, shows and herd survive a save and reload", St.status("seed") == "done" and St.status("quarry") == "done" and G.seedbank().size() == vbank and G.show_entered() == false and (G.s.shows as Dictionary).size() == 1 and G.flag_get("stray_kept"))
 	G.fresh(); mode = "play"; room = ""; apos.clear(); sync_herd()
+
+# ---------------------------------------------------------------- v0.44.1: the quarry in the year-long balance test
+# The farming year above leaves the quarry out. This one plays the same 56 days mining every face, blasting
+# the seam with a bought charge and shipping everything each evening, and reports what the quarry adds.
+var bal_farm_gold := 0
+
+func quarry_year(tiers: Array) -> int:
+	G.fresh(); G.s.ch1_done = true; G.s.intro = true
+	G.s.flags["quarry_bridge"] = true; G.s.flags["quarry_charges"] = true
+	G.s.gold = 100000
+	var g0: int = int(G.s.gold)
+	var qrng := RandomNumberGenerator.new(); qrng.seed = 4401
+	for qd in G.YEAR_DAYS:
+		G.s.tools[4] = int(tiers[mini(qd / G.SEASON_DAYS, tiers.size() - 1)])
+		G.s.en = float(G.max_en())
+		for qi in G.QUARRY_N: G.quarry_mine(qi, int(G.s.tools[4]), qrng)
+		G.charge_buy(); G.seam_blast(qrng)
+		G.sell_ore(); G.sell_bars(); G.sell_crops()
+		G.new_day()
+	return int(G.s.gold) - g0
+
+func test_quarry_year() -> void:
+	# a pick that climbs a tier a season (the usual pace), and the ceiling: the best pick from day one
+	var q_pace: int = quarry_year([1, 2, 3, 4])
+	var q_top: int = quarry_year([4])
+	print("BALANCE farming year %d   quarry year at pace %d   quarry year with the best pick %d   full-play year %d" % [bal_farm_gold, q_pace, q_top, bal_farm_gold + q_pace])
+	check("the quarry pays something across a year, after charges", q_pace > 0 and q_top >= q_pace)
+	# Bands set from the first measurement (v0.44.1: farming 24,216g, quarry at pace 47,896g, best pick
+	# 53,901g, full play 72,112g), each +-25%. The quarry out-earns a farming year almost two to one; the
+	# ore sale curve in the next phase is meant to pull it down, and these bands move with it on purpose.
+	check("balance: a quarry year at the usual pick pace stays near its measured 48,000g", q_pace > 36000 and q_pace < 60000)
+	check("balance: a full-play year (farming plus the quarry) stays near its measured 72,000g", bal_farm_gold + q_pace > 54000 and bal_farm_gold + q_pace < 90000)
+	G.fresh()
+
+# ---------------------------------------------------------------- v0.44.1: the paged grid, the bag and the journal's sections
+func test_paged_grid() -> void:
+	G.fresh(); G.s.ch1_done = true; G.s.intro = true; mode = "play"; room = ""
+	check("grid: right off a page's last column turns to the next page, same row", pg_step(3, 30, "right") == 12 and pg_step(7, 30, "right") == 16)
+	check("grid: left off a page's first column turns back, same row", pg_step(12, 30, "left") == 3 and pg_step(0, 30, "left") == 27)
+	check("grid: down onto a short last row lands on its last cell", pg_step(26, 30, "down") == 29 and pg_step(29, 30, "down") == 29)
+	check("grid: up and down move a row on the same page", pg_step(5, 30, "up") == 1 and pg_step(1, 30, "down") == 5 and pg_step(9, 30, "down") == 9)
+	check("grid: off the end of the last page wraps to the first", pg_step(29, 30, "right") == 4)
+	check("grid: LT / RT jump a page and keep the cell, wrapping both ways", pg_jump(5, 30, 1) == 17 and pg_jump(17, 30, 1) == 29 and pg_jump(5, 30, -1) == 29)
+	check("grid: an empty grid never breaks", pg_step(0, 0, "right") == 0 and pg_jump(0, 0, 1) == 0 and pg_pages(0) == 1)
+	# the bag: more than 24 kinds of thing, and every one can be reached and drawn
+	var gk := 0
+	for fk in G.FISH:
+		if gk >= 30: break
+		G.inv_add("crops", fk); gk += 1
+	var bn: int = bag_items().size()
+	var reach := {0: true}
+	var frontier: Array = [0]
+	while not frontier.is_empty():
+		var bi: int = frontier.pop_back()
+		for dd in ["left", "right", "up", "down"]:
+			var nb: int = pg_step(bi, bn, dd)
+			if not reach.has(nb): reach[nb] = true; frontier.append(nb)
+	check("bag: with %d kinds of thing, the d-pad reaches every one (items past 24 included)" % bn, bn > 24 and reach.size() == bn)
+	bag_sel = 27
+	check("bag: the selected item's page is the one drawn", bag_sel / PG_PER == 2 and pg_pages(bn) >= 3)
+	# the journal's sections
+	check("journal: three sections, Stories first", JOURNAL_SUBS == ["stories", "books", "valley"] and JOURNAL_SUB_N.size() == 3)
+	check("journal: every storyline has a row, locked ones included", journal_story_rows().size() == St.ORDER.size())
+	var jc := journal_book_cells()
+	check("journal: each book starts on a fresh page", jc.size() % PG_PER == 0 and String(jc[0].book).begins_with("Hesper's ledger") and String(jc[PG_PER * 2].book).begins_with("Fenn's catalogue"))
+	check("journal: a locked ledger keeps its crops a mystery", String(jc[0].n) == "???")
+	jb_sel = 12
+	check("journal: the cursor never rests on a blank cell", not bool(jc[pg_settle(jc, 20)].get("pad", false)) and pg_settle(jc, 20) == 12)
+	journal_sub = "books"; jb_sel = 0
+	vx_journal_input("down")
+	check("journal: the d-pad moves through a book", jb_sel == 4)
+	journal_sub = "stories"; js_sel = 0
+	vx_journal_input("down")
+	check("journal: up and down choose a storyline", js_sel == 1)
+	journal_sub = "valley"
+	check("journal: A on Valley closes the panel like the other tabs", vx_journal_input("") == false)
+	check("map: the bag, journal and map are all on the pause menu's tab bar", TABS.has("journal") and TABS.size() == 6)
+	journal_sub = "stories"; js_sel = 0; jb_sel = 0; bag_sel = 0
+	G.fresh()

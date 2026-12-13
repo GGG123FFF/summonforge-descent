@@ -57,6 +57,10 @@ func _defaults() -> void:
 	# tool wheel: hold Tab, or the Select / View button on a pad
 	_k("radial", KEY_TAB); _jb("radial", JOY_BUTTON_BACK)
 	_k("interact", KEY_F); _k("interact", KEY_E); _jb("interact", JOY_BUTTON_A)
+	# page turning in the menus (the bag's pages, the Journal's sections): the triggers, or [ ] / PgUp PgDn.
+	# Not remappable: they share the triggers with block and attack, and menus check these first.
+	_ja("pg_prev", JOY_AXIS_TRIGGER_LEFT, 1.0); _k("pg_prev", KEY_BRACKETLEFT); _k("pg_prev", KEY_PAGEUP)
+	_ja("pg_next", JOY_AXIS_TRIGGER_RIGHT, 1.0); _k("pg_next", KEY_BRACKETRIGHT); _k("pg_next", KEY_PAGEDOWN)
 	# "advance": moves dialogue and cutscenes on, so Enter, Space and a mouse click all work there too
 	_k("advance", KEY_ENTER); _k("advance", KEY_KP_ENTER); _k("advance", KEY_SPACE); _mb("advance", MOUSE_BUTTON_LEFT)
 

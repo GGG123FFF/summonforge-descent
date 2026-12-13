@@ -56,13 +56,14 @@ Read this first. Find things with `grep -n 'func name' project/*.gd`, then read 
 - Updater: hub.gd (`_on_zip_done`, `copy_tree`, `same_file`, `write_helper`, `upd_report`).
 - A new screenshot preset: `_setup_shot()` in world.gd (add a `"name":` arm). Start it with `G.fresh()`: the selftest leaves its last save on disk.
 - A new storyline: add it to `St.STORIES` + `St.ORDER`; hook its counters with `St.bump("key")` where the thing happens; tests in world.gd `test_valley()`.
+- A collection screen (bag, a Journal book, the market stall): the paged grid in world_core (grep `the paged grid`): cells `{n, c, icon, dim, pad, lines}`, `pg_step`/`pg_jump`/`pg_settle` for the d-pad and LT/RT (actions `pg_prev`/`pg_next`, checked before block/attack in `panel_tick`), `pg_draw` for the page + detail box + counter. Journal sections: `JOURNAL_SUBS` in core, drawn and driven by `vx_draw_journal`/`vx_journal_input` in world_valley.gd; books come from `journal_book_cells()`.
 - A new place: ROOMS + ROOM_MUSIC entries in core, then targets/interact/draw in world_valley.gd (`vx_room_target`, `vx_interact`, `vx_draw_back`, `vx_room_ds`).
 - Valley rules for the new places (ledger, grazing, show, quarry, seam, stray): g.gd section "beyond the hedge (v0.44)".
 
 ## Test and ship loop
 ```
 GD=/home/claude/tools/Godot_v4.3-stable_linux.x86_64   # from /home/claude/summonforge-descent/project
-timeout 170 $GD --headless --path . res://world.tscn --quit-after 60 -- --selftest   # 1065 PASS / 0 FAIL at v0.44.0
+timeout 170 $GD --headless --path . res://world.tscn --quit-after 60 -- --selftest   # 1086 PASS / 0 FAIL at v0.44.1 (prints a BALANCE line: farming year, quarry year, full-play year)
 timeout 120 $GD --headless --path . res://combat.tscn --quit-after 60 -- --selftest  # 85/0
 timeout 120 $GD --headless --path . res://hub.tscn --quit-after 30 -- --selftest     # 133/0
 timeout 170 $GD --headless --path . res://cards.tscn --quit-after 600 -- --selftest # 63/0 (card table, ~3 min incl. balance sims)

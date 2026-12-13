@@ -2870,6 +2870,7 @@ func vx_draw_world_doors(_vr: Rect2) -> void: pass
 func vx_pass_targets(_list: Array) -> void: pass
 func vx_pass_interact(_id: String) -> bool: return false
 func vx_draw_journal(_o: Vector2, _f: Font) -> void: pass
+func vx_journal_input(_dir: String) -> bool: return false
 func vx_pond_catch(_fish: String) -> String: return ""
 func vx_map_labels(_lab: Callable) -> void: pass
 func vx_away(_i: int) -> bool: return false
@@ -5368,14 +5369,14 @@ func play_tick(dt: float) -> void:
 
 func pause_menu() -> void:
 	open_menu("Day %d  ·  %s  ·  %s" % [G.s.day, clock_s(), G.season_name()], [
-		{"label": "Resume", "id": "r"}, {"label": "Bag", "id": "bag"}, {"label": "Skills", "id": "skills"}, {"label": "Social", "id": "social"}, {"label": "Calendar", "id": "calendar"}, {"label": "Map", "id": "map"}, {"label": "Collections", "id": "coll"}, {"label": "Missions and journal%s" % (("  (%d ready!)" % G.missions_ready()) if G.missions_ready() > 0 else ""), "id": "next"},
+		{"label": "Resume", "id": "r"}, {"label": "Bag", "id": "bag"}, {"label": "Journal", "id": "journal"}, {"label": "Skills", "id": "skills"}, {"label": "Social", "id": "social"}, {"label": "Calendar", "id": "calendar"}, {"label": "Map", "id": "map"}, {"label": "Collections", "id": "coll"}, {"label": "Missions and journal%s" % (("  (%d ready!)" % G.missions_ready()) if G.missions_ready() > 0 else ""), "id": "next"},
 		{"label": "Totem: %s" % G.TOTEMS[int(G.s.get("totem", 0))].n, "id": "totem"}, {"label": "Farm editor (B)", "id": "editor"}, {"label": "Build on the farm", "id": "build"}, {"label": "Change look", "id": "look"},
 		{"label": "Game mode: %s" % ("Creative" if bool(G.s.get("creative", false)) else "Survival"), "id": "mode"},
 		{"label": "Options", "id": "opt"}, {"label": "Save and quit to title", "id": "quit"}], func(a):
 		match a:
 			"next": call_deferred("missions_menu")
 			"coll": call_deferred("collections_menu")
-			"bag", "skills", "social", "calendar", "map": panel_kind = a; mode = "panel"; bag_sel = 0
+			"bag", "journal", "skills", "social", "calendar", "map": panel_kind = a; mode = "panel"; bag_sel = 0
 			"look": look_menu()
 			"build": build_menu()
 			"editor": call_deferred("ed_open")
@@ -5467,6 +5468,9 @@ func autosave(loud: bool = false) -> void:
 var panel_kind := ""
 
 const TABS := ["bag", "journal", "skills", "social", "calendar", "map"]
+const JOURNAL_SUBS := ["stories", "books", "valley"]
+const JOURNAL_SUB_N := {"stories": "Stories", "books": "Books", "valley": "Valley"}
+var journal_sub := "stories"
 const TAB_N := {"bag": "Bag", "journal": "Journal", "skills": "Skills", "social": "Social", "calendar": "Calendar", "map": "Map"}
 var bag_sel := 0
 
@@ -5480,7 +5484,14 @@ func panel_tick() -> void:
 		if panel_close_pressed(): mode = "play"; panel_kind = ""
 		return
 	var ti: int = TABS.find(panel_kind)
-	if Input.is_action_just_pressed("elem"): panel_kind = TABS[(ti + 1) % TABS.size()]; return
+	# the triggers turn pages, and they share their axes with block (LT) and attack (RT): check them
+	# first and stop, so a trigger never also flips the tab or closes the panel
+	var pgd: int = (1 if Input.is_action_just_pressed("pg_next") else 0) - (1 if Input.is_action_just_pressed("pg_prev") else 0)
+	if Input.is_action_just_pressed("pg_next") or Input.is_action_just_pressed("pg_prev"):
+		if panel_kind == "journal": journal_sub = JOURNAL_SUBS[(JOURNAL_SUBS.find(journal_sub) + pgd + JOURNAL_SUBS.size()) % JOURNAL_SUBS.size()]
+		elif panel_kind == "bag": bag_sel = pg_jump(bag_sel, bag_items().size(), pgd)
+		return
+	if Input.is_action_just_pressed("elem") or Input.is_action_just_pressed("bow"): panel_kind = TABS[(ti + 1) % TABS.size()]; return
 	if Input.is_action_just_pressed("block"): panel_kind = TABS[(ti - 1 + TABS.size()) % TABS.size()]; return
 	if Input.is_action_just_pressed("attack") or Input.is_action_just_pressed("restart") or Input.is_action_just_pressed("ui_cancel"):
 		mode = "play"; panel_kind = ""; return
@@ -5489,11 +5500,14 @@ func panel_tick() -> void:
 		if n == 0:
 			if Input.is_action_just_pressed("interact"): mode = "play"; panel_kind = ""
 			return
-		if Input.is_action_just_pressed("right"): bag_sel = (bag_sel + 1) % n
-		elif Input.is_action_just_pressed("left"): bag_sel = (bag_sel - 1 + n) % n
-		elif Input.is_action_just_pressed("down"): bag_sel = mini(bag_sel + 4, n - 1)
-		elif Input.is_action_just_pressed("up"): bag_sel = maxi(bag_sel - 4, 0)
+		var bd := pg_dir()
+		if bd != "": bag_sel = pg_step(bag_sel, n, bd)
 		elif Input.is_action_just_pressed("interact"): bag_use(bag_sel)
+	elif panel_kind == "journal":
+		if Input.is_action_just_pressed("interact") and not vx_journal_input(""): mode = "play"; panel_kind = ""
+		else:
+			var jd := pg_dir()
+			if jd != "": vx_journal_input(jd)
 	else:
 		if Input.is_action_just_pressed("right"): panel_kind = TABS[(ti + 1) % TABS.size()]
 		elif Input.is_action_just_pressed("left"): panel_kind = TABS[(ti - 1 + TABS.size()) % TABS.size()]
@@ -5515,7 +5529,7 @@ func draw_panel(o: Vector2, f: Font) -> void:
 			var r := Rect2(o + Vector2(tx0 + i * 140.0, 40), Vector2(132, 36))
 			Art.button(self, r, TABS[i] == panel_kind)
 			draw_string(f, r.position + Vector2(0, 24), TAB_N[TABS[i]], HORIZONTAL_ALIGNMENT_CENTER, 132, 16, Art.UI_BRASS_INK if TABS[i] == panel_kind else Art.UI_INK)
-		hs(f, o, Vector2(0, 706), "Tabs: LB / Q / left-right     Close: B / Start", 13, Art.UI_MUTED, HORIZONTAL_ALIGNMENT_CENTER, 1280.0)
+		hs(f, o, Vector2(0, 706), "Tabs: LB / RB     Pages: LT / RT     Close: B / Start", 14, Art.UI_MUTED, HORIZONTAL_ALIGNMENT_CENTER, 1280.0)
 	match panel_kind:
 		"journal": vx_draw_journal(o, f)
 		"controls": Inp.draw_controls(self, Rect2(o + Vector2(240, 120), Vector2(800, 480)))
@@ -5546,39 +5560,142 @@ func bag_items() -> Array:
 func draw_bag(o: Vector2, f: Font) -> void:
 	var r := Rect2(o + Vector2(190, 90), Vector2(900, 540))
 	Art.panel(self, r, 0.97)
-	hs(f, o, Vector2(190, 130), "", 22, Art.UI_BRASS, HORIZONTAL_ALIGNMENT_CENTER, 900.0)
-	hs(f, o, Vector2(220, 130), "%d gold" % int(G.s.gold), 16, Art.UI_INK)
+	hs(f, o, Vector2(214, 128), "Bag", 20, Art.UI_BRASS)
+	hs(f, o, Vector2(190, 128), "%d gold" % int(G.s.gold), 16, Art.UI_INK, HORIZONTAL_ALIGNMENT_RIGHT, 876.0)
 	var its := bag_items()
-	if its.is_empty(): hs(f, o, Vector2(190, 300), "Empty. Plant, harvest, fish and mine to fill it.", 18, Art.UI_MUTED, HORIZONTAL_ALIGNMENT_CENTER, 900.0)
-	for i in mini(its.size(), 24):
-		var it: Dictionary = its[i]
-		var cell := Rect2(r.position + Vector2(30 + (i % 4) * 212, 60 + (i / 4) * 72), Vector2(200, 62))
-		Art.button(self, cell, i == bag_sel)
-		if it.get("ore", false): draw_colored_polygon(PackedVector2Array([cell.position + Vector2(30, 16), cell.position + Vector2(44, 26), cell.position + Vector2(40, 46), cell.position + Vector2(20, 46), cell.position + Vector2(16, 26)]), Color("8a96a8"))
-		elif it.icon != "": Art.piece(self, it.icon, cell.position + Vector2(30, 52), 1.1)
-		else:
-			var ic := Color("e8e0c8")
-			var nm: String = it.n.to_lower()
-			if nm.contains("milk") or nm.contains("cream"): ic = Color("f4f4f4")
-			elif nm.contains("wool"): ic = Color("e8e8f0")
-			elif nm.contains("truffle"): ic = Color("6a4a2a")
-			elif G.FISH.has(nm.split(" ")[0]) or nm.contains("fish") or nm.contains("fin") or nm.contains("bass") or nm.contains("eel") or nm.contains("carp") or nm.contains("salmon") or nm.contains("trout"): ic = Color("5aa8d8")
-			draw_circle(cell.position + Vector2(30, 31), 16, Color(0, 0, 0, 0.35))
-			draw_circle(cell.position + Vector2(30, 31), 13, ic)
-			draw_string(f, cell.position + Vector2(18, 37), it.n.substr(0, 1).to_upper(), HORIZONTAL_ALIGNMENT_CENTER, 24, 16, Art.UI_BRASS_INK)
-		if it.sub != "": Art.piece(self, it.sub, cell.position + Vector2(34, 46), 0.85)
-		draw_string(f, cell.position + Vector2(60, 28), it.n, HORIZONTAL_ALIGNMENT_LEFT, 134, 14, Art.UI_BRASS_INK if i == bag_sel else Art.UI_INK)
-		draw_string(f, cell.position + Vector2(60, 50), "x%d" % it.c, HORIZONTAL_ALIGNMENT_LEFT, 134, 16, Art.UI_BRASS_INK if i == bag_sel else Art.UI_BRASS)
-	if bag_sel < its.size():
-		var sit: Dictionary = its[bag_sel]
-		var ev: int = G.eat_value(String(sit.get("id", "")))
-		var sv: int = G.item_sell(String(sit.get("id", "")))
-		hs(f, o, Vector2(190, 572), "%s%s%s" % [sit.n, ("   ·   sells %dg each" % sv) if sv > 0 else "", ("   ·   A: eat for +%d energy" % ev) if ev > 0 else ""], 15, Art.UI_BRASS, HORIZONTAL_ALIGNMENT_CENTER, 900.0)
+	if its.is_empty():
+		hs(f, o, Vector2(190, 320), "Empty. Plant, harvest, fish and mine to fill it.", 18, Art.UI_MUTED, HORIZONTAL_ALIGNMENT_CENTER, 900.0)
+	else:
+		bag_sel = clampi(bag_sel, 0, its.size() - 1)
+		var cells: Array = []
+		for it in its:
+			var lines: Array = ["You have %d." % int(it.c)]
+			var sv: int = G.item_sell(String(it.get("id", ""))) if String(it.get("id", "")) != "" else 0
+			if it.get("ore", false): sv = 30
+			if sv > 0: lines.append("Sells for %dg each." % sv)
+			var ev: int = G.eat_value(String(it.get("id", "")))
+			if ev > 0: lines.append("A: eat it for +%d energy." % ev)
+			cells.append({"n": it.n, "c": int(it.c), "icon": it.icon, "ore": it.get("ore", false), "lines": lines})
+		pg_draw(o, f, cells, bag_sel, Vector2(214, 150))
 	var e := ""
 	for k in 4:
 		if G.s.elems[k]: e += G.EL_NAME[k] + "  "
-	hs(f, o, Vector2(220, 600), "Elements: %s     Rune circles %d/6     Mine best %d     Descent best %d" % [e if e != "" else "none yet", G.s.runes.count(true), int(G.s.mine_best), int(G.s.descent_best)], 15, Art.UI_MUTED)
+	hs(f, o, Vector2(214, 612), "Elements: %s     Rune circles %d/6     Mine best %d     Descent best %d" % [e if e != "" else "none yet", G.s.runes.count(true), int(G.s.mine_best), int(G.s.descent_best)], 14, Art.UI_MUTED)
 
+# ---------------------------------------------------------------- the paged grid (v0.44.1)
+# One controller-first layout for every collection screen: the bag, the Journal's books, and the market
+# stall when it comes. Four by three cells a page, a detail box for the selected cell, a page counter.
+# Nothing scrolls: the d-pad moving off the left or right edge turns the page, and so do LT / RT.
+# Each cell is {n, c (count, -1 for none), icon (atlas key or ""), ore?, dim?, pad?, lines: [detail lines]}.
+const PG_COLS := 4
+const PG_ROWS := 3
+const PG_PER := 12
+const PG_CW := 142.0
+const PG_CH := 118.0
+const PG_GAP := 8.0
+
+func pg_dir() -> String:
+	for d in ["left", "right", "up", "down"]:
+		if Input.is_action_just_pressed(d): return d
+	return ""
+
+func pg_pages(n: int) -> int:
+	return maxi(1, (n + PG_PER - 1) / PG_PER)
+
+# one d-pad press on a grid of n cells; off the left or right edge goes to the next or previous page
+func pg_step(i: int, n: int, dir: String) -> int:
+	if n <= 0: return 0
+	i = clampi(i, 0, n - 1)
+	var pages: int = pg_pages(n)
+	var p: int = i / PG_PER
+	var l: int = i % PG_PER
+	var col: int = l % PG_COLS
+	var row: int = l / PG_COLS
+	match dir:
+		"right":
+			if col < PG_COLS - 1 and i + 1 < n: return i + 1
+			return mini(((p + 1) % pages) * PG_PER + row * PG_COLS, n - 1)
+		"left":
+			if col > 0: return i - 1
+			return mini(((p - 1 + pages) % pages) * PG_PER + row * PG_COLS + PG_COLS - 1, n - 1)
+		"down":
+			if row < PG_ROWS - 1:
+				if i + PG_COLS < n: return i + PG_COLS
+				var last: int = mini(n - 1, p * PG_PER + PG_PER - 1)
+				if (last % PG_PER) / PG_COLS > row: return last
+		"up":
+			if row > 0: return i - PG_COLS
+	return i
+
+# LT / RT: the same cell on the next or previous page
+func pg_jump(i: int, n: int, d: int) -> int:
+	if n <= 0: return 0
+	var pages: int = pg_pages(n)
+	var p: int = (clampi(i, 0, n - 1) / PG_PER + d + pages) % pages
+	return mini(p * PG_PER + clampi(i, 0, n - 1) % PG_PER, n - 1)
+
+# a padded grid (books start on a fresh page) never rests on a blank cell
+func pg_settle(cells: Array, i: int) -> int:
+	i = clampi(i, 0, maxi(0, cells.size() - 1))
+	while i > 0 and bool(cells[i].get("pad", false)): i -= 1
+	return i
+
+func pg_icon(f: Font, it: Dictionary, c: Vector2, sc: float) -> void:
+	var tint := Color(1, 1, 1, 0.35) if bool(it.get("dim", false)) else Color.WHITE
+	if bool(it.get("ore", false)):
+		var pts := PackedVector2Array()
+		for q in [Vector2(0, -15), Vector2(14, -5), Vector2(10, 15), Vector2(-10, 15), Vector2(-14, -5)]: pts.append(c + q * sc * 0.9)
+		draw_colored_polygon(pts, Color("8a96a8") * tint)
+	elif String(it.get("icon", "")) != "":
+		Art.piece(self, String(it.icon), c + Vector2(0, 16.0 * sc), sc, tint)
+	else:
+		var ic := Color("e8e0c8")
+		var nm: String = String(it.n).to_lower()
+		if nm.contains("milk") or nm.contains("cream"): ic = Color("f4f4f4")
+		elif nm.contains("wool"): ic = Color("e8e8f0")
+		elif nm.contains("truffle"): ic = Color("6a4a2a")
+		elif G.FISH.has(nm.split(" ")[0]) or nm.contains("fish") or nm.contains("fin") or nm.contains("bass") or nm.contains("eel") or nm.contains("carp") or nm.contains("salmon") or nm.contains("trout"): ic = Color("5aa8d8")
+		draw_circle(c, 14.0 * sc, Color(0, 0, 0, 0.35))
+		draw_circle(c, 12.0 * sc, ic * tint)
+		draw_string(f, c + Vector2(-12.0 * sc, 6.0 * sc), String(it.n).substr(0, 1).to_upper(), HORIZONTAL_ALIGNMENT_CENTER, 24.0 * sc, int(16.0 * sc), Art.UI_BRASS_INK)
+
+# draws one page of cells (the page holding sel) at x0,y0, its detail box to the right and the counter below
+func pg_draw(o: Vector2, f: Font, cells: Array, sel: int, at: Vector2, head: String = "") -> void:
+	var n: int = cells.size()
+	if n == 0: return
+	sel = clampi(sel, 0, n - 1)
+	var p: int = sel / PG_PER
+	for l in PG_PER:
+		var i: int = p * PG_PER + l
+		if i >= n: break
+		var it: Dictionary = cells[i]
+		if bool(it.get("pad", false)): continue
+		var cell := Rect2(o + at + Vector2(float(l % PG_COLS) * (PG_CW + PG_GAP), float(l / PG_COLS) * (PG_CH + PG_GAP)), Vector2(PG_CW, PG_CH))
+		Art.button(self, cell, i == sel)
+		pg_icon(f, it, cell.position + Vector2(PG_CW * 0.5, 40), 1.4)
+		var ink: Color = Art.UI_BRASS_INK if i == sel else (Art.UI_MUTED if bool(it.get("dim", false)) else Art.UI_INK)
+		draw_string(f, cell.position + Vector2(6, 88), String(it.n), HORIZONTAL_ALIGNMENT_CENTER, PG_CW - 12.0, 14, ink)
+		if int(it.get("c", -1)) >= 0:
+			draw_string(f, cell.position + Vector2(6, 110), "x%d" % int(it.c), HORIZONTAL_ALIGNMENT_RIGHT, PG_CW - 14.0, 15, Art.UI_BRASS_INK if i == sel else Art.UI_BRASS)
+	# the detail box: everything the cell is too small to say
+	var gw: float = PG_COLS * (PG_CW + PG_GAP) - PG_GAP
+	var gh: float = PG_ROWS * (PG_CH + PG_GAP) - PG_GAP
+	var dr := Rect2(o + at + Vector2(gw + 16.0, 0), Vector2(1066.0 - (at.x + gw + 16.0), gh))
+	draw_rect(dr, Color(0, 0, 0, 0.18))
+	draw_rect(dr, Art.UI_LINE, false, 1.5)
+	var sit: Dictionary = cells[sel]
+	pg_icon(f, sit, dr.position + Vector2(dr.size.x * 0.5, 58), 2.2)
+	draw_multiline_string(f, dr.position + Vector2(12, 128), String(sit.n), HORIZONTAL_ALIGNMENT_CENTER, dr.size.x - 24.0, 18, 2, Art.UI_BRASS)
+	var ly: float = 176.0
+	for ln in sit.get("lines", []):
+		draw_multiline_string(f, dr.position + Vector2(14, ly), String(ln), HORIZONTAL_ALIGNMENT_LEFT, dr.size.x - 28.0, 14, 4, Art.UI_INK)
+		ly += 18.0 * float(mini(4, 1 + int(f.get_string_size(String(ln), HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x / maxf(1.0, dr.size.x - 28.0)))) + 6.0
+	# the page counter, with the book or section name when there is one
+	var pages: int = pg_pages(n)
+	var foot: String = ("%s   ·   " % head) if head != "" else ""
+	foot += "Page %d of %d" % [p + 1, pages]
+	if pages > 1: foot += "     LT / RT, or walk off the edge, to turn the page"
+	draw_string(f, o + at + Vector2(0, gh + 28.0), foot, HORIZONTAL_ALIGNMENT_LEFT, gw + 220.0, 14, Art.UI_MUTED)
 
 func draw_skills(o: Vector2, f: Font) -> void:
 	Art.panel(self, Rect2(o + Vector2(190, 90), Vector2(900, 540)), 0.97)
@@ -5677,8 +5794,9 @@ func draw_summary(o: Vector2, f: Font) -> void:
 func draw_map(o: Vector2, f: Font) -> void:
 	# fit the whole valley plus its two legend lines inside the 720px screen: at the old fixed 0.2
 	# the map ran 30px off the bottom and the legend was never visible at all
-	var sc: float = minf(1140.0 / float(W), 560.0 / float(H))
-	var mr := Rect2(o + Vector2(640.0 - W * sc * 0.5, 44), Vector2(W * sc, H * sc))
+	# and below the tab row (y 40-76): the map used to start at 44 and cover four of the six tabs
+	var sc: float = minf(1140.0 / float(W), 518.0 / float(H))
+	var mr := Rect2(o + Vector2(640.0 - W * sc * 0.5, 100), Vector2(W * sc, H * sc))
 	Art.panel(self, mr.grow(14), 0.97)
 	var z := func(rr: Rect2, c: Color): draw_rect(Rect2(mr.position + rr.position * sc, rr.size * sc), c)
 	z.call(Rect2(0, 0, W, H), Color("4f7c38"))
@@ -5726,11 +5844,11 @@ func draw_map(o: Vector2, f: Font) -> void:
 		draw_arc(mr.position + gp * sc, pulse, 0, TAU, 16, Art.UI_BRASS, 3.0)
 	var pp: Vector2 = room_out if room != "" else P.pos
 	draw_circle(mr.position + pp * sc, 6, Color.WHITE); draw_circle(mr.position + pp * sc, 4, Color("e0384a"))
-	draw_string(f, Vector2(mr.position.x, mr.end.y + 32), "You (red)   Goal (brass ring)   Rune circles glow when awake   Dug-up secret (gold cross)", HORIZONTAL_ALIGNMENT_CENTER, mr.size.x, 13, Art.UI_MUTED)
+	draw_string(f, Vector2(o.x + 40.0, mr.end.y + 32), "You (red)   Goal (brass ring)   Rune circles glow when awake   Dug-up secret (gold cross)", HORIZONTAL_ALIGNMENT_CENTER, 1200.0, 14, Art.UI_MUTED)
 	var sline: String = "Secrets turned over: %d of %d." % [G.secrets_found(), G.secrets_total()]
 	if G.pet_active() < 0: sline += "  A companion would sniff the rest out for you."
 	elif scent >= 0: sline += "  %s keeps pulling toward %s." % [String(G.pets()[G.pet_active()].name), String(G.OSECRETS[scent].where)]
-	draw_string(f, Vector2(mr.position.x, mr.end.y + 52), sline, HORIZONTAL_ALIGNMENT_CENTER, mr.size.x, 13, Art.UI_BRASS)
+	draw_string(f, Vector2(o.x + 40.0, mr.end.y + 52), sline, HORIZONTAL_ALIGNMENT_CENTER, 1200.0, 14, Art.UI_BRASS)
 func look_menu() -> void:
 	if not G.s.has("look"): G.s["look"] = [0, 1, 0, 1]
 	var l: Array = G.s.look

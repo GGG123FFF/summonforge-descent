@@ -624,41 +624,110 @@ func draw_seedhouse_back() -> void:
 		draw_rect(Rect2(jp + Vector2(2, -3), Vector2(8, 3)), Color("6a4a26"))
 
 # ---------------------------------------------------------------- the journal tab
-func vx_draw_journal(o: Vector2, f: Font) -> void:
-	var r := Rect2(o + Vector2(140, 90), Vector2(1000, 560))
-	Art.panel(self, r, 0.97)
-	hs(f, o, Vector2(140, 126), "Journal", 22, Art.UI_BRASS, HORIZONTAL_ALIGNMENT_CENTER, 1000.0)
+# Three sections, turned with LT / RT: Stories (every storyline, a page of seven at a time), Books (the
+# villagers' collection books on the paged grid) and Valley (what's on around the valley this season).
+const JS_PER := 7
+var js_sel := 0      # selected storyline in Stories
+var jb_sel := 0      # selected cell in Books
+
+func journal_story_rows() -> Array:
 	var j: Dictionary = St.journal()
-	var y: float = 160.0
-	var x0: float = 176.0
-	var col_w: float = 600.0
-	if not (j.active as Array).is_empty():
-		hs(f, o, Vector2(x0, y), "Under way", 15, Art.UI_BRASS_INK); y += 22.0
-		for e in j.active:
-			hs(f, o, Vector2(x0, y), "%s   %s" % [String(e.n), String(e.step)], 15, Art.UI_INK)
-			hs(f, o, Vector2(x0 + col_w - 70.0, y), String(e.sys), 12, Art.UI_MUTED)
-			y += 18.0
-			draw_multiline_string(f, o + Vector2(x0 + 14.0, y), String(e.t), HORIZONTAL_ALIGNMENT_LEFT, col_w - 20.0, 13, 2, Art.UI_INK)
-			y += 40.0
-	if not (j.ready as Array).is_empty():
-		hs(f, o, Vector2(x0, y), "Waiting for you", 15, Art.UI_BRASS_INK); y += 22.0
-		for e2 in j.ready:
-			var lk: bool = bool(e2.get("locked", false))
-			hs(f, o, Vector2(x0, y), String(e2.n), 15, Art.UI_MUTED if lk else Art.UI_INK)
-			hs(f, o, Vector2(x0 + 150.0, y), String(e2.t), 13, Art.UI_MUTED)
-			y += 22.0
-		y += 6.0
-	if not (j.done as Array).is_empty():
-		hs(f, o, Vector2(x0, y), "Finished", 15, Art.UI_BRASS_INK); y += 22.0
-		for e3 in j.done:
-			hs(f, o, Vector2(x0, y), "%s   (done)" % String(e3.n), 14, Art.UI_INK)
-			y += 18.0
-			draw_multiline_string(f, o + Vector2(x0 + 14.0, y), String(e3.t), HORIZONTAL_ALIGNMENT_LEFT, col_w - 20.0, 12, 2, Art.UI_MUTED)
-			y += 34.0
-	# the right column: the valley's calendar of things this journal cares about
-	var rx: float = 820.0
-	var ry: float = 160.0
-	hs(f, o, Vector2(rx, ry), "Around the valley", 15, Art.UI_BRASS_INK); ry += 26.0
+	var out: Array = []
+	for e in j.active: out.append({"n": String(e.n), "state": "Under way", "sub": String(e.step), "t": String(e.t), "sys": String(e.sys)})
+	for e2 in j.ready:
+		var lk: bool = bool(e2.get("locked", false))
+		out.append({"n": String(e2.n), "state": "Locked" if lk else "Waiting for you", "sub": "", "t": String(e2.t), "sys": String(e2.sys), "dim": lk})
+	for e3 in j.done: out.append({"n": String(e3.n), "state": "Finished", "sub": "", "t": String(e3.t), "sys": String(e3.sys)})
+	return out
+
+# the books, each starting on a fresh page; blank "pad" cells fill out a book's last page
+func journal_book_cells() -> Array:
+	var books: Array = []
+	var ledger: Array = []
+	var open: bool = G.ledger_open()
+	for c in G.CROP_ORDER:
+		var got: bool = G.heir(c)
+		ledger.append({"n": String(c).capitalize() if (open or got) else "???", "c": -1, "icon": "f_i_" + String(c) if Art.atlas.has("f_i_" + String(c)) else "", "dim": not got,
+			"lines": ["Laid in the ledger. It grows as an heirloom strain: now and then a spare crop, and finer more often." if got else ("Not laid in yet. Bring one to the Old Seed House." if open else "The Old Seed House is locked. Marta might know why.")]})
+	books.append({"head": "Hesper's ledger  (%d/%d)" % [G.seedbank().size(), G.CROPS.size()], "cells": ledger})
+	var cat: Array = []
+	for k in G.RELIC_ORDER:
+		var has: bool = G.museum().has(k)
+		cat.append({"n": G.item_name(k) if has else "???", "c": -1, "icon": String(G.RELIC_ICON.get(k, "")), "dim": not has,
+			"lines": ["On show in Fenn's museum." if has else "Not found yet. Crack geodes at Brann's, or dig where your companion sniffs."]})
+	var nrel := 0
+	for k2 in G.RELIC_ORDER: if G.museum().has(k2): nrel += 1
+	books.append({"head": "Fenn's catalogue  (%d/%d)" % [nrel, G.RELIC_ORDER.size()], "cells": cat})
+	var out: Array = []
+	for b in books:
+		for c2 in b.cells:
+			var cc: Dictionary = c2
+			cc["book"] = b.head
+			out.append(cc)
+		while out.size() % PG_PER != 0: out.append({"pad": true, "n": "", "book": b.head})
+	return out
+
+func vx_journal_input(dir: String) -> bool:
+	match journal_sub:
+		"stories":
+			var n: int = journal_story_rows().size()
+			if dir == "down": js_sel = mini(js_sel + 1, maxi(0, n - 1)); return true
+			if dir == "up": js_sel = maxi(js_sel - 1, 0); return true
+			if dir == "right": js_sel = mini(js_sel + JS_PER, maxi(0, n - 1)); return true
+			if dir == "left": js_sel = maxi(js_sel - JS_PER, 0); return true
+		"books":
+			var cells := journal_book_cells()
+			if dir != "": jb_sel = pg_settle(cells, pg_step(jb_sel, cells.size(), dir)); return true
+	return false   # A on a section with nothing to pick closes the panel, as on the other tabs
+
+func vx_draw_journal(o: Vector2, f: Font) -> void:
+	var r := Rect2(o + Vector2(190, 90), Vector2(900, 540))
+	Art.panel(self, r, 0.97)
+	# the section strip
+	for k in JOURNAL_SUBS.size():
+		var sk: String = JOURNAL_SUBS[k]
+		var tr := Rect2(o + Vector2(214.0 + float(k) * 150.0, 106), Vector2(140, 32))
+		Art.button(self, tr, sk == journal_sub)
+		draw_string(f, tr.position + Vector2(0, 22), JOURNAL_SUB_N[sk], HORIZONTAL_ALIGNMENT_CENTER, 140, 15, Art.UI_BRASS_INK if sk == journal_sub else Art.UI_INK)
+	hs(f, o, Vector2(674, 128), "LT / RT: next section", 14, Art.UI_MUTED, HORIZONTAL_ALIGNMENT_RIGHT, 392.0)
+	match journal_sub:
+		"stories": draw_journal_stories(o, f)
+		"books":
+			var cells := journal_book_cells()
+			jb_sel = pg_settle(cells, jb_sel)
+			pg_draw(o, f, cells, jb_sel, Vector2(214, 156), String(cells[jb_sel].get("book", "")))
+		"valley": draw_journal_valley(o, f)
+
+func draw_journal_stories(o: Vector2, f: Font) -> void:
+	var rows := journal_story_rows()
+	if rows.is_empty():
+		hs(f, o, Vector2(190, 320), "No storylines yet. Get to know the villagers.", 18, Art.UI_MUTED, HORIZONTAL_ALIGNMENT_CENTER, 900.0)
+		return
+	js_sel = clampi(js_sel, 0, rows.size() - 1)
+	var p: int = js_sel / JS_PER
+	for l in JS_PER:
+		var i: int = p * JS_PER + l
+		if i >= rows.size(): break
+		var e: Dictionary = rows[i]
+		var rr := Rect2(o + Vector2(214, 156.0 + float(l) * 52.0), Vector2(420, 46))
+		Art.button(self, rr, i == js_sel)
+		var ink: Color = Art.UI_BRASS_INK if i == js_sel else (Art.UI_MUTED if bool(e.get("dim", false)) else Art.UI_INK)
+		draw_string(f, rr.position + Vector2(14, 20), String(e.n), HORIZONTAL_ALIGNMENT_LEFT, 260, 15, ink)
+		var sub_ink: Color = Art.UI_BRASS_INK if i == js_sel else (Art.UI_BRASS if e.state == "Under way" else Art.UI_MUTED)
+		draw_string(f, rr.position + Vector2(14, 39), String(e.state), HORIZONTAL_ALIGNMENT_LEFT, 260, 14, sub_ink)
+		draw_string(f, rr.position + Vector2(260, 39), String(e.sys), HORIZONTAL_ALIGNMENT_RIGHT, 146, 14, Art.UI_BRASS_INK if i == js_sel else Art.UI_MUTED)
+	# the selected storyline, in full
+	var sel: Dictionary = rows[js_sel]
+	var dr := Rect2(o + Vector2(650, 156), Vector2(416, 360))
+	draw_rect(dr, Color(0, 0, 0, 0.18)); draw_rect(dr, Art.UI_LINE, false, 1.5)
+	draw_multiline_string(f, dr.position + Vector2(16, 32), String(sel.n), HORIZONTAL_ALIGNMENT_LEFT, dr.size.x - 32.0, 18, 2, Art.UI_BRASS)
+	var sub: String = String(sel.state) + (("   ·   " + String(sel.sub)) if String(sel.sub) != "" else "")
+	draw_string(f, dr.position + Vector2(16, 64), sub, HORIZONTAL_ALIGNMENT_LEFT, dr.size.x - 32.0, 14, Art.UI_MUTED)
+	draw_multiline_string(f, dr.position + Vector2(16, 98), String(sel.t), HORIZONTAL_ALIGNMENT_LEFT, dr.size.x - 32.0, 15, 10, Art.UI_INK)
+	var pages: int = maxi(1, (rows.size() + JS_PER - 1) / JS_PER)
+	hs(f, o, Vector2(214, 544), "Page %d of %d%s" % [p + 1, pages, "     Up / down to choose, left / right for a page" if pages > 1 else "     Up / down to choose"], 14, Art.UI_MUTED)
+
+func draw_journal_valley(o: Vector2, f: Font) -> void:
 	var lines: Array = []
 	if G.season() == 3: lines.append("Thistledown Show: back in spring.")
 	elif G.show_today(): lines.append("Thistledown Show: TODAY, at the pasture." if not G.show_entered() else "Thistledown Show: you've shown this season.")
@@ -667,14 +736,17 @@ func vx_draw_journal(o: Vector2, f: Font) -> void:
 	var shows: Dictionary = G.s.get("shows", {})
 	var ribs := [0, 0, 0]
 	for sk in shows: ribs[clampi(int(shows[sk]), 0, 2)] += 1
-	if not shows.is_empty(): lines.append("Ribbons: %d blue, %d red, %d white." % ribs)
-	if G.ledger_open(): lines.append("Hesper's ledger: %d/%d crops." % [G.seedbank().size(), G.CROPS.size()])
-	if not G.s.herd.is_empty(): lines.append("Herd: out at grass today." if G.grazing_today() else "Herd: at home. Turn them out at the pasture gate.")
-	if G.quarry_open(): lines.append("Quarry: %d of %d faces still standing today." % [_faces_left(), G.QUARRY_N])
-	if G.flag_get("quarry_charges"): lines.append("The seam: %s.  Charges: %d." % ["glowing" if G.seam_ready() else "spent", G.crops_of("quarry_charge")])
+	if not shows.is_empty(): lines.append("Ribbons won: %d blue, %d red, %d white." % ribs)
+	if G.ledger_open(): lines.append("Hesper's ledger: %d of %d crops laid in." % [G.seedbank().size(), G.CROPS.size()])
+	if not G.s.herd.is_empty(): lines.append("The herd: out at grass today." if G.grazing_today() else "The herd: at home. Turn them out at the pasture gate before 2pm.")
+	if G.quarry_open(): lines.append("The quarry: %d of %d faces still standing today." % [_faces_left(), G.QUARRY_N])
+	if G.flag_get("quarry_charges"): lines.append("The seam: %s.   Charges: %d." % ["glowing" if G.seam_ready() else "spent for today", G.crops_of("quarry_charge")])
+	lines.append("Secrets turned over: %d of %d." % [G.secrets_found(), G.secrets_total()])
+	var y: float = 176.0
 	for ln in lines:
-		draw_multiline_string(f, o + Vector2(rx, ry), String(ln), HORIZONTAL_ALIGNMENT_LEFT, 300.0, 13, 2, Art.UI_INK)
-		ry += 40.0
+		draw_circle(o + Vector2(226, y - 5), 3.5, Art.UI_BRASS)
+		draw_multiline_string(f, o + Vector2(240, y), String(ln), HORIZONTAL_ALIGNMENT_LEFT, 820.0, 16, 2, Art.UI_INK)
+		y += 34.0
 
 func _faces_left() -> int:
 	var n := 0
