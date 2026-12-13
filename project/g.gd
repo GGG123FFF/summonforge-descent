@@ -282,11 +282,12 @@ func commission(k: String) -> String:
 	var lock := build_locked(k)
 	if lock != "": return lock
 	var b: Dictionary = FARM_BUILDS[k]
-	if int(s.gold) < int(b.gold) or stone() < int(b.stone): return "That costs %dg and %d stone. (You have %d stone; Brann sells it at %dg.)" % [int(b.gold), int(b.stone), stone(), STONE_PRICE]
-	s.gold -= int(b.gold); stone_take(int(b.stone))
+	var bst: int = build_stone(int(b.stone))
+	if int(s.gold) < int(b.gold) or stone() < bst: return "That costs %dg and %d stone. (You have %d stone; Brann sells it at %dg.)" % [int(b.gold), bst, stone(), STONE_PRICE]
+	s.gold -= int(b.gold); stone_take(bst)
 	set_flag(build_flag(k))
 	stat_add("built")
-	return "Brann will have the %s up by morning. (%dg and %d stone)" % [String(b.n).to_lower(), int(b.gold), int(b.stone)]
+	return "Brann will have the %s up by morning. (%dg and %d stone)" % [String(b.n).to_lower(), int(b.gold), bst]
 
 func gh_owned() -> bool:
 	return flag_get("glasshouse")
@@ -593,7 +594,7 @@ func pet_day(news: Array) -> void:
 			s.gold += take
 			news.append("%s left %dg on the doorstep. You decide not to ask." % [p.name, take])
 
-const VERSION := "0.47.0"
+const VERSION := "0.48.0"
 const VERSION_DATE := "13 Dec 2026"
 # mine easter eggs by floor (found in the hidden chambers); EGGS holds what they say and give
 const MINE_EGGS := {2: "duck", 3: "frog", 4: "bell", 5: "ghost", 8: "cat", 9: "bat", 11: "totem", 13: "rock", 17: "bard", 21: "jon", 25: "map", 33: "dev", 42: "answer"}
@@ -1975,8 +1976,8 @@ func cart_built(k: String) -> bool:
 
 func cart_build(k: String) -> String:
 	if cart_built(k): return "Already built."
-	if stone() < CART_COST_STONE or int(s.gold) < CART_COST_GOLD: return "A cart stop needs %d stone and %dg." % [CART_COST_STONE, CART_COST_GOLD]
-	stone_take(CART_COST_STONE); s.gold -= CART_COST_GOLD
+	if stone() < build_stone(CART_COST_STONE) or int(s.gold) < CART_COST_GOLD: return "A cart stop needs %d stone and %dg." % [build_stone(CART_COST_STONE), CART_COST_GOLD]
+	stone_take(build_stone(CART_COST_STONE)); s.gold -= CART_COST_GOLD
 	if not s.has("cart_st"): s.cart_st = {}
 	s.cart_st[k] = true
 	stat_add("cart_stops")
@@ -2426,10 +2427,11 @@ func quarry_mine(i: int, pick_tier: int, r: RandomNumberGenerator) -> String:
 	var out := ""
 	# every face gives stone as well as its own yield; the loose-stone faces give the most
 	var st: int = (6 + r.randi() % 3) if k == "stone" else (2 + r.randi() % 3)
+	if season() == 3: st = int(round(float(st) * WINTER_STONE))   # frost splits the rock
 	stone_add(st)
 	match k:
 		"stone":
-			var g := 1 if r.randf() < 0.22 + 0.03 * float(skill("mine")) else 0
+			var g := 1 if r.randf() < 0.22 + 0.03 * float(skill("mine")) + (0.15 if season() == 3 else 0.0) else 0
 			if g > 0: inv_add("crops", "geode")
 			out = "Loose stone: %d stone, and %s." % [st, "a geode in it" if g > 0 else "nothing in it but dust"]
 		"copper":
@@ -2676,6 +2678,76 @@ func herb_press(it: String) -> String:
 		out += "  Wren closes the book and holds it for a long moment. Every page is full."
 	stat_add("herb")
 	return out
+
+# ---------------------------------------------------------------- the winter half and the Valley Record (v0.48)
+# Winter is building season: frost splits the quarry rock (half as much stone again) and anything
+# built of stone costs a quarter less of it. The barn is where animal life happens (births, and Wick's
+# warmest check-up of the year).
+const WINTER_STONE := 1.5
+const WINTER_BUILD := 0.75
+
+func build_stone(n: int) -> int:
+	if season() == 3 and n > 1: return int(ceil(float(n) * WINTER_BUILD))
+	return n
+
+# ---- Bree's stud book: every kind of animal raised to devoted, and a blue ribbon
+func stud() -> Dictionary:
+	if not s.has("stud"): s["stud"] = {}
+	return s.stud
+
+func stud_mark() -> void:
+	for a in s.herd:
+		if not bool(a.get("yg", false)) and int(a.get("love", 0)) >= int(LOVE_Q[2]) and not stud().has(String(a.k)):
+			stud()[String(a.k)] = int(s.day)
+
+func stud_blue() -> bool:
+	for k in s.get("shows", {}):
+		if int(s.shows[k]) == 0: return true
+	return false
+
+func stud_count() -> int:
+	return stud().size() + (1 if stud_blue() else 0)
+
+func stud_total() -> int:
+	return ANIMALS.size() + 1
+
+func fish_caught() -> int:
+	var n := 0
+	for k in FISH:
+		if s.get("col", {}).has(k): n += 1
+	return n
+
+# ---- the Valley Record: one number for everything the valley has to offer. Books 40, hearts 20,
+# skills 15, storylines 10, the Descent 15. The card collection is left out: 528 cards would swamp it.
+func valley_parts() -> Array:
+	var hh := 0
+	var hn := 0
+	for id in NPCS:
+		if id == "dani": continue
+		hh += mini(10, hearts(id)); hn += 10
+	var sk := 0
+	for k in SKILLS: sk += mini(10, skill(k))
+	var stn := 0
+	for id2 in St.ORDER:
+		if St.status(id2) == "done": stn += 1
+	var nrel := 0
+	for k2 in RELIC_ORDER:
+		if museum().has(k2): nrel += 1
+	return [
+		{"n": "Hesper's ledger", "have": seedbank().size(), "of": CROPS.size(), "w": 8.0},
+		{"n": "Wren's herbarium", "have": herb_count(), "of": herb_total(), "w": 8.0},
+		{"n": "Fenn's catalogue", "have": nrel + secrets_found(), "of": RELIC_ORDER.size() + secrets_total(), "w": 8.0},
+		{"n": "Bree's stud book", "have": stud_count(), "of": stud_total(), "w": 8.0},
+		{"n": "Tolly's catch log", "have": fish_caught(), "of": FISH.size(), "w": 8.0},
+		{"n": "Hearts", "have": hh, "of": hn, "w": 20.0},
+		{"n": "Skills", "have": sk, "of": SKILLS.size() * 10, "w": 15.0},
+		{"n": "Storylines", "have": stn, "of": St.ORDER.size(), "w": 10.0},
+		{"n": "The Descent's guardians", "have": mini(8, int(s.get("bosses", 0))), "of": 8, "w": 15.0}]
+
+func valley_pct() -> float:
+	var t := 0.0
+	for p in valley_parts(): t += float(p.w) * clampf(float(p.have) / float(maxi(1, int(p.of))), 0.0, 1.0)
+	return t
 
 # ---------------------------------------------------------------- farming
 func plot_key(c: Vector2i) -> String:
@@ -2972,6 +3044,7 @@ func new_day(slept_well: bool = true) -> void:
 		for bk in brought: bl.append("%d %s" % [brought[bk], String(bk).to_lower()])
 		news.append("The herd brought home: %s. It's in your bag." % ", ".join(bl))
 	dog_collect(news)
+	stud_mark()
 	var sf: int = silo_dawn_feed()
 	if sf > 0: news.append("The silo filled the troughs at dawn: %d animal%s fed." % [sf, "" if sf == 1 else "s"])
 	pet_day(news)

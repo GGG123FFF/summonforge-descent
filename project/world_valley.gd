@@ -342,7 +342,7 @@ func pond_bank() -> Vector2:
 
 func pasture_targets(list: Array) -> void:
 	wild_targets(list)   # forage, today's secret, and the way out
-	list.append({"id": "pa:fish", "pos": pond_bank(), "r": 80.0, "label": "Fish the millpond"})
+	list.append({"id": "pa:fish", "pos": pond_bank(), "r": 80.0, "label": "Fish through the ice hole" if G.season() == 3 else "Fish the millpond"})
 	list.append({"id": "pa:mill", "pos": PA_MILL + Vector2(0, 30), "r": 50.0, "label": "The old mill wheel"})
 	var sl := "The show ring  (next show: day %d)" % G.SHOW_DAY
 	if G.season() == 3: sl = "The show ring  (no shows in winter)"
@@ -439,12 +439,15 @@ func vx_pond_catch(fish: String) -> String:
 
 func draw_pasture_back() -> void:
 	var tms := float(Time.get_ticks_msec()) / 1000.0
+	var winter_pond: bool = G.season() == 3
 	draw_rect(Rect2(0, 0, 1280, 720), Color("10180a"))
 	for ty in 15:
 		for tx in 24:
 			var at := Vector2(256 + tx * 32, 140 + ty * 32)
 			var dk: float = vnoise(float(tx) / 5.0 + 21.0, float(ty) / 5.0 + 7.0) * 0.75 + vnoise(float(tx) / 1.6, float(ty) / 1.6) * 0.25
-			_tile_tint("gr%d" % (int(hash_f(tx * 3 + 11, ty * 5 + 1) * 977.0) % 5), at, PA_LO.lerp(PA_HI, dk))
+			var gc: Color = PA_LO.lerp(PA_HI, dk)
+			if winter_pond: gc = gc.lerp(Color(1.25, 1.3, 1.35), 0.7)   # snow lies on the pasture as it does on the farm
+			_tile_tint("gr%d" % (int(hash_f(tx * 3 + 11, ty * 5 + 1) * 977.0) % 5), at, gc)
 	# a hedge along the back and the fell rising beyond it
 	draw_rect(Rect2(256, 140, 768, 56), Color(0.30, 0.42, 0.26))
 	for hx in 20:
@@ -458,16 +461,25 @@ func draw_pasture_back() -> void:
 		pts.append(PA_POND + Vector2(cos(a) * PA_POND_R.x, sin(a) * PA_POND_R.y) * wob)
 		rim.append(PA_POND + Vector2(cos(a) * (PA_POND_R.x + 8.0), sin(a) * (PA_POND_R.y + 6.0)) * 1.0)
 	draw_colored_polygon(rim, Color(0.42, 0.36, 0.24))
-	draw_colored_polygon(pts, Color(0.18, 0.32, 0.36))
-	for ri in 3:
+	var frozen: bool = G.season() == 3
+	draw_colored_polygon(pts, Color(0.78, 0.86, 0.90) if frozen else Color(0.18, 0.32, 0.36))
+	if frozen:
+		# cracks in the ice, and the hole you fish through
+		for ck in 7:
+			var a0 := PA_POND + Vector2((hash_f(ck, 81) - 0.5) * 220.0, (hash_f(ck, 83) - 0.5) * 90.0)
+			draw_line(a0, a0 + Vector2((hash_f(ck, 85) - 0.5) * 60.0, (hash_f(ck, 87) - 0.5) * 24.0), Color(0.62, 0.72, 0.78), 1.5)
+		var ih := pond_bank() + Vector2(0, -42)
+		draw_colored_polygon(_oval(ih, Vector2(22, 11)), Color(0.12, 0.22, 0.26))
+		draw_arc(ih, 23, 0, TAU, 20, Color(0.95, 0.98, 1.0), 2.0)
+	for ri in (0 if frozen else 3):
 		var rp := PA_POND + Vector2((hash_f(ri, 5) - 0.5) * 180.0, (hash_f(ri, 9) - 0.5) * 70.0)
 		var ph: float = fmod(tms * 0.4 + float(ri) * 0.33, 1.0)
 		draw_arc(rp, 6.0 + ph * 22.0, 0, TAU, 18, Color(0.75, 0.88, 0.90, 0.35 * (1.0 - ph)), 1.5)
-	for li in 5:
+	for li in (0 if frozen else 5):
 		var lp := PA_POND + Vector2(-90.0 + float(li) * 46.0, 20.0 + sin(float(li) * 2.1) * 24.0)
 		draw_circle(lp, 7.0, Color(0.36, 0.56, 0.30))
 		draw_line(lp, lp + Vector2(6, -2), Color(0.18, 0.32, 0.36), 2.0)
-	draw_rect(Rect2(PA_POND.x - PA_POND_R.x * 0.6, PA_POND.y - 8.0, PA_POND_R.x * 1.2, 3), Color(1, 1, 1, 0.08 + 0.04 * sin(tms)))
+	if not frozen: draw_rect(Rect2(PA_POND.x - PA_POND_R.x * 0.6, PA_POND.y - 8.0, PA_POND_R.x * 1.2, 3), Color(1, 1, 1, 0.08 + 0.04 * sin(tms)))
 	for rd in 6:
 		Art.piece(self, "a13_reedL" if rd % 2 == 0 else "a13_reedS", PA_POND + Vector2(PA_POND_R.x * (0.55 + 0.08 * float(rd % 3)), -10.0 + float(rd) * 9.0), 0.7)
 	# the show ring: a trodden oval and a ring of hurdles
@@ -712,7 +724,26 @@ func journal_book_cells() -> Array:
 			"lines": ["On show in Fenn's museum." if has else "Not found yet. Crack geodes at Brann's, or dig where your companion sniffs."]})
 	var nrel := 0
 	for k2 in G.RELIC_ORDER: if G.museum().has(k2): nrel += 1
-	books.append({"head": "Fenn's catalogue  (%d/%d)" % [nrel, G.RELIC_ORDER.size()], "cells": cat})
+	# the valley's buried secrets: the farm's and village's, then the wild rooms'
+	for osx in G.OSECRETS:
+		var fo: bool = G.osecret_found(String(osx.id))
+		cat.append({"n": String(osx.n).capitalize() if fo else "???", "c": -1, "icon": "tf_mound", "dim": not fo,
+			"lines": [String(osx.text) if fo else "Buried somewhere: %s." % String(osx.get("where", "out in the valley"))]})
+	for wr in G.SECRETS:
+		for wsx in G.SECRETS[wr]:
+			var fw: bool = G.secret_found(String(wsx.id))
+			cat.append({"n": String(wsx.n).capitalize() if fw else "???", "c": -1, "icon": "tf_mound", "dim": not fw,
+				"lines": [String(wsx.text) if fw else "Buried somewhere in %s." % String(G.WILDS.get(wr, {}).get("n", "the wilds"))]})
+	books.append({"head": "Fenn's catalogue  (%d/%d)" % [nrel + G.secrets_found(), G.RELIC_ORDER.size() + G.secrets_total()], "cells": cat})
+	# Bree's stud book: one of every kind raised to devoted, and a blue ribbon
+	var studc: Array = []
+	for ak in G.ANIMALS:
+		var raised: bool = G.stud().has(String(ak))
+		studc.append({"n": String(ak).capitalize() if raised else "???", "c": -1, "animal": String(G.ANIMALS[ak].sheet), "asc": float(G.ANIMALS[ak].sc), "dim": not raised,
+			"lines": ["Raised to devoted (iridium produce)." if raised else "Raise one to devoted: love 32. Grazing, petting and Wick's rounds all help."]})
+	studc.append({"n": "Blue ribbon" if G.stud_blue() else "???", "c": -1, "icon": "", "dim": not G.stud_blue(),
+		"lines": ["Best in show at the Thistledown Show." if G.stud_blue() else "Win the blue ribbon at the Thistledown Show (day %d, spring to autumn)." % G.SHOW_DAY]})
+	books.append({"head": "Bree's stud book  (%d/%d)" % [G.stud_count(), G.stud_total()], "cells": studc})
 	var herb: Array = []
 	for st in G.HERB_SETS:
 		for it in st.items:
@@ -791,6 +822,22 @@ func draw_journal_stories(o: Vector2, f: Font) -> void:
 	hs(f, o, Vector2(214, 544), "Page %d of %d%s" % [p + 1, pages, "     Up / down to choose, left / right for a page" if pages > 1 else "     Up / down to choose"], 14, Art.UI_MUTED)
 
 func draw_journal_valley(o: Vector2, f: Font) -> void:
+	# the Valley Record: one percentage and where it comes from
+	var pct: float = G.valley_pct()
+	hs(f, o, Vector2(214, 172), "Valley Record", 18, Art.UI_BRASS)
+	hs(f, o, Vector2(214, 172), "%d%%" % int(floor(pct)), 24, Art.UI_BRASS_INK if pct >= 99.95 else Art.UI_INK, HORIZONTAL_ALIGNMENT_RIGHT, 380.0)
+	draw_rect(Rect2(o + Vector2(214, 182), Vector2(380, 10)), Color(0, 0, 0, 0.4))
+	draw_rect(Rect2(o + Vector2(214, 182), Vector2(380.0 * pct / 100.0, 10)), Art.UI_BRASS)
+	var py: float = 216.0
+	for part in G.valley_parts():
+		var fr: float = clampf(float(part.have) / float(maxi(1, int(part.of))), 0.0, 1.0)
+		hs(f, o, Vector2(214, py), String(part.n), 14, Art.UI_INK)
+		hs(f, o, Vector2(214, py), "%d / %d" % [int(part.have), int(part.of)], 14, Art.UI_MUTED, HORIZONTAL_ALIGNMENT_RIGHT, 300.0)
+		draw_rect(Rect2(o + Vector2(524, py - 10), Vector2(70, 8)), Color(0, 0, 0, 0.4))
+		draw_rect(Rect2(o + Vector2(524, py - 10), Vector2(70.0 * fr, 8)), Art.UI_BRASS if fr >= 1.0 else Art.UI_LINE)
+		py += 26.0
+	if G.flag_get("valley_record_done"):
+		draw_multiline_string(f, o + Vector2(214, py + 10), "Complete. Now: ribbons every season, the biggest catch of every fish, and the deepest floor of the Descent.", HORIZONTAL_ALIGNMENT_LEFT, 380, 14, 3, Art.UI_BRASS)
 	var lines: Array = []
 	if G.season() == 3: lines.append("Thistledown Show: back in spring.")
 	elif G.show_today(): lines.append("Thistledown Show: TODAY, at the pasture." if not G.show_entered() else "Thistledown Show: you've shown this season.")
@@ -810,11 +857,13 @@ func draw_journal_valley(o: Vector2, f: Font) -> void:
 		lines.append("The market stall: %s is minding it today and wants %s." % [String(G.NPCS[G.stall_keeper()].n).split(" ")[0], ", ".join(wn2)])
 	else: lines.append("The market stall: open 8am to 5pm, minded by a different villager each day.")
 	lines.append("Secrets turned over: %d of %d." % [G.secrets_found(), G.secrets_total()])
-	var y: float = 176.0
+	# the season's happenings, in the right-hand column
+	hs(f, o, Vector2(630, 172), "This season", 18, Art.UI_BRASS)
+	var y: float = 206.0
 	for ln in lines:
-		draw_circle(o + Vector2(226, y - 5), 3.5, Art.UI_BRASS)
-		draw_multiline_string(f, o + Vector2(240, y), String(ln), HORIZONTAL_ALIGNMENT_LEFT, 820.0, 16, 2, Art.UI_INK)
-		y += 34.0
+		draw_circle(o + Vector2(636, y - 5), 3.5, Art.UI_BRASS)
+		draw_multiline_string(f, o + Vector2(648, y), String(ln), HORIZONTAL_ALIGNMENT_LEFT, 418.0, 14, 3, Art.UI_INK)
+		y += 18.0 * float(mini(3, 1 + int(f.get_string_size(String(ln), HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x / 418.0))) + 10.0
 
 func _faces_left() -> int:
 	var n := 0

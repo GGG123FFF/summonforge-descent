@@ -62,13 +62,14 @@ Read this first. Find things with `grep -n 'func name' project/*.gd`, then read 
 - A new scene or place heart event: one entry in `Sc.SCENES` (scenes.gd); dynamic ones get a `make_*` function. Screenshot presets for scenes start `sc_` (other presets suppress scenes).
 - The dog (v0.46): `G.dog()`, `dog_herds()` (whistle on the pause menu, graze until 5pm), `dog_collects()` (love 17+: `dog_collect` at dawn fills `G.basket()`, taken at `DOG_BASKET` in world_valley.gd).
 - The market stall and Wren's herbarium (v0.47): g.gd section "the daily stall and Wren's herbarium" (`stall_keeper`, `stall_wants`, `stall_sell`, `stall_seeds`, `stall_buy_animal`; `HERB_SETS`, `herb_press`). World side: `STALL_POS`, `stall_menu`, `herb_menu`, `vx_npc_away` (keeper isn't roaming while minding the stall), `vx_npc_items`/`vx_npc_pick` (extra villager menu options).
+- The winter half and the Valley Record (v0.48): g.gd section "the winter half and the Valley Record" (`WINTER_STONE` 1.5x quarry stone in winter, `WINTER_BUILD`/`build_stone` 3/4 stone price for buildings, carts and camps in winter; `stud`/`stud_mark`/`stud_blue` Bree's stud book; `fish_caught`; `valley_parts`/`valley_pct` nine weighted parts summing to 100). `scenes.gd` `valley_feast` (`make_feast`, only at 100%) and the winter `make_checkup` variant. World side: `draw_journal_valley` (record bars + "This season"), the stud book and full Fenn's catalogue in `journal_book_cells`, the frozen pasture pond (`winter_pond`, ice hole fishing). Hub title shows the record %.
 - A new place: ROOMS + ROOM_MUSIC entries in core, then targets/interact/draw in world_valley.gd (`vx_room_target`, `vx_interact`, `vx_draw_back`, `vx_room_ds`).
 - Valley rules for the new places (ledger, grazing, show, quarry, seam, stray): g.gd section "beyond the hedge (v0.44)".
 
 ## Test and ship loop
 ```
 GD=/home/claude/tools/Godot_v4.3-stable_linux.x86_64   # from /home/claude/summonforge-descent/project
-timeout 170 $GD --headless --path . res://world.tscn --quit-after 60 -- --selftest   # 1171 PASS / 0 FAIL at v0.47.0 (prints a BALANCE line: farming year, quarry year, full-play year)
+timeout 170 $GD --headless --path . res://world.tscn --quit-after 60 -- --selftest   # 1187 PASS / 0 FAIL at v0.48.0 (prints a BALANCE line: farming year, quarry year, full-play year)
 timeout 120 $GD --headless --path . res://combat.tscn --quit-after 60 -- --selftest  # 85/0
 timeout 120 $GD --headless --path . res://hub.tscn --quit-after 30 -- --selftest     # 129/0
 timeout 170 $GD --headless --path . res://cards.tscn --quit-after 600 -- --selftest # 63/0 (card table, ~3 min incl. balance sims)

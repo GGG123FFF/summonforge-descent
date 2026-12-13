@@ -272,6 +272,16 @@ func _setup_shot() -> void:
 			G.s.herd = [cow(25), cow(25), cow(10)]; apos.clear(); sync_herd()
 			G.basket()["milk"] = 2; G.basket()["milk_g"] = 1
 			P.pos = DOG_BASKET + Vector2(0, 44); P.face = Vector2.UP; cam.position = cam_for(P.pos)
+		"pasturew":
+			G.fresh(); G.s.intro = true; G.s.ch1_done = true; G.s.day = G.SEASON_DAYS * 3 + 4; G.s.time = 11.0; G.s.wx = 0
+			P.pos = PASTURE_DOOR + Vector2(0, 30); enter_room("pasture"); P.pos = Vector2(760, 470)
+		"jstud":
+			G.fresh(); G.s.intro = true; G.s.ch1_done = true
+			G.s.stud = {"cow": 1, "hen": 1, "goat": 1}; G.s.shows = {"1_0": 0}
+			P.pos = Vector2(1500, 900); panel_kind = "journal"; mode = "panel"; journal_sub = "books"
+			var jcs := journal_book_cells()
+			for ji in jcs.size():
+				if String(jcs[ji].get("book", "")).begins_with("Bree"): jb_sel = ji; break
 		"stall":
 			G.fresh(); G.s.intro = true; G.s.ch1_done = true; G.s.day = 3; G.s.time = 10.0
 			for it in G.stall_wants(): G.s.crops[it] = 3
@@ -2327,6 +2337,7 @@ func run_tests() -> void:
 	test_stone()
 	test_scenes()
 	test_stall()
+	test_winter_record()
 
 # ---------------------------------------------------------------- v0.44: beyond the hedge
 func test_valley() -> void:
@@ -2891,4 +2902,89 @@ func test_stall() -> void:
 	var hbk := false
 	for jc in jcells: if String(jc.get("book", "")).begins_with("Wren's herbarium"): hbk = true
 	check("herbarium: it's a book in the Journal", hbk)
+	G.fresh(); _build_solids()
+
+# ---------------------------------------------------------------- v0.48: the winter half and the Valley Record
+func test_winter_record() -> void:
+	G.fresh(); G.s.ch1_done = true; G.s.intro = true; mode = "play"; room = ""; _build_solids()
+	# the quarry's building season
+	G.s.flags["quarry_bridge"] = true; G.s.tools[4] = 4
+	var wr := RandomNumberGenerator.new()
+	var sum_spring := 0
+	var sum_winter := 0
+	for rep in 6:
+		G.s.day = 3 + rep; G.s.en = 200.0; G.s.stone = 0; wr.seed = 100 + rep
+		for qi in G.QUARRY_N: G.quarry_mine(qi, 4, wr)
+		sum_spring += G.stone()
+		G.s.day = G.SEASON_DAYS * 3 + 3 + rep; G.s.en = 200.0; G.s.stone = 0; wr.seed = 100 + rep
+		for qi2 in G.QUARRY_N: G.quarry_mine(qi2, 4, wr)
+		sum_winter += G.stone()
+	check("winter: frost splits the rock, about half as much stone again", float(sum_winter) > float(sum_spring) * 1.3)
+	G.s.day = 3
+	check("winter: building prices are full price out of winter", G.build_stone(20) == 20 and G.build_stone(100) == 100)
+	G.s.day = G.SEASON_DAYS * 3 + 3
+	check("winter: a quarter off stone for anything built, and a path stays one stone", G.build_stone(20) == 15 and G.build_stone(100) == 75 and G.build_stone(1) == 1)
+	G.s.gold = 1000; G.s.stone = 15
+	check("winter: the coop goes up for 15 stone in winter", G.commission("coop").contains("15 stone") and G.has_build("coop") and G.stone() == 0)
+	# Wick's winter round, in the barn, everyone by name
+	G.s.herd = []
+	for nm in ["Daisy", "Maud", "Bess", "Clover", "Pansy", "Ivy", "Hazel", "Rose"]: G.s.herd.append(cow(20, 3, nm))
+	G.s.wx = 3; G.s.time = 8.0; G.s.scenes = {}
+	var wck: Dictionary = Sc.due("morning", "")
+	check("winter check-up: the long round in the barn, every animal by name", String(wck.get("id", "")) == "checkup" and str(wck.lines).contains("barn") and str(wck.lines).contains("Rose") and str(wck.lines).contains("Ivy"))
+	check("winter check-up: the warmest one: +5 love", int(wck.fx.love_all) == 5)
+	# Bree's stud book
+	G.s.stud = {}
+	G.s.herd = [cow(40, 0, "Daisy"), cow(10, 0, "Maud")]
+	G.stud_mark()
+	check("stud book: a devoted cow fills the cow page", G.stud().has("cow") and G.stud_count() == 1 and G.stud_total() == G.ANIMALS.size() + 1)
+	G.s.shows = {"1_0": 0}
+	check("stud book: a blue ribbon counts too", G.stud_blue() and G.stud_count() == 2)
+	# the Valley Record
+	G.fresh()
+	var parts: Array = G.valley_parts()
+	var wsum := 0.0
+	for pt in parts: wsum += float(pt.w)
+	check("record: nine parts weighing exactly 100, cards left out", parts.size() == 9 and absf(wsum - 100.0) < 0.01 and not str(parts).contains("card"))
+	check("record: a new game starts near nothing", G.valley_pct() < 5.0)
+	G.s.seedbank = {}
+	for cc in G.CROPS: G.s.seedbank[cc] = 1
+	var others := 0.0
+	for pt2 in G.valley_parts():
+		if pt2.n != "Hesper's ledger": others += float(pt2.w) * clampf(float(pt2.have) / float(maxi(1, int(pt2.of))), 0.0, 1.0)
+	check("record: a full ledger is worth 8%", absf(G.valley_pct() - 8.0 - others) < 0.01)
+	# fill everything and the valley throws its feast
+	for k in G.HERB_SETS:
+		for it in k.items: G.herbarium()[it] = 1
+	for k2 in G.RELIC_ORDER: G.museum()[k2] = true
+	for osx in G.OSECRETS: G.set_flag("sec_" + String(osx.id))
+	for wr2 in G.SECRETS:
+		for wsx in G.SECRETS[wr2]: G.set_flag("sec_" + String(wsx.id))
+	for ak in G.ANIMALS: G.stud()[ak] = 1
+	G.s.shows = {"1_0": 0}
+	if not G.s.has("col"): G.s["col"] = {}
+	for fk in G.FISH: G.s.col[fk] = true
+	for id in G.NPCS: G.s.friend[id] = 100
+	for sk in G.SKILLS: G.s.xp[sk] = 999999
+	for sid in St.ORDER: St.st()[sid] = {"st": 99, "done": true}
+	G.s.bosses = 8
+	var miss: Array = []
+	for pt3 in G.valley_parts():
+		if int(pt3.have) < int(pt3.of): miss.append("%s %d/%d" % [pt3.n, pt3.have, pt3.of])
+	check("record: everything done reads 100%", G.valley_pct() > 99.95 and miss.is_empty())
+	if not miss.is_empty(): print("  record gaps: %s" % str(miss))
+	G.s.time = 9.0; G.s.wx = 0; G.s.scenes = {}; G.s.herd = []
+	var fd: Dictionary = Sc.due("morning", "")
+	check("record: at 100% the valley throws a feast, once", String(fd.get("id", "")) == "valley_feast")
+	Sc.apply(fd)
+	check("record: the feast marks the record done and never comes back", G.flag_get("valley_record_done") and Sc.due("morning", "").get("id", "") != "valley_feast")
+	journal_sub = "books"
+	var jc := journal_book_cells()
+	var heads := {}
+	for c3 in jc: heads[String(c3.get("book", "")).split("  ")[0]] = true
+	check("journal: four books on the shelf (the catch log waits for its art)", heads.has("Hesper's ledger") and heads.has("Fenn's catalogue") and heads.has("Wren's herbarium") and heads.has("Bree's stud book"))
+	var nsec := 0
+	for c4 in jc: if String(c4.get("book", "")).begins_with("Fenn") and not bool(c4.get("pad", false)): nsec += 1
+	check("journal: Fenn's catalogue now lists the secrets as well as the relics", nsec == G.RELIC_ORDER.size() + G.secrets_total())
+	journal_sub = "stories"
 	G.fresh(); _build_solids()

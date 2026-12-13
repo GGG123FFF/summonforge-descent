@@ -30,6 +30,7 @@ const BIRTH_NAMES := ["Bramble", "Clover", "Pudding", "Moss", "Thimble", "Barley
 const SCENES := [
 	{"id": "births", "trig": "morning", "at": "*", "hours": [5, 12], "per": "day", "make": "make_birth"},
 	{"id": "checkup", "trig": "morning", "at": "*", "hours": [5, 12], "per": "season", "make": "make_checkup"},
+	{"id": "valley_feast", "trig": "morning", "at": "*", "hours": [6, 14], "once": true, "make": "make_feast"},
 	# heart events that happen somewhere, not across a counter
 	{"id": "he_bree_rail", "trig": "enter", "at": "pasture", "hearts": {"bree": 4}, "hours": [7, 18], "wx": [0, 1], "once": true,
 		"cast": [["bree", Vector2(530, 372)]], "fx": {"friend": {"bree": 15}, "item": ["dish_tart", 1]},
@@ -213,15 +214,25 @@ func name_newest(nm: String) -> void:
 func make_checkup() -> Dictionary:
 	if G.s.herd.is_empty(): return {}
 	if not int(G.s.wx) in [1, 2, 3]: return {}
+	var winter: bool = G.season() == 3
 	var lines: Array = [["", "Wick shakes the %s off his hood at your gate." % ("snow" if int(G.s.wx) == 3 else "rain")],
 		["Wick", "Weather like this, I do my rounds. Let's have a look at them."]]
+	if winter:
+		# winter's round is the long one: in the barn with the lamp lit, every animal by name
+		lines = [["", "Wick comes in out of the snow and stamps his boots on the barn step. He's brought a flask of something hot."],
+			["Wick", "Winter's the round I like best. Everyone's in, nobody's in a hurry, and you can hear them breathing."],
+			["", "He goes along the stalls with the lamp, one by one, taking his time."]]
 	var shown := 0
 	for a in G.s.herd:
-		if shown >= 6: break
+		if shown >= (14 if winter else 6): break
 		var nm: String = String(a.get("name", "")) if String(a.get("name", "")) != "" else "Your %s" % String(YOUNG_N.get(a.k, a.k)) if bool(a.get("yg", false)) else "Your %s" % a.k
 		lines.append(["Wick", "%s: %s. %s" % [nm, G.love_band(a).split(" (")[0].to_lower(), checkup_note(a)]])
 		shown += 1
 	if G.s.herd.size() > shown: lines.append(["Wick", "And the other %d are as well as these. Good eyes, good coats." % (G.s.herd.size() - shown)])
+	if winter:
+		lines.append(["Wick", "They know whose barn this is. That's not nothing, you know. Most places, they don't."])
+		lines.append(["", "He leaves the flask on the barn shelf for you. (Every animal +%d love.)" % (CHECKUP_LOVE + 2)])
+		return {"lines": lines, "fx": {"love_all": CHECKUP_LOVE + 2, "friend": {"wick": 8}}}
 	lines.append(["", "Wick gives every one of them a scratch behind the ears on his way out. (Every animal +%d love.)" % CHECKUP_LOVE])
 	return {"lines": lines, "fx": {"love_all": CHECKUP_LOVE, "friend": {"wick": 5}}}
 
@@ -232,3 +243,15 @@ func checkup_note(a: Dictionary) -> String:
 	if l >= 20: return "Glossy. Whatever you're doing, keep doing it."
 	if l >= 10: return "Settling in. A bit more time at grass would suit."
 	return "A touch shy still. A scratch each morning and they come round."
+
+# ---------------------------------------------------------------- the Valley Record's feast (v0.48)
+# At 100% the whole valley turns out. Once, ever; the record then stays on the title screen.
+func make_feast() -> Dictionary:
+	if G.valley_pct() < 99.95: return {}
+	return {"lines": [["", "There's a lantern on every post down the lane this morning, and a long table in the middle of the plaza."],
+			["Marta Reed", "Don't look at me like that. It was Ashe's idea. I only did the tarts."],
+			["Elder Ashe", "Every field turned, every page filled, every door in this valley opened again. We wanted you to know we noticed."],
+			["Brann the Smith", "Sit down before Odo eats the lot."],
+			["", "The feast runs until the lanterns burn down. Somebody starts a song. Nobody can remember all the words, and nobody minds."],
+			["", "The Valley Record stands at 100%."]],
+		"fx": {"flag": "valley_record_done", "item": ["dish_feast", 1], "friend": {"ashe": 10, "marta": 10, "brann": 10}}}

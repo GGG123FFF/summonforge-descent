@@ -1128,7 +1128,7 @@ func find_target() -> Dictionary:
 	for ck in G.CART_STOPS:
 		var cp: Vector2 = G.CART_STOPS[ck].pos
 		if pp.distance_to(cp) < 90.0:
-			list.append({"id": "cart:" + ck, "pos": cp, "r": 80.0, "label": ("Mine cart: ride" if G.cart_built(ck) else "Build a cart stop (%d stone, %dg)" % [G.CART_COST_STONE, G.CART_COST_GOLD])})
+			list.append({"id": "cart:" + ck, "pos": cp, "r": 80.0, "label": ("Mine cart: ride" if G.cart_built(ck) else "Build a cart stop (%d stone, %dg)" % [G.build_stone(G.CART_COST_STONE), G.CART_COST_GOLD])})
 	if pp.distance_to(Vector2(3400, 830)) < 110.0: list.append({"id": "statue", "pos": Vector2(3400, 830), "r": 100.0, "label": "Guardian statue"})
 	list.append({"id": "well", "pos": Vector2(1280, 1866), "r": 64.0, "label": "Wishing well (10g)" if int(G.s.get("wish_day", -1)) != int(G.s.day) else "Wishing well"})
 	list.append({"id": "fish", "pos": POND, "r": 168.0, "label": "Fish in the pond"})
@@ -1818,7 +1818,7 @@ func raise_menu() -> void:
 			elif G.build_locked(k) != "":
 				out.append({"label": "%s  -  %s" % [b.n, G.build_locked(k)], "id": "x"})
 			else:
-				out.append({"label": "%s  %dg + %d stone  -  %s" % [b.n, int(b.gold), int(b.stone), b.d], "id": k})
+				out.append({"label": "%s  %dg + %d stone%s  -  %s" % [b.n, int(b.gold), G.build_stone(int(b.stone)), "  (winter price)" if G.season() == 3 else "", b.d], "id": k})
 		return out, func(c):
 			if c == "x": return
 			toast(G.commission(String(c)), 3.5); G.save(); _build_solids())
@@ -3881,17 +3881,17 @@ func camp_ledger() -> void:
 	var its: Array = []
 	if tier < 3:
 		var cs: Array = CAMP_COST[tier]
-		its.append({"label": ("%s  %dg%s" % ["Claim the camp" if tier == 0 else "Upgrade to %s" % CAMP_N[tier + 1], cs[0], (" + %d stone" % cs[1]) if int(cs[1]) > 0 else ""]), "id": "up"})
+		its.append({"label": ("%s  %dg%s" % ["Claim the camp" if tier == 0 else "Upgrade to %s" % CAMP_N[tier + 1], cs[0], (" + %d stone" % G.build_stone(int(cs[1]))) if int(cs[1]) > 0 else ""]), "id": "up"})
 	else: its.append({"label": "The camp is fully upgraded", "id": "no"})
 	if tier >= 1: its.append({"label": "Rest by the lamp (full energy, once a day)", "id": "rest"})
 	its.append({"label": "Done", "id": "done"})
 	open_menu("%s   Gold %d   Stone %d   Ore %d   Bars %d" % [CAMP_N[tier], G.s.gold, G.stone(), G.s.ore, int(G.s.get("bars", 0))], its, func(a):
 		if a == "up" and tier < 3:
 			var cs2: Array = CAMP_COST[tier]
-			if G.s.gold >= int(cs2[0]) and G.stone() >= int(cs2[1]):
-				G.s.gold -= int(cs2[0]); G.stone_take(int(cs2[1])); G.s.camp = tier + 1
+			if G.s.gold >= int(cs2[0]) and G.stone() >= G.build_stone(int(cs2[1])):
+				G.s.gold -= int(cs2[0]); G.stone_take(G.build_stone(int(cs2[1]))); G.s.camp = tier + 1
 				toast("%s ready. %s" % [CAMP_N[tier + 1], ["Furnace, bench and mine cart are working.", "Bulk smelting and the Keen Edge are unlocked.", "Smelt everything, and the Crystal Lantern."][tier]], 3.0)
-			else: toast("Needs %dg%s." % [cs2[0], (" and %d stone" % cs2[1]) if int(cs2[1]) > 0 else ""], 1.8)
+			else: toast("Needs %dg%s." % [cs2[0], (" and %d stone" % G.build_stone(int(cs2[1]))) if int(cs2[1]) > 0 else ""], 1.8)
 		elif a == "rest":
 			if int(G.s.get("camp_rest", -1)) == int(G.s.day): toast("You have already rested here today.", 1.8)
 			else: G.s.camp_rest = int(G.s.day); G.s.en = float(G.max_en()); toast("You rest by the lamp. Your strength returns.", 2.2)
@@ -5675,7 +5675,9 @@ func pg_settle(cells: Array, i: int) -> int:
 
 func pg_icon(f: Font, it: Dictionary, c: Vector2, sc: float) -> void:
 	var tint := Color(1, 1, 1, 0.35) if bool(it.get("dim", false)) else Color.WHITE
-	if bool(it.get("ore", false)):
+	if String(it.get("animal", "")) != "":
+		Art.animal(self, String(it.animal), c + Vector2(0, 18.0 * sc), Vector2.DOWN, false, 0.0, float(it.get("asc", 2.0)) * sc * 0.55, tint)
+	elif bool(it.get("ore", false)):
 		var pts := PackedVector2Array()
 		for q in [Vector2(0, -15), Vector2(14, -5), Vector2(10, 15), Vector2(-10, 15), Vector2(-14, -5)]: pts.append(c + q * sc * 0.9)
 		draw_colored_polygon(pts, Color("8a96a8") * tint)

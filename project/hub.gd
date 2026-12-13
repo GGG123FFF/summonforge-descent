@@ -438,8 +438,8 @@ func _draw() -> void:
 		draw_string(f, Vector2(0, 690), "Your last save could not be read, so the backup copy was loaded.", HORIZONTAL_ALIGNMENT_CENTER, 1280, 13, Color("e08a5a"))
 	if page == "main" and has_game():
 		var fy: float = panel_r.end.y + 34.0
-		draw_rect(Rect2(340, fy - 16, 600, 26), Color(0, 0, 0, 0.3))
-		draw_string(f, Vector2(0, fy), "Day %d  ·  %s  ·  %d gold  ·  %d guardians down" % [int(G.s.day), G.season_name(), int(G.s.gold), int(G.s.bosses)], HORIZONTAL_ALIGNMENT_CENTER, 1280, 14, Art.UI_MUTED)
+		draw_rect(Rect2(290, fy - 16, 700, 26), Color(0, 0, 0, 0.3))
+		draw_string(f, Vector2(0, fy), "Day %d  ·  %s  ·  %d gold  ·  %d guardians down  ·  Valley Record %d%%" % [int(G.s.day), G.season_name(), int(G.s.gold), int(G.s.bosses), int(floor(G.valley_pct()))], HORIZONTAL_ALIGNMENT_CENTER, 1280, 14, Art.UI_BRASS if G.flag_get("valley_record_done") else Art.UI_MUTED)
 
 func draw_credits(f: Font) -> void:
 	var r := Rect2(240, 150, 800, 440)
