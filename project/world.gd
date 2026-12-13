@@ -3173,7 +3173,7 @@ func test_phase5() -> void:
 	G.s.friend["pip"] = 100
 	check("vault: Pip waits for the rumour from the quarry", St.status("vault") == "locked")
 	G.set_flag("pip_vault_rumour")
-	check("vault: offered once Pip's drawn her map", St.status("vault") == "ready")
+	check("vault: offered once Pip has drawn the map", St.status("vault") == "ready")
 	St.npc_act("pip", "vault")
 	check("vault: first, the Colossus has to fall", St.status("vault") == "active" and String(St.stage("vault").do) == "flag" and not vault_way())
 	G.set_flag("land_quarry"); St.refresh()
