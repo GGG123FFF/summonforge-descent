@@ -19,7 +19,7 @@ const SEEDHOUSE_DOOR := Vector2(180, 1500)
 const PADDOCK_TROUGH := Vector2(1680, 1046)   # v0.45: between the paddocks, one press feeds everyone outside
 const DOG_BASKET := Vector2(1612, 1050)       # v0.46: where the dog leaves the morning's produce
 const STALL_POS := Vector2(1372, 2040)        # v0.47: the market stall on the village plaza (foot of the counter)
-const VX_ROOMS := ["pasture", "quarry", "seedhouse"]
+const VX_ROOMS := ["pasture", "quarry", "seedhouse", "vault"]
 
 # pasture layout (room coordinates: the floor runs x 256-1024, y 140-620)
 const PA_POND := Vector2(800, 320)
@@ -325,6 +325,10 @@ func vx_leave() -> bool:
 		room = ""; P.pos = SEEDHOUSE_DOOR + Vector2(0, 44); P.face = Vector2.DOWN
 		fade = 1.0; fade_to = 0.0
 		return true
+	if room == "vault":
+		room = "quarry"; P.pos = QY_LAIR + Vector2(0, 70); P.face = Vector2.DOWN
+		fade = 1.0; fade_to = 0.0
+		return true
 	return false   # the pasture is a wild room: core sends you back to where you came in
 
 func vx_room_target(pp: Vector2) -> Dictionary:
@@ -333,6 +337,7 @@ func vx_room_target(pp: Vector2) -> Dictionary:
 		"pasture": pasture_targets(list)
 		"quarry": quarry_targets(list)
 		"seedhouse": seedhouse_targets(list)
+		"vault": vault_targets(list)
 	var best := {}
 	var bd := 1e9
 	for t in list:
@@ -345,6 +350,7 @@ func vx_interact(id: String) -> bool:
 		"pasture": return pasture_interact(id)
 		"quarry": return quarry_interact(id)
 		"seedhouse": return seedhouse_interact(id)
+		"vault": return vault_interact(id)
 	return false
 
 func vx_blocked(p: Vector2) -> bool:
@@ -366,6 +372,7 @@ func vx_draw_back() -> void:
 		"pasture": draw_pasture_back()
 		"quarry": draw_quarry_back()
 		"seedhouse": draw_seedhouse_back()
+		"vault": draw_vault_back()
 
 func vx_room_ds(ds: Array) -> void:
 	if not sight.is_empty(): ds.append({"y": -1000.0, "k": "vx", "w": "sight"})
@@ -687,11 +694,103 @@ func quarry_interact(id: String) -> bool:
 		"q:lair":
 			var won: bool = G.flag_get("land_quarry")
 			var its: Array = [{"label": "Wake it" if not won else "Wake it again", "id": "fight"}, {"label": "Leave it be", "id": "no"}]
+			if vault_way(): its.insert(0, {"label": "Go through the old workings to the guild vault", "id": "vault"})
 			open_menu("The Quarry Colossus" if won else "Something sleeps here", its, func(c):
 				if c == "fight": call_deferred("quarry_fight")
+				elif c == "vault": call_deferred("enter_room", "vault")
 				return false)
 			return true
 	return false
+
+# ---------------------------------------------------------------- Pip's guild vault (v0.50)
+# room layout: the strongroom door in the middle of the back wall, the trial rack to the left
+const VT_DOOR := Vector2(640, 300)
+const VT_CHEST := Vector2(640, 392)
+const VT_RACK := Vector2(352, 336)
+const VT_WORK := Vector2(640, 470)
+
+# the way through opens once the Colossus is down and Pip has asked you to look
+func vault_way() -> bool:
+	if not G.flag_get("land_quarry"): return false
+	return St.status("vault") == "done" or (St.status("vault") == "active" and St.stage_i("vault") >= 1)
+
+func vault_pieces() -> Array:
+	var a: Array = [["dp_pa26", 950, 566, 1.6, true], ["dp_pa20", 316, 570, 1.6, true], ["dp_pa37", VT_RACK.x, VT_RACK.y, 1.7, true]]
+	if not G.vault_has("floor"):
+		a.append(["dp_bones", 440, 440, 1.7, true]); a.append(["dp_bones", 830, 480, 1.5, true]); a.append(["dp_rub", 560, 540, 1.3, true])
+	# the roof: broken stumps until it's shored, then sound columns
+	for cx in [470.0, 810.0]:
+		a.append(["dp_pa00" if G.vault_has("roof") else "dp_pil_b", cx, 376, 1.8 if G.vault_has("roof") else 1.2, true])
+	if G.vault_has("door"): a.append(["a4_chest", VT_CHEST.x, VT_CHEST.y, 0.85, true])
+	return a
+
+func vault_targets(list: Array) -> void:
+	list.append({"id": "r:out", "pos": Vector2(640, 596), "r": 60.0, "label": "Back through the workings to the quarry"})
+	var w: Dictionary = G.vault_next()
+	if not w.is_empty():
+		var lbl := "%s  (%dg, %d stone%s)" % [String(w.n), int(w.gold), G.build_stone(int(w.stone)), ", winter price" if G.season() == 3 else ""]
+		if not G.vault_restoring(): lbl = "The vault, as the guild left it"
+		list.append({"id": "vt:work", "pos": VT_WORK, "r": 90.0, "label": lbl})
+	if G.vault_has("door"):
+		list.append({"id": "vt:chest", "pos": VT_CHEST + Vector2(0, 30), "r": 70.0, "label": "The guild strongroom (your storage, %d/%d)" % [G.s.get("chest", {}).size(), G.chest_cap()]})
+	if G.flag_get("vault_done"):
+		list.append({"id": "vt:trial", "pos": VT_RACK + Vector2(0, 40), "r": 70.0,
+			"label": ("Pip's trial: %s  (+%dg)" % [String(G.LANDS[G.trial_land()].boss), G.TRIAL_GOLD]) if G.trial_ready() else "Pip's trial (done this week)"})
+
+func vault_interact(id: String) -> bool:
+	match id:
+		"vt:work":
+			if not G.vault_restoring():
+				say_lines([{"who": "", "text": "Dust, fallen roof and a door off its hinges. Whatever the guild kept here, it's been a long time."}])
+				return true
+			var w: Dictionary = G.vault_next()
+			open_menu(String(w.n), [{"label": "Pay %dg and %d stone" % [int(w.gold), G.build_stone(int(w.stone))], "id": "go"}, {"label": "Not yet", "id": "no"}], func(c):
+				if c == "go":
+					toast(G.vault_build(), 3.5); Sfx.play("rock", -4.0); G.save()
+				return false)
+			return true
+		"vt:chest": chest_menu(); return true
+		"vt:trial":
+			if not G.trial_ready(): toast("You've had this week's trial. Pip sets a new one each week.", 2.5); return true
+			var L: Dictionary = G.LANDS[G.trial_land()]
+			open_menu("Pip's trial: %s" % String(L.boss), [{"label": "Fight it (win: +%dg)" % G.TRIAL_GOLD, "id": "go"}, {"label": "Not this week", "id": "no"}], func(c):
+				if c == "go": call_deferred("vault_trial")
+				return false)
+			return true
+	return false
+
+func vault_trial() -> void:
+	room = "quarry"; P.pos = QY_LAIR + Vector2(0, 70)
+	G.s.pos = [float(MINE_DOOR.x), float(MINE_DOOR.y) + 50.0]
+	go_fight("land", G.trial_land())
+	G.fight["trial"] = true
+
+func draw_vault_back() -> void:
+	var tms := float(Time.get_ticks_msec()) / 1000.0
+	draw_rect(Rect2(0, 0, 1280, 720), Color("0a0908"))
+	for ty in 15:
+		for tx in 24:
+			var at := Vector2(256 + tx * 32, 140 + ty * 32)
+			var dk: float = vnoise(float(tx) / 4.0 + 7.0, float(ty) / 4.0 + 19.0) * 0.7 + vnoise(float(tx) / 1.5, float(ty) / 1.5) * 0.3
+			var lo := Color(0.30, 0.28, 0.30) if ty < 5 else Color(0.40, 0.37, 0.36)
+			var hi := Color(0.50, 0.46, 0.46) if ty < 5 else Color(0.70, 0.64, 0.60)
+			if ty >= 5 and not G.vault_has("floor"): hi = hi.lerp(Color(0.52, 0.44, 0.34), 0.5)   # earth and grit before the floor's relaid
+			_tile_tint("ci_sbrick" if hash_f(tx, ty * 7) < 0.6 else "ci_sbrick2", at, lo.lerp(hi, dk))
+	# the back wall's foot and a line of shadow under it
+	draw_rect(Rect2(256, 296, 768, 6), Color(0.10, 0.09, 0.09))
+	for cx in [300.0, 980.0]: Art.piece(self, "dp_pa00", Vector2(cx, 300), 2.0)
+	# the strongroom door, shut until it's rehung
+	Art.piece(self, "dp_pa15" if G.vault_has("door") else "dp_pa10", VT_DOOR, 2.0)
+	Art.piece(self, "dp_pa51", Vector2(860, 300), 1.3)   # the guild's old trophy
+	# lamplight: the roof work brings the hanging lamps back
+	var lamps: Array = [Vector2(470, 250), Vector2(810, 250)] if G.vault_has("roof") else [Vector2(640, 520)]
+	for lp in lamps:
+		var fl: float = 0.85 + 0.15 * sin(tms * 7.0 + lp.x)
+		for gr in 4: draw_circle(lp, 150.0 - float(gr) * 32.0, Color(1.0, 0.72, 0.36, 0.035 * fl))
+		if G.vault_has("roof"): Art.piece(self, "dp_pa56", lp + Vector2(0, 30), 1.1)
+	if not G.vault_has("roof"):
+		# daylight through the broken roof
+		draw_colored_polygon(PackedVector2Array([Vector2(600, 140), Vector2(700, 140), Vector2(760, 600), Vector2(560, 600)]), Color(0.9, 0.86, 0.7, 0.06))
 
 func quarry_fight() -> void:
 	G.s.pos = [float(MINE_DOOR.x), float(MINE_DOOR.y) + 50.0]
@@ -739,6 +838,7 @@ func draw_quarry_back() -> void:
 
 # ---------------------------------------------------------------- The Old Seed House
 func room_pieces(r: String) -> Array:
+	if r == "vault": return vault_pieces()
 	if r != "seedhouse": return super(r)
 	return [
 		["cr_shelfL", 340, 270, 1.6, true], ["cr_shelfS", 440, 262, 1.6, true],

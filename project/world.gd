@@ -272,6 +272,16 @@ func _setup_shot() -> void:
 			G.s.herd = [cow(25), cow(25), cow(10)]; apos.clear(); sync_herd()
 			G.basket()["milk"] = 2; G.basket()["milk_g"] = 1
 			P.pos = DOG_BASKET + Vector2(0, 44); P.face = Vector2.UP; cam.position = cam_for(P.pos)
+		"vault0":
+			G.fresh(); G.s.intro = true; G.s.ch1_done = true; G.set_flag("land_quarry"); G.set_flag("pip_vault_rumour"); G.s.friend["pip"] = 100
+			St.npc_act("pip", "vault"); enter_room("vault"); P.pos = VT_WORK + Vector2(0, 40)
+		"vault3":
+			G.fresh(); G.s.intro = true; G.s.ch1_done = true
+			for vw in G.VAULT_WORKS: G.set_flag("vault_" + String(vw.id))
+			G.set_flag("vault_done"); enter_room("vault"); P.pos = VT_RACK + Vector2(40, 60)
+		"hotspring":
+			G.fresh(); G.s.intro = true; G.s.ch1_done = true; G.set_flag("hotspring"); G.s.time = 19.0
+			enter_room("glade"); P.pos = HS_POS + Vector2(0, 70); P.face = Vector2.UP
 		"fishbag":
 			G.fresh(); G.s.intro = true; G.s.ch1_done = true; G.s.crops = {}; G.s.seeds = {}
 			for fk in ["trout", "carp", "perch", "pike", "salmon", "goldfin", "eel", "tench", "mackerel", "tuna", "lanternfin", "crab", "lobster", "whelk", "roe_tench", "aged_roe_carp"]: G.inv_add("crops", fk, 1 + fk.length() % 4)
@@ -2372,6 +2382,7 @@ func run_tests() -> void:
 	test_stall()
 	test_winter_record()
 	test_fish_round()
+	test_phase5()
 
 # ---------------------------------------------------------------- v0.44: beyond the hedge
 func test_valley() -> void:
@@ -3154,4 +3165,79 @@ func test_fish_round() -> void:
 	for c5 in jc5: if String(c5.get("book", "")).begins_with("Tolly") and not bool(c5.get("pad", false)): lc += 1
 	check("journal: Tolly's catch log has a page for every species", lc == G.FISH.size())
 	journal_sub = "stories"
+	G.fresh(); _build_solids(); room = ""; mode = "play"
+
+# ---------------------------------------------------------------- v0.50: Pip's guild vault and Wick's hot spring
+func test_phase5() -> void:
+	G.fresh(); _build_solids(); room = ""; mode = "play"
+	G.s.friend["pip"] = 100
+	check("vault: Pip waits for the rumour from the quarry", St.status("vault") == "locked")
+	G.set_flag("pip_vault_rumour")
+	check("vault: offered once Pip's drawn her map", St.status("vault") == "ready")
+	St.npc_act("pip", "vault")
+	check("vault: first, the Colossus has to fall", St.status("vault") == "active" and String(St.stage("vault").do) == "flag" and not vault_way())
+	G.set_flag("land_quarry"); St.refresh()
+	check("vault: with the Colossus down, the workings open", String(St.stage("vault").do) == "visit" and vault_way())
+	enter_room("vault")
+	check("vault: walking in moves the story on to the restoring", room == "vault" and G.vault_restoring() and St.count_of("vault") == 0)
+	G.s.gold = 0; G.s.stone = 0
+	check("vault: the works cost gold and stone, and say how much", G.vault_build().contains("600g") and not G.vault_has("floor"))
+	var p_before: Array = vault_pieces()
+	check("vault: rubble lies about until the floor's relaid", p_before.any(func(d): return String(d[0]) == "dp_bones"))
+	G.s.gold = 3000; G.s.stone = 200
+	G.vault_build()
+	check("vault: the floor first, then the roof", G.vault_has("floor") and not G.vault_has("roof") and String(G.vault_next().id) == "roof")
+	check("vault: the rubble's gone with the floor", not vault_pieces().any(func(d): return String(d[0]) == "dp_bones"))
+	G.vault_build(); G.vault_build()
+	check("vault: three works, 3000g and 200 stone all told", G.vault_works() == 3 and int(G.s.gold) == 0 and G.stone() == 0)
+	check("vault: the door's rehung and the strongroom chest stands", vault_pieces().any(func(d): return String(d[0]) == "a4_chest"))
+	check("vault: then you tell Pip", String(St.stage("vault").do) == "talk")
+	var cap0: int = G.chest_cap()
+	St.npc_act("pip", "vault")
+	check("vault: the story's done and the strongroom adds 60 stacks", St.status("vault") == "done" and G.flag_get("vault_done") and G.chest_cap() == cap0 + G.VAULT_CHEST)
+	var reach_ok := true
+	for vp in [VT_WORK, Vector2(640, 580), VT_CHEST + Vector2(0, 30), VT_RACK + Vector2(0, 40)]:
+		if room_blocked(vp): reach_ok = false
+	check("vault: the door out, the chest and the trial rack can all be reached", reach_ok)
+	var vt := vx_room_target(VT_RACK + Vector2(0, 40))
+	check("vault: the trial is offered at the rack", String(vt.get("id", "")) == "vt:trial" and G.trial_ready())
+	G.s.day = 10; var g0: int = int(G.s.gold)
+	check("vault: winning the week's trial pays 500g", G.trial_won().contains("500") and int(G.s.gold) == g0 + 500 and not G.trial_ready())
+	G.s.day = 17
+	check("vault: a new trial each week, a different guardian", G.trial_ready() and G.trial_land() != (9 / 7) % G.LANDS.size())
+	G.fight = {"mode": "land", "floor": 0, "trial": true}
+	var fr: String = G.finish_fight(true, 3, 0)
+	check("vault: a trial fight pays Pip's purse on top", fr.contains("Pip's trial won") and not G.trial_ready())
+	leave_room()
+	check("vault: the way out leads back into the quarry", room == "quarry")
+	room = ""
+	# Wick's hot spring
+	G.s.friend["wick"] = 0
+	check("hot spring: Wick waits for three hearts", St.status("spring") == "locked")
+	G.s.friend["wick"] = 100
+	St.npc_act("wick", "spring")
+	check("hot spring: Wick tells you about it, then asks for stone", String(St.stage("spring").do) == "bring" and St.bring_text(St.stage("spring")).contains("50 stone"))
+	G.s.gold = 500; G.s.stone = 10
+	check("hot spring: not without the stone", St.npc_act("wick", "spring").lines[0][1].begins_with("Not yet"))
+	G.s.stone = 50
+	St.npc_act("wick", "spring")
+	check("hot spring: the stone and the coin are taken, then a day's wait", G.stone() == 0 and int(G.s.gold) == 0 and String(St.stage("spring").do) == "wait")
+	G.s.day += 1; St.refresh()
+	check("hot spring: after a day, go and see it", String(St.stage("spring").do) == "visit")
+	enter_room("glade")
+	check("hot spring: open once you've seen it", St.status("spring") == "done" and G.hs_open())
+	P.pos = HS_POS + Vector2(0, 66)
+	check("hot spring: there's a hot spring by the glade's trees", String(glade_target(P.pos).get("id", "")) == "gl:hot")
+	check("hot spring: you can't walk across the pool", room_blocked(HS_POS + Vector2(0, 10)) and not room_blocked(HS_POS + Vector2(0, 66)))
+	check("hot spring: one bottle a day", G.hs_bottle().contains("+3") and G.crops_of("spring_water") == 1 and G.hs_bottle().contains("only spares one"))
+	G.s.time = 12.0; G.s.en = 5.0
+	check("hot spring: no soaking at noon", G.hs_soak().contains("evenings") and float(G.s.en) == 5.0)
+	G.s.time = 19.0
+	check("hot spring: an evening soak puts all your energy back and passes an hour", G.hs_soak().begins_with("You sink") and float(G.s.en) == float(G.max_en()) and absf(float(G.s.time) - 20.0) < 0.01)
+	check("hot spring: one soak a day", G.hs_soak().contains("today"))
+	var cw: Dictionary = {"k": "cow", "love": 10}
+	check("hot spring: a bottle gives one animal +3 love", G.hs_water(cw) != "" and int(cw.love) == 13 and G.crops_of("spring_water") == 0)
+	G.inv_add("crops", "spring_water", 2)
+	check("hot spring: once a day per animal", not G.hs_water_ok(cw))
+	check("hot spring: spring water has an icon and a name", G.ITEM_ICON.has("spring_water") and G.item_name("spring_water") == "Spring water")
 	G.fresh(); _build_solids(); room = ""; mode = "play"

@@ -1753,7 +1753,7 @@ const ROOM_MUSIC := {"house": ["22"], "market": ["22"], "smith": ["22"], "healer
 	"glade": ["n_peaceful", "n_sunny"], "barn": ["n_goodtime"], "stable": ["n_goodtime"], "guild": ["n_adventure"], "cellar": ["n_quiet"],
 	"museum": ["n_calmvillage"], "harbour": ["n_boat", "n_aquatic"], "isle": ["n_mystical"],
 	"fen": ["n_mystical", "n_quiet"], "orchard": ["n_peaceful", "n_sunny"],
-	"pasture": ["n_sunny", "n_goodtime"], "quarry": ["10", "n_adventure"], "seedhouse": ["n_calmvillage", "n_quiet"]}
+	"pasture": ["n_sunny", "n_goodtime"], "quarry": ["10", "n_adventure"], "seedhouse": ["n_calmvillage", "n_quiet"], "vault": ["10", "n_adventure"]}
 
 func world_music() -> void:
 	if room != "":
@@ -2383,6 +2383,7 @@ const ROOMS := {
 	"pasture": {"n": "Thistledown Pasture", "fl": "ci_plank"},
 	"quarry": {"n": "The Old Quarry", "fl": "ci_stone"},
 	"seedhouse": {"n": "the Old Seed House", "fl": "ci_parq"},
+	"vault": {"n": "the guild vault", "fl": "ci_sbrick"},
 }
 const HARBOUR_DOOR := Vector2(1700, 3280)
 const MUSEUM_DOOR := Vector2(1560, 1900)
@@ -2691,6 +2692,7 @@ func room_blocked(p: Vector2) -> bool:
 	if room == "pass": return pass_blocked(p)
 	if p.x < RM_X0 or p.x > RM_X1 or p.y < RM_Y0 or p.y > RM_Y1: return true
 	if vx_owns(room) and vx_blocked(p): return true
+	if room == "glade" and (G.hs_open() or St.status("spring") == "active") and ((p - (HS_POS + Vector2(0, 8))) / Vector2(58, 40)).length() < 1.0: return true
 	if room == "harbour":
 		var onpier: bool = p.x >= 596.0 and p.x <= 684.0 or (p.y <= 350.0 and p.x >= 560.0 and p.x <= 720.0)
 		if p.y < 440.0 and not onpier: return true
@@ -2836,6 +2838,12 @@ func glade_target(pp: Vector2) -> Dictionary:
 	for i in G.HIVES:
 		var lbl: String = ("Collect honey (%d)" % G.hive_yield(i)) if G.hive_ready(i) else ("Beehive (bees at work)" if G.hive_built(i) else "Install a beehive (%dg)" % G.HIVE_COST)
 		list.append({"id": "gl:hive:%d" % i, "pos": Vector2(356 + i * 98, 490 + (18 if i % 2 == 1 else 0)), "r": 62.0, "label": lbl})
+	if G.hs_open():
+		var hl := "Hot spring: fill a bottle, or soak after 6pm"
+		if int(G.s.get("hs_bottle_day", -1)) == int(G.s.day) and int(G.s.get("hs_soak_day", -1)) == int(G.s.day): hl = "Hot spring (bottle filled, soaked today)"
+		list.append({"id": "gl:hot", "pos": HS_POS + Vector2(0, 66), "r": 80.0, "label": hl})
+	elif St.status("spring") == "active":
+		list.append({"id": "gl:hot", "pos": HS_POS + Vector2(0, 66), "r": 80.0, "label": "An old stone pool, choked with rubble"})
 	var blbl: String = ("Sow a wildflower bank (%dg)" % G.BANK_COST) if not G.bank_built() else ("The bank is tended for today" if G.bank_tended() else "Weed and water the bank")
 	list.append({"id": "gl:bank", "pos": GLADE_BANK, "r": 76.0, "label": blbl})
 	for i in G.GLADE_HERBS:
@@ -2849,6 +2857,18 @@ func glade_target(pp: Vector2) -> Dictionary:
 
 func glade_interact(id: String) -> bool:
 	if id == "gl:spring": toast(G.glade_spring(), 3.0); G.save(); return true
+	if id == "gl:hot":
+		if not G.hs_open():
+			say_lines([{"who": "", "text": "A ring of old stones, cracked and tumbled in. Under the rubble, you can hear water moving, and the stones are warm."}]); return true
+		open_menu("Wick's hot spring", [{"label": "Fill a bottle (one a day, for an animal)", "id": "bottle"}, {"label": "Soak (evenings, puts your energy back)", "id": "soak"}, {"label": "Back", "id": "no"}], func(c):
+			if c == "bottle": toast(G.hs_bottle(), 3.0); G.save()
+			elif c == "soak":
+				var m: String = G.hs_soak()
+				toast(m, 3.5)
+				if m.begins_with("You sink"): Sfx.play("splash", -6.0); fade = 1.0; fade_to = 0.0
+				G.save()
+			return false)
+		return true
 	if id == "gl:bank":
 		toast(G.bank_build() if not G.bank_built() else G.bank_tend(), 2.6); G.save(); return true
 	if id.begins_with("gl:hive:"):
@@ -3106,6 +3126,28 @@ func draw_orchard_back() -> void:
 		var up := Vector2(268.0 + hash_f(u, 37) * 744.0, 250.0 + hash_f(u, 41) * 350.0)
 		Art.piece(self, "cl_tuftg", up, 0.6 + hash_f(u, 43) * 0.5, Color(0.86, 0.94, 0.70))
 
+# Wick's hot spring (v0.50): the game's pool art among the glade's trees, steaming once it's open
+const HS_POS := Vector2(620, 300)
+func draw_hot_spring(tms: float) -> void:
+	if not (G.hs_open() or St.status("spring") == "active"): return
+	var open: bool = G.hs_open()
+	Art.piece(self, "cl_pool", HS_POS + Vector2(0, 52), 0.72, Color(1.0, 0.97, 0.9) if open else Color(0.55, 0.52, 0.46))
+	if not open:
+		Art.piece(self, "dp_bones", HS_POS + Vector2(-14, 26), 1.2)
+		Art.piece(self, "dp_bones", HS_POS + Vector2(26, 34), 0.9)
+		return
+	# Wick's lining: a ring of dressed stones round the rim
+	for rk in 12:
+		var ra: float = float(rk) / 12.0 * TAU + 0.2
+		Art.piece(self, ["e2_rock1", "e2_rock2", "e2_rock3"][rk % 3], HS_POS + Vector2(cos(ra) * 60.0, sin(ra) * 54.0 + 12.0), 0.9, Color(0.86, 0.84, 0.80))
+	# steam: soft puffs rising and drifting, more of it in the cold
+	var n: int = 14 if G.season() == 3 else 9
+	for k in n:
+		var ph: float = fmod(tms * 0.22 + float(k) * 0.137, 1.0)
+		var sp := HS_POS + Vector2((hash_f(k, 71) - 0.5) * 70.0 + sin(tms * 0.7 + float(k)) * 8.0, 10.0 - ph * 90.0)
+		var sr: float = 10.0 + ph * 16.0
+		draw_circle(sp, sr, Color(1, 1, 1, 0.24 * (1.0 - ph) * (1.25 if G.season() == 3 else 1.0)))
+
 func draw_glade_back() -> void:
 	# Greenwood Glade was two flat green rectangles with a noise wash. It is the one place in the
 	# game that is meant to feel like a clearing in old woodland, so it gets real turf, a canopy
@@ -3152,6 +3194,7 @@ func draw_glade_back() -> void:
 		var dr: float = 16.0 + hash_f(d, 53) * 26.0
 		draw_circle(Vector2(dx, dy), dr, Color(1.0, 0.98, 0.76, 0.045))
 		draw_circle(Vector2(dx, dy), dr * 0.55, Color(1.0, 0.98, 0.78, 0.05))
+	draw_hot_spring(tms)
 	for k in 7:
 		var fp := Vector2(400.0 + float(k) * 85.0 + sin(tms * 0.6 + float(k)) * 30.0, 330.0 + float(k % 3) * 70.0 + cos(tms * 0.5 + float(k)) * 12.0)
 		draw_circle(fp, 2.2, Color(1, 0.95, 0.5, 0.55 + 0.3 * sin(tms * 3.0 + float(k))))
@@ -4635,6 +4678,7 @@ func animal_label(i: int) -> String:
 	if not a.fed:
 		return "Feed the %s (%d feed)" % [n, G.s.feed] if G.s.feed > 0 else "The %s is hungry (buy feed at Marta)" % n
 	if not a.pet: return "Pet the %s" % n
+	if G.hs_water_ok(a): return "Give the %s spring water (+%d love)" % [n, G.HS_LOVE]
 	return "The %s is happy" % n
 
 func animal_act(i: int) -> void:
@@ -4655,6 +4699,8 @@ func animal_act(i: int) -> void:
 	elif not a.pet:
 		a.pet = true; a.love += 1
 		toast("The %s is delighted." % a.k, 1.5)
+	elif G.hs_water_ok(a):
+		toast(G.hs_water(a), 2.2); G.save()
 	else:
 		toast("Nothing more to do. Come back tomorrow.", 1.5)
 

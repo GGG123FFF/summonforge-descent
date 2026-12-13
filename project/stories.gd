@@ -132,8 +132,35 @@ const STORIES := {
 			{"t": "Fish the ice hole in winter with Wick's frost lure in your bag.", "do": "count", "key": "leg_frostfin", "goal": 1}],
 		"reward": {"gold": 450, "friend": {"wick": 20},
 			"text": "The Frostfin is mounted in your house. Its scales stay cold to the touch, even by the fire."}},
+	# Phase 5 (v0.50): two late storylines, each a new place inside an old one
+	"vault": {"n": "The Guild Strongroom", "who": "pip", "sys": "Adventure", "hearts": 3, "day": 1, "need": "pip_vault_rumour",
+		"blurb": "Pip's map ends at the old workings in the quarry. Somewhere behind the thing that sleeps there is the guild's lost strongroom.",
+		"stages": [
+			{"t": "Beat the Quarry Colossus, so there's a way past it.", "do": "flag", "flag": "land_quarry"},
+			{"t": "Go through the old workings behind the Colossus's lair, in the quarry.", "do": "visit", "room": "vault"},
+			{"t": "Restore the vault: the floor, the roof, then the strongroom door (gold and stone, at the vault).", "do": "count", "key": "vault_works", "live": "vault_works", "goal": 3},
+			{"t": "Tell Pip the strongroom is open.", "do": "talk", "npc": "pip",
+				"lines": [["Pip", "You opened it. You actually opened it. Thirty years of guildmasters said it was a story."],
+					["Pip", "That chest held the guild's whole treasury once. It's yours now. Fill it with turnips if you like. I won't tell anyone."],
+					["Pip", "And the old trial stone still stands. Once a week, if you want a fight, I'll set you one. I pay the winner. The guild always paid."]]}],
+		"reward": {"friend": {"pip": 25}, "flag": "vault_done",
+			"text": "The guild strongroom is yours: 60 more stacks of storage, and Pip's trial once a week if you want it (+500g a win)."}},
+	"spring": {"n": "The Hot Spring", "who": "wick", "sys": "Animals", "hearts": 3, "day": 1,
+		"blurb": "Wick says there's a hot spring under the Greenwood Glade, choked with stones since before anyone in the village was born.",
+		"stages": [
+			{"t": "Ask Wick about the hot spring.", "do": "talk", "npc": "wick",
+				"lines": [["Wick", "There's warm water under the glade. You can feel it in winter: the snow never settles by the old stones."],
+					["Wick", "My teacher took her goats there when they were poorly. Then a hard winter cracked the rocks, and the spring choked."],
+					["Wick", "It wants lining again. Stone, a lot of it, and some coin for the lime. Bring me those and I'll do the rest."]]},
+			{"t": "Bring Wick 50 stone and 500g to line the spring.", "do": "bring", "npc": "wick", "gold": 500, "stone": 50,
+				"lines": [["Wick", "Good, square stones. Brann's, by the look of them. Don't tell him I said they were good."],
+					["Wick", "Give me a day. Don't come and watch. I talk to the water while I work and I'd rather nobody heard."]]},
+			{"t": "Wick is opening the spring. Give it a day.", "do": "wait", "days": 1},
+			{"t": "See the hot spring in the Greenwood Glade.", "do": "visit", "room": "glade"}],
+		"reward": {"friend": {"wick": 20}, "flag": "hotspring",
+			"text": "The hot spring is open in the Greenwood Glade: a bottle of warm water a day for one of your animals (+3 love), and a soak in the evenings that puts your energy back."}},
 }
-const ORDER := ["seed", "stray", "quarry", "mirror", "leg_dawn", "leg_lion", "leg_queen", "leg_frost"]
+const ORDER := ["seed", "stray", "quarry", "mirror", "leg_dawn", "leg_lion", "leg_queen", "leg_frost", "vault", "spring"]
 
 # ---------------------------------------------------------------- state
 func st() -> Dictionary:
@@ -286,12 +313,14 @@ func bring_text(sg: Dictionary) -> String:
 	var parts: Array = []
 	if int(sg.get("gold", 0)) > 0: parts.append("%dg" % int(sg.gold))
 	if int(sg.get("ore", 0)) > 0: parts.append("%d ore" % int(sg.ore))
+	if int(sg.get("stone", 0)) > 0: parts.append("%d stone" % int(sg.stone))
 	for it in sg.get("items", {}): parts.append("%d %s" % [int(sg.items[it]), G.item_name(String(it)).to_lower()])
 	return ", ".join(parts)
 
 func can_bring(sg: Dictionary) -> bool:
 	if int(G.s.gold) < int(sg.get("gold", 0)): return false
 	if int(G.s.ore) < int(sg.get("ore", 0)): return false
+	if G.stone() < int(sg.get("stone", 0)): return false
 	for it in sg.get("items", {}):
 		if G.crops_of(String(it)) < int(sg.items[it]): return false
 	return true
@@ -301,6 +330,7 @@ func npc_act(npc: String, id: String) -> Dictionary:
 	var d: Dictionary = STORIES[id]
 	if status(id) == "ready":
 		start(id)
+		refresh()   # a first stage that's already met (a flag you hold) moves straight on
 		var out := {"lines": [[String(G.NPCS[npc].n), String(d.blurb)]], "toast": "Storyline started: %s" % d.n}
 		var sg0 := stage(id)
 		# most stories open with a conversation with the giver: run it straight away
@@ -320,6 +350,7 @@ func npc_act(npc: String, id: String) -> Dictionary:
 			return {"lines": [[String(G.NPCS[npc].n), "Not yet. I'll need %s." % bring_text(sg)]], "toast": ""}
 		G.s.gold = int(G.s.gold) - int(sg.get("gold", 0))
 		G.s.ore = int(G.s.ore) - int(sg.get("ore", 0))
+		if int(sg.get("stone", 0)) > 0: G.stone_take(int(sg.stone))
 		for it in sg.get("items", {}): G.inv_take("crops", String(it), int(sg.items[it]))
 		for gv in sg.get("give", {}): G.inv_add("crops", String(gv), int(sg.give[gv]))
 		var lines2: Array = (sg.get("lines", []) as Array).duplicate(true)

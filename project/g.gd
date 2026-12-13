@@ -601,7 +601,7 @@ func pet_day(news: Array) -> void:
 			s.gold += take
 			news.append("%s left %dg on the doorstep. You decide not to ask." % [p.name, take])
 
-const VERSION := "0.49.0"
+const VERSION := "0.50.0"
 const VERSION_DATE := "13 Dec 2026"
 # mine easter eggs by floor (found in the hidden chambers); EGGS holds what they say and give
 const MINE_EGGS := {2: "duck", 3: "frog", 4: "bell", 5: "ghost", 8: "cat", 9: "bat", 11: "totem", 13: "rock", 17: "bard", 21: "jon", 25: "map", 33: "dev", 42: "answer"}
@@ -1142,7 +1142,7 @@ func dish_cook(k: String) -> String:
 	return "Cooked %s." % DISHES[k].n
 
 func chest_cap() -> int:
-	return 30 + 30 * int(s.get("chest_up", 0))
+	return 30 + 30 * int(s.get("chest_up", 0)) + (VAULT_CHEST if flag_get("vault_done") else 0)
 
 func chest_put(id: String) -> String:
 	var ch: Dictionary = s.get("chest", {})
@@ -2222,7 +2222,7 @@ func isle_chest() -> String:
 # millpond and the season's show), the Old Quarry up the pass (surface mining and the seam),
 # and Hesper's Old Seed House (the crop ledger and heirloom strains). Storylines in stories.gd.
 const ITEM_ICON := {"quarry_charge": "cr_barrel", "pearl": "g_m_glass",
-	"bait_dawnkoi": "tf_flower", "bait_lionmane": "f_i_herring", "bait_millqueen": "tf_nut", "bait_frostfin": "tf_holly"}
+	"spring_water": "g_m_glass", "bait_dawnkoi": "tf_flower", "bait_lionmane": "f_i_herring", "bait_millqueen": "tf_nut", "bait_frostfin": "tf_holly"}
 
 # ---- seed ledger and heirloom strains
 const HEIR_EXTRA := 0.20      # chance of a spare crop at harvest
@@ -2919,6 +2919,98 @@ func fpond_day(news: Array) -> void:
 	elif int(p.roe) < FPOND_ROE_MAX:
 		p.roe = int(p.roe) + 1
 
+# ---------------------------------------------------------------- Pip's guild vault and Wick's hot spring (v0.50)
+# The vault lies behind the Colossus's lair in the quarry. Restoring it is a stone-and-gold sink in
+# three works, each needing the one before; the strongroom it opens adds storage, and Pip runs a
+# weekly trial there for anyone who wants a fight.
+const VAULT_WORKS := [
+	{"id": "floor", "n": "Clear the rubble and relay the floor", "gold": 600, "stone": 60},
+	{"id": "roof", "n": "Shore up the roof", "gold": 900, "stone": 80},
+	{"id": "door", "n": "Rehang the strongroom door", "gold": 1500, "stone": 60},
+]
+const VAULT_CHEST := 60        # more storage stacks once the strongroom's open
+const TRIAL_GOLD := 500        # Pip's purse for winning the week's trial
+
+func vault_has(id: String) -> bool:
+	return flag_get("vault_" + id)
+
+func vault_works() -> int:
+	var n := 0
+	for w in VAULT_WORKS: if vault_has(String(w.id)): n += 1
+	return n
+
+# the next work to do, or {} when all three are done
+func vault_next() -> Dictionary:
+	for w in VAULT_WORKS:
+		if not vault_has(String(w.id)): return w
+	return {}
+
+func vault_restoring() -> bool:
+	var sg: Dictionary = St.stage("vault")
+	return not sg.is_empty() and String(sg.get("key", "")) == "vault_works"
+
+func vault_build() -> String:
+	var w := vault_next()
+	if w.is_empty(): return "The vault is sound."
+	if not vault_restoring(): return "Pip hasn't asked you to restore it yet."
+	var st: int = build_stone(int(w.stone))
+	if int(s.gold) < int(w.gold) or stone() < st: return "%s: %dg and %d stone. (You have %d stone.)" % [String(w.n), int(w.gold), st, stone()]
+	s.gold -= int(w.gold); stone_take(st)
+	set_flag("vault_" + String(w.id))
+	var b: String = St.bump("vault_works")
+	return "%s: done. (%dg, %d stone)%s" % [String(w.n), int(w.gold), st, ("  " + b) if b != "" else ""]
+
+func week() -> int:
+	return (int(s.day) - 1) / 7
+
+func trial_ready() -> bool:
+	return flag_get("vault_done") and int(s.get("trial_week", -1)) != week()
+
+# the week's trial: one of the five expedition guardians, in turn
+func trial_land() -> int:
+	return week() % LANDS.size()
+
+func trial_won() -> String:
+	s.trial_week = week()
+	s.gold += TRIAL_GOLD
+	stat_add("trials")
+	return "Pip's trial won: +%dg." % TRIAL_GOLD
+
+# Wick's hot spring in the Greenwood Glade: a bottle of warm water a day for an animal, and an evening soak
+const HS_LOVE := 3
+const HS_SOAK_FROM := 18.0
+
+func hs_open() -> bool:
+	return flag_get("hotspring")
+
+func hs_bottle() -> String:
+	if not hs_open(): return "The old spring is choked with stones."
+	if int(s.get("hs_bottle_day", -1)) == int(s.day): return "You've filled today's bottle. The spring only spares one."
+	s.hs_bottle_day = int(s.day)
+	inv_add("crops", "spring_water")
+	return "You fill a bottle with warm spring water. Give it to one of your animals (+%d love)." % HS_LOVE
+
+func hs_soak() -> String:
+	if not hs_open(): return "The old spring is choked with stones."
+	if float(s.time) < HS_SOAK_FROM: return "Wick says the spring's for evenings. Come back after 6pm."
+	if int(s.get("hs_soak_day", -1)) == int(s.day): return "You've had your soak today."
+	s.hs_soak_day = int(s.day)
+	s.en = float(max_en())
+	s.time = float(s.time) + 1.0
+	stat_add("soaks")
+	return "You sink into the warm water up to your chin. An hour slips by, and you climb out with all your energy back."
+
+# a bottle of spring water for one animal, once a day each
+func hs_water_ok(a: Dictionary) -> bool:
+	return crops_of("spring_water") > 0 and int(a.get("sw_day", -1)) != int(s.day)
+
+func hs_water(a: Dictionary) -> String:
+	if not hs_water_ok(a): return ""
+	inv_take("crops", "spring_water")
+	a.sw_day = int(s.day)
+	a.love = int(a.get("love", 0)) + HS_LOVE
+	return "It drinks the warm water and leans against you. (+%d love)" % HS_LOVE
+
 # ---------------------------------------------------------------- farming
 func plot_key(c: Vector2i) -> String:
 	return "%d,%d" % [c.x, c.y]
@@ -3357,6 +3449,7 @@ func finish_fight(won: bool, kills: int, ore: int) -> String:
 				set_flag("land_" + L.id)
 				s.flags["item_" + L.id] = true
 			out = "%s falls. +%dg%s" % [L.boss, L.gold if first2 else L.gold / 4, ". You take the %s." % L.item if first2 else "."]
+			if bool(fight.get("trial", false)): out += "  " + trial_won()
 			for sl in St.refresh(): out += "\n" + String(sl)
 		else:
 			var lost2 := int(int(s.gold) * 0.1); s.gold -= lost2
@@ -3569,6 +3662,7 @@ func item_name(id: String) -> String:
 	if HONEYS.has(id): return String(HONEYS[id].n)
 	if FISH.has(id) and FISH[id].has("n"): return String(FISH[id].n)
 	if BAIT.has(id): return String(BAIT[id])
+	if id == "spring_water": return "Spring water"
 	if id.begins_with("aged_roe_") and FISH.has(id.substr(9)): return "Aged %s roe" % item_name(id.substr(9)).to_lower()
 	if id.begins_with("roe_") and FISH.has(id.substr(4)): return "%s roe" % item_name(id.substr(4))
 	if id.begins_with("dish_") and DISHES.has(id.substr(5)): return String(DISHES[id.substr(5)].n)
