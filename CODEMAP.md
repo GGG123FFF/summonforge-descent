@@ -82,6 +82,9 @@ timeout 170 $GD --headless --path . res://cards.tscn --quit-after 600 -- --selft
 ```
 Count with `grep -c '^PASS'` / `'^FAIL'`. Screenshot: `xvfb-run -a -s "-screen 0 1280x720x24" $GD --rendering-driver opengl3 --path . res://world.tscn -- --shot=<name>`. Delete shot_*.png and .godot before zipping.
 
+## Steam Deck export (v0.53.1)
+`build_steamdeck.sh` (repo root) stages project/ into build/stage, writes a `importer="keep"` .import beside every PNG/OGG/font (the game reads them raw with Image/AudioStreamOggVorbis.load_from_file, which only works if they're packed as-is), imports, then `--export-release "Linux"` with project/export_presets.cfg (embed_pck, include *.json/*.txt). Output build/steamdeck/SummonforgeDescent.x86_64. The project folder never gets .import files. Exported-build behaviour: `Save.default_fullscreen()` (template feature or SteamDeck=1), `hub.gd` `upd_target()`/`exported_build()` use the executable's folder and the updater stages but never copies. The exported binary runs every selftest: `./SummonforgeDescent.x86_64 --headless res://world.tscn --quit-after 60 -- --selftest`. `deploy_steamdeck.sh` = scp/rsync to deck@steamdeck:~/Games/SummonforgeDescent + steamos-add-to-steam. Templates: ~/.local/share/godot/export_templates/4.3.stable/.
+
 ## GDScript gotchas that have cost time
 Lambdas capture by value (use plain locals). No `a ? b : c`. `draw_circle(pos, r, col)` only. "Already declared in this scope" in run_tests: use unique names. JSON reload turns ints into floats. core cannot call functions defined in world.gd except via `call("name")`; for world_valley.gd it uses the `vx_*` stubs instead.
 

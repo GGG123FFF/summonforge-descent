@@ -166,6 +166,9 @@ func stage_dir() -> String:
 
 # Where the update wants to land: the project folder this copy is running from.
 func upd_target() -> String:
+	# an exported build (the Steam Deck binary) has no real res:// folder: its "game files" are the
+	# folder the executable sits in
+	if OS.has_feature("template"): return OS.get_executable_path().get_base_dir()
 	return ProjectSettings.globalize_path("res://")
 
 # The folder that holds project/, run-windows.bat and run-linux.sh - where a helper script goes.
@@ -184,6 +187,7 @@ func upd_writable() -> bool:
 	return dir_writable(upd_target())
 
 func exported_build() -> bool:
+	if OS.has_feature("template"): return true
 	return not OS.has_feature("editor") and not FileAccess.file_exists(upd_target().path_join("project.godot"))
 
 # One screen that answers "why did it not update" without anybody having to guess.
@@ -315,7 +319,13 @@ func _on_zip_done(result: int, code: int, _headers: PackedStringArray, _body: Pa
 			upd_msg = "The download had no project files in it. The repo layout may have changed."
 			upd_diag = "zip contained no /project/ entries"
 		return
-	# 2. then try to put it where the game actually reads from
+	# 2. then try to put it where the game actually reads from. An exported build carries the game
+	# inside its executable, so it can't patch itself: keep the download and say how to rebuild.
+	if exported_build():
+		upd_state = "done"
+		upd_msg = "This build packs the game inside its executable, so it can't patch itself.\n\nv%s is downloaded to:\n%s\n\nRebuild it with build_steamdeck.sh (and deploy_steamdeck.sh) to play it." % [upd_remote_ver, stage_dir()]
+		upd_diag = "exported build: staged %d files, nothing copied" % staged
+		return
 	var fails: Array = []
 	copy_skipped = 0
 	var applied: int = copy_tree(stage_dir(), upd_target(), fails)
@@ -614,7 +624,10 @@ func selftest() -> void:
 	tcheck("the report is one line per fact, not a wall", rep.split("\n").size() >= 8)
 	tcheck("staging goes somewhere always writable, not into the game folder", stage_dir().begins_with(OS.get_user_data_dir()) and not stage_dir().begins_with(upd_target()))
 	tcheck("the game folder is the parent of the project folder", upd_target().rstrip("/").begins_with(game_root()))
-	tcheck("a project folder build is not mistaken for an exported one", not exported_build())
+	if OS.has_feature("template"):
+		tcheck("an exported build knows it is one, and points at its own folder", exported_build() and upd_target() == OS.get_executable_path().get_base_dir())
+	else:
+		tcheck("a project folder build is not mistaken for an exported one", not exported_build())
 	tcheck("a project folder build is writable and so needs no excuse", upd_writable() and upd_why() == "")
 	# the copy-in-place walk, against real files
 	var tsrc: String = OS.get_user_data_dir() + "/t_src"

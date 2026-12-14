@@ -6,3 +6,6 @@ windows/
 .godot/
 *.import/
 project/shot*.png
+
+# Steam Deck build output (build_steamdeck.sh)
+build/

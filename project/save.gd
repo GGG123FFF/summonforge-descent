@@ -17,8 +17,13 @@ func _ready() -> void:
 	var cf := ConfigFile.new()
 	if cf.load(SETTINGS) == OK: slot = clampi(int(cf.get_value("save", "slot", 1)), 1, SLOTS)
 	load_game()
-	if bool(setting("video", "fullscreen", false)) and DisplayServer.get_name() != "headless":
+	# An exported build (the Steam Deck binary) starts fullscreen until the player says otherwise;
+	# running from the project folder keeps the old windowed default.
+	if bool(setting("video", "fullscreen", default_fullscreen())) and DisplayServer.get_name() != "headless":
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+
+func default_fullscreen() -> bool:
+	return OS.has_feature("template") or OS.get_environment("SteamDeck") == "1"
 
 # options that belong to the player, not to a save file (volume, fullscreen, last save slot)
 func setting(sec: String, key: String, def: Variant) -> Variant:
