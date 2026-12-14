@@ -3,6 +3,7 @@ Summonforge Descent - Godot port (farm + village + mine + Descent + chapter 1).
 Run: Linux/Deck ./run-linux.sh   Windows run-windows.bat
 
 STEAM DECK STANDALONE BUILD (no editor needed)
+- Ready-built: the release zip's steamdeck/ folder holds this version already built. Copy it to the Deck, or run ./deploy_steamdeck.sh.
 - Build:  ./build_steamdeck.sh   (Godot 4.3-stable at linux/godot, on PATH, or GODOT=/path; add --get-templates the first time to download
   the 4.3 Linux export templates, checksum-verified). Output: build/steamdeck/SummonforgeDescent.x86_64 (one file, game data embedded) + run.sh + credits.txt.
 - Deploy: ./deploy_steamdeck.sh  (DECK=deck@<ip> to override). Copies to ~/Games/SummonforgeDescent on the Deck over SSH and adds it to Steam
@@ -11,8 +12,10 @@ STEAM DECK STANDALONE BUILD (no editor needed)
 - The exported game starts fullscreen (1280x800 shows the 1280x720 game with thin bars), saves to ~/.local/share/godot/app_userdata/,
   and can't patch itself from the in-game updater: rebuild and redeploy instead.
 Title screen: Continue, New game (asks before replacing your save), Options (music, fullscreen, controls, set buttons), Extras (combat arena, art browser), Quit.
-First launch shows the CONTROLLER LAYOUT card (Steam Deck / Xbox): A, Enter or click keeps it, Y sets buttons one by one, X resets. F2 or View/Back reopens it any time.
-Pad: A interact, X/RT attack, B dodge (back in menus), Y/RB bow or next tool, LB/LT block (LB = previous tool on the farm), L3 lock-on / Cloudwing, R3 next seed, Start menu. Keyboard: E/F interact, Enter/Space/click advance dialogue.
+First launch shows the CONTROLLER LAYOUT card (Steam Deck / Xbox): A, Enter or click keeps it, Y sets buttons one by one, X resets. F2 reopens it any time (View/Back is now the backpack).
+Pad (v0.54): A interact, X attack with the weapon in hand (sword swings, bow shoots), Y block / parry, B dodge (back in menus), LB / RB previous / next hotbar slot, LT / RT previous / next hotbar row, View/Back the backpack, L3 lock-on / Cloudwing, R3 next element (skips the tutorial), Start menu.
+Keyboard: F/E interact, J attack, V block, Space dodge, mouse wheel or 1-0 pick a slot, Tab / Shift+Tab change row, I backpack, Q next element, K skip the tutorial, Enter/Space/click advance dialogue.
+Backpack: 30 slots in three rows of ten (Marta sells a fourth row). The live row is your hotbar. On the backpack screen: A picks up / puts down, hold A for half a stack, LB / RB one at a time while holding, Y sorts, X eats, the bin throws away. If the bag is full, new finds drop at your feet and are picked up once there's room.
 
 WORLD
 - Walk with stick/WASD. Interact = A or F, or click the yellow prompt pill. Start/R = pause menu (bag, map, journal, totem, build, look, options, save and quit).

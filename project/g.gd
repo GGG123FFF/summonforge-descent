@@ -601,7 +601,7 @@ func pet_day(news: Array) -> void:
 			s.gold += take
 			news.append("%s left %dg on the doorstep. You decide not to ask." % [p.name, take])
 
-const VERSION := "0.53.1"
+const VERSION := "0.54.0"
 const VERSION_DATE := "14 Dec 2026"
 # mine easter eggs by floor (found in the hidden chambers); EGGS holds what they say and give
 const MINE_EGGS := {2: "duck", 3: "frog", 4: "bell", 5: "ghost", 8: "cat", 9: "bat", 11: "totem", 13: "rock", 17: "bard", 21: "jon", 25: "map", 33: "dev", 42: "answer"}
@@ -1537,24 +1537,58 @@ func dish_cook(k: String) -> String:
 func chest_cap() -> int:
 	return 30 + 30 * int(s.get("chest_up", 0)) + (VAULT_CHEST if flag_get("vault_done") else 0)
 
-func chest_put(id: String) -> String:
+# v0.54: the chest is slots too. Each slot holds a stack of up to STACK of one thing, so a big pile can take
+# several; chest_cap() is the number of slots (30, +30 an upgrade, +60 from the vault strongroom).
+func chest_used() -> int:
+	var u := 0
 	var ch: Dictionary = s.get("chest", {})
-	if not ch.has(id) and ch.size() >= chest_cap(): return "The chest is full."
-	var n := int(s.crops.get(id, 0))
-	if n <= 0: return "You have none."
-	inv_take("crops", id, n)
-	ch[id] = int(ch.get(id, 0)) + n
+	for k in ch: u += int(ceil(float(int(ch[k])) / float(STACK)))
+	return u
+
+# how many more of this the chest can take: the free slots, plus the top-up room in its last part-stack
+func chest_room(id: String) -> int:
+	var ch: Dictionary = s.get("chest", {})
+	var part := 0
+	if ch.has(id) and int(ch[id]) % STACK != 0: part = STACK - int(ch[id]) % STACK
+	return maxi(0, chest_cap() - chest_used()) * STACK + part
+
+func chest_put(id: String, n: int = -1) -> String:
+	var ch: Dictionary = s.get("chest", {})
+	var have := int(s.crops.get(id, 0))
+	if have <= 0: return "You have none."
+	var mv: int = mini(have if n < 0 else mini(n, have), chest_room(id))
+	if mv <= 0: return "The chest is full."
+	inv_take("crops", id, mv)
+	ch[id] = int(ch.get(id, 0)) + mv
 	s.chest = ch
-	return "Stored %d %s." % [n, item_name(id)]
+	return "Stored %d %s.%s" % [mv, item_name(id), "  The chest is full." if mv < have and n < 0 else ""]
 
 func chest_get(id: String) -> String:
 	var ch: Dictionary = s.get("chest", {})
 	var n := int(ch.get(id, 0))
 	if n <= 0: return "Nothing there."
-	ch.erase(id)
+	var take: int = mini(n, pack_room("c:" + id))
+	if take <= 0: return "Your backpack is full."
+	if take >= n: ch.erase(id)
+	else: ch[id] = n - take
 	s.chest = ch
-	s.crops[id] = int(s.crops.get(id, 0)) + n
-	return "Took %d %s." % [n, item_name(id)]
+	inv_add("crops", id, take)
+	return "Took %d %s.%s" % [take, item_name(id), "  Your backpack is full; the rest stays in the chest." if take < n else ""]
+
+# quick stack: everything you carry that the chest already holds goes in, as far as there is room
+func chest_quick_stack() -> String:
+	var ch: Dictionary = s.get("chest", {})
+	var moved := 0
+	for k in s.crops.keys():
+		var have: int = int(s.crops[k])
+		if have <= 0 or not ch.has(k): continue
+		var mv: int = mini(have, chest_room(k))
+		if mv <= 0: continue
+		inv_take("crops", k, mv)
+		ch[k] = int(ch[k]) + mv
+		moved += mv
+	s.chest = ch
+	return "Quick stacked %d items." % moved if moved > 0 else "Nothing you carry is in the chest yet."
 
 # ---------------------------------------------------------------- missions (the Lanternrest Chronicles)
 # kind: stat (counter >= goal), flag, depth (deepest mine floor), friends (villagers at >= goal hearts, need = count), circles (awake elements)
@@ -2868,6 +2902,7 @@ func seam_ready() -> bool:
 func charge_buy() -> String:
 	if not flag_get("quarry_charges"): return "Brann hasn't any charges to spare yet."
 	if int(s.gold) < CHARGE_COST: return "A charge costs %dg." % CHARGE_COST
+	if not pack_unbounded and not pack_fits("crops", "quarry_charge"): return "Your backpack is full. Make room first."
 	s.gold -= CHARGE_COST; inv_add("crops", "quarry_charge")
 	return "Brann wraps a quarry charge in oilcloth. (%d in your bag)" % crops_of("quarry_charge")
 
@@ -3009,6 +3044,7 @@ func stall_buy_seed(c: String) -> String:
 	if not stall_seeds().has(c): return "Not today."
 	var p: int = stall_seed_price(c)
 	if int(s.gold) < p: return "Not enough gold."
+	if not pack_unbounded and not pack_fits("seeds", c): return "Your backpack is full. Make room first."
 	s.gold -= p; inv_add("seeds", c)
 	return "Bought a %s seed for next season. (%d in your bag)" % [c, int(s.seeds.get(c, 0))]
 

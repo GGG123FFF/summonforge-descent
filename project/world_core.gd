@@ -1187,7 +1187,7 @@ func find_target() -> Dictionary:
 		list.append({"id": "petme", "pos": pet_pos, "r": 70.0, "label": "Pet %s" % G.pets()[G.pet_active()].name})
 	var tn := trail_near()
 	if tn >= 0 and (tn == 0 or G.flag_get("trail%d" % (tn - 1))): list.append({"id": "trail", "pos": TRAIL[tn], "r": 60.0, "label": "Something glints here"})
-	list.append({"id": "chest", "pos": CHEST + Vector2(0, 14), "r": 60.0, "label": "Storage chest (%d/%d)" % [G.s.get("chest", {}).size(), G.chest_cap()]})
+	list.append({"id": "chest", "pos": CHEST + Vector2(0, 14), "r": 60.0, "label": "Storage chest (%d/%d slots)" % [G.chest_used(), G.chest_cap()]})
 	if not G.pets().is_empty():
 		var dryn: int = G.bowl_dry_days()
 		list.append({"id": "bowl", "pos": BOWL, "r": 54.0, "label": "The water bowl is full" if G.bowl_full() else ("Fill the water bowl" if dryn < 2 else "Fill the water bowl (dry %d days)" % dryn)})
@@ -1733,6 +1733,7 @@ var w_flurry := 0.0
 var w_combo := 0          # which swing of the combo the last one was (1-3)
 var w_combo_t := 0.0      # time left to chain the next swing
 var w_buf := 0.0          # a buffered attack press
+var w_arrows: Array = []  # v0.54: arrows loosed in the open world with the bow in hand: {pos, v, life}
 var w_stop := 0.0         # hit-stop: the world holds still for a few frames when a blow lands
 var w_hurt_fx := 0.0      # red edge wash after a hit
 var w_kb := Vector2.ZERO  # the player's own knockback, slid off over a moment
@@ -1794,6 +1795,9 @@ func wild_tick(dt: float) -> void:
 	w_cd -= dt; w_sw -= dt; w_inv -= dt; w_roll -= dt; w_roll_cd -= dt; w_parry -= dt; w_flurry -= dt
 	w_combo_t -= dt; w_buf -= dt; w_hurt_fx -= dt; w_lost_t -= dt
 	if w_buf > 0.0 and w_cd <= 0.0: w_buf = 0.0; wild_swing()
+	if not w_arrows.is_empty():
+		if room != "": w_arrows.clear()
+		else: wild_arrows_tick(dt)
 	# out of the wilds you get your breath back: half a heart every six seconds
 	if wh < wmax() and (room != "" or not WILD.grow(260).has_point(P.pos)):
 		w_regen += dt
@@ -1899,6 +1903,8 @@ func wild_swing() -> void:
 		# pressed a moment early: keep it, and swing the instant the last one finishes
 		if w_cd <= 0.18: w_buf = 0.18
 		return
+	if G.weapon_now() == "bow":
+		wild_shoot(); return
 	# three swings make a combo; the third is a heavier finisher that reaches further and knocks foes back
 	var step: int = (w_combo % 3) + 1 if w_combo_t > 0.0 else 1
 	w_combo = step
@@ -1931,6 +1937,43 @@ func wild_swing() -> void:
 		w_stop = maxf(w_stop, 0.08 if fin else 0.045)
 		shake(6.0 if fin else 3.0)
 	if fin: pop(P.pos + Vector2(0, -64), "Finisher!", Color("ffe08a"), 15)
+
+# the bow in the open world: X looses an arrow the way you face. Lighter than a sword cut, but it reaches,
+# and an arrow into a foe winding up its tell staggers it the same as a blade would
+func wild_shoot() -> void:
+	w_cd = 0.45
+	var d: Vector2 = P.face.normalized() if P.face.length() > 0.1 else Vector2.DOWN
+	w_arrows.append({"pos": P.pos + d * 18.0 + Vector2(0, -12), "v": d * 640.0, "life": 0.85})
+	Sfx.play("swish", -4.0, 0.15)
+
+func wild_arrows_tick(dt: float) -> void:
+	var gone: Array = []
+	for a in w_arrows:
+		a.life -= dt
+		a.pos += Vector2(a.v) * dt
+		if a.life <= 0.0 or blocked(Vector2(a.pos) + Vector2(0, 12)): gone.append(a); continue
+		for m in wilds:
+			if m.hp <= 0.0 or Vector2(m.pos + Vector2(0, -10)).distance_to(a.pos) > 24.0: continue
+			var hit: float = G.dmg_mult() * 1.2
+			if m.st == "wind":
+				hit *= 1.5; pop(m.pos + Vector2(0, -70), "Stagger!", Color("ffe08a"), 15)
+			m.hp -= hit; m.hurt = 0.2; m.kb = Vector2(a.v).normalized() * 180.0; m.st = "rec"; m.t = 0.5
+			pop(m.pos + Vector2(0, -44), str(int(round(hit * 10.0))), Color.WHITE, 18)
+			fx_burst(m.pos + Vector2(0, -8), Color(1, 0.95, 0.7), 6, 100.0, 16.0)
+			Sfx.play("hit", -4.0)
+			if m.hp <= 0.0: wild_kill(m)
+			gone.append(a); break
+	for a in gone: w_arrows.erase(a)
+
+func draw_arrows() -> void:
+	for a in w_arrows:
+		var d: Vector2 = Vector2(a.v).normalized()
+		var p: Vector2 = a.pos
+		draw_line(p - d * 22.0 + Vector2(0, 2), p + Vector2(0, 2), Color(0, 0, 0, 0.3), 3.0)
+		draw_line(p - d * 22.0, p, Color("8a5a2a"), 3.0)
+		draw_colored_polygon(PackedVector2Array([p + d * 8.0, p + d.orthogonal() * 4.0, p - d.orthogonal() * 4.0]), Color("d8dee4"))
+		draw_line(p - d * 22.0 + d.orthogonal() * 4.0, p - d * 16.0, Color("e8e0d0"), 2.0)
+		draw_line(p - d * 22.0 - d.orthogonal() * 4.0, p - d * 16.0, Color("e8e0d0"), 2.0)
 
 func wild_kill(m: Dictionary) -> void:
 	G.xp_add("combat", 6)
@@ -4601,39 +4644,18 @@ func paged_menu(title: String, items_fn: Callable, act: Callable, page: int = 0)
 		return false)
 
 func chest_menu() -> void:
-	open_menu("Storage chest   %d/%d stacks" % [G.s.get("chest", {}).size(), G.chest_cap()], [{"label": "Put things in", "id": "put"}, {"label": "Take things out", "id": "get"},
+	open_menu("Storage chest   %d/%d slots" % [G.chest_used(), G.chest_cap()], [{"label": "Put things in", "id": "put"}, {"label": "Take things out", "id": "get"},
 		{"label": "Quick stack (move matching items)", "id": "quickstack"},
-		{"label": "Bigger chest (+30 stacks)  300g + 5 ore" if int(G.s.get("chest_up", 0)) < 3 else "Chest is at its biggest", "id": "up"}, {"label": "Close", "id": "no"}], func(a):
+		{"label": "Bigger chest (+30 slots)  300g + 5 ore" if int(G.s.get("chest_up", 0)) < 3 else "Chest is at its biggest", "id": "up"}, {"label": "Close", "id": "no"}], func(a):
 		match a:
 			"put": call_deferred("paged_menu", "Put in the chest", func(): return chest_put_items(), func(i): toast(G.chest_put(i), 1.4))
 			"get": call_deferred("paged_menu", "Take from the chest", func(): return chest_get_items(), func(i): toast(G.chest_get(i), 1.4))
 			"quickstack": toast(G.chest_quick_stack(), 2.0)
 			"up":
 				if int(G.s.get("chest_up", 0)) >= 3: toast("It won't go any bigger.", 1.4)
-				elif G.s.gold >= 300 and G.s.ore >= 5: G.s.gold -= 300; G.s.ore -= 5; G.s.chest_up = int(G.s.get("chest_up", 0)) + 1; G.save(); toast("Chest enlarged: %d stacks." % G.chest_cap(), 2.0)
+				elif G.s.gold >= 300 and G.s.ore >= 5: G.s.gold -= 300; G.s.ore -= 5; G.s.chest_up = int(G.s.get("chest_up", 0)) + 1; G.save(); toast("Chest enlarged: %d slots." % G.chest_cap(), 2.0)
 				else: toast("Needs 300g and 5 ore.", 1.6)
 		return false)
-
-func chest_quick_stack() -> String:
-	var ch: Dictionary = G.s.get("chest", {})
-	var moved := 0
-	var cap := G.chest_cap()
-	for k in G.s.crops:
-		var n: int = int(G.s.crops[k])
-		if n <= 0: continue
-		if ch.has(k):
-			var space: int = cap - ch.size()
-			if space <= 0: continue
-			var can_move: int = mini(n, space)
-			G.inv_take("crops", k, can_move)
-			ch[k] = int(ch[k]) + can_move
-			moved += can_move
-		elif ch.size() < cap:
-			G.inv_take("crops", k, n)
-			ch[k] = n
-			moved += n
-	G.s.chest = ch
-	return "Quick stacked %d items." % moved if moved > 0 else "Nothing to quick stack."
 
 func chest_put_items() -> Array:
 	var out: Array = []
@@ -4678,7 +4700,8 @@ func kitchen_menu() -> void:
 		return out, func(i):
 		if i.begins_with("c:"): toast(G.dish_cook(i.substr(2)), 1.8)
 		elif i == "sprinkler":
-			if G.s.ore >= 3 and G.s.gold >= 40: G.s.ore -= 3; G.s.gold -= 40; G.inv_add("seeds", "sprinkler"); toast("Crafted a sprinkler.", 1.6)
+			if not bag_ok("seeds", "sprinkler"): pass
+			elif G.s.ore >= 3 and G.s.gold >= 40: G.s.ore -= 3; G.s.gold -= 40; G.inv_add("seeds", "sprinkler"); toast("Crafted a sprinkler.", 1.6)
 			else: toast("Needs 3 ore and 40g.", 1.4)
 		elif i == "feed":
 			if G.crops_of("turnip") >= 2: G.take_any("turnip", 2); G.s.feed += 10; toast("Crafted 10 animal feed.", 1.6)
@@ -4756,6 +4779,7 @@ func shop_seeds() -> void:
 	its.append({"label": "Scarecrow  %dg   (have %d)" % [G.SCARE_COST, int(G.s.seeds.get("scarecrow", 0))], "id": "scarecrow"})
 	its.append({"label": "Sprinkler  150g + 1 ore   (have %d)" % int(G.s.seeds.get("sprinkler", 0)), "id": "sprinkler"})
 	its.append({"label": "Crab pot  %dg   (have %d)" % [G.POT_COST, int(G.s.seeds.get("crab_pot", 0))], "id": "crab_pot"})
+	if G.pack_rows() < 4: its.append({"label": "A bigger backpack: a fourth row  %dg" % G.ROW4_COST, "id": "pack_row"})
 	# Fertilizers (always available)
 	for f in ["fert_basic", "fert_quality", "fert_deluxe", "fert_retain"]:
 		var fd: Dictionary = G.FERTILIZERS[f]
@@ -4766,10 +4790,16 @@ func shop_seeds() -> void:
 		if c.begins_with("__oos_"):
 			toast("%s seeds are out of season in %s." % [c.substr(6), G.season_name()], 2.0)
 			return true
+		if c == "pack_row":
+			toast(G.pack_buy_row(), 2.4)
+			call_deferred("shop_seeds")
+			return false
+		# everything here goes in the backpack, so a full one stops the sale before any gold changes hands
+		if c != "done" and not bag_ok("seeds", c): return true
 		if c == "scarecrow":
 			if G.s.gold >= G.SCARE_COST:
-				G.s.gold -= G.SCARE_COST; G.inv_add("seeds", "scarecrow"); G.s.seed_sel = "scarecrow"
-				toast("Bought a scarecrow. Select it with Q and place it on a tilled, empty plot.", 3.0)
+				G.s.gold -= G.SCARE_COST; G.inv_add("seeds", "scarecrow")
+				toast("Bought a scarecrow. It is in your backpack: put it on the hotbar and place it on a tilled, empty plot.", 3.0)
 			else: toast("A scarecrow costs %dg." % G.SCARE_COST, 1.8)
 			return true
 		if c == "crab_pot":
@@ -4780,8 +4810,8 @@ func shop_seeds() -> void:
 			return true
 		if c == "sprinkler":
 			if G.s.gold >= 150 and G.s.ore >= 1:
-				G.s.gold -= 150; G.s.ore -= 1; G.inv_add("seeds", "sprinkler"); G.s.seed_sel = "sprinkler"
-				toast("Bought a sprinkler. Select it with Q and place it on a tilled, empty plot.", 3.0)
+				G.s.gold -= 150; G.s.ore -= 1; G.inv_add("seeds", "sprinkler")
+				toast("Bought a sprinkler. It is in your backpack: put it on the hotbar and place it on a tilled, empty plot.", 3.0)
 			else: toast("A sprinkler costs 150g and 1 ore.", 1.8)
 			call_deferred("shop_seeds")
 			return false
@@ -4789,7 +4819,6 @@ func shop_seeds() -> void:
 			var fd: Dictionary = G.FERTILIZERS[c]
 			if G.s.gold >= int(fd.cost):
 				G.s.gold -= int(fd.cost); G.inv_add("seeds", c)
-				G.s.seed_sel = c
 				menu_title = "Marta's stall   Gold: %d" % G.s.gold
 				for it in menu_items:
 					if it.id == c: it.label = "%s  %dg   (have %d)" % [fd.n, fd.cost, int(G.s.seeds.get(c, 0))]
@@ -4799,7 +4828,6 @@ func shop_seeds() -> void:
 			return true
 		if G.s.gold >= G.seed_cost(c):
 			G.s.gold -= G.seed_cost(c); G.inv_add("seeds", c)
-			G.s.seed_sel = c
 			menu_title = "Marta's stall   Gold: %d" % G.s.gold
 			for it in menu_items:
 				if it.id == c: it.label = "%s seeds  %dg   (have %d)" % [c, G.seed_cost(c), int(G.s.seeds.get(c, 0))]
@@ -5956,6 +5984,12 @@ var inv_msg := ""
 var inv_drag := -1           # mouse: the slot a drag started on
 var full_toast_ms := 0
 
+# a shop or crafting bench asks before taking your gold: is there a slot (or a stack with room) for it?
+func bag_ok(kind: String, id: String, n: int = 1) -> bool:
+	if G.pack_unbounded or G.pack_fits(kind, id, n): return true
+	toast("Your backpack is full. Make room first (%s)." % Inp.glyph("inventory"), 2.2)
+	return false
+
 func open_inventory() -> void:
 	G.pack_sync()
 	mode = "panel"; panel_kind = "bag"
@@ -6565,6 +6599,7 @@ func _draw() -> void:
 	var f := ThemeDB.fallback_font
 	draw_world(o, f)
 	draw_drops()
+	if room == "": draw_arrows()
 	# Sprinkler range preview when laying a sprinkler
 	if lay_k == "sprinkler" and mode == "play" and area_of(P.pos) == "farm":
 		var cell: Vector2i = cell_of(P.pos + P.face.normalized() * 36.0)

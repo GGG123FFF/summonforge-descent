@@ -9,11 +9,13 @@
 #   sudo systemctl enable --now sshd
 # Then, from this PC, `ssh deck@steamdeck` should log in. (ssh-copy-id deck@steamdeck saves retyping it.)
 #
-# Run ./build_steamdeck.sh first; this sends build/steamdeck/ as it stands.
+# Sends build/steamdeck/ (made by ./build_steamdeck.sh), or the ready-built steamdeck/ folder from the release zip.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 SRC="$ROOT/build/steamdeck"
+# the release zip ships a ready-built copy in steamdeck/, so use that when there is no local build
+[[ -x "$SRC/SummonforgeDescent.x86_64" ]] || SRC="$ROOT/steamdeck"
 NAME="SummonforgeDescent"
 DECK="${DECK:-deck@steamdeck}"
 DEST="${DEST:-Games/$NAME}"          # relative to the deck user's home
@@ -25,7 +27,7 @@ command -v ssh >/dev/null || die "ssh is not installed on this machine"
 echo "== Checking $DECK"
 ssh -o ConnectTimeout=8 "$DECK" true || die "cannot reach $DECK over SSH (is the Deck awake, on this network, with sshd enabled?)"
 
-echo "== Copying build/steamdeck/ -> $DECK:~/$DEST/"
+echo "== Copying $SRC/ -> $DECK:~/$DEST/"
 ssh "$DECK" "mkdir -p ~/$DEST"
 if command -v rsync >/dev/null && ssh "$DECK" "command -v rsync" >/dev/null 2>&1; then
 	rsync -av --delete --progress "$SRC/" "$DECK:$DEST/"

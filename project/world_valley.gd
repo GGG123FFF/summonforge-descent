@@ -739,7 +739,7 @@ func vault_targets(list: Array) -> void:
 		if not G.vault_restoring(): lbl = "The vault, as the guild left it"
 		list.append({"id": "vt:work", "pos": VT_WORK, "r": 90.0, "label": lbl})
 	if G.vault_has("door"):
-		list.append({"id": "vt:chest", "pos": VT_CHEST + Vector2(0, 30), "r": 70.0, "label": "The guild strongroom (your storage, %d/%d)" % [G.s.get("chest", {}).size(), G.chest_cap()]})
+		list.append({"id": "vt:chest", "pos": VT_CHEST + Vector2(0, 30), "r": 70.0, "label": "The guild strongroom (your storage, %d/%d slots)" % [G.chest_used(), G.chest_cap()]})
 	if G.flag_get("vault_done"):
 		list.append({"id": "vt:trial", "pos": VT_RACK + Vector2(0, 40), "r": 70.0,
 			"label": ("Pip's trial: %s  (+%dg)" % [String(G.LANDS[G.trial_land()].boss), G.TRIAL_GOLD]) if G.trial_ready() else "Pip's trial (done this week)"})

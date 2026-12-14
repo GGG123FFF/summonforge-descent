@@ -452,6 +452,13 @@ func _setup_shot() -> void:
 			P.pos = PL + Vector2(5.5, 6.7) * PS; P.face = Vector2.UP
 			if shot == "ui_tool":
 				start_act("water", tool_wp("can"), func(): pass); act.t = 0.33
+		"ui_bow":
+			# the bow in hand in the wilds, an arrow on its way to a slime
+			G.s.ch1_done = true; P.pos = Vector2(2200, 1100); P.face = Vector2.RIGHT
+			wilds.clear()
+			wilds.append({"pos": Vector2(2420, 1100), "hp": 4.0, "mhp": 4.0, "k": "tf_slime_black", "st": "chase", "t": 1.0, "face": Vector2.LEFT, "hurt": 0.0, "kb": Vector2.ZERO, "tgt": Vector2.ZERO})
+			G.s.hb_row = 1; G.hb_select(0)
+			wild_swing(); w_arrows[0].pos = P.pos + Vector2(110, -12)
 		"ui_tut":
 			# the busiest the play HUD gets: tutorial card, a toast, an interact prompt, the hotbar and its name plate
 			P.pos = Vector2(560, 860); P.face = Vector2.UP
@@ -485,6 +492,101 @@ func _setup_shot() -> void:
 
 func check(name: String, ok: bool) -> void:
 	print(("PASS  " if ok else "FAIL  ") + name)
+
+# ---- v0.54: the slot backpack, with a bag that really fills (the rest of the suite runs unbounded)
+func slots_with(id: String) -> int:
+	var c := 0
+	for e in G.pack():
+		if String(e.id) == id: c += 1
+	return c
+
+func backpack_tests() -> void:
+	G.pack_unbounded = false
+	G.fresh(); G.s.intro = true; G.s.ch1_done = true; mode = "play"; room = ""; G.spill.clear(); G.s.drops = []
+	P.pos = Vector2(600, 800)
+	G.pack_sync()
+	var bp: Array = G.pack()
+	check("bag: a new game has 30 slots with the tools, both weapons and the starting seeds in them", G.pack_open() == 30 and String(bp[0].id) == "t:auto" and String(bp[1].id) == "w:sword" and String(bp[10].id) == "w:bow" and G.pack_count("s:turnip") == 6)
+	G.inv_add("crops", "turnip", 5); G.inv_add("crops", "turnip", 3)
+	check("bag: gains of one thing stack in one slot", G.pack_count("c:turnip") == 8 and slots_with("c:turnip") == 1)
+	# fill every free slot with something different
+	var pool: Array = []
+	for k in G.FISH: pool.append(String(k))
+	for k in G.FORAGE: pool.append(String(k))
+	var fill: int = G.pack_free()
+	var pi := 0
+	for k in pool:
+		if pi >= fill: break
+		if int(G.s.crops.get(k, 0)) > 0 or k == "turnip": continue
+		G.inv_add("crops", k, 1); pi += 1
+	check("bag: it fills up", G.pack_free() == 0 and pi == fill)
+	var spare := ""
+	for k in pool:
+		if int(G.s.crops.get(k, 0)) == 0 and k != "turnip": spare = k; break
+	var ov: int = G.inv_add("crops", spare, 2)
+	check("bag: a new thing with no slot spills instead of vanishing", ov == 2 and G.spill.size() == 1 and int(G.s.crops.get(spare, 0)) == 0)
+	check("bag: a full bag still tops up a stack it has", G.inv_add("crops", "turnip", 4) == 0 and G.pack_count("c:turnip") == 12)
+	check("bag: shops ask first (a full bag can't take a new seed)", not G.pack_fits("seeds", "leek") and G.stall_buy_seed("leek") != "" and int(G.s.seeds.get("leek", 0)) == 0)
+	drops_tick(0.1)
+	check("bag: what didn't fit lies on the ground at your feet", G.s.drops.size() == 1 and G.spill.is_empty() and String(G.s.drops[0].id) == "c:" + spare)
+	for i in 30: drops_tick(0.05)
+	check("bag: and stays there while the bag is full", G.s.drops.size() == 1)
+	# make room: pick up a stack and throw it away
+	var ti: int = -1
+	for i in 30:
+		if String(G.pack()[i].id).begins_with("c:") and String(G.pack()[i].id) != "c:turnip": ti = i; break
+	var tid: String = String(G.pack()[ti].id)
+	G.pack_pick(ti)
+	check("bag: trash throws away the held stack and its count", G.pack_trash().begins_with("Threw away 1") and G.ledger(tid) == 0 and G.pack_free() == 1)
+	G.pack_pick(1)
+	check("bag: tools and weapons can't be thrown away", G.pack_trash().begins_with("You can't") and not G.held.is_empty())
+	G.pack_return_held()
+	check("bag: an unplaced tool goes back to its own slot", String(G.pack()[1].id) == "w:sword" and G.held.is_empty())
+	for i in 40: drops_tick(0.05)
+	check("bag: with room again the drop is pulled in and picked up", G.s.drops.is_empty() and int(G.s.crops.get(spare, 0)) == 2 and G.pack_count("c:" + spare) == 2)
+	# split, merge, one at a time
+	G.s.crops = {"turnip": 12}; G.s.seeds = {}; G.pack_reset(); G.pack_sync()
+	var tsl: int = -1
+	for i in 30:
+		if String(G.pack()[i].id) == "c:turnip": tsl = i
+	G.pack_pick(tsl, true)
+	check("bag: half a stack comes up with the alternate button", int(G.held.n) == 6 and int(G.pack()[tsl].n) == 6)
+	var empty_i: int = -1
+	for i in 30:
+		if String(G.pack()[i].id) == "": empty_i = i; break
+	G.pack_put_one(empty_i)
+	check("bag: one at a time puts a single one down", int(G.pack()[empty_i].n) == 1 and int(G.held.n) == 5)
+	G.pack_take_one(empty_i)
+	check("bag: and takes it back", String(G.pack()[empty_i].id) == "" and int(G.held.n) == 6)
+	G.pack_put(tsl)
+	check("bag: putting a stack on its own kind merges them", G.held.is_empty() and int(G.pack()[tsl].n) == 12 and G.pack_count("c:turnip") == 12)
+	G.pack_pick(0); G.pack_put(tsl)
+	check("bag: putting it on something else swaps", String(G.pack()[tsl].id) == "t:auto" and String(G.held.id) == "c:turnip")
+	G.pack_put(0)
+	# auto-sort order: tools and weapons, seeds, crops and forage, animal products, materials, food
+	G.s.crops = {"egg": 2, "turnip": 3, "dish_stew": 1, "geode": 1}; G.s.seeds = {"potato": 4}
+	G.pack_reset()
+	var sp: Array = G.pack()
+	sp[20] = {"id": "c:dish_stew", "n": 1}; sp[21] = {"id": "c:geode", "n": 1}; sp[22] = {"id": "c:egg", "n": 2}; sp[23] = {"id": "c:turnip", "n": 3}; sp[24] = {"id": "s:potato", "n": 4}
+	G.s.hb_row = 0; G.s.hb_sel = 2   # the hoe
+	G.pack_sort()
+	var order: Array = []
+	for e in G.pack():
+		if String(e.id) != "": order.append(String(e.id))
+	var ip: int = order.find("s:potato")
+	check("bag: sort puts tools and weapons first, sword and bow together", order[0] == "t:auto" and order[1] == "w:sword" and order[2] == "w:bow")
+	check("bag: then seeds, crops, animal products, materials and food", ip > order.find("t:rod") and order.find("c:turnip") > ip and order.find("c:egg") > order.find("c:turnip") and order.find("c:geode") > order.find("c:egg") and order.find("c:dish_stew") > order.find("c:geode"))
+	check("bag: sorting keeps the hand on what it held", String(G.hb_entry().id) == "t:hoe")
+	# the hotbar row wraps through the open rows, and a fourth row once Marta's sold you one
+	G.s.hb_row = 2; G.hb_row_step(1)
+	check("bag: the hotbar row wraps after row 3", int(G.s.hb_row) == 0)
+	G.s.gold = 3000
+	check("bag: Marta's fourth row costs %dg and opens 40 slots" % G.ROW4_COST, G.pack_buy_row().begins_with("A fourth row") and G.pack_open() == 40 and int(G.s.gold) == 3000 - G.ROW4_COST)
+	G.s.hb_row = 2; G.hb_row_step(1)
+	check("bag: and the hotbar reaches it", int(G.s.hb_row) == 3)
+	check("bag: there is no fifth row", G.pack_buy_row().begins_with("Your backpack is already"))
+	G.pack_unbounded = true
+	G.fresh(); G.s.intro = true; G.s.ch1_done = true; mode = "play"; room = ""; G.spill.clear(); G.s.drops = []
 
 # ---- v0.54 placement audit: nothing that stands on the ground stands in anything else ----
 # every fixed structure with its base footprint (the same footprint the keep-clear tree check uses)
@@ -1265,6 +1367,12 @@ func run_tests() -> void:
 	for i in 30: G.s.chest["x%d" % i] = 1
 	G.s.crops["turnip"] = 1
 	check("a full chest refuses new stacks", G.chest_put("turnip") == "The chest is full.")
+	G.s.chest = {"turnip": G.STACK - 2}; G.s.crops["turnip"] = 5
+	check("chest slots: a stack tops up its own slot first", G.chest_room("turnip") == 2 + (G.chest_cap() - 1) * G.STACK)
+	G.chest_put("turnip")
+	check("chest slots: a big pile takes a second slot", G.chest_used() == 2 and int(G.s.chest["turnip"]) == G.STACK + 3)
+	G.s.chest = {"turnip": 7, "potato": 3}; G.s.crops = {"turnip": 2, "leek": 4}
+	check("quick stack moves only what the chest already holds", G.chest_quick_stack().begins_with("Quick stacked 2") and int(G.s.chest["turnip"]) == 9 and int(G.s.crops.get("leek", 0)) == 4 and not G.s.chest.has("leek"))
 	check("the chest is reachable at the farm house", find_chest_ok())
 	G.s.ch1_done = true; G.s.intro = true; G.s.crops = {}; G.s.chest = {}; mode = "play"
 	G.fresh(); G.s.ch1_done = true; G.s.intro = true; room = ""
@@ -1358,6 +1466,7 @@ func run_tests() -> void:
 		if blocked(G.CART_STOPS[ck].pos): stops_ok = false
 	check("cart stops are on open ground", stops_ok)
 	placement_tests()
+	backpack_tests()
 	G.fresh(); G.s.ch1_done = true; G.s.intro = true; G.s.crops = {}; G.s.chest = {}; mode = "play"; room = ""
 	# guild and chapter 2
 	G.fresh(); G.s.ch1_done = true; G.s.intro = true; G.s.day = 9; G.s.mine_best = 4
@@ -2394,6 +2503,10 @@ func run_tests() -> void:
 	G.fresh(); G.crows_enabled = true
 	room = ""; mode = "play"
 	G.s.pets = []; G.s.pet_on = -1
+	# v0.54: played with the real 30-slot backpack. Anything that wouldn't fit is counted and left behind
+	G.pack_unbounded = false; G.spill.clear(); G.pack_reset(); G.pack_sync()
+	var yr_spilled := 0
+	var yr_free_low := 99
 	var yr := RandomNumberGenerator.new(); yr.seed = 4242
 	var fests_seen: Array = []
 	var bdays_seen: Array = []
@@ -2455,6 +2568,10 @@ func run_tests() -> void:
 			G.s.gold += 3000
 			G.pet_buy("kitten", "pt_cat_tabby", "Sorrel")
 		# ship what is in the bag, then sleep
+		G.pack_sync()
+		yr_free_low = mini(yr_free_low, G.pack_free())
+		for ysp in G.spill: yr_spilled += int(ysp.n)
+		G.spill.clear()
 		G.sell_crops()
 		for aid in G.ach_check(): ach_seen[String(aid)] = int(ach_seen.get(String(aid), 0)) + 1
 		if int(G.s.gold) < gold_low: gold_low = int(G.s.gold)
@@ -2463,6 +2580,9 @@ func run_tests() -> void:
 		for ik2 in G.s.crops:
 			if int(G.s.crops[ik2]) < 0: year_bad.append("negative %s on day %d" % [ik2, yd])
 		G.new_day()
+	G.pack_unbounded = true
+	print("BALANCE bag: farming year, fewest free slots before shipping %d, items left on the ground %d" % [yr_free_low, yr_spilled])
+	check("a farming year with the real backpack never has to leave anything behind", yr_spilled == 0)
 	check("a full year runs start to finish with nothing breaking", year_bad.is_empty())
 	if not year_bad.is_empty(): print("  year problems: %s" % str(year_bad.slice(0, 6)))
 	check("every day of the year advances exactly one day", not day_bad and int(G.s.day) == G.YEAR_DAYS + 1)
@@ -2729,6 +2849,7 @@ func test_valley() -> void:
 # The farming year above leaves the quarry out. This one plays the same 56 days mining every face, blasting
 # the seam with a bought charge and shipping everything each evening, and reports what the quarry adds.
 var bal_farm_gold := 0
+var quarry_spilled := 0
 
 func quarry_year(tiers: Array) -> int:
 	G.fresh(); G.s.ch1_done = true; G.s.intro = true
@@ -2736,25 +2857,34 @@ func quarry_year(tiers: Array) -> int:
 	G.s.gold = 100000
 	var g0: int = int(G.s.gold)
 	var qrng := RandomNumberGenerator.new(); qrng.seed = 4401
+	G.pack_unbounded = false; G.spill.clear(); G.pack_reset(); G.pack_sync()
+	quarry_spilled = 0
 	for qd in G.YEAR_DAYS:
 		G.s.tools[4] = int(tiers[mini(qd / G.SEASON_DAYS, tiers.size() - 1)])
 		G.s.en = float(G.max_en())
 		for qi in G.QUARRY_N: G.quarry_mine(qi, int(G.s.tools[4]), qrng)
 		G.charge_buy(); G.seam_blast(qrng)
+		G.pack_sync()
+		for qsp in G.spill: quarry_spilled += int(qsp.n)
+		G.spill.clear()
 		G.sell_ore(); G.sell_bars(); G.sell_crops()
 		G.new_day()
+	G.pack_unbounded = true
 	return int(G.s.gold) - g0
 
 func test_quarry_year() -> void:
 	# a pick that climbs a tier a season (the usual pace), and the ceiling: the best pick from day one
 	var q_pace: int = quarry_year([1, 2, 3, 4])
 	var q_top: int = quarry_year([4])
-	print("BALANCE farming year %d   quarry year at pace %d   quarry year with the best pick %d   full-play year %d" % [bal_farm_gold, q_pace, q_top, bal_farm_gold + q_pace])
+	print("BALANCE farming year %d   quarry year at pace %d   quarry year with the best pick %d   full-play year %d   (quarry items left on the ground %d)" % [bal_farm_gold, q_pace, q_top, bal_farm_gold + q_pace, quarry_spilled])
+	check("a quarry year with the real backpack never has to leave anything behind", quarry_spilled == 0)
 	check("the quarry pays something across a year, after charges", q_pace > 0 and q_top >= q_pace)
 	# Bands set from measurement, each +-25%. v0.44.1 (no curve): farming 24,216g, quarry at pace 47,896g,
 	# full play 72,112g. v0.45 with the ore curve: farming 24,428g, quarry at pace 34,299g, best pick
 	# 38,050g, full play 58,727g. The curve took 29% off the quarry; what's left over the curve is mostly
-	# geodes (30g) and ember crystals (160g), which the bin buys at full price.
+	# geodes (30g) and ember crystals (160g), which the bin buys at full price. v0.54, played with the real
+	# 30-slot backpack: farming 24,622g, quarry at pace 34,479g, best pick 38,383g, full play 59,101g, and
+	# nothing left on the ground (the farming bag bottoms out at 9 free slots), so the bands stand.
 	check("balance: a quarry year at the usual pick pace stays near its measured 34,300g", q_pace > 25700 and q_pace < 42900)
 	check("balance: a full-play year (farming plus the quarry) stays near its measured 58,700g", bal_farm_gold + q_pace > 44000 and bal_farm_gold + q_pace < 73400)
 	check("balance: the ore curve keeps the best pick's quarry year under 45,000g", q_top < 45000)
@@ -3518,6 +3648,17 @@ func test_feel() -> void:
 	w_cd = 0.0; w_combo_t = 0.0; fa.pos = Vector2(2150, 1000); fa.st = "wind"; fa.t = 0.3; fa.hp = 20.0
 	wild_swing()
 	check("feel: hitting a foe mid-tell staggers it for longer and lands harder", fa.st == "rec" and fa.t >= 0.7 and absf((20.0 - fa.hp) - G.dmg_mult() * 1.5) < 0.01)
+	# the bow in the open world: X looses an arrow that flies, lands, and is gone
+	G.s.last_weapon = "bow"; G.hb_select(0)
+	w_cd = 0.0; w_combo_t = 0.0; w_arrows.clear(); fa.pos = Vector2(2400, 1000); fa.st = "roam"; fa.hp = 20.0
+	wild_swing()
+	check("bow: with the bow last in hand, X looses an arrow instead of swinging", w_arrows.size() == 1 and fa.hp == 20.0 and w_cd > 0.4)
+	for i in 40: wild_arrows_tick(0.016)
+	check("bow: the arrow flies across the gap and hits the foe", w_arrows.is_empty() and fa.hp < 20.0 and absf((20.0 - fa.hp) - G.dmg_mult() * 1.2) < 0.01)
+	w_cd = 0.0; fa.pos = Vector2(2100, 1300); wild_swing()
+	for i in 80: wild_arrows_tick(0.016)
+	check("bow: a miss runs out of flight and is gone", w_arrows.is_empty())
+	G.s.last_weapon = "sword"
 	# getting hit
 	wilds.clear(); w_inv = 0.0; wh = wmax(); w_hurt_fx = 0.0; w_kb = Vector2.ZERO
 	var hu: int = int(Sfx.played.get("hurt", 0))
