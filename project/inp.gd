@@ -5,10 +5,13 @@ extends CanvasLayer
 
 const BN := ["A", "B", "X", "Y", "Back/View", "Guide", "Start/Menu", "L3", "R3", "LB", "RB", "D-up", "D-down", "D-left", "D-right"]
 const AN := ["LeftX", "LeftY", "RightX", "RightY", "LT", "RT"]
-const ACTIONS := ["attack", "block", "bow", "lock", "roll", "interact", "elem", "up", "down", "left", "right"]
-const NAMES := {"attack": "ATTACK", "block": "BLOCK / PARRY", "bow": "BOW", "lock": "LOCK-ON", "roll": "DODGE ROLL", "interact": "INTERACT / TALK / CONFIRM", "elem": "NEXT ELEMENT",
+# v0.54: one map everywhere. The shoulders pick hotbar slots, the triggers swap the hotbar row, X attacks,
+# Y blocks, and the bow is a weapon in a slot (the old bow button is gone).
+const ACTIONS := ["attack", "block", "lock", "roll", "interact", "elem", "slot_prev", "slot_next", "row_prev", "row_next", "inventory", "up", "down", "left", "right"]
+const NAMES := {"attack": "ATTACK", "block": "BLOCK / PARRY", "lock": "LOCK-ON", "roll": "DODGE ROLL", "interact": "INTERACT / TALK / CONFIRM", "elem": "NEXT ELEMENT",
+	"slot_prev": "PREVIOUS HOTBAR SLOT", "slot_next": "NEXT HOTBAR SLOT", "row_prev": "PREVIOUS HOTBAR ROW", "row_next": "NEXT HOTBAR ROW", "inventory": "INVENTORY",
 	"up": "MOVE UP (push stick up)", "down": "MOVE DOWN (push stick down)", "left": "MOVE LEFT (push stick left)", "right": "MOVE RIGHT (push stick right)"}
-const BIND_FILE := "user://binds_v3.json"
+const BIND_FILE := "user://binds_v4.json"
 const CARD := 100   # rb value while the layout card is up (>= 0 so the game ignores input behind it)
 
 var last_input := "(press any button)"
@@ -46,17 +49,20 @@ func _defaults() -> void:
 	_k("right", KEY_D); _k("right", KEY_RIGHT); _ja("right", JOY_AXIS_LEFT_X, 1.0); _jb("right", JOY_BUTTON_DPAD_RIGHT)
 	_k("up", KEY_W); _k("up", KEY_UP); _ja("up", JOY_AXIS_LEFT_Y, -1.0); _jb("up", JOY_BUTTON_DPAD_UP)
 	_k("down", KEY_S); _k("down", KEY_DOWN); _ja("down", JOY_AXIS_LEFT_Y, 1.0); _jb("down", JOY_BUTTON_DPAD_DOWN)
-	# Steam Deck / Xbox layout: A interact, X or RT attack, B dodge (and back in menus), Y or RB bow / next tool, LB or LT block
-	_k("attack", KEY_J); _jb("attack", JOY_BUTTON_X); _ja("attack", JOY_AXIS_TRIGGER_RIGHT, 1.0)
+	# Steam Deck / Xbox layout: A interact, X attack, B dodge (and back in menus), Y block / parry,
+	# LB / RB previous / next hotbar slot, LT / RT previous / next hotbar row, View the inventory
+	_k("attack", KEY_J); _jb("attack", JOY_BUTTON_X)
 	_k("roll", KEY_SPACE); _jb("roll", JOY_BUTTON_B)
-	_k("block", KEY_V); _jb("block", JOY_BUTTON_LEFT_SHOULDER); _ja("block", JOY_AXIS_TRIGGER_LEFT, 1.0)
-	_k("bow", KEY_G); _jb("bow", JOY_BUTTON_Y); _jb("bow", JOY_BUTTON_RIGHT_SHOULDER)
+	_k("block", KEY_V); _jb("block", JOY_BUTTON_Y)
 	_k("lock", KEY_T); _jb("lock", JOY_BUTTON_LEFT_STICK)
 	_k("elem", KEY_Q); _jb("elem", JOY_BUTTON_RIGHT_STICK)
 	_k("restart", KEY_R); _jb("restart", JOY_BUTTON_START)
-	# tool wheel: hold Tab, or the Select / View button on a pad
-	_k("radial", KEY_TAB); _jb("radial", JOY_BUTTON_BACK)
+	_jb("slot_prev", JOY_BUTTON_LEFT_SHOULDER); _jb("slot_next", JOY_BUTTON_RIGHT_SHOULDER)
+	_ja("row_prev", JOY_AXIS_TRIGGER_LEFT, 1.0); _ja("row_next", JOY_AXIS_TRIGGER_RIGHT, 1.0)
+	_k("inventory", KEY_I); _jb("inventory", JOY_BUTTON_BACK)
 	_k("interact", KEY_F); _k("interact", KEY_E); _jb("interact", JOY_BUTTON_A)
+	# the old bow button, kept as an empty action so nothing that asks about it errors
+	if not InputMap.has_action("bow"): InputMap.add_action("bow")
 	# page turning in the menus (the bag's pages, the Journal's sections): the triggers, or [ ] / PgUp PgDn.
 	# Not remappable: they share the triggers with block and attack, and menus check these first.
 	_ja("pg_prev", JOY_AXIS_TRIGGER_LEFT, 1.0); _k("pg_prev", KEY_BRACKETLEFT); _k("pg_prev", KEY_PAGEUP)
@@ -139,7 +145,7 @@ func _input(ev: InputEvent) -> void:
 	if (ev is InputEventKey or ev is InputEventJoypadButton or ev is InputEventMouseButton) and not ev.pressed: return
 	if not (ev is InputEventJoypadMotion and rb < 0 and ev.axis <= 1): last_input = s
 	if rb < 0:
-		if (ev is InputEventKey and ev.physical_keycode == KEY_F2) or (ev is InputEventJoypadButton and ev.button_index == JOY_BUTTON_BACK):
+		if ev is InputEventKey and ev.physical_keycode == KEY_F2:
 			rb = CARD; rb_ms = Time.get_ticks_msec() + 400; get_viewport().set_input_as_handled()
 		return
 	get_viewport().set_input_as_handled()
@@ -167,8 +173,9 @@ func _reset_defaults() -> void:
 		if InputMap.has_action(a): InputMap.action_erase_events(a)
 	_defaults()
 
-const SHORT_ACT := {"attack": "Attack", "block": "Block / parry", "bow": "Bow / next tool", "lock": "Lock-on", "roll": "Dodge roll", "interact": "Interact / confirm",
-	"elem": "Next seed / element", "restart": "Menu", "radial": "Tool wheel", "up": "Move", "down": "Move", "left": "Move", "right": "Move"}
+const SHORT_ACT := {"attack": "Attack", "block": "Block / parry", "bow": "Bow", "lock": "Lock-on", "roll": "Dodge roll", "interact": "Interact / use",
+	"elem": "Next element", "restart": "Menu", "slot_prev": "Previous slot", "slot_next": "Next slot", "row_prev": "Previous row", "row_next": "Next row",
+	"inventory": "Inventory", "up": "Move", "down": "Move", "left": "Move", "right": "Move"}
 
 # what a pad button or trigger currently does, read from the live bindings so a custom layout shows correctly
 func act_for_btn(b: int) -> String:
@@ -228,7 +235,7 @@ func _draw_card() -> void:
 		["LB", act_for_btn(JOY_BUTTON_LEFT_SHOULDER), Vector2(470, 285), Vector2(420, 238), true],
 		["L-Stick", "Move   (click: " + act_for_btn(JOY_BUTTON_LEFT_STICK) + " / Cloudwing)", Vector2(480, 345), Vector2(420, 300), true],
 		["D-pad", "Menus (also moves)", Vector2(545, 430), Vector2(420, 430), true],
-		["View", "Controller layout (this page)", Vector2(618, 337), Vector2(420, 480), true],
+		["View", act_for_btn(JOY_BUTTON_BACK), Vector2(618, 337), Vector2(420, 480), true],
 		["RT", act_for_axis(JOY_AXIS_TRIGGER_RIGHT), Vector2(795, 253), Vector2(860, 190), false],
 		["RB", act_for_btn(JOY_BUTTON_RIGHT_SHOULDER), Vector2(810, 285), Vector2(860, 238), false],
 		["Y", act_for_btn(JOY_BUTTON_Y), Vector2(790, 335), Vector2(860, 292), false],
@@ -245,8 +252,8 @@ func _draw_card() -> void:
 			ov.draw_string(f, ap + Vector2(-300, 0), "%s  %s" % [e[0], e[1]], HORIZONTAL_ALIGNMENT_RIGHT, 300, 16, Art.UI_INK)
 		else:
 			ov.draw_string(f, ap, "%s  %s" % [e[0], e[1]], HORIZONTAL_ALIGNMENT_LEFT, 300, 16, Art.UI_INK)
-	ov.draw_string(f, Vector2(pr.position.x, 560), "Tools: LB on the farm steps back, RB / Y steps forward.   Seeds: R-Stick click.   Cloudwing: L-Stick click (lock-on in fights).", HORIZONTAL_ALIGNMENT_CENTER, pr.size.x, 15, Art.UI_MUTED)
-	ov.draw_string(f, Vector2(pr.position.x, 590), "Touchscreen and trackpad: hold to walk toward the pointer, tap a tool or seed slot.", HORIZONTAL_ALIGNMENT_CENTER, pr.size.x, 15, Art.UI_MUTED)
+	ov.draw_string(f, Vector2(pr.position.x, 560), "Hotbar: LB / RB pick the slot, LT / RT swap the row. The bow and sword are slots too: X uses the one in hand.", HORIZONTAL_ALIGNMENT_CENTER, pr.size.x, 15, Art.UI_MUTED)
+	ov.draw_string(f, Vector2(pr.position.x, 590), "Cloudwing: L-Stick click (lock-on in fights).   Touchscreen and trackpad: hold to walk toward the pointer, tap a hotbar slot.", HORIZONTAL_ALIGNMENT_CENTER, pr.size.x, 15, Art.UI_MUTED)
 	ov.draw_string(f, Vector2(pr.position.x, 628), "A / Enter / click  Keep this layout        Y / F2  Set buttons one by one        X  Reset to recommended", HORIZONTAL_ALIGNMENT_CENTER, pr.size.x, 18, Art.UI_BRASS)
 
 func _draw_ov() -> void:
@@ -264,8 +271,8 @@ func _draw_ov() -> void:
 	ov.draw_string(f, Vector2(190, 470), "F10 keeps the default buttons", HORIZONTAL_ALIGNMENT_CENTER, 900, 15, Art.UI_MUTED)
 
 # ---- controls page (title Options and in-game pause)
-const PAGE := [["Move", "up"], ["Interact / talk / confirm", "interact"], ["Attack (tap combo, hold = spin)", "attack"], ["Dodge roll", "roll"], ["Block / parry", "block"],
-	["Bow", "bow"], ["Lock-on", "lock"], ["Next element / next seed", "elem"], ["Tool wheel (hold, then move)", "radial"], ["Menu", "restart"]]
+const PAGE := [["Move", "up"], ["Interact / use what's in hand", "interact"], ["Attack with your weapon (hold to charge)", "attack"], ["Dodge roll", "roll"], ["Block / parry", "block"],
+	["Hotbar slot: previous / next", "slot_prev"], ["Hotbar row: previous / next", "row_prev"], ["Inventory", "inventory"], ["Lock-on", "lock"], ["Next element", "elem"], ["Menu", "restart"]]
 
 func short(ev: InputEvent) -> String:
 	if ev is InputEventKey:
@@ -278,6 +285,8 @@ func short(ev: InputEvent) -> String:
 
 func binding_text(a: String) -> String:
 	if a == "up": return "WASD / arrows / left stick"
+	if a == "slot_prev": return "LB / RB  /  mouse wheel  /  keys 1-0"
+	if a == "row_prev": return "LT / RT  /  Tab, Shift+Tab"
 	var keys: Array = []
 	for ev in InputMap.action_get_events(a):
 		var s := short(ev)
@@ -292,5 +301,5 @@ func draw_controls(ci: CanvasItem, r: Rect2) -> void:
 		var y := r.position.y + 84.0 + i * 36.0
 		ci.draw_string(f, Vector2(r.position.x + 40, y), PAGE[i][0], HORIZONTAL_ALIGNMENT_LEFT, 360, 17, Art.UI_INK)
 		ci.draw_string(f, Vector2(r.position.x + 400, y), binding_text(PAGE[i][1]), HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 440, 17, Art.UI_MUTED)
-	ci.draw_string(f, Vector2(r.position.x, r.end.y - 50), "Cloudwing: M / L3     Tools: Q E / LB RB     Seeds: 1-5 / R3     Hold left click or touch to walk toward the pointer", HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 15, Art.UI_MUTED)
-	ci.draw_string(f, Vector2(r.position.x, r.end.y - 22), "F2 or View/Back opens the controller layout page.   Press any button to close.", HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 15, Art.UI_BRASS)
+	ci.draw_string(f, Vector2(r.position.x, r.end.y - 50), "Cloudwing: M / L3     Hold left click or touch to walk toward the pointer", HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 15, Art.UI_MUTED)
+	ci.draw_string(f, Vector2(r.position.x, r.end.y - 22), "F2 opens the controller layout page.   Press any button to close.", HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 15, Art.UI_BRASS)

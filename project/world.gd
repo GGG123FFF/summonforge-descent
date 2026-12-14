@@ -484,6 +484,9 @@ func check(name: String, ok: bool) -> void:
 
 func run_tests() -> void:
 	G.fresh()
+	# the older checks predate the backpack and add far more kinds of thing than 30 slots hold; they run
+	# with room for everything, and the backpack tests switch the limit back on
+	G.pack_unbounded = true
 	# farming loop
 	var c := Vector2i(2, 2)
 	check("till", G.plot_act(c) == "Tilled the soil.")
@@ -654,7 +657,7 @@ func run_tests() -> void:
 	var _fm: String = G.plot_act(Vector2i(3, 3))
 	check("fertilizer is applied to bare soil and used up", G.s.plots["3,3"].fert == "fert_quality" and int(G.s.seeds.get("fert_quality", 0)) == 0)
 	G.s = _gq
-	check("tool wheel has a pad button and Tab", InputMap.has_action("radial") and InputMap.action_get_events("radial").size() >= 2)
+	check("the inventory has a pad button (View) and a key (I)", InputMap.has_action("inventory") and InputMap.action_get_events("inventory").size() >= 2)
 	# crab pots
 	var _gc: Dictionary = G.s.duplicate(true)
 	G.s.seeds = {"crab_pot": 2}; G.s.pot_n = {}; G.s.pot_c = {}
@@ -1015,7 +1018,7 @@ func run_tests() -> void:
 	check("cancelling leaves decor alone", int(G.s.decor[0].x) == 1104 and mode == "play")
 	# game-feel layer: hotbar, panels, goal pointer
 	mode = "play"; room = ""
-	check("the whole quickbar fits inside the 1280 screen", qb_tool_x0() - 8.0 >= 0.0 and hb_x0(G.SEL_ORDER.size()) + G.SEL_ORDER.size() * hb_pitch(G.SEL_ORDER.size()) + 8.0 <= 1280.0)
+	check("the whole hotbar fits inside the 1280 screen", Art.HB_X0 - 44.0 >= 0.0 and Art.HB_X0 + 10.0 * Art.HB_PITCH + 46.0 + 58.0 <= 1280.0)
 	var colsolid := true
 	for tp2 in TEMPLE_PROPS: if not blocked(tp2.at + Vector2(0, -6)): colsolid = false
 	check("every temple column is solid", colsolid)
@@ -1026,7 +1029,7 @@ func run_tests() -> void:
 	check("every villager will play Summonforge with you", crall)
 	check("each villager's card deck is a real faction", G.CARD_RIVALS.values().all(func(f): return f in ["ember", "grove", "gloom", "dawn", "burrow"]))
 	check("the card table scene exists", ResourceLoader.exists("res://cards.tscn"))
-	check("hotbar slot 3 is under the third button", hotbar_slot_at(Vector2(hb_x0(G.SEL_ORDER.size()) + 2.0 * hb_pitch(G.SEL_ORDER.size()) + 20.0, HOTBAR_Y + 20.0)) == 2)
+	check("hotbar slot 3 is under the third button", hotbar_slot_at(Vector2(Art.HB_X0 + 2.0 * Art.HB_PITCH + 20.0, HOTBAR_Y + 20.0)) == 2)
 	check("goal pointer aims at the Ember circle before chapter 1, then the gate", true if not G.s.intro else (objective_pos() == CIRCLES[0] if not G.s.ch1_done else true))
 	panel_kind = "bag"; mode = "panel"
 	check("bag lists seeds with counts", bag_items().size() > 0 and bag_items()[0].c > 0)
@@ -1654,9 +1657,9 @@ func run_tests() -> void:
 	check("next morning the jam comes out", tk.contains("jam") and int(G.s.crops.get("jam_turnip", 0)) == 1)
 	G.s.decor.remove_at(ji)
 	# tools and action animations
-	G.s.tool = "auto"
-	cycle_tool(1)
-	check("Q/E cycles tools (auto -> hoe)", tool_now() == "hoe")
+	G.pack_reset(); G.hb_select(0)
+	cycle_tool(1); cycle_tool(1)
+	check("RB steps along the hotbar (Auto, sword, then the hoe in hand)", tool_now() == "hoe")
 	G.s.tool = "auto"
 	var tk_cell := Vector2i(PCOLS - 1, PROWS - 1)
 	G.s.plots.erase(G.plot_key(tk_cell))
@@ -3490,8 +3493,8 @@ func test_feel() -> void:
 	check("tools: every tool icon at every tier exists", [0, 1, 2, 3, 4].all(func(t): G.s.tools = [t, t, t, t, t, t]; return TOOLS.all(func(k): return k == "auto" or Art.atlas.has(tool_icon(k)))))
 	G.s.tools = [2, 0, 0, 4, 1, 0]
 	check("tools: tiers read 0-4 for the upgradeable tools and -1 for the rest", tool_tier("hoe") == 2 and tool_tier("axe") == 4 and tool_tier("auto") == -1 and tool_tier("net") == -1)
-	G.s.tool = "auto"; cycle_tool(1)
-	check("tools: switching tools names the tool over your head and lights its slot", G.s.tool == "hoe" and pops.any(func(q): return bool(q.get("tool", false)) and String(q.s).contains("hoe")) and qb_flash_i == TOOLS.find("hoe"))
+	G.pack_reset(); G.hb_select(1); cycle_tool(1)
+	check("tools: switching tools names the tool over your head and lights its slot", G.s.tool == "hoe" and pops.any(func(q): return bool(q.get("tool", false)) and String(q.s).contains("hoe")) and qb_flash_i == 2)
 	cycle_tool(1); cycle_tool(1)
 	check("tools: only the latest tool name is shown", pops.filter(func(q): return bool(q.get("tool", false))).size() == 1)
 	# the plot cursor says when the tool in hand can't do the job
@@ -3517,7 +3520,7 @@ func test_feel() -> void:
 	# tool actions flash the slot of the tool that did the work, even on Auto
 	G.s.tool = "auto"; qb_flash_i = -1
 	start_act("chop", tool_wp("axe"), func(): pass)
-	check("tools: an action lights the slot of the tool that did it (so Auto shows its pick)", qb_flash_i == TOOLS.find("axe") and qb_flash_t > 0.0)
+	check("tools: an action lights the slot of the tool that did it (so Auto shows its pick)", qb_flash_i == hb_slot_of("t:axe") and qb_flash_i >= 0 and qb_flash_t > 0.0)
 	act = {}
 	# each tool lands its own way
 	fx.clear(); shake_mag = 0.0

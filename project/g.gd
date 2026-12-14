@@ -870,11 +870,13 @@ func luck_short() -> String:
 func fresh() -> void:
 	s = {
 		"gold": 60, "day": 1, "time": 7.0, "seeds": {"turnip": 6, "potato": 2}, "crops": {}, "ore": 0, "plots": {},
-		"seed_sel": "turnip", "friend": {"ashe": 0, "marta": 0, "brann": 0, "wick": 0, "tolly": 0}, "talked": {}, "gifted": {}, "gave": {},
+		"seed_sel": "turnip", "tool": "auto", "pack_rows": 3, "hb_row": 0, "hb_sel": 0, "last_weapon": "sword", "drops": [], "friend": {"ashe": 0, "marta": 0, "brann": 0, "wick": 0, "tolly": 0}, "talked": {}, "gifted": {}, "gave": {},
 		"bosses": 0, "descent_best": 0, "mine_best": 0, "arena_best": 0, "chapter": 1, "intro": false, "elems": [false, false, false, false], "elem_sel": 0,
 		"look": [0, 1, 0, 1], "totem": 0, "cloud": false, "fpos": {}, "en": 100.0, "tools": [0, 0, 0, 0, 0, 0], "q": {}, "wx": 0, "dani_t": 0, "house": 0, "furn": [], "decor": [], "bin": 0, "hv": 0, "dani": false, "herd": [{"k": "hen", "fed": false, "ready": false, "pet": false, "love": 0}], "feed": 5, "forge": 0, "plate": 0, "camp": 0, "bars": 0, "lantern": false, "pos": [1000.0, 760.0], "runes": [false, false, false, false, false, false], "ch1_done": false, "flags": {},
 		"xp": {}, "mail": [{"who": "Elder Ashe", "text": "Welcome to Lanternrest, little thread. The farm is yours now. Plant what Marta sells, keep the rows watered, and come and see me in the village."}], "shipped": {}, "summary": {}, "forage": [], "fday": 0, "creative": false,
 	}
+	pack_reset(); spill.clear()
+	pack_place("s:turnip", 6); pack_place("s:potato", 2)
 
 func save() -> void:
 	Save.data["g"] = s
@@ -922,15 +924,20 @@ func dmg_mult() -> float:
 func max_hp() -> int:
 	return 12 + int(s.plate) + skill("combat") / 3 + int(pstat("hp"))
 
-func inv_add(kind: String, id: String, n: int = 1) -> void:
+# Adds to what you carry. Crops and seeds go into the backpack's slots: what fits is added, what doesn't
+# goes on the spill list (dropped at your feet by the world) and the overflow count is returned.
+func inv_add(kind: String, id: String, n: int = 1) -> int:
 	if kind == "crops":
 		col_mark(id)
 		if CROPS.has(id): stat_add("harvest", n)
 		elif FISH.has(id):
 			stat_add("fish", n)
 			if bool(FISH[id].get("sea", false)): stat_add("seafish", n)
+	if (kind == "crops" or kind == "seeds") and n > 0:
+		return pack_gain(("c:" if kind == "crops" else "s:") + id, n)
 	var d: Dictionary = s[kind]
 	d[id] = int(d.get(id, 0)) + n
+	return 0
 
 func inv_take(kind: String, id: String, n: int = 1) -> bool:
 	if bool(s.get("creative", false)): return true
@@ -941,6 +948,392 @@ func inv_take(kind: String, id: String, n: int = 1) -> bool:
 		var left: int = int(d[id])
 		s.q[id][1] = mini(int(s.q[id][1]), left); s.q[id][0] = mini(int(s.q[id][0]), left - int(s.q[id][1]))
 	return true
+
+# ---------------------------------------------------------------- the backpack (v0.54)
+# Items live in 40 slots (4 rows of 10, 30 open until Marta's fourth row). A slot is {id, n} where id is
+# namespaced: "t:<tool>", "w:<weapon>", "s:<seed or placeable>" (counted in s.seeds), "c:<item>" (in s.crops).
+# s.seeds and s.crops stay the totals every system reads; the slots are where those totals physically sit,
+# and pack_sync() keeps the two in step every frame, so a gain no slot can hold is spilled instead of kept.
+const PACK_MAX := 40
+const PACK_ROW := 10
+const STACK := 999
+const WEAPONS := ["sword", "bow"]
+const PACK_TOOLS := ["auto", "hoe", "can", "sickle", "axe", "pick", "shovel", "net", "rod"]
+const ROW4_COST := 2500
+var pack_unbounded := false     # the old selftests run with room for everything; the backpack tests switch it off
+var spill: Array = []           # [{id, n}] gains that didn't fit, waiting for the world to drop them at your feet
+var held: Dictionary = {}       # the stack on the inventory screen's cursor: {id, n, from}
+
+func pack() -> Array:
+	if typeof(s.get("pack")) != TYPE_ARRAY or (s.pack as Array).size() != PACK_MAX:
+		pack_reset()
+	return s.pack
+
+func pack_rows() -> int:
+	return clampi(int(s.get("pack_rows", 3)), 3, 4)
+
+func pack_open() -> int:
+	return pack_rows() * PACK_ROW
+
+func ns_kind(id: String) -> String:
+	match id.substr(0, 2):
+		"t:": return "tool"
+		"w:": return "weapon"
+		"s:": return "seeds"
+		"c:": return "crops"
+	return ""
+
+func ns_key(id: String) -> String:
+	return id.substr(2)
+
+func stackable(id: String) -> bool:
+	return ns_kind(id) == "seeds" or ns_kind(id) == "crops"
+
+# the starting rows: tools and the two weapons, then the seeds you start with
+func pack_reset() -> void:
+	var p: Array = []
+	for i in PACK_MAX: p.append({"id": "", "n": 0})
+	var first := ["t:auto", "w:sword", "t:hoe", "t:can", "t:sickle", "t:axe", "t:pick", "t:rod"]
+	for i in first.size(): p[i] = {"id": first[i], "n": 1}
+	p[10] = {"id": "w:bow", "n": 1}; p[11] = {"id": "t:shovel", "n": 1}; p[12] = {"id": "t:net", "n": 1}
+	s["pack"] = p
+	s["hb_row"] = 0; s["hb_sel"] = 0
+	held = {}
+
+func ledger(id: String) -> int:
+	var k := ns_kind(id)
+	if k == "seeds": return int(s.seeds.get(ns_key(id), 0))
+	if k == "crops": return int(s.crops.get(ns_key(id), 0))
+	return 1
+
+func ledger_set(id: String, n: int) -> void:
+	var d: Dictionary = s.seeds if ns_kind(id) == "seeds" else s.crops
+	d[ns_key(id)] = maxi(n, 0)
+
+func pack_count(id: String) -> int:
+	var t := 0
+	for e in pack():
+		if String(e.id) == id: t += int(e.n)
+	if not held.is_empty() and String(held.id) == id: t += int(held.n)
+	return t
+
+# how many more of an item the open slots can take
+func pack_room(id: String) -> int:
+	if pack_unbounded: return 1 << 30
+	var r := 0
+	var p := pack()
+	for i in pack_open():
+		var e: Dictionary = p[i]
+		if String(e.id) == "": r += STACK if stackable(id) else 1
+		elif String(e.id) == id and stackable(id): r += STACK - int(e.n)
+	return r
+
+func pack_fits(kind: String, id: String, n: int = 1) -> bool:
+	return pack_room(("c:" if kind == "crops" else "s:") + id) >= n
+
+func pack_free() -> int:
+	var c := 0
+	var p := pack()
+	for i in pack_open():
+		if String(p[i].id) == "": c += 1
+	return c
+
+# lays n of an item into the slots: tops up its stacks, then the first empty slot of the live row, then the
+# rest in order. Returns what didn't fit (only when bounded).
+func pack_place(id: String, n: int) -> int:
+	var p := pack()
+	var left := n
+	if stackable(id):
+		for i in pack_open():
+			if left <= 0: break
+			if String(p[i].id) == id and int(p[i].n) < STACK:
+				var put: int = mini(left, STACK - int(p[i].n)); p[i].n = int(p[i].n) + put; left -= put
+	var order: Array = []
+	var r0: int = int(s.get("hb_row", 0)) * PACK_ROW
+	for i in PACK_ROW: order.append(r0 + i)
+	for i in pack_open():
+		if not order.has(i): order.append(i)
+	for i in order:
+		if left <= 0: break
+		if i >= pack_open(): continue
+		if String(p[i].id) == "":
+			var put2: int = mini(left, STACK if stackable(id) else 1)
+			p[i] = {"id": id, "n": put2}; left -= put2
+	return left
+
+# a gain: as much as fits goes to the total and the slots, the rest spills
+func pack_gain(id: String, n: int) -> int:
+	var fit: int = mini(n, pack_room(id))
+	if fit > 0:
+		ledger_set(id, ledger(id) + fit)
+		if not pack_unbounded: pack_place(id, fit)
+	var over: int = n - fit
+	if over > 0: spill.append({"id": id, "n": over})
+	return over
+
+# picks up a dropped item again (it was counted when first gained): returns how many it took
+func pack_pickup(id: String, n: int) -> int:
+	var fit: int = mini(n, pack_room(id))
+	if fit <= 0: return 0
+	if stackable(id): ledger_set(id, ledger(id) + fit)
+	pack_place(id, fit)
+	return fit
+
+# keeps the slots in step with the totals, whatever changed the totals this frame
+func pack_sync() -> void:
+	var p := pack()
+	if pack_unbounded:
+		# tests: the totals are the truth; slots just drop what the totals no longer have
+		for i in PACK_MAX:
+			var e: Dictionary = p[i]
+			if stackable(String(e.id)) and ledger(String(e.id)) <= 0: p[i] = {"id": "", "n": 0}
+		return
+	var ids := {}
+	for k in s.seeds:
+		if int(s.seeds[k]) > 0: ids["s:" + String(k)] = true
+	for k in s.crops:
+		if int(s.crops[k]) > 0: ids["c:" + String(k)] = true
+	for e in p:
+		if stackable(String(e.id)): ids[String(e.id)] = true
+	if not held.is_empty() and stackable(String(held.id)): ids[String(held.id)] = true
+	for id in ids:
+		var want: int = ledger(id)
+		var have: int = pack_count(id)
+		if want > have:
+			var over: int = pack_place(id, want - have)
+			if over > 0:
+				ledger_set(id, want - over)
+				spill.append({"id": id, "n": over})
+		elif want < have:
+			var cut: int = have - want
+			for i in range(PACK_MAX - 1, -1, -1):
+				if cut <= 0: break
+				if String(p[i].id) == id:
+					var take: int = mini(cut, int(p[i].n)); p[i].n = int(p[i].n) - take; cut -= take
+					if int(p[i].n) <= 0: p[i] = {"id": "", "n": 0}
+			if cut > 0 and not held.is_empty() and String(held.id) == id:
+				held.n = int(held.n) - cut
+				if int(held.n) <= 0: held = {}
+	# every tool and weapon you own sits in exactly one slot
+	for t in PACK_TOOLS:
+		_pack_ensure("t:" + t)
+	for w in WEAPONS:
+		_pack_ensure("w:" + w)
+
+func _pack_ensure(id: String) -> void:
+	var p := pack()
+	var seen := false
+	for i in PACK_MAX:
+		if String(p[i].id) == id:
+			if seen: p[i] = {"id": "", "n": 0}
+			seen = true
+	if not held.is_empty() and String(held.id) == id: seen = true
+	if not seen: pack_place(id, 1)
+
+# ---- the hotbar: one live row of the backpack
+func hb_index() -> int:
+	return clampi(int(s.get("hb_row", 0)), 0, 3) * PACK_ROW + clampi(int(s.get("hb_sel", 0)), 0, PACK_ROW - 1)
+
+func hb_entry() -> Dictionary:
+	return pack()[hb_index()]
+
+# selects a slot of the live row and puts whatever is in it in your hand
+func hb_select(i: int) -> void:
+	s.hb_sel = clampi(i, 0, PACK_ROW - 1)
+	hb_apply()
+
+func hb_row_step(d: int) -> void:
+	s.hb_row = posmod(int(s.get("hb_row", 0)) + d, pack_rows())
+	hb_apply()
+
+func hb_apply() -> void:
+	var id := String(hb_entry().id)
+	match ns_kind(id):
+		"tool": s.tool = ns_key(id)
+		"weapon": s.last_weapon = ns_key(id); s.tool = "auto"
+		"seeds": s.seed_sel = ns_key(id); s.tool = "auto"
+		_: s.tool = "auto"
+
+# the weapon X swings: the one in hand, else the last one you held
+func weapon_now() -> String:
+	var id := String(hb_entry().id)
+	if ns_kind(id) == "weapon": return ns_key(id)
+	return String(s.get("last_weapon", "sword"))
+
+func pack_name(id: String) -> String:
+	match ns_kind(id):
+		"tool": return "Auto" if ns_key(id) == "auto" else String({"hoe": "Hoe", "can": "Watering can", "sickle": "Sickle", "axe": "Axe", "pick": "Pickaxe", "shovel": "Shovel", "net": "Bug net", "rod": "Fishing rod"}.get(ns_key(id), ns_key(id).capitalize()))
+		"weapon": return {"sword": "Sword", "bow": "Bow"}.get(ns_key(id), ns_key(id).capitalize())
+		"seeds":
+			var k := ns_key(id)
+			if CROPS.has(k): return "%s seeds" % k.capitalize()
+			return seed_name(k)
+		"crops": return item_name(ns_key(id))
+	return ""
+
+# 0-4 for the tools that upgrade, -1 for the rest
+func tool_tier_of(k: String) -> int:
+	var idx: int = ["hoe", "can", "sickle", "axe", "pick", "rod"].find(k)
+	if idx < 0: return -1
+	return clampi(int(s.tools[idx]), 0, 4)
+
+# [atlas piece, tint] for a slot's icon ("" = draw the word AUTO)
+func pack_icon(id: String) -> Array:
+	var k := ns_key(id)
+	match ns_kind(id):
+		"tool":
+			if k == "auto": return ["", Color.WHITE]
+			var t: int = tool_tier_of(k)
+			var lvl: int = mini(t + 1, 4) if t >= 0 else 1
+			var nm: String = String({"hoe": "ti_hoe%d", "can": "ti_can%d", "sickle": "ti_sickle%d", "axe": "ti_axe%d", "pick": "ti_pick%d", "rod": "ti_rod%d", "shovel": "ti_shovel2", "net": "ti_net1"}.get(k, ""))
+			var icon: String = (nm % lvl) if nm.contains("%d") else nm
+			return [icon, Color(0.82, 0.68, 1.0) if t == 4 else Color.WHITE]
+		"weapon": return ["wi_" + k, Color.WHITE]
+		"seeds":
+			if k == "sprinkler": return ["ti_can3", Color(0.75, 0.9, 1.0)]
+			if k == "scarecrow": return ["g_d_scare", Color.WHITE]
+			return ["f_i_" + k, Color.WHITE]
+		"crops":
+			var base: String = k.split("_")[0] if k.ends_with("_s") or k.ends_with("_g") else k
+			var ic := "f_i_" + base
+			if FORAGE.has(k): ic = String(FORAGE[k].icon)
+			if ITEM_ICON.has(k): ic = String(ITEM_ICON[k])
+			if k.begins_with("roe_"): ic = "f_i_roe"
+			elif k.begins_with("aged_roe_"): ic = "f_i_aroe"
+			return [ic, Color.WHITE]
+	return ["", Color.WHITE]
+
+# ---- moving stacks on the inventory screen
+func pack_pick(i: int, half: bool = false) -> bool:
+	var p := pack()
+	if not held.is_empty() or i < 0 or i >= pack_open() or String(p[i].id) == "": return false
+	var n: int = int(p[i].n)
+	var take: int = n if not half or n < 2 else (n + 1) / 2
+	held = {"id": String(p[i].id), "n": take, "from": i}
+	p[i].n = n - take
+	if int(p[i].n) <= 0: p[i] = {"id": "", "n": 0}
+	return true
+
+# puts the held stack down: lands, merges, or swaps with what's there
+func pack_put(i: int) -> bool:
+	var p := pack()
+	if held.is_empty() or i < 0 or i >= pack_open(): return false
+	var e: Dictionary = p[i]
+	if String(e.id) == "":
+		p[i] = {"id": held.id, "n": held.n}; held = {}
+	elif String(e.id) == String(held.id) and stackable(String(e.id)):
+		var put: int = mini(int(held.n), STACK - int(e.n))
+		e.n = int(e.n) + put; held.n = int(held.n) - put
+		if int(held.n) <= 0: held = {}
+	else:
+		var was := {"id": e.id, "n": e.n}
+		p[i] = {"id": held.id, "n": held.n}
+		held = {"id": was.id, "n": was.n, "from": i}
+	return true
+
+# one at a time while holding: put one down on a slot, or take one back from it
+func pack_put_one(i: int) -> bool:
+	var p := pack()
+	if held.is_empty() or i < 0 or i >= pack_open(): return false
+	var e: Dictionary = p[i]
+	if String(e.id) == "": p[i] = {"id": held.id, "n": 1}
+	elif String(e.id) == String(held.id) and stackable(String(e.id)) and int(e.n) < STACK: e.n = int(e.n) + 1
+	else: return false
+	held.n = int(held.n) - 1
+	if int(held.n) <= 0: held = {}
+	return true
+
+func pack_take_one(i: int) -> bool:
+	var p := pack()
+	if i < 0 or i >= pack_open(): return false
+	var e: Dictionary = p[i]
+	if String(e.id) == "" or not stackable(String(e.id)): return false
+	if not held.is_empty() and (String(held.id) != String(e.id) or int(held.n) >= STACK): return false
+	if held.is_empty(): held = {"id": e.id, "n": 0, "from": i}
+	held.n = int(held.n) + 1; e.n = int(e.n) - 1
+	if int(e.n) <= 0: p[i] = {"id": "", "n": 0}
+	return true
+
+# closing the screen with something held: back where it came from, else wherever it fits
+func pack_return_held() -> void:
+	if held.is_empty(): return
+	var h := held
+	held = {}
+	var p := pack()
+	var fr: int = int(h.get("from", -1))
+	if fr >= 0 and fr < pack_open() and String(p[fr].id) == "":
+		p[fr] = {"id": h.id, "n": h.n}; return
+	var over: int = pack_place(String(h.id), int(h.n))
+	if over > 0 and stackable(String(h.id)):
+		ledger_set(String(h.id), ledger(String(h.id)) - over); spill.append({"id": h.id, "n": over})
+
+# destroys the held stack (tools and weapons can't be thrown away)
+func pack_trash() -> String:
+	if held.is_empty(): return ""
+	if not stackable(String(held.id)): return "You can't throw away your %s." % pack_name(String(held.id)).to_lower()
+	var nm := pack_name(String(held.id))
+	var n: int = int(held.n)
+	ledger_set(String(held.id), ledger(String(held.id)) - n)
+	held = {}
+	return "Threw away %d %s." % [n, nm]
+
+# the six Auto-Sort groups, in order
+func pack_group(id: String) -> int:
+	var k := ns_kind(id)
+	if k == "tool" or k == "weapon": return 0
+	if k == "seeds": return 1
+	var key := ns_key(id)
+	if FISH.has(key) or FORAGE.has(key) or CROPS.has(key) or ((key.ends_with("_s") or key.ends_with("_g")) and CROPS.has(key.substr(0, key.length() - 2))): return 2
+	if PRODUCTS.has(key) and not (key in RELIC_ORDER or key == "pearl" or key == "geode" or key == "trinket"): return 3
+	if key.begins_with("roe_") or key.begins_with("aged_roe_") or HONEYS.has(key) or key.begins_with("honey"): return 3
+	for m in MACHINES.values():
+		if key.begins_with(String(m.pre)): return 3
+	if key.begins_with("dish_") or (item_sell(key) <= 0 and eat_value(key) <= 0): return 5
+	if eat_value(key) > 0 and not CROPS.has(key): return 5
+	return 4
+
+const SORT_TOOLS := ["t:auto", "w:sword", "w:bow", "t:hoe", "t:can", "t:sickle", "t:axe", "t:pick", "t:shovel", "t:net", "t:rod"]
+
+# merges part stacks, sorts by group then name, packs everything left from row 1, and keeps the hotbar
+# on the item it was on
+func pack_sort() -> void:
+	pack_return_held()
+	var p := pack()
+	var cur := String(hb_entry().id)
+	var totals := {}
+	for i in PACK_MAX:
+		var id := String(p[i].id)
+		if id == "": continue
+		totals[id] = int(totals.get(id, 0)) + int(p[i].n)
+	var ids: Array = totals.keys()
+	ids.sort_custom(_pack_cmp)
+	var out: Array = []
+	for id in ids:
+		var n: int = int(totals[id])
+		if not stackable(id): out.append({"id": id, "n": 1}); continue
+		while n > 0:
+			var st: int = mini(n, STACK); out.append({"id": id, "n": st}); n -= st
+	for i in PACK_MAX: p[i] = out[i] if i < out.size() else {"id": "", "n": 0}
+	if cur != "":
+		for i in PACK_MAX:
+			if String(p[i].id) == cur:
+				s.hb_row = i / PACK_ROW; s.hb_sel = i % PACK_ROW; break
+	hb_apply()
+
+func _pack_cmp(a: String, b: String) -> bool:
+	var ga: int = pack_group(a)
+	var gb: int = pack_group(b)
+	if ga != gb: return ga < gb
+	if ga == 0: return SORT_TOOLS.find(a) < SORT_TOOLS.find(b)
+	return pack_name(a) < pack_name(b)
+
+# Marta's fourth row
+func pack_buy_row() -> String:
+	if pack_rows() >= 4: return "Your backpack is already as big as it gets."
+	if int(s.gold) < ROW4_COST: return "A bigger backpack is %dg." % ROW4_COST
+	s.gold = int(s.gold) - ROW4_COST
+	s.pack_rows = 4
+	return "A fourth row in your backpack: 40 slots."
 
 # ---------------------------------------------------------------- gift tastes
 # love / like / hate lists hold item ids or categories (jam, juice, fish, forage, butterfly, product, crop)

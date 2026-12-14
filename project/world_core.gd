@@ -38,7 +38,7 @@ const GATE := Vector2(1280, 3300)
 const PEN := Rect2(1320, 820, 320, 200)
 const PENS := [Rect2(1320, 820, 320, 200), Rect2(1320, 1060, 320, 200), Rect2(1700, 820, 180, 200)]
 const POND := Vector2(1900, 2000)
-const PILL := Rect2(440, 584, 400, 46)
+const PILL := Rect2(440, 556, 400, 46)
 const HOTBAR_Y := 646.0
 # non-solid props: piece, bottom-centre, scale, label
 const PROPS := [
@@ -247,28 +247,52 @@ func tool_icon(k: String) -> String:
 func tool_mod(k: String) -> Color:
 	return Color(0.82, 0.68, 1.0) if tool_tier(k) == 4 else Color.WHITE
 
-func cycle_tool(dirn: int) -> void:
-	var i := TOOLS.find(tool_now())
-	G.s.tool = TOOLS[(i + dirn + TOOLS.size()) % TOOLS.size()]
-	tool_named()
+# ---- the hotbar (v0.54): the live row of the backpack; LB/RB, the wheel and 1-0 pick a slot, LT/RT the row
+func hb_step(d: int) -> void:
+	G.hb_select(posmod(int(G.s.get("hb_sel", 0)) + d, G.PACK_ROW))
+	held_named()
 
-# switching tools: a click, the slot flashes, and the tool's name rises over your head for a moment
-# (Terraria shows the held item's name the same way) instead of a toast across the middle of the screen
-func seed_named() -> void:
+func hb_pick(i: int) -> void:
+	G.hb_select(i)
+	held_named()
+
+func hb_row(d: int) -> void:
+	G.hb_row_step(d)
 	Sfx.play("move", -6.0)
-	var c: int = int(G.s.seeds.get(G.s.seed_sel, 0))
 	pops = pops.filter(func(q): return not bool(q.get("tool", false)))
-	pop(P.pos + Vector2(0, -62), "%s  x%d" % [G.seed_name(G.s.seed_sel), c] if c > 0 else "%s (none)" % G.seed_name(G.s.seed_sel), Art.UI_INK if c > 0 else Art.UI_MUTED, 15)
+	pop(P.pos + Vector2(0, -62), "Row %d  ·  %s" % [int(G.s.hb_row) + 1, G.pack_name(String(G.hb_entry().id)) if String(G.hb_entry().id) != "" else "empty"], Art.UI_INK, 15)
 	if not pops.is_empty(): pops[pops.size() - 1]["tool"] = true
 
-func tool_named() -> void:
+# the old tool-cycling entry point, kept for the callers that step "to the next thing in hand"
+func cycle_tool(dirn: int) -> void:
+	hb_step(dirn)
+
+# the slot (0-9) of the live row holding an item, or -1
+func hb_slot_of(id: String) -> int:
+	var p: Array = G.pack()
+	var r0: int = int(G.s.get("hb_row", 0)) * G.PACK_ROW
+	for i in G.PACK_ROW:
+		if String(p[r0 + i].id) == id: return i
+	return -1
+
+# switching what's in hand: a click, the slot flashes, and its name rises over your head for a moment
+# (Terraria shows the held item's name the same way) instead of a toast across the middle of the screen
+func held_named() -> void:
 	Sfx.play("move", -6.0)
-	qb_flash_i = TOOLS.find(tool_now()); qb_flash_t = 0.3
-	var nm: String = TOOL_LBL[tool_now()] if tool_now() != "auto" else "Auto"
-	if tool_tier(tool_now()) >= 0: nm = "%s %s" % [Art.TIER_N[tool_tier(tool_now())], nm.to_lower()] if tool_tier(tool_now()) > 0 else nm
+	qb_flash_i = int(G.s.get("hb_sel", 0)); qb_flash_t = 0.3
+	var id := String(G.hb_entry().id)
+	var nm := "Empty hand" if id == "" else G.pack_name(id)
+	if G.ns_kind(id) == "tool" and tool_tier(G.ns_key(id)) > 0: nm = "%s %s" % [Art.TIER_N[tool_tier(G.ns_key(id))], nm.to_lower()]
+	if G.stackable(id): nm += "  x%d" % G.pack_count(id)
 	pops = pops.filter(func(q): return not bool(q.get("tool", false)))
 	pop(P.pos + Vector2(0, -62), nm, Art.UI_INK, 15)
 	if not pops.is_empty(): pops[pops.size() - 1]["tool"] = true
+
+func seed_named() -> void:
+	held_named()
+
+func tool_named() -> void:
+	held_named()
 
 # which hotbar tool slot an action belongs to, so Auto lights up the tool it chose
 const ACT_TOOL := {"hoe": "hoe", "water": "can", "harvest": "sickle", "sickle": "sickle", "chop": "axe", "axe": "axe", "break": "pick", "pickaxe": "pick", "dig": "shovel", "swish": "net", "catch": "rod", "rod_cast": "rod"}
@@ -277,7 +301,7 @@ var qb_flash_i := -1
 
 func start_act(kind: String, wp: String, cb: Callable) -> void:
 	var a: Array = ACTS[kind]
-	if ACT_TOOL.has(kind): qb_flash_i = TOOLS.find(String(ACT_TOOL[kind])); qb_flash_t = 0.35
+	if ACT_TOOL.has(kind): qb_flash_i = hb_slot_of("t:" + String(ACT_TOOL[kind])); qb_flash_t = 0.35
 	Sfx.play({"hoe": "hoe", "water": "water", "harvest": "harvest", "plant": "plant", "pick": "plant", "pet": "heal", "chop": "chop", "break": "rock", "catch": "catch", "dig": "dig", "swish": "swish"}.get(kind, "swish"))
 	act = {"k": kind, "t": 0.0, "blk": a[0], "n": a[1], "dur": a[2], "hit": a[3], "wp": wp, "cb": cb, "done": false}
 	P.moving = false
@@ -5394,9 +5418,10 @@ var qb_drag_i := -1   # hotbar slot index pressed on, for Minecraft-style drag-t
 
 func _unhandled_input(ev: InputEvent) -> void:
 	if Inp.rb >= 0: return
-	# the mouse wheel steps through the tools, as in Stardew and Terraria
-	if ev is InputEventMouseButton and ev.pressed and mode == "play" and act.is_empty() and not radial_open and (ev.button_index == MOUSE_BUTTON_WHEEL_UP or ev.button_index == MOUSE_BUTTON_WHEEL_DOWN):
-		cycle_tool(-1 if ev.button_index == MOUSE_BUTTON_WHEEL_UP else 1); get_viewport().set_input_as_handled(); return
+	# the mouse wheel steps along the hotbar, as in Stardew and Terraria
+	if ev is InputEventMouseButton and ev.pressed and mode == "play" and act.is_empty() and (ev.button_index == MOUSE_BUTTON_WHEEL_UP or ev.button_index == MOUSE_BUTTON_WHEEL_DOWN):
+		hb_step(-1 if ev.button_index == MOUSE_BUTTON_WHEEL_UP else 1); get_viewport().set_input_as_handled(); return
+	if mode == "panel" and panel_kind == "bag" and inv_input_event(ev): return
 	if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
 		if mode == "menu":
 			for i in menu_items.size():
@@ -5408,35 +5433,22 @@ func _unhandled_input(ev: InputEvent) -> void:
 			fish_press(); get_viewport().set_input_as_handled()
 		elif mode == "play" and tut >= 0 and TUT_SKIP.has_point(ev.position):
 			tut_skip(); get_viewport().set_input_as_handled()
-		elif mode == "play" and room == "" and toolbar_slot_at(ev.position) >= 0:
-			G.s.tool = TOOLS[toolbar_slot_at(ev.position)]; tool_named(); get_viewport().set_input_as_handled()
-		elif mode == "play" and room == "" and hotbar_slot_at(ev.position) >= 0:
-			qb_drag_i = hotbar_slot_at(ev.position)
-			G.s.seed_sel = G.sel_order()[qb_drag_i]; get_viewport().set_input_as_handled()
+		elif mode == "play" and hotbar_slot_at(ev.position) >= 0:
+			hb_pick(hotbar_slot_at(ev.position)); get_viewport().set_input_as_handled()
 		elif mode == "play" and PILL.has_point(ev.position) and not target.is_empty():
 			interact(target); get_viewport().set_input_as_handled()
-	elif ev is InputEventMouseButton and not ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT and qb_drag_i >= 0:
-		var drop_i: int = hotbar_slot_at(ev.position) if (mode == "play" and room == "") else -1
-		if drop_i >= 0 and drop_i != qb_drag_i:
-			var ord: Array = G.sel_order()
-			var nm_a: String = String(ord[qb_drag_i]); var nm_b: String = String(ord[drop_i])
-			G.sel_swap(qb_drag_i, drop_i)
-			toast("Swapped %s and %s." % [nm_a.capitalize(), nm_b.capitalize()], 1.6)
-			get_viewport().set_input_as_handled()
-		qb_drag_i = -1
 	if mode == "play" and tut >= 0 and ((ev is InputEventKey and ev.pressed and not ev.echo and ev.physical_keycode == KEY_K) or (ev is InputEventJoypadButton and ev.pressed and ev.button_index == 4)):
 		tut_skip(); get_viewport().set_input_as_handled(); return
 	if mode == "play" and ((ev is InputEventKey and ev.pressed and not ev.echo and ev.physical_keycode == KEY_M) or (ev is InputEventJoypadButton and ev.pressed and ev.button_index == 7)):
 		toggle_cloud()
 	if ev is InputEventKey and ev.pressed and not ev.echo and mode == "play" and act.is_empty():
 		if ev.physical_keycode == KEY_B and room == "" and area_of(P.pos) == "farm": ed_open(); return
-		if ev.physical_keycode == KEY_Q: cycle_tool(-1)
-		elif ev.physical_keycode == KEY_E: cycle_tool(1)
-	if ev is InputEventKey and ev.pressed and mode == "play" and room == "":
-		var n: int = ev.physical_keycode - KEY_1
-		if n >= 0 and n < G.SEL_ORDER.size():
-			G.s.seed_sel = G.sel_order()[n]
-			seed_named()
+		if ev.physical_keycode == KEY_TAB: hb_row(-1 if ev.shift_pressed else 1); get_viewport().set_input_as_handled(); return
+	if ev is InputEventKey and ev.pressed and not ev.echo and mode == "play":
+		# 1-9 and 0 pick the ten slots of the live row
+		var n: int = 9 if ev.physical_keycode == KEY_0 else ev.physical_keycode - KEY_1
+		if n >= 0 and n < G.PACK_ROW and (ev.physical_keycode >= KEY_0 and ev.physical_keycode <= KEY_9):
+			hb_pick(n)
 
 func soak_tick() -> void:
 	soak_n += 1
@@ -5473,30 +5485,6 @@ func _process(delta: float) -> void:
 				do_charged_action(charge_tool)
 			charge_time = 0.0
 			charge_tool = ""
-	
-	# Radial tool menu: hold Tab (keyboard) or Select / View (gamepad), then move the stick or D-pad
-	if mode == "play" and act.is_empty():
-		var tab_now: bool = Input.is_action_pressed("radial")
-		var radial_pressed: bool = tab_now and not radial_prev
-		var radial_released: bool = radial_prev and not tab_now
-		radial_prev = tab_now
-		if radial_pressed:
-			radial_open = true
-			radial_sel = TOOLS.find(tool_now())
-		elif radial_released and radial_open:
-			radial_open = false
-			G.s.tool = TOOLS[radial_sel]
-			tool_named()
-		# Navigation while open: point the stick (or the mouse) at a slot, or step round with the d-pad
-		if radial_open:
-			var rv := Input.get_vector("left", "right", "up", "down")
-			var mrel: Vector2 = get_viewport().get_mouse_position() - Vector2(640, 360)
-			if rv.length() < 0.5 and not Inp.pad_last and mrel.length() > 90.0: rv = mrel
-			if rv.length() >= 0.5:
-				var want: int = int(round(fposmod(rv.angle() + TAU / 4.0, TAU) / (TAU / float(TOOLS.size())))) % TOOLS.size()
-				if want != radial_sel: radial_sel = want; Sfx.play("move", -6.0)
-			elif Input.is_action_just_pressed("left"): radial_sel = (radial_sel - 1 + TOOLS.size()) % TOOLS.size(); Sfx.play("move", -4.0)
-			elif Input.is_action_just_pressed("right"): radial_sel = (radial_sel + 1) % TOOLS.size(); Sfx.play("move", -4.0)
 	
 	if frames % 60 == 0 and mode == "play" and not soak and shot == "":
 		var newly: Array = G.ach_check()
@@ -5607,6 +5595,7 @@ func cam_for(focus: Vector2) -> Vector2:
 	return Vector2(clampf(focus.x, 640.0, xmax), clampf(focus.y, 360.0, H - 360.0))
 
 func play_tick(dt: float) -> void:
+	G.pack_sync(); drops_tick(dt)
 	pops_tick(dt); qb_flash_t -= dt
 	if w_stop > 0.0:
 		# hit-stop: everything holds for a few frames so a blow lands with weight
@@ -5640,8 +5629,7 @@ func play_tick(dt: float) -> void:
 	if v.length() < 0.2:
 		v = Vector2.ZERO
 		var mp := get_viewport().get_mouse_position()
-		if not PILL.has_point(mp) and hotbar_slot_at(mp) < 0 and not radial_open: v = Inp.move_vec(sp)
-	if radial_open: v = Vector2.ZERO
+		if not PILL.has_point(mp) and hotbar_slot_at(mp) < 0: v = Inp.move_vec(sp)
 	P.moving = v.length() > 0.2
 	wild_actions(v)
 	if w_kb.length() > 1.0:
@@ -5676,19 +5664,14 @@ func play_tick(dt: float) -> void:
 	dani.moving = dd.length() > 2.0
 	if dani.moving: dani.face = dd.normalized()
 	dani.pos = dani.pos.move_toward(dani.tgt, 28.0 * dt)
-	if Input.is_action_just_pressed("bow"): cycle_tool(1)
-	if Input.is_action_just_pressed("block") and room == "" and area_of(P.pos) != "temple" and not WILD.has_point(P.pos) and act.is_empty(): cycle_tool(-1)
+	# the hotbar: LB/RB the slot, LT/RT the row (Tab and Shift+Tab on a keyboard), View/I the inventory
+	if act.is_empty():
+		if Input.is_action_just_pressed("slot_prev"): hb_step(-1)
+		elif Input.is_action_just_pressed("slot_next"): hb_step(1)
+		if Input.is_action_just_pressed("row_prev"): hb_row(-1)
+		elif Input.is_action_just_pressed("row_next"): hb_row(1)
+	if Input.is_action_just_pressed("inventory"): open_inventory(); return
 	bugs_tick(dt)
-	# seeds: only out on the farm. On the mountain pass this was toasting "Seed: fert_quality (x0)"
-	# at you, which is where Jon's stray message about seed quality came from.
-	if Input.is_action_just_pressed("elem") and room == "":
-		var ord: Array = G.sel_order()
-		var i: int = ord.find(G.s.seed_sel)
-		for k in ord.size():
-			i = (i + 1) % ord.size()
-			if int(G.s.seeds.get(ord[i], 0)) > 0 or k == ord.size() - 1: break
-		G.s.seed_sel = ord[i]
-		seed_named()
 	herd_tick(dt)
 	vx_tick(dt)
 	pet_tick(dt)
@@ -5701,7 +5684,7 @@ func play_tick(dt: float) -> void:
 	target = find_target()
 	if lay_k != "": pass
 	elif Input.is_action_just_pressed("interact"):
-		interact(target)
+		if not (target.is_empty() and hand_eat()): interact(target)
 	elif Input.is_action_just_pressed("restart"):
 		pause_menu()
 
@@ -5719,7 +5702,8 @@ func pause_menu() -> void:
 				toast(gm if not gm.begins_with("You drive") else "%s goes round the pens at a run, and the herd streams off towards Thistledown." % G.dog_name(), 3.5)
 				G.save()
 			"coll": call_deferred("collections_menu")
-			"bag", "journal", "skills", "social", "calendar", "map": panel_kind = a; mode = "panel"; bag_sel = 0
+			"bag": open_inventory()
+			"journal", "skills", "social", "calendar", "map": panel_kind = a; mode = "panel"; bag_sel = 0
 			"look": look_menu()
 			"build": build_menu()
 			"editor": call_deferred("ed_open")
@@ -5814,7 +5798,7 @@ const TABS := ["bag", "journal", "skills", "social", "calendar", "map"]
 const JOURNAL_SUBS := ["stories", "books", "valley"]
 const JOURNAL_SUB_N := {"stories": "Stories", "books": "Books", "valley": "Valley"}
 var journal_sub := "stories"
-const TAB_N := {"bag": "Bag", "journal": "Journal", "skills": "Skills", "social": "Social", "calendar": "Calendar", "map": "Map"}
+const TAB_N := {"bag": "Backpack", "journal": "Journal", "skills": "Skills", "social": "Social", "calendar": "Calendar", "map": "Map"}
 var bag_sel := 0
 
 func panel_close_pressed() -> bool:
@@ -5832,20 +5816,28 @@ func panel_tick() -> void:
 	var pgd: int = (1 if Input.is_action_just_pressed("pg_next") else 0) - (1 if Input.is_action_just_pressed("pg_prev") else 0)
 	if Input.is_action_just_pressed("pg_next") or Input.is_action_just_pressed("pg_prev"):
 		if panel_kind == "journal": journal_sub = JOURNAL_SUBS[(JOURNAL_SUBS.find(journal_sub) + pgd + JOURNAL_SUBS.size()) % JOURNAL_SUBS.size()]
-		elif panel_kind == "bag": bag_sel = pg_jump(bag_sel, bag_items().size(), pgd)
 		return
-	if Input.is_action_just_pressed("elem") or Input.is_action_just_pressed("bow"): panel_kind = TABS[(ti + 1) % TABS.size()]; return
-	if Input.is_action_just_pressed("block"): panel_kind = TABS[(ti - 1 + TABS.size()) % TABS.size()]; return
+	if panel_kind == "bag":
+		# the inventory: LB / RB put down / take back one at a time while holding a stack, else switch tabs
+		inv_tick(get_process_delta_time())
+		if Input.is_action_just_pressed("restart") or Input.is_action_just_pressed("ui_cancel") or Input.is_action_just_pressed("inventory"): inv_close(); return
+		if not G.held.is_empty() and inv_c < 40:
+			if Input.is_action_just_pressed("slot_prev"): G.pack_put_one(inv_c); return
+			if Input.is_action_just_pressed("slot_next"): G.pack_take_one(inv_c); return
+		elif Input.is_action_just_pressed("slot_next"): G.pack_return_held(); panel_kind = TABS[(ti + 1) % TABS.size()]; return
+		elif Input.is_action_just_pressed("slot_prev"): G.pack_return_held(); panel_kind = TABS[(ti - 1 + TABS.size()) % TABS.size()]; return
+		var bd := pg_dir()
+		if bd != "": inv_move(bd)
+		elif Input.is_action_just_pressed("interact"): inv_press()
+		elif Input.is_action_just_pressed("block"): inv_c = INV_SORT; inv_press()
+		elif Input.is_action_just_pressed("attack"): inv_eat()
+		return
+	if Input.is_action_just_pressed("slot_next") or Input.is_action_just_pressed("elem"): panel_kind = TABS[(ti + 1) % TABS.size()]; return
+	if Input.is_action_just_pressed("slot_prev"): panel_kind = TABS[(ti - 1 + TABS.size()) % TABS.size()]; return
 	if Input.is_action_just_pressed("attack") or Input.is_action_just_pressed("restart") or Input.is_action_just_pressed("ui_cancel"):
 		mode = "play"; panel_kind = ""; return
-	if panel_kind == "bag":
-		var n: int = bag_items().size()
-		if n == 0:
-			if Input.is_action_just_pressed("interact"): mode = "play"; panel_kind = ""
-			return
-		var bd := pg_dir()
-		if bd != "": bag_sel = pg_step(bag_sel, n, bd)
-		elif Input.is_action_just_pressed("interact"): bag_use(bag_sel)
+	if false:
+		pass
 	elif panel_kind == "journal":
 		if Input.is_action_just_pressed("interact") and not vx_journal_input(""): mode = "play"; panel_kind = ""
 		else:
@@ -5872,7 +5864,7 @@ func draw_panel(o: Vector2, f: Font) -> void:
 			var r := Rect2(o + Vector2(tx0 + i * 140.0, 40), Vector2(132, 36))
 			Art.button(self, r, TABS[i] == panel_kind)
 			draw_string(f, r.position + Vector2(0, 24), TAB_N[TABS[i]], HORIZONTAL_ALIGNMENT_CENTER, 132, 16, Art.UI_BRASS_INK if TABS[i] == panel_kind else Art.UI_INK)
-		hs(f, o, Vector2(0, 706), "Tabs: LB / RB     Pages: LT / RT     Close: B / Start", 14, Art.UI_MUTED, HORIZONTAL_ALIGNMENT_CENTER, 1280.0)
+		hs(f, o, Vector2(0, 706), "Tabs: LB / RB     Pages: LT / RT     Close: B / Start" if panel_kind != "bag" else "Tabs: LB / RB (with nothing held)     Close: B / Start / View", 14, Art.UI_MUTED, HORIZONTAL_ALIGNMENT_CENTER, 1280.0)
 	match panel_kind:
 		"journal": vx_draw_journal(o, f)
 		"controls": Inp.draw_controls(self, Rect2(o + Vector2(240, 120), Vector2(800, 480)))
@@ -5940,63 +5932,295 @@ func bag_items() -> Array:
 	for kk in keyed: sorted.append(kk[3])
 	return sorted
 
+# ---------------------------------------------------------------- the inventory screen (v0.54)
+# The Bag tab: the backpack's 10 x 4 slots (the live hotbar row marked, row 4 locked until Marta's upgrade),
+# a trash slot and a Sort button under them, and the paged grid's detail box beside them.
+# A picks a stack up / puts it down (merging or swapping), holding A picks up half, LB / RB put down or
+# take back one at a time while holding, Y sorts, X eats what's under the cursor, B closes.
+const INV_X0 := 214.0
+const INV_Y0 := 160.0
+const INV_P := 66.0
+const INV_C := 60.0
+const INV_TRASH := 40
+const INV_SORT := 41
+var inv_c := 0               # cursor: 0-39 slots, 40 trash, 41 sort
+var inv_trash_ok := false    # the trash asks once before it destroys
+var inv_a_t := -1.0          # how long A has been held on a slot with nothing in hand (-1 = not pending)
+var inv_msg := ""
+var inv_drag := -1           # mouse: the slot a drag started on
+var full_toast_ms := 0
+
+func open_inventory() -> void:
+	G.pack_sync()
+	mode = "panel"; panel_kind = "bag"
+	inv_c = G.hb_index(); inv_trash_ok = false; inv_a_t = -1.0; inv_msg = ""
+
+func inv_rect(i: int) -> Rect2:
+	if i == INV_TRASH: return Rect2(INV_X0, INV_Y0 + 4 * INV_P + 18.0, INV_C, INV_C)
+	if i == INV_SORT: return Rect2(INV_X0 + INV_P + 8.0, INV_Y0 + 4 * INV_P + 26.0, 150, 44)
+	return Rect2(INV_X0 + (i % 10) * INV_P, INV_Y0 + (i / 10) * INV_P, INV_C, INV_C)
+
+func inv_at(p: Vector2) -> int:
+	for i in 42:
+		if inv_rect(i).has_point(p): return i
+	return -1
+
+func inv_close() -> void:
+	G.pack_return_held()
+	inv_a_t = -1.0; inv_trash_ok = false
+	mode = "play"; panel_kind = ""
+
+func inv_move(d: String) -> void:
+	var c := inv_c
+	if c >= 40:
+		if d == "up": c = 30 if c == INV_TRASH else 32
+		elif d == "left" or d == "right": c = INV_SORT if c == INV_TRASH else INV_TRASH
+	else:
+		var col: int = c % 10
+		var row: int = c / 10
+		match d:
+			"left": col = (col + 9) % 10
+			"right": col = (col + 1) % 10
+			"up": row = maxi(0, row - 1)
+			"down":
+				if row == 3: c = INV_TRASH if col < 2 else INV_SORT; inv_c = c; inv_trash_ok = false; return
+				row += 1
+		c = row * 10 + col
+	inv_c = c; inv_trash_ok = false
+	Sfx.play("move", -8.0)
+
+# the A button (or a left click) on the cursor's cell
+func inv_press() -> void:
+	inv_msg = ""
+	if inv_c == INV_SORT:
+		G.pack_sort(); Sfx.play("open", -6.0); inv_msg = "Sorted."; return
+	if inv_c == INV_TRASH:
+		if G.held.is_empty(): inv_msg = "Pick something up first, then put it here to throw it away."; return
+		if not G.stackable(String(G.held.id)): inv_msg = G.pack_trash(); return
+		if not inv_trash_ok:
+			inv_trash_ok = true
+			inv_msg = "Press %s again to throw away %d %s for good." % [Inp.glyph("interact"), int(G.held.n), G.pack_name(String(G.held.id))]
+			return
+		inv_msg = G.pack_trash(); inv_trash_ok = false; Sfx.play("cancel", -4.0); return
+	if inv_c >= G.pack_open():
+		inv_msg = "Marta at the general store sells a fourth backpack row for %dg." % G.ROW4_COST; return
+	if not G.held.is_empty():
+		G.pack_put(inv_c); Sfx.play("move", -4.0)
+	elif String(G.pack()[inv_c].id) != "":
+		inv_a_t = 0.0   # decide on release: a tap picks the stack up, a hold picks up half
+
+func inv_tick(dt: float) -> void:
+	if inv_a_t >= 0.0:
+		if Input.is_action_pressed("interact"):
+			inv_a_t += dt
+			if inv_a_t >= 0.35:
+				G.pack_pick(inv_c, true); inv_a_t = -1.0; Sfx.play("move", -4.0)
+		else:
+			G.pack_pick(inv_c, false); inv_a_t = -1.0; Sfx.play("move", -4.0)
+
+# X on the inventory: eat the food under the cursor
+func inv_eat() -> void:
+	if inv_c >= 40: return
+	var id := String(G.pack()[inv_c].id)
+	if G.ns_kind(id) == "crops" and G.eat_value(G.ns_key(id)) > 0:
+		inv_msg = G.eat(G.ns_key(id)); G.pack_sync()
+	elif id != "": inv_msg = "You can't eat that."
+
+func inv_input_event(ev: InputEvent) -> bool:
+	if not (ev is InputEventMouseButton or ev is InputEventMouseMotion): return false
+	var mp: Vector2 = ev.position
+	var at: int = inv_at(mp)
+	if ev is InputEventMouseMotion:
+		if at >= 0: inv_c = at
+		return false
+	if not ev.pressed:
+		if ev.button_index == MOUSE_BUTTON_LEFT and inv_drag >= 0:
+			if at >= 0 and at != inv_drag and not G.held.is_empty():
+				inv_c = at; inv_press()
+			inv_drag = -1
+			get_viewport().set_input_as_handled(); return true
+		return false
+	if at < 0: return false
+	inv_c = at
+	if ev.button_index == MOUSE_BUTTON_LEFT:
+		var had: bool = not G.held.is_empty()
+		if had or at >= 40: inv_press()
+		else:
+			inv_msg = ""
+			if G.pack_pick(at, false): inv_drag = at; Sfx.play("move", -4.0)
+	elif ev.button_index == MOUSE_BUTTON_RIGHT and at < 40:
+		if G.held.is_empty(): G.pack_pick(at, true)
+		else: G.pack_put_one(at)
+	get_viewport().set_input_as_handled()
+	return true
+
+# what the detail box says about an item
+func pack_lines(id: String) -> Array:
+	var lines: Array = []
+	var k := G.ns_key(id)
+	match G.ns_kind(id):
+		"tool":
+			if k == "auto": lines.append("With Auto in hand, %s uses whichever tool the job in front of you needs." % Inp.glyph("interact"))
+			else:
+				lines.append("%s with it in hand works the soil, tree or rock in front of you." % Inp.glyph("interact"))
+				var tt: int = G.tool_tier_of(k)
+				if tt >= 0: lines.append("%s. Brann's forge upgrades it; iron and up charge if you hold %s." % [Art.TIER_N[tt], Inp.glyph("interact")])
+		"weapon":
+			lines.append("%s attacks with it. With a tool in hand, %s uses the last weapon you held." % [Inp.glyph("attack"), Inp.glyph("attack")])
+			if k == "bow": lines.append("Hold %s to draw a stronger arrow." % Inp.glyph("attack"))
+			else: lines.append("Three swings make a combo; the third hits twice as hard.")
+		"seeds":
+			if G.CROPS.has(k):
+				var cr: Dictionary = G.CROPS[k]
+				var ses: Array = []
+				for si in cr.se: ses.append(["Spring", "Summer", "Autumn", "Winter"][int(si)])
+				lines.append("Grows in %s, ready in %d days." % [" and ".join(ses), int(cr.days)])
+				lines.append("In hand, %s on tilled soil plants it." % Inp.glyph("interact"))
+			elif G.FERTILIZERS.has(k): lines.append(String(G.FERTILIZERS[k].get("desc", "Spread it on tilled soil.")))
+			elif k == "sprinkler": lines.append("Waters the soil around it every morning.")
+			elif k == "scarecrow": lines.append("Keeps crows off the crops around it.")
+		"crops":
+			var sv: int = G.item_sell(k)
+			if sv > 0: lines.append("Sells for %dg each." % sv)
+			var ev: int = G.eat_value(k)
+			if ev > 0: lines.append("%s here, or %s with it in hand: eat for +%d energy." % [Inp.glyph("attack"), Inp.glyph("interact"), ev])
+			if G.pack_group(id) == 5 and ev <= 0: lines.append("Keep this: someone in the valley is waiting for it.")
+	if G.stackable(id): lines.append("You carry %d." % G.pack_count(id))
+	return lines
+
+const GROUP_N := ["Tools and weapons", "Seeds", "Crops and forage", "Animal products", "Materials", "Food and misc"]
+const GROUP_COL := [Color("e8c068"), Color("8ccf6a"), Color("c8e070"), Color("f0e0b0"), Color("a8b0c0"), Color("f08a6a")]
+
 func draw_bag(o: Vector2, f: Font) -> void:
 	var r := Rect2(o + Vector2(190, 90), Vector2(900, 590))
 	Art.panel(self, r, 0.97)
-	hs(f, o, Vector2(214, 128), "Bag", 20, Art.UI_BRASS)
-	hs(f, o, Vector2(190, 128), "%d gold" % int(G.s.gold), 16, Art.UI_INK, HORIZONTAL_ALIGNMENT_RIGHT, 876.0)
-	var its := bag_items()
-	if its.is_empty():
-		hs(f, o, Vector2(190, 320), "Empty. Plant, harvest, fish and mine to fill it.", 18, Art.UI_MUTED, HORIZONTAL_ALIGNMENT_CENTER, 900.0)
+	hs(f, o, Vector2(214, 128), "Backpack", 20, Art.UI_BRASS)
+	hs(f, o, Vector2(330, 128), "%d of %d slots free" % [G.pack_free(), G.pack_open()], 14, Art.UI_MUTED)
+	hs(f, o, Vector2(190, 128), "%d gold   %d ore   %d stone   %d feed" % [int(G.s.gold), int(G.s.ore), G.stone(), int(G.s.feed)], 15, Art.UI_INK, HORIZONTAL_ALIGNMENT_RIGHT, 876.0)
+	var p: Array = G.pack()
+	var row: int = int(G.s.get("hb_row", 0))
+	# the live row: a brass bracket and the word HOTBAR
+	var hr := Rect2(o + Vector2(INV_X0 - 8, INV_Y0 + row * INV_P - 5), Vector2(10 * INV_P + 4, INV_C + 10))
+	draw_rect(hr, Color(Art.UI_BRASS, 0.18)); draw_rect(hr, Color(Art.UI_BRASS, 0.7), false, 2.0)
+	hs(f, o, Vector2(INV_X0 - 4, INV_Y0 + row * INV_P - 8), "HOTBAR", 10, Art.UI_BRASS)
+	for i in 40:
+		var cr: Rect2 = inv_rect(i)
+		var rr := Rect2(o + cr.position, cr.size)
+		if i >= G.pack_open():
+			Art.button(self, rr, false)
+			draw_rect(rr.grow(-2), Color(0, 0, 0, 0.45))
+			if i % 10 == 0: hs(f, o, cr.position + Vector2(0, 36), "Row 4: Marta sells it for %dg" % G.ROW4_COST, 13, Art.UI_MUTED, HORIZONTAL_ALIGNMENT_LEFT, 10 * INV_P)
+			continue
+		var e: Dictionary = p[i]
+		Art.pack_cell(self, f, rr, e, i == inv_c, i % 10 if i / 10 == row else -1)
+		var id := String(e.id)
+		if id != "":
+			# the Auto-Sort group's colour in the corner
+			var gc: Color = GROUP_COL[G.pack_group(id)]
+			draw_colored_polygon(PackedVector2Array([rr.position + Vector2(3, rr.size.y - 3), rr.position + Vector2(17, rr.size.y - 3), rr.position + Vector2(3, rr.size.y - 17)]), gc if i != inv_c else gc.darkened(0.35))
+		if i == inv_c: draw_rect(rr.grow(2), Art.UI_BRASS, false, 3.0)
+	# trash and sort
+	var tr := Rect2(o + inv_rect(INV_TRASH).position, inv_rect(INV_TRASH).size)
+	Art.button(self, tr, inv_c == INV_TRASH)
+	var tc: Color = Color("e0605a") if inv_trash_ok else (Art.UI_BRASS_INK if inv_c == INV_TRASH else Art.UI_INK)
+	draw_rect(Rect2(tr.position + Vector2(18, 18), Vector2(24, 28)), tc, false, 2.0)
+	draw_line(tr.position + Vector2(14, 18), tr.position + Vector2(46, 18), tc, 2.0)
+	draw_rect(Rect2(tr.position + Vector2(25, 12), Vector2(10, 6)), tc, false, 2.0)
+	for lx in [24, 30, 36]: draw_line(tr.position + Vector2(lx, 22), tr.position + Vector2(lx, 42), tc, 1.5)
+	if inv_c == INV_TRASH: draw_rect(tr.grow(2), Art.UI_BRASS, false, 3.0)
+	var sr := Rect2(o + inv_rect(INV_SORT).position, inv_rect(INV_SORT).size)
+	Art.button(self, sr, inv_c == INV_SORT)
+	draw_string(f, sr.position + Vector2(0, 28), "Sort  (%s)" % Inp.glyph("block"), HORIZONTAL_ALIGNMENT_CENTER, sr.size.x, 16, Art.UI_BRASS_INK if inv_c == INV_SORT else Art.UI_INK)
+	# the group key
+	var gx: float = INV_X0 + 2 * INV_P + 110.0
+	for gi in GROUP_N.size():
+		var gy: float = INV_Y0 + 4 * INV_P + 26.0 + (gi % 3) * 16.0
+		var gxx: float = gx + (gi / 3) * 170.0
+		draw_rect(Rect2(o + Vector2(gxx, gy - 9), Vector2(9, 9)), GROUP_COL[gi])
+		hs(f, o, Vector2(gxx + 14, gy), GROUP_N[gi], 12, Art.UI_MUTED)
+	# the detail box: what's under the cursor (or in hand)
+	var dr := Rect2(o + Vector2(INV_X0 + 10 * INV_P + 6, INV_Y0 - 10), Vector2(1074.0 - (INV_X0 + 10 * INV_P + 6), 4 * INV_P + 12))
+	Art.panel(self, dr, 0.9, false)
+	var did := ""
+	if inv_c < 40 and inv_c < G.pack_open(): did = String(p[inv_c].id)
+	if did != "":
+		var ic: Array = G.pack_icon(did)
+		if String(ic[0]) != "": Art.piece_tl(self, String(ic[0]), dr.position + Vector2(dr.size.x * 0.5 - 24, 10), Vector2(48, 48), ic[1])
+		else: draw_string(f, dr.position + Vector2(0, 44), "AUTO", HORIZONTAL_ALIGNMENT_CENTER, dr.size.x, 20, Art.UI_INK)
+		draw_multiline_string(f, dr.position + Vector2(8, 80), G.pack_name(did), HORIZONTAL_ALIGNMENT_CENTER, dr.size.x - 16.0, 16, 2, Art.UI_BRASS)
+		var g: int = G.pack_group(did)
+		var cw: float = f.get_string_size(GROUP_N[g], HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x + 14.0
+		var chip := Rect2(dr.position + Vector2((dr.size.x - cw) * 0.5, 104), Vector2(cw, 16))
+		draw_rect(chip, Color(GROUP_COL[g], 0.22)); draw_rect(chip, GROUP_COL[g], false, 1.0)
+		draw_string(f, chip.position + Vector2(0, 12), GROUP_N[g].to_upper(), HORIZONTAL_ALIGNMENT_CENTER, cw, 10, GROUP_COL[g].lightened(0.25))
+		var ly: float = 138.0
+		for ln in pack_lines(did):
+			draw_multiline_string(f, dr.position + Vector2(10, ly), String(ln), HORIZONTAL_ALIGNMENT_LEFT, dr.size.x - 20.0, 13, 4, Art.UI_INK)
+			ly += 18.0 * ceilf(f.get_string_size(String(ln), HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x / (dr.size.x - 20.0)) + 4.0
 	else:
-		bag_sel = clampi(bag_sel, 0, its.size() - 1)
-		var cells: Array = []
-		for it in its:
-			var lines: Array = []
-			var cat: String = String(it.cat)
-			var sv: int = G.item_sell(String(it.get("id", ""))) if String(it.get("id", "")) != "" else 0
-			if it.get("ore", false): sv = G.ore_value(1)
-			if bool(it.get("seed", false)):
-				var sk: String = String(it.k)
-				if G.CROPS.has(sk):
-					var cr: Dictionary = G.CROPS[sk]
-					var ses: Array = []
-					for si in cr.se: ses.append(["Spring", "Summer", "Autumn", "Winter"][int(si)])
-					lines.append("Grows in %s, ready in %d days." % [" and ".join(ses), int(cr.days)])
-					lines.append("Pick Auto, stand on tilled soil and press %s to plant." % Inp.glyph("interact"))
-				elif G.FERTILIZERS.has(sk): lines.append(String(G.FERTILIZERS[sk].get("desc", "Spread it on tilled soil.")))
-				elif sk == "sprinkler": lines.append("Waters the soil around it every morning.")
-				elif sk == "scarecrow": lines.append("Keeps crows off the crops around it.")
-			if sv > 0: lines.append("Sells for %dg each%s." % [sv, " today (Brann pays less past 10 a day)" if it.get("ore", false) else ""])
-			if it.get("stone", false): lines.append("Builds farm buildings, paths, fences and cart stops. It can't be sold.")
-			if it.get("feed", false): lines.append("Fills the troughs. The animals eat it when they can't graze.")
-			if cat == "Key item": lines.append("Keep this: someone in the valley is waiting for it.")
-			var ev: int = G.eat_value(String(it.get("id", "")))
-			if ev > 0: lines.append("%s: eat it for +%d energy." % [Inp.glyph("interact"), ev])
-			lines.append("You have %d." % int(it.c))
-			cells.append({"n": it.n, "c": int(it.c), "icon": it.icon, "ore": it.get("ore", false), "lines": lines, "cat": cat})
-		pg_draw(o, f, cells, bag_sel, Vector2(214, 150))
-	# your tools, with their tiers: what you carry besides the bag, at a glance
-	var ty: float = 584.0
-	hs(f, o, Vector2(214, ty + 2), "TOOLS", 12, Art.UI_MUTED)
-	var tx: float = 262.0
-	for tk in TOOLS:
-		if tk == "auto": continue
-		var cr2 := Rect2(o + Vector2(tx, ty - 16), Vector2(44, 44))
-		Art.button(self, cr2, tk == tool_now())
-		Art.piece_tl(self, tool_icon(tk), cr2.position + Vector2(6, 4), Vector2(32, 32), tool_mod(tk))
-		var tt: int = tool_tier(tk)
-		if tt >= 0: draw_rect(Rect2(cr2.position + Vector2(5, 37), Vector2(34, 4)), Art.TIER_COL[tt])
-		tx += 50.0
-	var tsel: String = tool_now()
-	var tsl: String = "In hand: %s" % (TOOL_LBL[tsel] if tsel != "auto" else "Auto (best tool for the job)")
-	if tool_tier(tsel) >= 0: tsl += "  ·  %s" % Art.TIER_N[tool_tier(tsel)]
-	hs(f, o, Vector2(tx + 10.0, ty + 2), tsl, 14, Art.UI_INK)
-	hs(f, o, Vector2(tx + 10.0, ty + 20), "Copper, iron, gold and iridium at Brann's forge. Iron and up charge: hold %s." % Inp.glyph("interact"), 12, Art.UI_MUTED)
-	var e := ""
+		draw_multiline_string(f, dr.position + Vector2(10, 40), "An empty slot." if inv_c < 40 else ("Sorts everything: tools and weapons, seeds, crops and forage, animal products, materials, then food." if inv_c == INV_SORT else "Drop a stack here to throw it away."), HORIZONTAL_ALIGNMENT_CENTER, dr.size.x - 20.0, 13, 6, Art.UI_MUTED)
+	# the stack in hand follows the cursor
+	if not G.held.is_empty():
+		var hc: Rect2 = inv_rect(inv_c)
+		var hpos: Vector2 = o + hc.position + Vector2(18, -18)
+		if inv_drag >= 0: hpos = o + get_viewport().get_mouse_position() - Vector2(26, 26)
+		Art.pack_cell(self, f, Rect2(hpos, Vector2(52, 52)), G.held, true)
+	if inv_msg != "":
+		hs(f, o, Vector2(190, 596), inv_msg, 15, Art.UI_INK, HORIZONTAL_ALIGNMENT_CENTER, 900.0)
+	var pad: bool = Inp.pad_last
+	var hint: String = "A pick up / put down   ·   hold A: half   ·   LB / RB: one at a time   ·   Y sort   ·   X eat   ·   B close" if pad else "Click: pick up / put down   ·   right-click: half, or one at a time   ·   drag to move   ·   %s sort   ·   %s eat   ·   Esc close" % [Inp.glyph("block"), Inp.glyph("attack")]
+	hs(f, o, Vector2(190, 626), hint, 13, Art.UI_MUTED, HORIZONTAL_ALIGNMENT_CENTER, 900.0)
+	var e2 := ""
 	for k in 4:
-		if G.s.elems[k]: e += G.EL_NAME[k] + "  "
-	hs(f, o, Vector2(214, 664), "Elements: %s     Rune circles %d/6     Mine best %d     Descent best %d" % [e if e != "" else "none yet", G.s.runes.count(true), int(G.s.mine_best), int(G.s.descent_best)], 14, Art.UI_MUTED)
+		if G.s.elems[k]: e2 += G.EL_NAME[k] + "  "
+	hs(f, o, Vector2(214, 664), "Elements: %s     Rune circles %d/6     Mine best %d     Descent best %d" % [e2 if e2 != "" else "none yet", G.s.runes.count(true), int(G.s.mine_best), int(G.s.descent_best)], 13, Art.UI_MUTED)
+
+# ---------------------------------------------------------------- items on the ground (v0.54)
+# What a full backpack can't take lands at your feet and bobs there until you have room and walk over it.
+func drops_tick(dt: float) -> void:
+	if typeof(G.s.get("drops")) != TYPE_ARRAY: G.s.drops = []
+	while not G.spill.is_empty():
+		var sp: Dictionary = G.spill.pop_front()
+		var a: float = rng.randf() * TAU
+		var at: Vector2 = P.pos + Vector2(cos(a), sin(a)) * rng.randf_range(16.0, 34.0)
+		G.s.drops.append({"x": at.x, "y": at.y, "room": room, "id": sp.id, "n": int(sp.n), "t": 0.0})
+		if Time.get_ticks_msec() - full_toast_ms > 4000:
+			full_toast_ms = Time.get_ticks_msec()
+			toast("Your backpack is full: %s is on the ground at your feet." % G.pack_name(String(sp.id)), 2.6); Sfx.play("cancel", -6.0)
+	var keep: Array = []
+	for d in G.s.drops:
+		if String(d.get("room", "")) == room and int(d.n) > 0:
+			d.t = float(d.get("t", 0.0)) + dt
+			var dp := Vector2(float(d.x), float(d.y))
+			var dist: float = dp.distance_to(P.pos)
+			if float(d.t) > 0.8 and dist < 84.0 and G.pack_room(String(d.id)) > 0:
+				dp = dp.move_toward(P.pos, 260.0 * dt); d.x = dp.x; d.y = dp.y
+				if dp.distance_to(P.pos) < 20.0:
+					var took: int = G.pack_pickup(String(d.id), int(d.n))
+					d.n = int(d.n) - took
+					if took > 0: got("+%d %s" % [took, G.pack_name(String(d.id))], Color(0.85, 1.0, 0.8)); Sfx.play("harvest", -8.0)
+		if int(d.n) > 0: keep.append(d)
+	G.s.drops = keep
+
+func draw_drops() -> void:
+	if typeof(G.s.get("drops")) != TYPE_ARRAY: return
+	var f := ThemeDB.fallback_font
+	for d in G.s.drops:
+		if String(d.get("room", "")) != room: continue
+		var dp := Vector2(float(d.x), float(d.y))
+		var bob: float = sin(float(Time.get_ticks_msec()) / 260.0 + dp.x) * 3.0
+		Art.shadow(self, dp + Vector2(0, 8), 11.0, 0.3)
+		var ic: Array = G.pack_icon(String(d.id))
+		Art.piece_tl(self, String(ic[0]), dp + Vector2(-14, -22 + bob), Vector2(28, 28), ic[1])
+		if int(d.n) > 1: Art.otext(self, f, dp + Vector2(12, 8 + bob), str(int(d.n)), 12, Art.UI_INK, 30.0)
+
+# A with food in hand and nothing in front of you eats it
+func hand_eat() -> bool:
+	var id := String(G.hb_entry().id)
+	if G.ns_kind(id) != "crops" or G.eat_value(G.ns_key(id)) <= 0: return false
+	toast(G.eat(G.ns_key(id)), 1.6)
+	G.pack_sync()
+	return true
 
 # ---------------------------------------------------------------- the paged grid (v0.44.1)
 # One controller-first layout for every collection screen: the bag, the Journal's books, and the market
@@ -6314,6 +6538,7 @@ func _draw() -> void:
 		o += Vector2(rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0)) * shake_mag
 	var f := ThemeDB.fallback_font
 	draw_world(o, f)
+	draw_drops()
 	# Sprinkler range preview when laying a sprinkler
 	if lay_k == "sprinkler" and mode == "play" and area_of(P.pos) == "farm":
 		var cell: Vector2i = cell_of(P.pos + P.face.normalized() * 36.0)
@@ -7686,143 +7911,15 @@ func draw_lightning(o: Vector2, tm: float) -> void:
 			draw_line(o + p, o + q, Color(1, 1, 0.9, a), 3.0)
 			p = q
 
-const TOOL_PITCH := 46.0
-const QB_GAP := 16.0   # the gap between the tool group and the seed/item group, like Minecraft's off-hand gap
-
-# where the tool group starts, placed snugly against the left edge of the item group below
-func qb_tool_x0() -> float:
-	return hb_x0(G.SEL_ORDER.size()) - QB_GAP - TOOLS.size() * TOOL_PITCH
-
-# one unified Minecraft-style quickbar: tools and seeds/placeables in a single panel, same slot
-# height and baseline throughout, with a thin divider marking the two groups instead of two
-# separate boxes - replaces the old two-panel toolbar+hotbar (and its floating "Q / E tool:" label;
-# switching tools already toasts its name, same as switching a seed does)
+# ---- the hotbar on screen (drawn by Art.hotbar, shared with the Descent)
 func draw_quickbar(o: Vector2, f: Font) -> void:
-	var ni: int = G.SEL_ORDER.size()
-	var ix0: float = hb_x0(ni)
-	var ip: float = hb_pitch(ni)
-	var tx0: float = qb_tool_x0()
-	Art.panel(self, Rect2(o + Vector2(tx0 - 8, HOTBAR_Y - 6), Vector2((ix0 + ni * ip) - tx0 + 16.0, 66)), 0.86, false)
-	draw_line(o + Vector2(tx0 + TOOLS.size() * TOOL_PITCH + QB_GAP * 0.5, HOTBAR_Y - 2), o + Vector2(tx0 + TOOLS.size() * TOOL_PITCH + QB_GAP * 0.5, HOTBAR_Y + 58), Color(1, 1, 1, 0.16), 1.0)
-	var tsel: int = TOOLS.find(tool_now())
-	for i in TOOLS.size():
-		var tk: String = TOOLS[i]
-		var on: bool = i == tsel
-		var tr := Rect2(o + Vector2(tx0 + i * TOOL_PITCH, HOTBAR_Y), Vector2(TOOL_PITCH - 6.0, 54))
-		if on: tr = Rect2(tr.position - Vector2(0, 4), tr.size + Vector2(0, 4))   # the tool in hand stands up out of the row
-		Art.button(self, tr, on)
-		if tk == "auto": hs(f, o, tr.position - o + Vector2(0, 33), "AUTO", 11, Art.UI_BRASS_INK if on else Art.UI_INK, HORIZONTAL_ALIGNMENT_CENTER, TOOL_PITCH - 6.0)
-		else: Art.piece_tl(self, tool_icon(tk), tr.position + Vector2(4, 8), Vector2(32, 32), tool_mod(tk))
-		# the tier, as a coloured strip along the slot's foot (copper, iron, gold, iridium)
-		var ti: int = tool_tier(tk)
-		if ti >= 0: draw_rect(Rect2(tr.position + Vector2(6, tr.size.y - 9), Vector2(tr.size.x - 12, 4)), Art.TIER_COL[ti])
-		# the slot flashes when its tool does something, so Auto shows which tool it picked
-		if qb_flash_t > 0.0 and qb_flash_i == i:
-			draw_rect(tr.grow(2), Color(1, 1, 0.85, clampf(qb_flash_t / 0.3, 0.0, 1.0)), false, 3.0)
-		if on: draw_rect(tr.grow(1), Art.UI_BRASS, false, 2.0)
-	var qbo: Array = G.sel_order()
-	for i in ni:
-		var k: String = qbo[i]
-		var on2: bool = k == G.s.seed_sel
-		var r := Rect2(o + Vector2(ix0 + i * ip, HOTBAR_Y), Vector2(ip - 6.0, 54))
-		if on2: r = Rect2(r.position - Vector2(0, 4), r.size + Vector2(0, 4))
-		Art.button(self, r, on2 or i == qb_drag_i)
-		var cnt: int = int(G.s.seeds.get(k, 0))
-		# slots you have none of fade right back, with no "x0", so the bar reads as what you are carrying
-		var mod := Color.WHITE if cnt > 0 else Color(1, 1, 1, 0.22)
-		if k == "scarecrow": Art.piece_tl(self, "g_d_scare", r.position + Vector2((r.size.x - 20.0) * 0.5, 4), Vector2(20, 32), mod)
-		elif k == "sprinkler": Art.piece_tl(self, "ti_can3", r.position + Vector2((r.size.x - 32.0) * 0.5, 8), Vector2(32, 32), Color(0.75, 0.9, 1.0, mod.a))
-		else: Art.piece_tl(self, "f_i_" + k, r.position + Vector2((r.size.x - 32.0) * 0.5, 6), Vector2(32, 32), mod)
-		if i < 9: hs(f, o, r.position - o + Vector2(4, 14), str(i + 1), 11, Art.UI_BRASS_INK if on2 else Art.UI_MUTED)
-		if cnt > 0: hs(f, o, r.position - o + Vector2(0, r.size.y - 2), "%d" % cnt, 13, Art.UI_BRASS_INK if on2 else Art.UI_INK, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 4.0)
-		if on2: draw_rect(r.grow(1), Art.UI_BRASS, false, 2.0)
-	# name plates: what is in your hand, in words, with the buttons that change it
-	var pad: bool = Inp.pad_last
-	var tl: String = TOOL_LBL[tool_now()] if tool_now() != "auto" else "Auto"
-	if tool_tier(tool_now()) >= 0: tl += "  ·  " + Art.TIER_N[tool_tier(tool_now())]
-	var lg: String = "Q"
-	var rg: String = "E"
-	if pad:
-		lg = Inp.glyph("block") if room == "" and not WILD.has_point(P.pos) and area_of(P.pos) != "temple" else ""
-		rg = Inp.glyph("bow")
-	qb_plate(o, f, Vector2(tx0 - 8, HOTBAR_Y - 34), tl, lg, rg, false)
-	var sn: String = G.seed_name(G.s.seed_sel) if G.s.seed_sel != "" else "Nothing selected"
-	var sc: int = int(G.s.seeds.get(G.s.seed_sel, 0))
-	sn += ("   x%d" % sc) if sc > 0 else "   (none left)"
-	qb_plate(o, f, Vector2(ix0 + ni * ip + 2.0, HOTBAR_Y - 34), sn, "", Inp.glyph("elem") if pad else "1-9", true)
+	Art.hotbar(self, f, o, HOTBAR_Y, qb_flash_i, qb_flash_t)
 
-# a small plate over the quickbar: [L] name [R]. Right-aligned plates grow leftward from x.
-func qb_plate(o: Vector2, f: Font, at: Vector2, txt: String, lg: String, rg: String, right: bool) -> void:
-	var tw: float = f.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
-	var gw: float = 0.0
-	if lg != "": gw += f.get_string_size(lg, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x + 14.0
-	if rg != "": gw += f.get_string_size(rg, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x + 14.0
-	var w: float = tw + gw + 20.0
-	var x: float = at.x - w if right else at.x
-	Art.panel(self, Rect2(o + Vector2(x, at.y), Vector2(w, 26)), 0.86, false)
-	var cx: float = x + 8.0
-	if lg != "":
-		var lw: float = f.get_string_size(lg, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x + 8.0
-		Art.tag(self, Rect2(o + Vector2(cx, at.y + 5), Vector2(lw, 16)))
-		hs(f, o, Vector2(cx, at.y + 17), lg, 11, Art.UI_BRASS_INK, HORIZONTAL_ALIGNMENT_CENTER, lw)
-		cx += lw + 6.0
-	hs(f, o, Vector2(cx, at.y + 18), txt, 14, Art.UI_INK)
-	cx += tw + 6.0
-	if rg != "":
-		var rw: float = f.get_string_size(rg, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x + 8.0
-		Art.tag(self, Rect2(o + Vector2(cx, at.y + 5), Vector2(rw, 16)))
-		hs(f, o, Vector2(cx, at.y + 17), rg, 11, Art.UI_BRASS_INK, HORIZONTAL_ALIGNMENT_CENTER, rw)
-
-# 0-4 for the tools that upgrade, -1 for those that don't (Auto, shovel, net)
 func tool_tier(k: String) -> int:
-	var idx: int = ["hoe", "can", "sickle", "axe", "pick", "rod"].find(k)
-	if idx < 0: return -1
-	return clampi(int(G.s.tools[idx]), 0, 4)
+	return G.tool_tier_of(k)
 
-func toolbar_slot_at(p: Vector2) -> int:
-	var tx0: float = qb_tool_x0()
-	for i in TOOLS.size():
-		if Rect2(Vector2(tx0 + i * TOOL_PITCH, HOTBAR_Y), Vector2(TOOL_PITCH - 6.0, 54)).has_point(p): return i
-	return -1
-
-# Radial tool menu (hold Tab / D-pad Right)
-func draw_radial_menu(o: Vector2, f: Font) -> void:
-	if not radial_open: return
-	# (this used to draw at the world's own 640,360 rather than the middle of the screen)
-	var center := o + Vector2(640, 360)
-	var radius := 150.0
-	var n: int = TOOLS.size()
-	draw_rect(Rect2(o, Vector2(1280, 720)), Color(0, 0, 0, 0.35))
-	draw_circle(center, radius + 58.0, Color(0.04, 0.09, 0.1, 0.88))
-	draw_arc(center, radius + 58.0, 0.0, TAU, 64, Art.UI_LINE, 3.0)
-	for i in n:
-		var angle := float(i) * TAU / float(n) - TAU / 4.0
-		var pos := center + Vector2(cos(angle), sin(angle)) * radius
-		var sel: bool = i == radial_sel
-		var tk: String = TOOLS[i]
-		var r := Rect2(pos - Vector2(34, 34), Vector2(68, 68))
-		Art.button(self, r, sel)
-		if tk == "auto": hs(f, o, pos - o + Vector2(-34, 6), "AUTO", 15, Art.UI_BRASS_INK if sel else Art.UI_INK, HORIZONTAL_ALIGNMENT_CENTER, 68.0)
-		else: Art.piece_tl(self, tool_icon(tk), pos - Vector2(24, 26), Vector2(48, 48), tool_mod(tk))
-		var ti: int = tool_tier(tk)
-		if ti >= 0: draw_rect(Rect2(pos + Vector2(-26, 24), Vector2(52, 4)), Art.TIER_COL[ti])
-		if sel: draw_rect(r.grow(2), Art.UI_BRASS, false, 3.0)
-	var cur: String = TOOLS[clampi(radial_sel, 0, n - 1)]
-	hs(f, o, center - o + Vector2(-110, -4), TOOL_LBL[cur] if cur != "auto" else "Auto", 20, Art.UI_BRASS, HORIZONTAL_ALIGNMENT_CENTER, 220.0)
-	var tt: int = tool_tier(cur)
-	hs(f, o, center - o + Vector2(-110, 20), (Art.TIER_N[tt] if tt >= 0 else ("best tool for the job" if cur == "auto" else "")), 14, Art.TIER_COL[tt] if tt >= 0 else Art.UI_MUTED, HORIZONTAL_ALIGNMENT_CENTER, 220.0)
-	hs(f, o, center - o + Vector2(-110, 44), "Release to pick", 12, Art.UI_MUTED, HORIZONTAL_ALIGNMENT_CENTER, 220.0)
-
-func hb_pitch(n: int) -> float:
-	if n <= 9: return 60.0
-	# the tools and the item slots share one centred bar, so the slots shrink to whatever width is left
-	return clampf(floorf((1280.0 - 24.0 - float(TOOLS.size()) * TOOL_PITCH - QB_GAP) / float(n)), 36.0, 50.0)
-
-func hb_x0(n: int) -> float:
-	if n <= 9: return 640.0 - float(n) * 30.0
-	var tools_w: float = float(TOOLS.size()) * TOOL_PITCH + QB_GAP
-	var start: float = (1280.0 - (tools_w + float(n) * hb_pitch(n))) * 0.5
-	return start + tools_w
+func hotbar_slot_at(p: Vector2) -> int:
+	return Art.hotbar_slot_at(p, HOTBAR_Y)
 
 func menu_pitch() -> float:
 	return minf(52.0, floorf(500.0 / float(maxi(1, menu_rows()))))
@@ -7845,13 +7942,6 @@ func menu_rect(i: int) -> Rect2:
 func menu_panel() -> Rect2:
 	if menu_cols() == 1: return Rect2(360, 130, 560, 90 + menu_items.size() * menu_pitch())
 	return Rect2(230, 130, 820, 90 + menu_rows() * menu_pitch())
-
-func hotbar_slot_at(p: Vector2) -> int:
-	var n: int = G.SEL_ORDER.size()
-	var x0: float = hb_x0(n)
-	for i in n:
-		if Rect2(Vector2(x0 + i * hb_pitch(n), HOTBAR_Y), Vector2(hb_pitch(n) - 6.0, 54)).has_point(p): return i
-	return -1
 
 func objective_pos() -> Vector2:
 	if not G.s.intro: return Vector2(-1, -1)
@@ -7908,8 +7998,7 @@ func draw_hud(o: Vector2, f: Font) -> void:
 		if bool(G.s.get("creative", false)):
 			Art.tag(self, Rect2(o + Vector2(228, 13), Vector2(64, 20)))
 			hs(f, o, Vector2(228, 27), "CREATIVE", 10, Art.UI_BRASS_INK, HORIZONTAL_ALIGNMENT_CENTER, 64.0)
-	if mode == "play" and room == "": draw_quickbar(o, f)
-	if mode == "play" and room == "": draw_radial_menu(o, f)
+	if mode == "play": draw_quickbar(o, f)
 	var wxi: int = int(G.s.wx)
 	if wxi != 0:
 		var tm: float = float(Time.get_ticks_msec()) / 1000.0

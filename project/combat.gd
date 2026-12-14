@@ -21,6 +21,7 @@ var wave := 0
 var kills := 0
 var hitstop := 0.0
 var atk_buf := 0.0   # an attack pressed just before the last swing recovered
+var hb_flash := 0.0  # the hotbar slot flashes when it changes
 var hurt_fx := 0.0   # red edge wash after a hit
 var lost_i := -1     # the heart that just emptied pulses on the HUD
 var lost_t := 0.0
@@ -1442,7 +1443,7 @@ func player_tick(dt: float) -> void:
 		cycle_elem()
 	P.cd -= dt; P.combo_t -= dt; P.roll_cd -= dt; P.invul -= dt; P.parry_t -= dt
 	P.flurry -= dt; P.swing_t -= dt; P.bow_cd -= dt; P.spin_cd -= dt
-	hurt_fx -= dt; lost_t -= dt
+	hurt_fx -= dt; lost_t -= dt; hb_flash -= dt
 	if state == "play":
 		if tot() == 3 and P.hp < P.maxhp:
 			P.regen += dt
@@ -1473,24 +1474,33 @@ func player_tick(dt: float) -> void:
 	P.block = wants_block and P.roll_t <= 0.0
 	if Input.is_action_just_pressed("roll"):
 		do_roll()
-	# attack / spin charge
-	if Input.is_action_pressed("attack"):
-		held_atk += dt
-	else:
-		if held_atk >= 0.9:
-			do_spin()
+	# the hotbar: LB / RB pick the slot, LT / RT the row; X attacks with the weapon in hand
+	if Input.is_action_just_pressed("slot_prev"): G.hb_select(posmod(int(G.s.get("hb_sel", 0)) - 1, G.PACK_ROW)); hb_flash = 0.3
+	elif Input.is_action_just_pressed("slot_next"): G.hb_select(posmod(int(G.s.get("hb_sel", 0)) + 1, G.PACK_ROW)); hb_flash = 0.3
+	if Input.is_action_just_pressed("row_prev"): G.hb_row_step(-1); hb_flash = 0.3
+	elif Input.is_action_just_pressed("row_next"): G.hb_row_step(1); hb_flash = 0.3
+	if G.weapon_now() == "bow":
+		# the bow in hand: hold X to draw, let go to loose (a long draw pierces)
 		held_atk = 0.0
-	if Input.is_action_just_pressed("attack"):
-		do_swing()
+		if Input.is_action_pressed("attack"):
+			held_bow += dt
+		else:
+			if held_bow > 0.0:
+				do_shoot(held_bow >= 0.8)
+			held_bow = 0.0
 	else:
-		buf_fire(dt)
-	# bow
-	if Input.is_action_pressed("bow"):
-		held_bow += dt
-	else:
-		if held_bow > 0.12:
-			do_shoot(held_bow >= 0.8)
+		# the sword: tap to swing (a three-swing combo), hold to spin
 		held_bow = 0.0
+		if Input.is_action_pressed("attack"):
+			held_atk += dt
+		else:
+			if held_atk >= 0.9:
+				do_spin()
+			held_atk = 0.0
+		if Input.is_action_just_pressed("attack"):
+			do_swing()
+		else:
+			buf_fire(dt)
 	# movement
 	var v := Inp.move_vec(P.pos - cam_o)
 	var spd := 230.0
@@ -2028,16 +2038,18 @@ func draw_hud() -> void:
 	for i in 4:
 		if elem_ok(i): ne += 1
 	if ne > 0:
-		Art.panel(self, Rect2(12, 664, 64 + ne * 40 + 300, 46), 0.86, false)
+		# the elements sit under the hearts, clear of the hotbar along the bottom
+		Art.panel(self, Rect2(12, 62, 64 + ne * 40 + 300, 46), 0.86, false)
 		var k := 0
 		for i in 4:
 			if not elem_ok(i): continue
-			var c := Vector2(40 + k * 40, 687)
+			var c := Vector2(40 + k * 40, 85)
 			draw_circle(c, 14, Color(0, 0, 0, 0.5))
 			draw_circle(c, 11 if i == elem else 7, EL_COL[i])
 			if i == elem: draw_arc(c, 16, 0, TAU, 20, Art.UI_BRASS, 2.0)
 			k += 1
-		draw_string(f, Vector2(40 + ne * 40, 693), "%s: %s" % [EL_NAME[elem], EL_FX[elem]], HORIZONTAL_ALIGNMENT_LEFT, 320, 16, EL_COL[elem])
+		draw_string(f, Vector2(40 + ne * 40, 91), "%s: %s" % [EL_NAME[elem], EL_FX[elem]], HORIZONTAL_ALIGNMENT_LEFT, 320, 16, EL_COL[elem])
+	if state == "play": Art.hotbar(self, f, Vector2.ZERO, 646.0, int(G.s.get("hb_sel", 0)), hb_flash)
 	draw_string(f, Vector2(0, 704), "Start / R: pause", HORIZONTAL_ALIGNMENT_RIGHT, 1266, 13, Color(Art.UI_MUTED, 0.8))
 	if msg_t > 0.0:
 		var mw: float = minf(f.get_string_size(msg, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x + 48.0, 1100.0)
@@ -2113,6 +2125,9 @@ func check(name: String, ok: bool) -> void:
 	print(("PASS  " if ok else "FAIL  ") + name)
 
 func run_tests() -> void:
+	# the older checks predate the backpack and add far more kinds of thing than 30 slots hold; they run
+	# with room for everything, and the backpack tests switch the limit back on
+	G.pack_unbounded = true
 	enemies.clear(); projs.clear(); state = "play"; wave = 99
 	elem = 2  # Gale: no damage modifier against Ember grunts, so the damage numbers below are plain
 	P.pos = Vector2(600, 360); P.face = Vector2.RIGHT
@@ -2175,7 +2190,7 @@ func run_tests() -> void:
 	tick(0.016)
 	check("clearing the last wave wins the arena", state == "won")
 	# real input path: each default binding triggers its action
-	var pairs := [["roll", JOY_BUTTON_B], ["attack", JOY_BUTTON_X], ["interact", JOY_BUTTON_A], ["bow", JOY_BUTTON_RIGHT_SHOULDER], ["block", JOY_BUTTON_LEFT_SHOULDER], ["bow", JOY_BUTTON_Y], ["lock", JOY_BUTTON_LEFT_STICK]]
+	var pairs := [["roll", JOY_BUTTON_B], ["attack", JOY_BUTTON_X], ["interact", JOY_BUTTON_A], ["slot_next", JOY_BUTTON_RIGHT_SHOULDER], ["slot_prev", JOY_BUTTON_LEFT_SHOULDER], ["block", JOY_BUTTON_Y], ["lock", JOY_BUTTON_LEFT_STICK], ["inventory", JOY_BUTTON_BACK]]
 	for p in pairs:
 		var ev := InputEventJoypadButton.new(); ev.button_index = p[1]; ev.pressed = true
 		Input.parse_input_event(ev); Input.flush_buffered_events()
@@ -2183,7 +2198,7 @@ func run_tests() -> void:
 		ev = InputEventJoypadButton.new(); ev.button_index = p[1]; ev.pressed = false
 		Input.parse_input_event(ev); Input.flush_buffered_events()
 		check("pad button %d fires %s" % [p[1], p[0]], ok)
-	for p in [["block", JOY_AXIS_TRIGGER_LEFT], ["attack", JOY_AXIS_TRIGGER_RIGHT]]:
+	for p in [["row_prev", JOY_AXIS_TRIGGER_LEFT], ["row_next", JOY_AXIS_TRIGGER_RIGHT]]:
 		var ev2 := InputEventJoypadMotion.new(); ev2.axis = p[1]; ev2.axis_value = 1.0
 		Input.parse_input_event(ev2); Input.flush_buffered_events()
 		var ok2 := Input.is_action_pressed(p[0])

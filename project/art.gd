@@ -640,3 +640,80 @@ static func el_aura(ci: CanvasItem, feet: Vector2, c: Color, r: float = 20.0) ->
 		var an: float = t * 1.7 + float(k) * TAU / 3.0
 		var pp: Vector2 = feet + Vector2(cos(an) * (r + 2.0), sin(an) * (r + 2.0) * 0.45 - 12.0 - 5.0 * sin(t * 2.0 + float(k)))
 		ci.draw_circle(pp, 2.6, Color(c, 0.9)); ci.draw_circle(pp, 5.0, Color(c, 0.2))
+
+# ---- the hotbar (v0.54): the live row of the backpack, ten slots, drawn the same in the valley and the Descent
+const HB_PITCH := 62.0
+const HB_CELL := 56.0
+const HB_X0 := 330.0
+
+func hotbar_slot_at(p: Vector2, y: float) -> int:
+	for i in 10:
+		if Rect2(Vector2(HB_X0 + i * HB_PITCH, y), Vector2(HB_CELL, HB_CELL)).has_point(p): return i
+	return -1
+
+# a slot's contents: icon (or AUTO), tier strip, count, the 1-0 key number
+func pack_cell(ci: CanvasItem, f: Font, r: Rect2, e: Dictionary, on: bool, key_n: int = -1, dim: bool = false) -> void:
+	button(ci, r, on)
+	var id := String(e.get("id", ""))
+	if key_n >= 0: ci.draw_string(f, r.position + Vector2(4, 13), str((key_n + 1) % 10), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, UI_BRASS_INK if on else UI_MUTED)
+	if id == "": return
+	var ic: Array = G.pack_icon(id)
+	var mod: Color = ic[1]
+	if dim: mod.a = 0.35
+	var isz: float = minf(36.0, r.size.x - 18.0)
+	if String(ic[0]) == "":
+		ci.draw_string(f, r.position + Vector2(0, r.size.y * 0.5 + 5.0), "AUTO", HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 12, UI_BRASS_INK if on else UI_INK)
+	elif String(ic[0]) == "g_d_scare":
+		piece_tl(ci, "g_d_scare", r.position + Vector2((r.size.x - isz * 0.6) * 0.5, 6), Vector2(isz * 0.6, isz), mod)
+	else:
+		piece_tl(ci, String(ic[0]), r.position + (r.size - Vector2(isz, isz)) * 0.5 - Vector2(0, 2), Vector2(isz, isz), mod)
+	if G.ns_kind(id) == "tool":
+		var t: int = G.tool_tier_of(G.ns_key(id))
+		if t >= 0: ci.draw_rect(Rect2(r.position + Vector2(6, r.size.y - 8), Vector2(r.size.x - 12, 4)), TIER_COL[t])
+	if G.stackable(id):
+		var n: int = int(e.get("n", 0))
+		otext(ci, f, r.position + Vector2(r.size.x - 16, r.size.y - 4), str(n), 13, UI_INK, 30.0)
+
+func hotbar(ci: CanvasItem, f: Font, o: Vector2, y: float, flash_i: int = -1, flash_t: float = 0.0) -> void:
+	var p: Array = G.pack()
+	var row: int = int(G.s.get("hb_row", 0))
+	var sel: int = int(G.s.get("hb_sel", 0))
+	panel(ci, Rect2(o + Vector2(HB_X0 - 44, y - 8), Vector2(10 * HB_PITCH + 82, HB_CELL + 16)), 0.86, false)
+	for i in 10:
+		var e: Dictionary = p[row * 10 + i]
+		var on: bool = i == sel
+		var r := Rect2(o + Vector2(HB_X0 + i * HB_PITCH, y), Vector2(HB_CELL, HB_CELL))
+		if on: r = Rect2(r.position - Vector2(0, 5), r.size + Vector2(0, 5))   # what's in hand stands up out of the row
+		pack_cell(ci, f, r, e, on, i)
+		if flash_t > 0.0 and flash_i == i: ci.draw_rect(r.grow(2), Color(1, 1, 0.85, clampf(flash_t / 0.3, 0.0, 1.0)), false, 3.0)
+		if on: ci.draw_rect(r.grow(1), UI_BRASS, false, 2.0)
+	# the shoulder buttons at the ends, the row pips (and the triggers) at the right
+	var pad: bool = Inp.pad_last
+	_hb_tag(ci, f, o + Vector2(HB_X0 - 38, y + 18), "LB" if pad else "")
+	_hb_tag(ci, f, o + Vector2(HB_X0 + 10 * HB_PITCH + 2, y + 18), "RB" if pad else "")
+	var px: float = HB_X0 + 10 * HB_PITCH + 46
+	panel(ci, Rect2(o + Vector2(px - 6, y - 8), Vector2(58, HB_CELL + 16)), 0.86, false)
+	for k in 4:
+		var pr := Rect2(o + Vector2(px + 4 + k * 11, y + 6), Vector2(8, 8))
+		var open: bool = k < G.pack_rows()
+		ci.draw_rect(pr, UI_BRASS if k == row else (UI_INK if open else Color(UI_MUTED, 0.3)))
+	ci.draw_string(f, o + Vector2(px - 6, y + 32), "ROW %d" % (row + 1), HORIZONTAL_ALIGNMENT_CENTER, 58, 12, UI_INK)
+	ci.draw_string(f, o + Vector2(px - 6, y + 48), "LT  RT" if pad else "Tab", HORIZONTAL_ALIGNMENT_CENTER, 58, 11, UI_MUTED)
+	# the name plate over what's in hand
+	var he: Dictionary = p[row * 10 + sel]
+	var hid := String(he.get("id", ""))
+	var nm := "Empty hand" if hid == "" else G.pack_name(hid)
+	if G.ns_kind(hid) == "tool":
+		var tt: int = G.tool_tier_of(G.ns_key(hid))
+		if tt >= 0: nm += "  ·  " + TIER_N[tt]
+	if G.stackable(hid): nm += "   x%d" % G.pack_count(hid)
+	var tw: float = f.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x + 22.0
+	var cx: float = HB_X0 + sel * HB_PITCH + HB_CELL * 0.5
+	var plx: float = clampf(cx - tw * 0.5, 8.0, 1272.0 - tw)
+	panel(ci, Rect2(o + Vector2(plx, y - 40), Vector2(tw, 26)), 0.9, false)
+	ci.draw_string(f, o + Vector2(plx, y - 22), nm, HORIZONTAL_ALIGNMENT_CENTER, tw, 14, UI_INK)
+
+func _hb_tag(ci: CanvasItem, f: Font, at: Vector2, s: String) -> void:
+	if s == "": return
+	tag(ci, Rect2(at, Vector2(30, 18)))
+	ci.draw_string(f, at + Vector2(0, 13), s, HORIZONTAL_ALIGNMENT_CENTER, 30, 11, UI_BRASS_INK)
