@@ -80,8 +80,8 @@ Read this first. Find things with `grep -n 'func name' project/*.gd`, then read 
 ## Test and ship loop
 ```
 GD=/home/claude/tools/Godot_v4.3-stable_linux.x86_64   # from /home/claude/summonforge-descent/project
-timeout 170 $GD --headless --path . res://world.tscn --quit-after 60 -- --selftest   # 1352 PASS / 0 FAIL at v0.53.0 (prints a BALANCE line: farming year, quarry year, full-play year)
-timeout 120 $GD --headless --path . res://combat.tscn --quit-after 60 -- --selftest  # 94/0
+timeout 170 $GD --headless --path . res://world.tscn --quit-after 60 -- --selftest   # 1393 PASS / 0 FAIL at v0.54.0 (prints a BALANCE line: farming year, quarry year, full-play year)
+timeout 120 $GD --headless --path . res://combat.tscn --quit-after 60 -- --selftest  # 95/0
 timeout 120 $GD --headless --path . res://hub.tscn --quit-after 30 -- --selftest     # 129/0
 timeout 170 $GD --headless --path . res://cards.tscn --quit-after 600 -- --selftest # 63/0 (card table, ~3 min incl. balance sims)
 ```
