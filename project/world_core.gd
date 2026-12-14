@@ -221,35 +221,63 @@ func tool_now() -> String:
 
 func tool_wp(k: String) -> String:
 	match k:
-		"hoe": return "hoe%d" % (int(G.s.tools[0]) + 1)
-		"can": return "can%d" % (int(G.s.tools[1]) + 1)
-		"sickle": return "sickle%d" % (int(G.s.tools[2]) + 1)
-		"axe": return "axe%d" % (int(G.s.tools[3]) + 1)
-		"pick": return "pick%d" % (int(G.s.tools[4]) + 1)
-		"rod": return "rod%d" % (int(G.s.tools[5]) + 1)
+		"hoe": return "hoe%d" % mini(int(G.s.tools[0]) + 1, 4)
+		"can": return "can%d" % mini(int(G.s.tools[1]) + 1, 4)
+		"sickle": return "sickle%d" % mini(int(G.s.tools[2]) + 1, 4)
+		"axe": return "axe%d" % mini(int(G.s.tools[3]) + 1, 4)
+		"pick": return "pick%d" % mini(int(G.s.tools[4]) + 1, 4)
+		"rod": return "rod%d" % mini(int(G.s.tools[5]) + 1, 4)
 		"shovel": return "shovel2"
 		"net": return "net1"
 	return ""
 
 func tool_icon(k: String) -> String:
 	match k:
-		"hoe": return "ti_hoe%d" % (int(G.s.tools[0]) + 1)
-		"can": return "ti_can%d" % (int(G.s.tools[1]) + 1)
-		"sickle": return "ti_sickle%d" % (int(G.s.tools[2]) + 1)
-		"axe": return "ti_axe%d" % (int(G.s.tools[3]) + 1)
-		"pick": return "ti_pick%d" % (int(G.s.tools[4]) + 1)
-		"rod": return "ti_rod%d" % (int(G.s.tools[5]) + 1)
+		"hoe": return "ti_hoe%d" % mini(int(G.s.tools[0]) + 1, 4)
+		"can": return "ti_can%d" % mini(int(G.s.tools[1]) + 1, 4)
+		"sickle": return "ti_sickle%d" % mini(int(G.s.tools[2]) + 1, 4)
+		"axe": return "ti_axe%d" % mini(int(G.s.tools[3]) + 1, 4)
+		"pick": return "ti_pick%d" % mini(int(G.s.tools[4]) + 1, 4)
+		"rod": return "ti_rod%d" % mini(int(G.s.tools[5]) + 1, 4)
 		"shovel": return "ti_shovel2"
 		"net": return "ti_net1"
 	return ""
 
+# the art has four tiers of tool; iridium (the fifth) is the gold piece washed violet
+func tool_mod(k: String) -> Color:
+	return Color(0.82, 0.68, 1.0) if tool_tier(k) == 4 else Color.WHITE
+
 func cycle_tool(dirn: int) -> void:
 	var i := TOOLS.find(tool_now())
 	G.s.tool = TOOLS[(i + dirn + TOOLS.size()) % TOOLS.size()]
-	toast("Tool: %s" % TOOL_LBL[G.s.tool], 1.0)
+	tool_named()
+
+# switching tools: a click, the slot flashes, and the tool's name rises over your head for a moment
+# (Terraria shows the held item's name the same way) instead of a toast across the middle of the screen
+func seed_named() -> void:
+	Sfx.play("move", -6.0)
+	var c: int = int(G.s.seeds.get(G.s.seed_sel, 0))
+	pops = pops.filter(func(q): return not bool(q.get("tool", false)))
+	pop(P.pos + Vector2(0, -62), "%s  x%d" % [G.seed_name(G.s.seed_sel), c] if c > 0 else "%s (none)" % G.seed_name(G.s.seed_sel), Art.UI_INK if c > 0 else Art.UI_MUTED, 15)
+	if not pops.is_empty(): pops[pops.size() - 1]["tool"] = true
+
+func tool_named() -> void:
+	Sfx.play("move", -6.0)
+	qb_flash_i = TOOLS.find(tool_now()); qb_flash_t = 0.3
+	var nm: String = TOOL_LBL[tool_now()] if tool_now() != "auto" else "Auto"
+	if tool_tier(tool_now()) >= 0: nm = "%s %s" % [Art.TIER_N[tool_tier(tool_now())], nm.to_lower()] if tool_tier(tool_now()) > 0 else nm
+	pops = pops.filter(func(q): return not bool(q.get("tool", false)))
+	pop(P.pos + Vector2(0, -62), nm, Art.UI_INK, 15)
+	if not pops.is_empty(): pops[pops.size() - 1]["tool"] = true
+
+# which hotbar tool slot an action belongs to, so Auto lights up the tool it chose
+const ACT_TOOL := {"hoe": "hoe", "water": "can", "harvest": "sickle", "sickle": "sickle", "chop": "axe", "axe": "axe", "break": "pick", "pickaxe": "pick", "dig": "shovel", "swish": "net", "catch": "rod", "rod_cast": "rod"}
+var qb_flash_t := 0.0
+var qb_flash_i := -1
 
 func start_act(kind: String, wp: String, cb: Callable) -> void:
 	var a: Array = ACTS[kind]
+	if ACT_TOOL.has(kind): qb_flash_i = TOOLS.find(String(ACT_TOOL[kind])); qb_flash_t = 0.35
 	Sfx.play({"hoe": "hoe", "water": "water", "harvest": "harvest", "plant": "plant", "pick": "plant", "pet": "heal", "chop": "chop", "break": "rock", "catch": "catch", "dig": "dig", "swish": "swish"}.get(kind, "swish"))
 	act = {"k": kind, "t": 0.0, "blk": a[0], "n": a[1], "dur": a[2], "hit": a[3], "wp": wp, "cb": cb, "done": false}
 	P.moving = false
@@ -269,6 +297,32 @@ var step_t := 0.0
 var last_gold := -1
 const FX_COL := {"hoe": Color("8a6a40"), "dig": Color("8a6a40"), "water": Color("6ab8f0"), "harvest": Color("a8e060"), "plant": Color("78c050"), "pick": Color("78c050"),
 	"chop": Color("b08850"), "break": Color("a8a8b0"), "catch": Color("9ad8ff"), "pet": Color("ff9ab8"), "swish": Color("d8f0a0")}
+
+# each tool lands differently: the axe throws chips and jolts the screen, the pickaxe sparks off stone, the
+# hoe turns up clods, the can arcs a spray and leaves a ring on the soil, the sickle scatters leaves
+func tool_impact(k: String, at: Vector2) -> void:
+	match k:
+		"chop", "axe":
+			fx_burst(at, Color("9a7040"), 12, 120.0, 70.0); fx_burst(at, Color("e8d0a0"), 5, 90.0, 50.0); shake(2.5)
+		"break", "pickaxe":
+			fx_burst(at, Color("a8a8b0"), 11, 120.0, 60.0); fx_burst(at, Color("ffe08a"), 5, 190.0, 30.0); shake(3.5)
+			fx.append({"p": at, "v": Vector2.ZERO, "t": 0.0, "life": 0.22, "c": Color(1, 1, 0.9, 0.8), "s": 0.0, "ring": 30.0})
+		"hoe", "dig":
+			fx_burst(at, Color("6a4a2a"), 10, 70.0, 80.0); fx_burst(at, Color("a07a4a"), 5, 50.0, 60.0); shake(1.2)
+		"water":
+			# a spray falling onto the plot, then a ring spreading on the wet soil
+			for i in 18:
+				var drop: Vector2 = at + Vector2(rng.randf_range(-14.0, 14.0), rng.randf_range(-30.0, -10.0))
+				fx.append({"p": drop, "v": Vector2(rng.randf_range(-40.0, 40.0), rng.randf_range(-70.0, -10.0)), "t": 0.0, "life": rng.randf_range(0.3, 0.55), "c": Color(0.55, 0.82, 1.0, 0.95), "s": rng.randf_range(2.5, 4.5)})
+			fx.append({"p": at, "v": Vector2.ZERO, "t": 0.0, "life": 0.55, "c": Color(0.65, 0.88, 1.0, 0.85), "s": 0.0, "ring": 26.0})
+			fx.append({"p": at, "v": Vector2.ZERO, "t": -0.12, "life": 0.55, "c": Color(0.65, 0.88, 1.0, 0.6), "s": 0.0, "ring": 18.0})
+		"harvest", "sickle":
+			fx_burst(at, Color("78c050"), 10, 100.0, 60.0); fx_burst(at, Color("fff0a0"), 4, 60.0, 80.0)
+		"catch":
+			fx_burst(at, Color("9ad8ff"), 10, 90.0, 90.0)
+			fx.append({"p": at, "v": Vector2.ZERO, "t": 0.0, "life": 0.5, "c": Color(0.75, 0.9, 1.0, 0.8), "s": 0.0, "ring": 36.0})
+		_:
+			fx_burst(at, FX_COL.get(k, Color.WHITE), 8)
 
 func fx_burst(pos: Vector2, col: Color, n: int = 8, spd: float = 70.0, up: float = 40.0) -> void:
 	for i in n:
@@ -292,8 +346,7 @@ func gets_tick(dt: float) -> void:
 func draw_gets(f: Font) -> void:
 	for q in gets:
 		var a: float = clampf((1.5 - float(q.t)) / 0.5, 0.0, 1.0)
-		draw_string(f, q.p + Vector2(-80, 1), q.s, HORIZONTAL_ALIGNMENT_CENTER, 160, 14, Color(0, 0, 0, a * 0.55))
-		draw_string(f, q.p + Vector2(-80, 0), q.s, HORIZONTAL_ALIGNMENT_CENTER, 160, 14, Color(q.c.r, q.c.g, q.c.b, a))
+		Art.otext(self, f, q.p, String(q.s), 15, Color(q.c.r, q.c.g, q.c.b, a), 200.0)
 
 func fx_tick(dt: float) -> void:
 	for e in fx:
@@ -304,13 +357,23 @@ func fx_tick(dt: float) -> void:
 func draw_fx() -> void:
 	for e in fx:
 		var a: float = 1.0 - float(e.t) / float(e.life)
-		var c: Color = e.c; c.a = a
+		var c: Color = e.c; c.a = a * e.c.a
+		if e.has("ring"):
+			# an expanding ring: a splash on the soil, the thud of a felled monster (t < 0: not started yet)
+			if float(e.t) < 0.0: continue
+			c.a = (1.0 - float(e.t) / float(e.life)) * e.c.a
+			var k: float = float(e.t) / float(e.life)
+			draw_arc(e.p, float(e.ring) * (0.3 + 0.7 * k), 0.0, TAU, 24, c, 3.0 * (1.0 - k) + 1.0)
+			continue
 		draw_rect(Rect2(e.p - Vector2(e.s, e.s) * 0.5, Vector2(e.s, e.s)), c)
 
 func act_tick(dt: float) -> void:
 	act.t += dt
 	if not act.done and act.t >= float(act.dur) * float(act.hit):
-		fx_burst(P.pos + P.face * 26.0 + Vector2(0, 4), FX_COL.get(String(act.k), Color.WHITE), 9)
+		# the blow lands on the thing you are working (the plot, the stump, the rock), not just in front of you
+		var imp: Vector2 = P.pos + P.face * 26.0 + Vector2(0, 4)
+		if not target.is_empty() and target.has("pos") and Vector2(target.pos).distance_to(P.pos) < 90.0: imp = Vector2(target.pos)
+		tool_impact(String(act.k), imp)
 		act.done = true
 		var cb: Callable = act.cb
 		if cb.is_valid(): cb.call()
@@ -433,6 +496,17 @@ func plot_kind(c: Vector2i) -> String:
 	if int(p.age) >= int(G.CROPS[p.crop].days): return "harvest"
 	if not p.wet: return "water"
 	return "none"
+
+# the tool a plot wants when the one in your hand can't do the job ("" when it can). Mirrors the rules in
+# interact(): the axe, pickaxe and rod are no use on soil, and the hoe, can and sickle only do their own job.
+const PLOT_TOOL := {"till": "hoe", "water": "can", "harvest": "sickle", "plant": "auto"}
+func plot_need(c: Vector2i) -> String:
+	var pk := plot_kind(c)
+	if not PLOT_TOOL.has(pk): return ""
+	var tl := tool_now()
+	var want := {"hoe": "till", "can": "water", "sickle": "harvest"}
+	if tl in ["axe", "pick", "rod"] or (want.has(tl) and want[tl] != pk): return String(PLOT_TOOL[pk])
+	return ""
 
 func dig_up(i: int) -> void:
 	if i < 0 or i >= G.s.get("digs", []).size(): return
@@ -1160,7 +1234,11 @@ func find_target() -> Dictionary:
 	if best.is_empty():
 		var c := plot_cell()
 		if plot_valid(c):
-			best = {"id": "plot", "cell": c, "pos": PL + (Vector2(c) + Vector2(0.5, 0.5)) * PS, "label": plot_label(c)}
+			var need: String = plot_need(c)
+			var pl2: String = plot_label(c)
+			if need == "auto": pl2 += "  (switch to Auto)"
+			elif need != "": pl2 += "  (needs the %s)" % TOOL_LBL[need].to_lower()
+			best = {"id": "plot", "cell": c, "pos": PL + (Vector2(c) + Vector2(0.5, 0.5)) * PS, "label": pl2, "need": need}
 	return best
 
 # ---------------------------------------------------------------- interaction
@@ -1185,8 +1263,10 @@ func interact(t: Dictionary) -> void:
 		var tl := tool_now()
 		var want := {"hoe": "till", "can": "water", "sickle": "harvest"}
 		if tl in ["axe", "pick", "rod"]:
+			Sfx.play("cancel", -6.0)
 			toast("The %s is no use on soil. Pick the hoe, can, sickle or Auto (Q/E)." % TOOL_LBL[tl].to_lower(), 1.8); return
 		if want.has(tl) and want[tl] != pk:
+			Sfx.play("cancel", -6.0)
 			toast({"till": "This soil is already tilled.", "water": "This plot doesn't need water.", "harvest": "Nothing ready to cut here."}[want[tl]], 1.4); return
 		var cell: Vector2i = t.cell
 		var doit := func(): toast(G.plot_act(cell), 1.4)
@@ -1626,6 +1706,41 @@ var w_rdir := Vector2.RIGHT
 var w_block := false
 var w_parry := 0.0
 var w_flurry := 0.0
+# v0.53 combat feel: a three-swing combo with a finisher, a short input buffer so a press just before the
+# swing is ready still counts, a hit-stop freeze on contact, knockback you slide through rather than jump,
+# and a red wash from the screen edge when you are hit.
+var w_combo := 0          # which swing of the combo the last one was (1-3)
+var w_combo_t := 0.0      # time left to chain the next swing
+var w_buf := 0.0          # a buffered attack press
+var w_stop := 0.0         # hit-stop: the world holds still for a few frames when a blow lands
+var w_hurt_fx := 0.0      # red edge wash after a hit
+var w_kb := Vector2.ZERO  # the player's own knockback, slid off over a moment
+var w_swa := 0.0          # the angle of the current swing, for its arc
+var w_lost := -1          # which heart just emptied (pulses on the HUD)
+var w_lost_t := 0.0
+var w_regen := 0.0
+var pops: Array = []     # world-space floating numbers and calls: {p, s, c, t, sz, v, heart}
+const W_WIND := 0.55      # how long a wild monster's tell lasts before it strikes
+
+func pop(at: Vector2, s: String, col: Color, sz: int = 18, heart: bool = false) -> void:
+	if soak: return
+	pops.append({"p": at, "s": s, "c": col, "t": 0.0, "sz": sz, "v": Vector2(rng.randf_range(-18.0, 18.0), -70.0), "heart": heart})
+	if pops.size() > 24: pops = pops.slice(pops.size() - 24)
+
+func pops_tick(dt: float) -> void:
+	for q in pops:
+		q.t += dt; q.p += q.v * dt; q.v.y += 120.0 * dt
+	pops = pops.filter(func(q): return q.t < 0.9)
+
+func draw_pops(f: Font) -> void:
+	for q in pops:
+		var a: float = clampf((0.9 - float(q.t)) / 0.3, 0.0, 1.0)
+		var grow: float = 1.0 + maxf(0.0, 0.12 - float(q.t)) * 3.0
+		var c: Color = q.c; c.a = a
+		Art.otext(self, f, q.p, String(q.s), int(float(q.sz) * grow), c)
+		if bool(q.heart):
+			var tw: float = f.get_string_size(String(q.s), HORIZONTAL_ALIGNMENT_LEFT, -1, int(q.sz)).x
+			Art.heart(self, q.p + Vector2(tw * 0.5 + 12.0, -6.0), 7.0, 1)
 
 func wmax() -> int:
 	return G.max_hp() + (3 if int(G.s.get("totem", 0)) == 1 else 0)
@@ -1656,6 +1771,13 @@ func wild_step(m: Dictionary, dir: Vector2, spd: float, dt: float) -> void:
 
 func wild_tick(dt: float) -> void:
 	w_cd -= dt; w_sw -= dt; w_inv -= dt; w_roll -= dt; w_roll_cd -= dt; w_parry -= dt; w_flurry -= dt
+	w_combo_t -= dt; w_buf -= dt; w_hurt_fx -= dt; w_lost_t -= dt
+	if w_buf > 0.0 and w_cd <= 0.0: w_buf = 0.0; wild_swing()
+	# out of the wilds you get your breath back: half a heart every six seconds
+	if wh < wmax() and (room != "" or not WILD.grow(260).has_point(P.pos)):
+		w_regen += dt
+		if w_regen >= 6.0: w_regen = 0.0; wh += 1
+	else: w_regen = 0.0
 	if room != "": return
 	if not G.hostile_open() and not wilds.is_empty(): wilds.clear(); wh = wmax()
 	w_resp -= dt
@@ -1684,7 +1806,7 @@ func wild_tick(dt: float) -> void:
 				m.face = d.normalized() if dist > 0.01 else m.face
 				wild_step(m, m.face, 92.0 * (1.0 if not flying else 0.7), dt)
 				if dist > 430.0 or not puzzle.is_empty(): m.st = "roam"
-				elif dist < 46.0: m.st = "wind"; m.t = 0.45
+				elif dist < 46.0: m.st = "wind"; m.t = W_WIND
 			"wind":
 				m.t -= dt
 				if m.t <= 0.0:
@@ -1706,7 +1828,9 @@ func wild_actions(v: Vector2) -> void:
 		w_inv = maxf(w_inv, 0.32)
 		for m in wilds:
 			if m.st == "wind" and m.pos.distance_to(P.pos) < 90.0 and not w_flurry > 0.0:
-				w_flurry = 3.0; toast("Perfect dodge! Quick swings for 3 seconds.", 1.5)
+				w_flurry = 3.0; pop(P.pos + Vector2(0, -60), "Perfect dodge!", Color("9fd8ff"), 17); Sfx.play("power", -6.0)
+		fx_burst(P.pos + Vector2(0, 4), Color(0.75, 0.68, 0.55), 7, 60.0, 10.0)
+		Sfx.play("swish", -8.0)
 	var was := w_block
 	w_block = Input.is_action_pressed("block") and w_roll <= 0.0
 	if w_block and not was: w_parry = 0.22
@@ -1719,36 +1843,73 @@ func wild_incoming(m: Dictionary) -> bool:
 		if to.dot(P.face) > 0.1:
 			if w_parry > 0.0:
 				m.st = "rec"; m.t = 1.6; m.hurt = 0.3; m.hp -= 1.0; m.kb = to * 320.0
-				w_flurry = 2.0
-				toast("Parried!", 0.9)
+				w_flurry = 2.0; w_stop = 0.09; shake(5.0)
+				pop(P.pos + Vector2(0, -60), "Parry!", Color("ffe08a"), 20); Sfx.play("power", -4.0)
+				fx_burst(P.pos + to * 24.0 + Vector2(0, -10), Color(1, 1, 0.85), 12, 140.0, 20.0)
 				if m.hp <= 0.0: wild_kill(m)
 			else:
 				m.kb = to * 160.0
-				toast("Blocked.", 0.6)
+				pop(P.pos + Vector2(0, -60), "Blocked", Color("9fc4ff"), 15); Sfx.play("hit", -10.0)
+				fx_burst(P.pos + to * 24.0 + Vector2(0, -10), Color(0.75, 0.85, 1.0), 6, 90.0, 10.0)
 			return true
 	return false
 
 func wild_hurt(m: Dictionary) -> void:
 	if wild_incoming(m): return
+	if bool(G.s.get("creative", false)): return
 	wh -= 1; w_inv = 0.9
-	toast("Ouch! %d / %d" % [maxi(wh, 0), wmax()], 0.8)
-	P.pos = P.pos + (P.pos - m.pos).normalized() * 18.0 if not blocked(P.pos + (P.pos - m.pos).normalized() * 18.0) else P.pos
+	w_lost = maxi(wh, 0) / 2; w_lost_t = 0.5
+	# you feel the hit: a jolt of the screen, a red wash in from the edges, a sound, and a shove away from it
+	w_hurt_fx = 0.5; shake(7.0); w_stop = 0.06
+	Sfx.play("hurt")
+	pop(P.pos + Vector2(0, -58), "-1", Color("ff6a5a"), 20, true)
+	w_kb = (P.pos - m.pos).normalized() * 320.0
 	if wh <= 0:
 		var loss: int = int(float(G.s.gold) * 0.1)
 		G.s.gold -= loss
-		wh = wmax(); w_inv = 2.5; flying = false
+		wh = wmax(); w_inv = 2.5; flying = false; w_kb = Vector2.ZERO; w_hurt_fx = 0.0
 		P.pos = HOUSE_DOOR + Vector2(0, 40)
+		fade = 1.0; fade_to = 0.0
 		toast("You blacked out. A villager carried you home (-%dg)." % loss, 3.5)
 
 func wild_swing() -> void:
-	if w_cd > 0.0 or flying or mounted >= 0 or room != "" or w_block or w_roll > 0.0: return
-	w_cd = 0.4 if w_flurry <= 0.0 else 0.2; w_sw = 0.25
-	var dmg: float = G.dmg_mult() * (1.5 if w_flurry > 0.0 else 1.0)
+	if flying or mounted >= 0 or room != "" or w_block or w_roll > 0.0: return
+	if w_cd > 0.0:
+		# pressed a moment early: keep it, and swing the instant the last one finishes
+		if w_cd <= 0.18: w_buf = 0.18
+		return
+	# three swings make a combo; the third is a heavier finisher that reaches further and knocks foes back
+	var step: int = (w_combo % 3) + 1 if w_combo_t > 0.0 else 1
+	w_combo = step
+	var fin: bool = step == 3
+	w_cd = (0.42 if fin else 0.26) * (0.6 if w_flurry > 0.0 else 1.0)
+	w_combo_t = 0.7
+	w_sw = 0.25
+	w_swa = P.face.angle()
+	var reach: float = 96.0 if fin else 78.0
+	var cone: float = -0.45 if fin else -0.1
+	Sfx.play("slash", -3.0 if not fin else 0.0, 0.1)
+	var dmg: float = G.dmg_mult() * (1.5 if w_flurry > 0.0 else 1.0) * (2.0 if fin else 1.0)
+	var landed := false
 	for m in wilds:
 		var d: Vector2 = m.pos - P.pos
-		if d.length() < 80.0 and (d.normalized().dot(P.face) > -0.1 or d.length() < 30.0):
-			m.hp -= dmg; m.hurt = 0.2; m.kb = d.normalized() * 280.0; m.st = "rec"; m.t = 0.35
+		if d.length() < reach and (d.normalized().dot(P.face) > cone or d.length() < 30.0):
+			var hit: float = dmg
+			var call := ""
+			if m.st == "wind":
+				# catching a monster mid-tell staggers it and lands harder (the Zelda rule, as in the Descent)
+				hit *= 1.5; call = "Stagger!"
+			m.hp -= hit; m.hurt = 0.2; m.kb = d.normalized() * (420.0 if fin else 260.0); m.st = "rec"; m.t = 0.7 if call != "" else 0.35
+			pop(m.pos + Vector2(0, -44), str(int(round(hit * 10.0))), Color("ffe08a") if fin or call != "" else Color.WHITE, 22 if fin else 18)
+			if call != "": pop(m.pos + Vector2(0, -70), call, Color("ffe08a"), 15)
+			fx_burst(m.pos + Vector2(0, -8), Color(1, 0.95, 0.7), 8, 120.0, 20.0)
+			landed = true
 			if m.hp <= 0.0: wild_kill(m)
+	if landed:
+		Sfx.play("hit", -2.0)
+		w_stop = maxf(w_stop, 0.08 if fin else 0.045)
+		shake(6.0 if fin else 3.0)
+	if fin: pop(P.pos + Vector2(0, -64), "Finisher!", Color("ffe08a"), 15)
 
 func wild_kill(m: Dictionary) -> void:
 	G.xp_add("combat", 6)
@@ -1757,8 +1918,12 @@ func wild_kill(m: Dictionary) -> void:
 	G.s.gold += gold
 	var extra := ""
 	if rng.randf() < 0.22 + (0.2 if int(G.s.get("totem", 0)) == 3 else 0.0):
-		G.s.ore += 1; extra = " and 1 ore"
-	Sfx.play("coin", -4.0); toast("Slain: +%dg%s" % [gold, extra], 1.2)
+		G.s.ore += 1; extra = "  +1 ore"
+	Sfx.play("kill", -3.0)
+	fx_burst(m.pos + Vector2(0, -6), Color(0.95, 0.9, 1.0), 16, 150.0, 40.0)
+	fx.append({"p": m.pos + Vector2(0, -6), "v": Vector2.ZERO, "t": 0.0, "life": 0.35, "c": Color(1, 1, 1, 0.9), "s": 0.0, "ring": 46.0})
+	pop(m.pos + Vector2(0, -60), "+%dg%s" % [gold, extra], Color("f2c14a"), 17)
+	w_stop = maxf(w_stop, 0.09)
 
 
 # every room has its own tune; the pack tracks (n_*) suit the newer places, the supplied MIDI renders the original ones
@@ -1883,29 +2048,39 @@ func toggle_cloud() -> void:
 	toast("You mount your Cloudwing. Faster than any gust!" if flying else "You land.", 1.8)
 
 func draw_wild(m: Dictionary, f: Font) -> void:
-	draw_circle(m.pos + Vector2(0, 8), 16, Color(0, 0, 0, 0.25))
+	Art.shadow(self, m.pos + Vector2(0, 13), 17.0)
 	var stn := "walk"
 	var prog := 0.0
-	if m.st == "wind": stn = "wind"; prog = 1.0 - clampf(m.t / 0.45, 0.0, 1.0)
+	if m.st == "wind": stn = "wind"; prog = 1.0 - clampf(m.t / W_WIND, 0.0, 1.0)
 	elif m.st == "rec": stn = "idle"
 	var tint := Color(2, 2, 2) if m.hurt > 0.0 else Color.WHITE
+	if m.st == "wind": tint = Color(1.0 + prog * 0.6, 1.0 - prog * 0.35, 1.0 - prog * 0.35)
+	# the tell: a red reach arc that fills toward the hero and a pulsing "!" - roll, block, or hit it first
+	if m.st == "wind":
+		var fa: float = m.face.angle()
+		draw_arc(m.pos + Vector2(0, -6), 60, fa - 0.9, fa + 0.9, 16, Color(1, 0.25, 0.2, 0.18 + 0.5 * prog), 3.0 + 5.0 * prog)
+		draw_arc(m.pos + Vector2(0, -6), 60.0 * prog, fa - 0.9, fa + 0.9, 16, Color(1, 0.35, 0.25, 0.35), 2.0)
+		var pulse: float = 0.65 + 0.35 * sin(float(Time.get_ticks_msec()) * 0.035)
+		Art.otext(self, f, m.pos + Vector2(0, -50 - 6.0 * prog), "!", 26, Color(1, 0.3, 0.2, pulse), 30.0)
+	elif m.st == "rec" and m.t > 0.4:
+		Art.otext(self, f, m.pos + Vector2(0, -50), "*", 20, Color("ffe08a"), 30.0)
 	if not Art.mon(self, m.k, m.pos + Vector2(0, 14), m.face.x, stn, prog, float(Time.get_ticks_msec()) + m.pos.x * 3.0, tint):
 		draw_circle(m.pos, 16, Color("a04040"))
 	if m.hp < m.mhp:
-		draw_rect(Rect2(m.pos + Vector2(-18, -42), Vector2(36, 5)), Color(0, 0, 0, 0.6))
+		draw_rect(Rect2(m.pos + Vector2(-19, -43), Vector2(38, 7)), Color(0, 0, 0, 0.7))
 		draw_rect(Rect2(m.pos + Vector2(-17, -41), Vector2(34.0 * clampf(m.hp / m.mhp, 0.0, 1.0), 3)), Color("e05a4a"))
 
 func draw_wild_hearts(o: Vector2) -> void:
 	var near := wh < wmax() or WILD.grow(260).has_point(P.pos)
 	if not near or room != "": return
 	var n: int = (wmax() + 1) / 2
+	Art.panel(self, Rect2(o + Vector2(10, 112), Vector2(24.0 + n * 24.0, 34)), 0.86, false)
+	var lowp: float = 0.0
+	if wh <= 2: lowp = 0.5 + 0.5 * sin(float(Time.get_ticks_msec()) / 160.0)
 	for i in n:
-		var full: bool = wh >= (i + 1) * 2
-		var half: bool = wh == i * 2 + 1
-		var c: Vector2 = o + Vector2(24 + i * 22, 126)
-		draw_circle(c, 8, Color("3a1a1a"))
-		if full: draw_circle(c, 7, Color("e0384a"))
-		elif half: draw_arc(c, 4, PI * 0.5, PI * 1.5, 10, Color("e0384a"), 7.0)
+		var pl: float = clampf(w_lost_t / 0.5, 0.0, 1.0) if i == w_lost else 0.0
+		if i == 0 and wh <= 2: pl = maxf(pl, lowp * 0.4)
+		Art.heart(self, o + Vector2(32 + i * 24, 129), 9.0, clampi(wh - i * 2, 0, 2), pl)
 
 
 # ---------------------------------------------------------------- placement mode (move furniture indoors, decor outdoors)
@@ -5219,10 +5394,13 @@ var qb_drag_i := -1   # hotbar slot index pressed on, for Minecraft-style drag-t
 
 func _unhandled_input(ev: InputEvent) -> void:
 	if Inp.rb >= 0: return
+	# the mouse wheel steps through the tools, as in Stardew and Terraria
+	if ev is InputEventMouseButton and ev.pressed and mode == "play" and act.is_empty() and not radial_open and (ev.button_index == MOUSE_BUTTON_WHEEL_UP or ev.button_index == MOUSE_BUTTON_WHEEL_DOWN):
+		cycle_tool(-1 if ev.button_index == MOUSE_BUTTON_WHEEL_UP else 1); get_viewport().set_input_as_handled(); return
 	if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
 		if mode == "menu":
 			for i in menu_items.size():
-				if Rect2(380, 190 + i * menu_pitch(), 520, menu_pitch() - 6.0).has_point(ev.position):
+				if menu_rect(i).has_point(ev.position):
 					menu_sel = i; menu_pick(i); get_viewport().set_input_as_handled(); return
 		elif mode == "dlg":
 			get_viewport().set_input_as_handled()   # the "advance" action (left click) moves dialogue on in _process
@@ -5231,7 +5409,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 		elif mode == "play" and tut >= 0 and TUT_SKIP.has_point(ev.position):
 			tut_skip(); get_viewport().set_input_as_handled()
 		elif mode == "play" and room == "" and toolbar_slot_at(ev.position) >= 0:
-			G.s.tool = TOOLS[toolbar_slot_at(ev.position)]; toast("Tool: %s" % TOOL_LBL[G.s.tool], 1.0); get_viewport().set_input_as_handled()
+			G.s.tool = TOOLS[toolbar_slot_at(ev.position)]; tool_named(); get_viewport().set_input_as_handled()
 		elif mode == "play" and room == "" and hotbar_slot_at(ev.position) >= 0:
 			qb_drag_i = hotbar_slot_at(ev.position)
 			G.s.seed_sel = G.sel_order()[qb_drag_i]; get_viewport().set_input_as_handled()
@@ -5258,7 +5436,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 		var n: int = ev.physical_keycode - KEY_1
 		if n >= 0 and n < G.SEL_ORDER.size():
 			G.s.seed_sel = G.sel_order()[n]
-			toast("%s  (x%d)" % [G.seed_name(G.s.seed_sel), int(G.s.seeds.get(G.s.seed_sel, 0))], 1.2)
+			seed_named()
 
 func soak_tick() -> void:
 	soak_n += 1
@@ -5283,6 +5461,7 @@ func soak_tick() -> void:
 
 func _process(delta: float) -> void:
 	frames += 1
+	if shot.begins_with("ui_"): delta = 1.0 / 60.0   # UI screenshots: a steady clock, so the frame shows the moment it was set up for
 	# Tool charging: track hold time for Interact
 	if mode == "play" and act.is_empty():
 		if Input.is_action_pressed("interact") or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
@@ -5307,11 +5486,15 @@ func _process(delta: float) -> void:
 		elif radial_released and radial_open:
 			radial_open = false
 			G.s.tool = TOOLS[radial_sel]
-			toast("Tool: %s" % TOOL_LBL[G.s.tool], 1.0)
-		# Navigation while open
+			tool_named()
+		# Navigation while open: point the stick (or the mouse) at a slot, or step round with the d-pad
 		if radial_open:
-			if Input.is_action_just_pressed("up"): radial_sel = (radial_sel - 1 + TOOLS.size()) % TOOLS.size(); Sfx.play("move", -4.0)
-			elif Input.is_action_just_pressed("down"): radial_sel = (radial_sel + 1) % TOOLS.size(); Sfx.play("move", -4.0)
+			var rv := Input.get_vector("left", "right", "up", "down")
+			var mrel: Vector2 = get_viewport().get_mouse_position() - Vector2(640, 360)
+			if rv.length() < 0.5 and not Inp.pad_last and mrel.length() > 90.0: rv = mrel
+			if rv.length() >= 0.5:
+				var want: int = int(round(fposmod(rv.angle() + TAU / 4.0, TAU) / (TAU / float(TOOLS.size())))) % TOOLS.size()
+				if want != radial_sel: radial_sel = want; Sfx.play("move", -6.0)
 			elif Input.is_action_just_pressed("left"): radial_sel = (radial_sel - 1 + TOOLS.size()) % TOOLS.size(); Sfx.play("move", -4.0)
 			elif Input.is_action_just_pressed("right"): radial_sel = (radial_sel + 1) % TOOLS.size(); Sfx.play("move", -4.0)
 	
@@ -5397,6 +5580,11 @@ func _process(delta: float) -> void:
 		"menu":
 			if Input.is_action_just_pressed("up"): menu_sel = (menu_sel - 1 + menu_items.size()) % menu_items.size(); Sfx.play("move", -4.0)
 			elif Input.is_action_just_pressed("down"): menu_sel = (menu_sel + 1) % menu_items.size(); Sfx.play("move", -4.0)
+			elif menu_cols() > 1 and (Input.is_action_just_pressed("left") or Input.is_action_just_pressed("right")):
+				var mrw: int = menu_rows()
+				var mrow: int = menu_sel % mrw
+				var mcol: int = 1 - menu_sel / mrw
+				menu_sel = mini(mcol * mrw + mrow, menu_items.size() - 1); Sfx.play("move", -4.0)
 			elif Input.is_action_just_pressed("interact") or (Input.is_action_just_pressed("advance") and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)): menu_pick(menu_sel)
 			elif Input.is_action_just_pressed("attack") or Input.is_action_just_pressed("ui_cancel"):
 				mode = "play"
@@ -5419,6 +5607,12 @@ func cam_for(focus: Vector2) -> Vector2:
 	return Vector2(clampf(focus.x, 640.0, xmax), clampf(focus.y, 360.0, H - 360.0))
 
 func play_tick(dt: float) -> void:
+	pops_tick(dt); qb_flash_t -= dt
+	if w_stop > 0.0:
+		# hit-stop: everything holds for a few frames so a blow lands with weight
+		w_stop -= dt
+		if Input.is_action_just_pressed("attack"): w_buf = 0.18
+		return
 	fx_tick(dt); gets_tick(dt); weather_tick(dt)
 	if last_gold >= 0 and int(G.s.gold) > last_gold: Sfx.play("coin", -4.0)
 	last_gold = int(G.s.gold)
@@ -5450,6 +5644,11 @@ func play_tick(dt: float) -> void:
 	if radial_open: v = Vector2.ZERO
 	P.moving = v.length() > 0.2
 	wild_actions(v)
+	if w_kb.length() > 1.0:
+		var ks: Vector2 = w_kb * dt
+		if not blocked(P.pos + Vector2(ks.x, 0)): P.pos.x += ks.x
+		if not blocked(P.pos + Vector2(0, ks.y)): P.pos.y += ks.y
+		w_kb = w_kb.move_toward(Vector2.ZERO, 1400.0 * dt)
 	if w_roll > 0.0:
 		var rs: Vector2 = w_rdir * 430.0 * dt
 		if not blocked(P.pos + Vector2(rs.x, 0)): P.pos.x += rs.x
@@ -5489,7 +5688,7 @@ func play_tick(dt: float) -> void:
 			i = (i + 1) % ord.size()
 			if int(G.s.seeds.get(ord[i], 0)) > 0 or k == ord.size() - 1: break
 		G.s.seed_sel = ord[i]
-		toast("%s  (x%d)" % [G.seed_name(G.s.seed_sel), int(G.s.seeds.get(G.s.seed_sel, 0))], 1.2)
+		seed_named()
 	herd_tick(dt)
 	vx_tick(dt)
 	pet_tick(dt)
@@ -5508,7 +5707,7 @@ func play_tick(dt: float) -> void:
 
 func pause_menu() -> void:
 	open_menu("Day %d  ·  %s  ·  %s" % [G.s.day, clock_s(), G.season_name()], [
-		{"label": "Resume", "id": "r"}, {"label": "Bag", "id": "bag"}, {"label": "Journal", "id": "journal"}, {"label": "Skills", "id": "skills"}, {"label": "Social", "id": "social"}, {"label": "Calendar", "id": "calendar"}, {"label": "Map", "id": "map"}, {"label": "Collections", "id": "coll"}, {"label": "Missions and journal%s" % (("  (%d ready!)" % G.missions_ready()) if G.missions_ready() > 0 else ""), "id": "next"},
+		{"label": "Resume", "id": "r"}, {"label": "Bag", "id": "bag"}, {"label": "Journal", "id": "journal"}, {"label": "Skills", "id": "skills"}, {"label": "Social", "id": "social"}, {"label": "Calendar", "id": "calendar"}, {"label": "Map", "id": "map"}, {"label": "Collections", "id": "coll"}, {"label": "Missions%s" % (("  (%d ready!)" % G.missions_ready()) if G.missions_ready() > 0 else ""), "id": "next"},
 		{"label": ("Whistle for %s: turn the herd out" % G.dog_name()) if G.dog_herds() and room == "" and area_of(P.pos) == "farm" and not G.s.herd.is_empty() else "", "id": "whistle"},
 		{"label": "Totem: %s" % G.TOTEMS[int(G.s.get("totem", 0))].n, "id": "totem"}, {"label": "Farm editor (B)", "id": "editor"}, {"label": "Build on the farm", "id": "build"}, {"label": "Change look", "id": "look"},
 		{"label": "Game mode: %s" % ("Creative" if bool(G.s.get("creative", false)) else "Survival"), "id": "mode"},
@@ -5685,11 +5884,37 @@ func draw_panel(o: Vector2, f: Font) -> void:
 		"summary": draw_summary(o, f)
 		"stars": vx_draw_panel(o, f)
 
+# the kind of thing an item is. The bag sorts by it and every cell carries its coloured chip, so a quest
+# item never hides among the turnips and you can see at a glance what will sell and what you should keep.
+const CAT_ORDER := ["Key item", "Seed", "Material", "Crop", "Forage", "Fish", "Animal", "Artisan", "Food", "Treasure", "Mineral"]
+func item_cat(it: Dictionary) -> String:
+	if bool(it.get("seed", false)):
+		return "Seed" if G.CROPS.has(String(it.k)) else "Material"
+	if bool(it.get("ore", false)): return "Mineral"
+	if bool(it.get("stone", false)) or bool(it.get("feed", false)): return "Material"
+	var k: String = String(it.get("id", ""))
+	if k == "": return "Material"
+	if k.begins_with("roe_") or k.begins_with("aged_roe_"): return "Artisan"
+	if G.FISH.has(k): return "Fish"
+	if G.FORAGE.has(k): return "Forage"
+	if k.begins_with("dish_"): return "Food"
+	if G.HONEYS.has(k) or k.begins_with("honey"): return "Artisan"
+	for m in G.MACHINES.values():
+		if k.begins_with(String(m.pre)): return "Artisan"
+	if k.begins_with("cloth_") or k.begins_with("cheese_") or k.begins_with("jam_") or k.begins_with("juice_") or k.begins_with("flour_"): return "Artisan"
+	if k in G.RELIC_ORDER or k == "pearl" or k == "geode" or k == "trinket": return "Treasure"
+	if G.PRODUCTS.has(k): return "Animal"
+	var base: String = k.substr(0, k.length() - 2) if (k.ends_with("_s") or k.ends_with("_g")) else k
+	if G.CROPS.has(base): return "Crop"
+	if G.BAIT.has(k): return "Material"
+	if G.item_sell(k) <= 0 and G.eat_value(k) <= 0: return "Key item"
+	return "Crop"
+
 func bag_items() -> Array:
 	var out: Array = []
 	for k in G.sel_order():
 		var n: int = int(G.s.seeds.get(k, 0))
-		if n > 0: out.append({"n": ("%s seeds" % k.capitalize()) if (k != "sprinkler" and k != "scarecrow") else k.capitalize(), "c": n, "icon": "ti_can3" if k == "sprinkler" else ("g_d_scare" if k == "scarecrow" else "f_i_" + k), "sub": ""})
+		if n > 0: out.append({"n": ("%s seeds" % k.capitalize()) if (k != "sprinkler" and k != "scarecrow" and not G.FERTILIZERS.has(k)) else G.seed_name(k), "c": n, "icon": "ti_can3" if k == "sprinkler" else ("g_d_scare" if k == "scarecrow" else "f_i_" + k), "sub": "", "seed": true, "k": k})
 	for k in G.s.crops:
 		var n2: int = int(G.s.crops[k])
 		if n2 <= 0: continue
@@ -5702,11 +5927,21 @@ func bag_items() -> Array:
 		out.append({"n": G.item_name(k), "c": n2, "icon": icon, "sub": "", "id": k})
 	if int(G.s.ore) > 0: out.append({"n": "Ore", "c": int(G.s.ore), "icon": "", "sub": "", "ore": true})
 	if G.stone() > 0: out.append({"n": "Stone", "c": G.stone(), "icon": "g_m_stone", "sub": "", "stone": true})
-	if int(G.s.feed) > 0: out.append({"n": "Animal feed", "c": int(G.s.feed), "icon": "tf_feed", "sub": ""})
-	return out
+	if int(G.s.feed) > 0: out.append({"n": "Animal feed", "c": int(G.s.feed), "icon": "tf_feed", "sub": "", "feed": true})
+	for it in out: it["cat"] = item_cat(it)
+	# grouped by kind, in a fixed order, and alphabetical inside each group (a stable sort: keep seed bar order for seeds)
+	var keyed: Array = []
+	for i in out.size():
+		var it2: Dictionary = out[i]
+		var ci: int = CAT_ORDER.find(String(it2.cat))
+		keyed.append([ci, (i if String(it2.cat) == "Seed" else 0), String(it2.n), it2])
+	keyed.sort_custom(func(x, y): return x[0] < y[0] or (x[0] == y[0] and (x[1] < y[1] or (x[1] == y[1] and x[2] < y[2]))))
+	var sorted: Array = []
+	for kk in keyed: sorted.append(kk[3])
+	return sorted
 
 func draw_bag(o: Vector2, f: Font) -> void:
-	var r := Rect2(o + Vector2(190, 90), Vector2(900, 540))
+	var r := Rect2(o + Vector2(190, 90), Vector2(900, 590))
 	Art.panel(self, r, 0.97)
 	hs(f, o, Vector2(214, 128), "Bag", 20, Art.UI_BRASS)
 	hs(f, o, Vector2(190, 128), "%d gold" % int(G.s.gold), 16, Art.UI_INK, HORIZONTAL_ALIGNMENT_RIGHT, 876.0)
@@ -5717,19 +5952,51 @@ func draw_bag(o: Vector2, f: Font) -> void:
 		bag_sel = clampi(bag_sel, 0, its.size() - 1)
 		var cells: Array = []
 		for it in its:
-			var lines: Array = ["You have %d." % int(it.c)]
+			var lines: Array = []
+			var cat: String = String(it.cat)
 			var sv: int = G.item_sell(String(it.get("id", ""))) if String(it.get("id", "")) != "" else 0
 			if it.get("ore", false): sv = G.ore_value(1)
+			if bool(it.get("seed", false)):
+				var sk: String = String(it.k)
+				if G.CROPS.has(sk):
+					var cr: Dictionary = G.CROPS[sk]
+					var ses: Array = []
+					for si in cr.se: ses.append(["Spring", "Summer", "Autumn", "Winter"][int(si)])
+					lines.append("Grows in %s, ready in %d days." % [" and ".join(ses), int(cr.days)])
+					lines.append("Pick Auto, stand on tilled soil and press %s to plant." % Inp.glyph("interact"))
+				elif G.FERTILIZERS.has(sk): lines.append(String(G.FERTILIZERS[sk].get("desc", "Spread it on tilled soil.")))
+				elif sk == "sprinkler": lines.append("Waters the soil around it every morning.")
+				elif sk == "scarecrow": lines.append("Keeps crows off the crops around it.")
 			if sv > 0: lines.append("Sells for %dg each%s." % [sv, " today (Brann pays less past 10 a day)" if it.get("ore", false) else ""])
 			if it.get("stone", false): lines.append("Builds farm buildings, paths, fences and cart stops. It can't be sold.")
+			if it.get("feed", false): lines.append("Fills the troughs. The animals eat it when they can't graze.")
+			if cat == "Key item": lines.append("Keep this: someone in the valley is waiting for it.")
 			var ev: int = G.eat_value(String(it.get("id", "")))
-			if ev > 0: lines.append("A: eat it for +%d energy." % ev)
-			cells.append({"n": it.n, "c": int(it.c), "icon": it.icon, "ore": it.get("ore", false), "lines": lines})
+			if ev > 0: lines.append("%s: eat it for +%d energy." % [Inp.glyph("interact"), ev])
+			lines.append("You have %d." % int(it.c))
+			cells.append({"n": it.n, "c": int(it.c), "icon": it.icon, "ore": it.get("ore", false), "lines": lines, "cat": cat})
 		pg_draw(o, f, cells, bag_sel, Vector2(214, 150))
+	# your tools, with their tiers: what you carry besides the bag, at a glance
+	var ty: float = 584.0
+	hs(f, o, Vector2(214, ty + 2), "TOOLS", 12, Art.UI_MUTED)
+	var tx: float = 262.0
+	for tk in TOOLS:
+		if tk == "auto": continue
+		var cr2 := Rect2(o + Vector2(tx, ty - 16), Vector2(44, 44))
+		Art.button(self, cr2, tk == tool_now())
+		Art.piece_tl(self, tool_icon(tk), cr2.position + Vector2(6, 4), Vector2(32, 32), tool_mod(tk))
+		var tt: int = tool_tier(tk)
+		if tt >= 0: draw_rect(Rect2(cr2.position + Vector2(5, 37), Vector2(34, 4)), Art.TIER_COL[tt])
+		tx += 50.0
+	var tsel: String = tool_now()
+	var tsl: String = "In hand: %s" % (TOOL_LBL[tsel] if tsel != "auto" else "Auto (best tool for the job)")
+	if tool_tier(tsel) >= 0: tsl += "  ·  %s" % Art.TIER_N[tool_tier(tsel)]
+	hs(f, o, Vector2(tx + 10.0, ty + 2), tsl, 14, Art.UI_INK)
+	hs(f, o, Vector2(tx + 10.0, ty + 20), "Copper, iron, gold and iridium at Brann's forge. Iron and up charge: hold %s." % Inp.glyph("interact"), 12, Art.UI_MUTED)
 	var e := ""
 	for k in 4:
 		if G.s.elems[k]: e += G.EL_NAME[k] + "  "
-	hs(f, o, Vector2(214, 612), "Elements: %s     Rune circles %d/6     Mine best %d     Descent best %d" % [e if e != "" else "none yet", G.s.runes.count(true), int(G.s.mine_best), int(G.s.descent_best)], 14, Art.UI_MUTED)
+	hs(f, o, Vector2(214, 664), "Elements: %s     Rune circles %d/6     Mine best %d     Descent best %d" % [e if e != "" else "none yet", G.s.runes.count(true), int(G.s.mine_best), int(G.s.descent_best)], 14, Art.UI_MUTED)
 
 # ---------------------------------------------------------------- the paged grid (v0.44.1)
 # One controller-first layout for every collection screen: the bag, the Journal's books, and the market
@@ -5823,6 +6090,10 @@ func pg_draw(o: Vector2, f: Font, cells: Array, sel: int, at: Vector2, head: Str
 		if bool(it.get("pad", false)): continue
 		var cell := Rect2(o + at + Vector2(float(l % PG_COLS) * (PG_CW + PG_GAP), float(l / PG_COLS) * (PG_CH + PG_GAP)), Vector2(PG_CW, PG_CH))
 		Art.button(self, cell, i == sel)
+		if it.has("cat"):
+			# the item's kind: a coloured corner flag (bright on the selected brass cell, softer on the rest)
+			var cc: Color = Art.CAT_COL.get(String(it.cat), Art.UI_MUTED)
+			draw_colored_polygon(PackedVector2Array([cell.position + Vector2(3, 3), cell.position + Vector2(25, 3), cell.position + Vector2(3, 25)]), cc if i != sel else cc.darkened(0.35))
 		pg_icon(f, it, cell.position + Vector2(PG_CW * 0.5, 40), 1.4)
 		var ink: Color = Art.UI_BRASS_INK if i == sel else (Art.UI_MUTED if bool(it.get("dim", false)) else Art.UI_INK)
 		draw_string(f, cell.position + Vector2(6, 88), String(it.n), HORIZONTAL_ALIGNMENT_CENTER, PG_CW - 12.0, 14, ink)
@@ -5838,6 +6109,13 @@ func pg_draw(o: Vector2, f: Font, cells: Array, sel: int, at: Vector2, head: Str
 	pg_icon(f, sit, dr.position + Vector2(dr.size.x * 0.5, 58), 2.2)
 	draw_multiline_string(f, dr.position + Vector2(12, 128), String(sit.n), HORIZONTAL_ALIGNMENT_CENTER, dr.size.x - 24.0, 18, 2, Art.UI_BRASS)
 	var ly: float = 176.0
+	if sit.has("cat"):
+		var cc2: Color = Art.CAT_COL.get(String(sit.cat), Art.UI_MUTED)
+		var cw: float = f.get_string_size(String(sit.cat), HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 16.0
+		var cr := Rect2(dr.position + Vector2((dr.size.x - cw) * 0.5, 160), Vector2(cw, 18))
+		draw_rect(cr, Color(cc2, 0.22)); draw_rect(cr, cc2, false, 1.0)
+		draw_string(f, cr.position + Vector2(0, 13), String(sit.cat).to_upper(), HORIZONTAL_ALIGNMENT_CENTER, cw, 11, cc2.lightened(0.25))
+		ly = 200.0
 	for ln in sit.get("lines", []):
 		draw_multiline_string(f, dr.position + Vector2(14, ly), String(ln), HORIZONTAL_ALIGNMENT_LEFT, dr.size.x - 28.0, 14, 4, Art.UI_INK)
 		ly += 18.0 * float(mini(4, 1 + int(f.get_string_size(String(ln), HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x / maxf(1.0, dr.size.x - 28.0)))) + 6.0
@@ -6438,8 +6716,6 @@ func draw_world(o: Vector2, f: Font) -> void:
 	draw_museum_gate()
 	draw_wild_gates()
 	draw_festival()
-	draw_fx()
-	draw_gets(f)
 	draw_trail_glints()
 	# wilds / circles - queued too, so the forest can correctly overlap their edges
 	for i in 4:
@@ -6521,8 +6797,26 @@ func draw_world(o: Vector2, f: Font) -> void:
 					draw_arc(P.pos + Vector2(0, -8), 30, sa - 0.9, sa + 0.9, 12, Color("9fd8ff") if w_parry > 0.0 else Art.UI_BRASS, 6.0)
 				if w_roll > 0.0: draw_arc(P.pos + Vector2(0, -8), 22, 0, TAU, 16, Color(0.6, 0.85, 1.0, 0.6), 3.0)
 				if w_sw > 0.0:
-					var ang: float = P.face.angle()
-					draw_arc(P.pos + Vector2(0, -8), 52, ang - 1.1, ang + 1.1, 16, Color(1, 1, 1, clampf(w_sw / 0.25, 0.0, 1.0)), 5.0)
+					# the swing's arc sweeps across in the swing's direction (alternating on 1 and 2), the finisher wider and gold
+					var ang: float = w_swa
+					var fin3: bool = w_combo == 3
+					var sk: float = clampf(1.0 - w_sw / 0.25, 0.0, 1.0)
+					var half: float = 1.45 if fin3 else 1.1
+					var dirn: float = -1.0 if w_combo == 2 else 1.0
+					var a0: float = ang - half * dirn
+					var a1: float = a0 + dirn * half * 2.0 * minf(1.0, sk * 1.8)
+					var ac := Color("ffe08a") if fin3 else Color(1, 1, 1)
+					ac.a = clampf(w_sw / 0.25, 0.0, 1.0)
+					draw_arc(P.pos + Vector2(0, -8), 62.0 if fin3 else 52.0, minf(a0, a1), maxf(a0, a1), 18, ac, 7.0 if fin3 else 5.0)
+					draw_arc(P.pos + Vector2(0, -8), 48.0 if fin3 else 40.0, minf(a0, a1), maxf(a0, a1), 18, Color(ac.r, ac.g, ac.b, ac.a * 0.35), 3.0)
+				if w_flurry > 0.0: draw_arc(P.pos + Vector2(0, -8), 26, 0, TAU, 20, Color(0.62, 0.85, 1.0, 0.7), 2.0)
+				# holding Interact with an iron-or-better tool winds up a charged swing: a ring fills round your feet
+				if charge_tool != "" and charge_time > 0.1 and tool_tier(charge_tool) >= 2 and mode == "play":
+					var ck: float = clampf(charge_time / 0.5, 0.0, 1.0)
+					var ccol: Color = Art.TIER_COL[tool_tier(charge_tool)]
+					draw_arc(P.pos + Vector2(0, 6), 30, -PI / 2.0, -PI / 2.0 + TAU * ck, 28, Color(0, 0, 0, 0.5), 7.0)
+					draw_arc(P.pos + Vector2(0, 6), 30, -PI / 2.0, -PI / 2.0 + TAU * ck, 28, ccol if ck < 1.0 else Color(1, 1, 0.85), 4.0)
+					if ck >= 1.0: Art.otext(self, f, P.pos + Vector2(0, -64), "Charged!", 15, Color(1, 0.95, 0.7))
 			"dani":
 				draw_circle(dani.pos + Vector2(0, 2), 11, Color(0, 0, 0, 0.22))
 				Art.dani(self, dani.pos + Vector2(0, 8), dani.face, dani.moving, float(Time.get_ticks_msec()))
@@ -6565,10 +6859,26 @@ func draw_world(o: Vector2, f: Font) -> void:
 				Art.person(self, "npc_" + String(d.id), nap + Vector2(0, 8), (P.pos - nap).normalized() if P.pos.distance_to(nap) < 160.0 else Vector2.DOWN, false, float(Time.get_ticks_msec()))
 				draw_fade_label(f, nap + Vector2(-60, -66), G.NPCS[d.id].n, label_fade(nap, 70.0, 150.0), 120.0, 12)
 	flush_tags(f)
+	# particles and pickup labels sit over the y-sorted world, so a chip of wood is never hidden behind the hero
+	draw_fx()
+	draw_gets(f)
 	# target ring
 	if not target.is_empty() and mode == "play":
 		if target.id == "plot":
-			draw_rect(Rect2(target.pos - Vector2(PS, PS) * 0.5, Vector2(PS, PS)), Color(1, 1, 0.6, 0.9), false, 3.0)
+			# the square says what will happen: amber till, blue water, green harvest or plant, red when the
+			# tool in your hand can't do it (with a cross, and the label names the tool it needs)
+			var pr := Rect2(target.pos - Vector2(PS, PS) * 0.5, Vector2(PS, PS))
+			var pk2 := plot_kind(target.cell)
+			var pc2: Color = {"till": Color(1.0, 0.82, 0.45), "water": Color(0.5, 0.8, 1.0), "harvest": Color(0.6, 1.0, 0.5), "plant": Color(0.75, 1.0, 0.6)}.get(pk2, Color(1, 1, 0.75))
+			var pulse2: float = 0.75 + 0.25 * sin(float(Time.get_ticks_msec()) / 160.0)
+			if String(target.get("need", "")) != "":
+				pc2 = Color(1.0, 0.4, 0.35)
+				draw_line(pr.position + Vector2(9, 9), pr.end - Vector2(9, 9), Color(pc2, 0.8), 3.0)
+				draw_line(Vector2(pr.end.x - 9, pr.position.y + 9), Vector2(pr.position.x + 9, pr.end.y - 9), Color(pc2, 0.8), 3.0)
+			draw_rect(pr.grow(1), Color(0, 0, 0, 0.45), false, 5.0)
+			draw_rect(pr, Color(pc2, 0.95 * pulse2), false, 3.0)
+			for cx in [pr.position, Vector2(pr.end.x - 8, pr.position.y), Vector2(pr.position.x, pr.end.y - 8), pr.end - Vector2(8, 8)]:
+				draw_rect(Rect2(cx, Vector2(8, 8)), Color(pc2, 0.95))
 		else:
 			draw_arc(target.pos, 40, 0, TAU, 24, Color(1, 0.9, 0.5, 0.8), 3.0)
 	# puzzle pillars
@@ -7394,24 +7704,80 @@ func draw_quickbar(o: Vector2, f: Font) -> void:
 	var tx0: float = qb_tool_x0()
 	Art.panel(self, Rect2(o + Vector2(tx0 - 8, HOTBAR_Y - 6), Vector2((ix0 + ni * ip) - tx0 + 16.0, 66)), 0.86, false)
 	draw_line(o + Vector2(tx0 + TOOLS.size() * TOOL_PITCH + QB_GAP * 0.5, HOTBAR_Y - 2), o + Vector2(tx0 + TOOLS.size() * TOOL_PITCH + QB_GAP * 0.5, HOTBAR_Y + 58), Color(1, 1, 1, 0.16), 1.0)
+	var tsel: int = TOOLS.find(tool_now())
 	for i in TOOLS.size():
 		var tk: String = TOOLS[i]
+		var on: bool = i == tsel
 		var tr := Rect2(o + Vector2(tx0 + i * TOOL_PITCH, HOTBAR_Y), Vector2(TOOL_PITCH - 6.0, 54))
-		Art.button(self, tr, tk == tool_now())
-		if tk == "auto": hs(f, o, tr.position - o + Vector2(0, 31), "AUTO", 10, Art.UI_BRASS_INK if tk == tool_now() else Art.UI_INK, HORIZONTAL_ALIGNMENT_CENTER, TOOL_PITCH - 6.0)
-		else: Art.piece_tl(self, tool_icon(tk), tr.position + Vector2(4, 11), Vector2(32, 32))
+		if on: tr = Rect2(tr.position - Vector2(0, 4), tr.size + Vector2(0, 4))   # the tool in hand stands up out of the row
+		Art.button(self, tr, on)
+		if tk == "auto": hs(f, o, tr.position - o + Vector2(0, 33), "AUTO", 11, Art.UI_BRASS_INK if on else Art.UI_INK, HORIZONTAL_ALIGNMENT_CENTER, TOOL_PITCH - 6.0)
+		else: Art.piece_tl(self, tool_icon(tk), tr.position + Vector2(4, 8), Vector2(32, 32), tool_mod(tk))
+		# the tier, as a coloured strip along the slot's foot (copper, iron, gold, iridium)
+		var ti: int = tool_tier(tk)
+		if ti >= 0: draw_rect(Rect2(tr.position + Vector2(6, tr.size.y - 9), Vector2(tr.size.x - 12, 4)), Art.TIER_COL[ti])
+		# the slot flashes when its tool does something, so Auto shows which tool it picked
+		if qb_flash_t > 0.0 and qb_flash_i == i:
+			draw_rect(tr.grow(2), Color(1, 1, 0.85, clampf(qb_flash_t / 0.3, 0.0, 1.0)), false, 3.0)
+		if on: draw_rect(tr.grow(1), Art.UI_BRASS, false, 2.0)
 	var qbo: Array = G.sel_order()
 	for i in ni:
 		var k: String = qbo[i]
+		var on2: bool = k == G.s.seed_sel
 		var r := Rect2(o + Vector2(ix0 + i * ip, HOTBAR_Y), Vector2(ip - 6.0, 54))
-		Art.button(self, r, k == G.s.seed_sel or i == qb_drag_i)
+		if on2: r = Rect2(r.position - Vector2(0, 4), r.size + Vector2(0, 4))
+		Art.button(self, r, on2 or i == qb_drag_i)
 		var cnt: int = int(G.s.seeds.get(k, 0))
-		var mod := Color.WHITE if cnt > 0 else Color(1, 1, 1, 0.35)
+		# slots you have none of fade right back, with no "x0", so the bar reads as what you are carrying
+		var mod := Color.WHITE if cnt > 0 else Color(1, 1, 1, 0.22)
 		if k == "scarecrow": Art.piece_tl(self, "g_d_scare", r.position + Vector2((r.size.x - 20.0) * 0.5, 4), Vector2(20, 32), mod)
 		elif k == "sprinkler": Art.piece_tl(self, "ti_can3", r.position + Vector2((r.size.x - 32.0) * 0.5, 8), Vector2(32, 32), Color(0.75, 0.9, 1.0, mod.a))
 		else: Art.piece_tl(self, "f_i_" + k, r.position + Vector2((r.size.x - 32.0) * 0.5, 6), Vector2(32, 32), mod)
-		hs(f, o, r.position - o + Vector2(4, 14), str(i + 1), 11, Art.UI_BRASS_INK if k == G.s.seed_sel else Art.UI_MUTED)
-		hs(f, o, r.position - o + Vector2(0, 52), "x%d" % cnt, 12, Art.UI_BRASS_INK if k == G.s.seed_sel else Art.UI_INK, HORIZONTAL_ALIGNMENT_RIGHT, ip - 10.0)
+		if i < 9: hs(f, o, r.position - o + Vector2(4, 14), str(i + 1), 11, Art.UI_BRASS_INK if on2 else Art.UI_MUTED)
+		if cnt > 0: hs(f, o, r.position - o + Vector2(0, r.size.y - 2), "%d" % cnt, 13, Art.UI_BRASS_INK if on2 else Art.UI_INK, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 4.0)
+		if on2: draw_rect(r.grow(1), Art.UI_BRASS, false, 2.0)
+	# name plates: what is in your hand, in words, with the buttons that change it
+	var pad: bool = Inp.pad_last
+	var tl: String = TOOL_LBL[tool_now()] if tool_now() != "auto" else "Auto"
+	if tool_tier(tool_now()) >= 0: tl += "  ·  " + Art.TIER_N[tool_tier(tool_now())]
+	var lg: String = "Q"
+	var rg: String = "E"
+	if pad:
+		lg = Inp.glyph("block") if room == "" and not WILD.has_point(P.pos) and area_of(P.pos) != "temple" else ""
+		rg = Inp.glyph("bow")
+	qb_plate(o, f, Vector2(tx0 - 8, HOTBAR_Y - 34), tl, lg, rg, false)
+	var sn: String = G.seed_name(G.s.seed_sel) if G.s.seed_sel != "" else "Nothing selected"
+	var sc: int = int(G.s.seeds.get(G.s.seed_sel, 0))
+	sn += ("   x%d" % sc) if sc > 0 else "   (none left)"
+	qb_plate(o, f, Vector2(ix0 + ni * ip + 2.0, HOTBAR_Y - 34), sn, "", Inp.glyph("elem") if pad else "1-9", true)
+
+# a small plate over the quickbar: [L] name [R]. Right-aligned plates grow leftward from x.
+func qb_plate(o: Vector2, f: Font, at: Vector2, txt: String, lg: String, rg: String, right: bool) -> void:
+	var tw: float = f.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
+	var gw: float = 0.0
+	if lg != "": gw += f.get_string_size(lg, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x + 14.0
+	if rg != "": gw += f.get_string_size(rg, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x + 14.0
+	var w: float = tw + gw + 20.0
+	var x: float = at.x - w if right else at.x
+	Art.panel(self, Rect2(o + Vector2(x, at.y), Vector2(w, 26)), 0.86, false)
+	var cx: float = x + 8.0
+	if lg != "":
+		var lw: float = f.get_string_size(lg, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x + 8.0
+		Art.tag(self, Rect2(o + Vector2(cx, at.y + 5), Vector2(lw, 16)))
+		hs(f, o, Vector2(cx, at.y + 17), lg, 11, Art.UI_BRASS_INK, HORIZONTAL_ALIGNMENT_CENTER, lw)
+		cx += lw + 6.0
+	hs(f, o, Vector2(cx, at.y + 18), txt, 14, Art.UI_INK)
+	cx += tw + 6.0
+	if rg != "":
+		var rw: float = f.get_string_size(rg, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x + 8.0
+		Art.tag(self, Rect2(o + Vector2(cx, at.y + 5), Vector2(rw, 16)))
+		hs(f, o, Vector2(cx, at.y + 17), rg, 11, Art.UI_BRASS_INK, HORIZONTAL_ALIGNMENT_CENTER, rw)
+
+# 0-4 for the tools that upgrade, -1 for those that don't (Auto, shovel, net)
+func tool_tier(k: String) -> int:
+	var idx: int = ["hoe", "can", "sickle", "axe", "pick", "rod"].find(k)
+	if idx < 0: return -1
+	return clampi(int(G.s.tools[idx]), 0, 4)
 
 func toolbar_slot_at(p: Vector2) -> int:
 	var tx0: float = qb_tool_x0()
@@ -7422,41 +7788,30 @@ func toolbar_slot_at(p: Vector2) -> int:
 # Radial tool menu (hold Tab / D-pad Right)
 func draw_radial_menu(o: Vector2, f: Font) -> void:
 	if not radial_open: return
-	var center := Vector2(640, 360)
-	var radius := 120.0
+	# (this used to draw at the world's own 640,360 rather than the middle of the screen)
+	var center := o + Vector2(640, 360)
+	var radius := 150.0
 	var n: int = TOOLS.size()
-	# Background ring
-	draw_circle(center, radius + 30.0, Color(0.05, 0.04, 0.06, 0.85))
-	draw_circle(center, radius + 30.0, Color(0.3, 0.28, 0.35, 0.5), false, 3.0)
-	# Tool slots
+	draw_rect(Rect2(o, Vector2(1280, 720)), Color(0, 0, 0, 0.35))
+	draw_circle(center, radius + 58.0, Color(0.04, 0.09, 0.1, 0.88))
+	draw_arc(center, radius + 58.0, 0.0, TAU, 64, Art.UI_LINE, 3.0)
 	for i in n:
-		var angle := float(i) * TAU / float(n) - TAU / 4.0  # start at top
+		var angle := float(i) * TAU / float(n) - TAU / 4.0
 		var pos := center + Vector2(cos(angle), sin(angle)) * radius
 		var sel: bool = i == radial_sel
-		var r := Rect2(pos - Vector2(44, 44), Vector2(88, 88))
-		# Slot background
-		draw_circle(pos, 50.0, Color(0.15, 0.13, 0.18, 0.9))
-		if sel: draw_circle(pos, 50.0, Color(0.6, 0.5, 0.8, 0.4))
-		draw_arc(pos, 50.0, 0.0, TAU, 48, Color(0.4, 0.35, 0.5, 0.6), 3.0 if sel else 1.5)
-		# Tool icon
 		var tk: String = TOOLS[i]
-		var icon_name := tool_icon(tk)
-		if G.atlas.has(icon_name):
-			Art.piece_tl(self, icon_name, pos - Vector2(24, 24), Vector2(48, 48))
-		# Tool label
-		var lbl: String = TOOL_LBL[tk]
-		hs(f, o, pos - o + Vector2(0, 60), lbl, 11, Art.UI_BRASS_INK if sel else Art.UI_INK, HORIZONTAL_ALIGNMENT_CENTER)
-		# Tier indicator
-		if tk in ["hoe", "can", "sickle", "axe", "pick", "rod"]:
-			var idx: int = {"hoe": 0, "can": 1, "sickle": 2, "axe": 3, "pick": 4, "rod": 5}[tk]
-			var tier: int = int(G.s.tools[idx])
-			var tier_names := ["Basic", "Copper", "Iron", "Gold", "Iridium"]
-			hs(f, o, pos - o + Vector2(0, 74), tier_names[tier], 9, Art.UI_MUTED, HORIZONTAL_ALIGNMENT_CENTER)
-	# Center: current tool
-	var cur_tk := tool_now()
-	var cur_lbl: String = "Current: " + TOOL_LBL[cur_tk]
-	hs(f, o, center - o + Vector2(0, -10), cur_lbl, 14, Art.UI_BRASS_INK, HORIZONTAL_ALIGNMENT_CENTER)
-	hs(f, o, center - o + Vector2(0, 10), "Release to select", 10, Art.UI_MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+		var r := Rect2(pos - Vector2(34, 34), Vector2(68, 68))
+		Art.button(self, r, sel)
+		if tk == "auto": hs(f, o, pos - o + Vector2(-34, 6), "AUTO", 15, Art.UI_BRASS_INK if sel else Art.UI_INK, HORIZONTAL_ALIGNMENT_CENTER, 68.0)
+		else: Art.piece_tl(self, tool_icon(tk), pos - Vector2(24, 26), Vector2(48, 48), tool_mod(tk))
+		var ti: int = tool_tier(tk)
+		if ti >= 0: draw_rect(Rect2(pos + Vector2(-26, 24), Vector2(52, 4)), Art.TIER_COL[ti])
+		if sel: draw_rect(r.grow(2), Art.UI_BRASS, false, 3.0)
+	var cur: String = TOOLS[clampi(radial_sel, 0, n - 1)]
+	hs(f, o, center - o + Vector2(-110, -4), TOOL_LBL[cur] if cur != "auto" else "Auto", 20, Art.UI_BRASS, HORIZONTAL_ALIGNMENT_CENTER, 220.0)
+	var tt: int = tool_tier(cur)
+	hs(f, o, center - o + Vector2(-110, 20), (Art.TIER_N[tt] if tt >= 0 else ("best tool for the job" if cur == "auto" else "")), 14, Art.TIER_COL[tt] if tt >= 0 else Art.UI_MUTED, HORIZONTAL_ALIGNMENT_CENTER, 220.0)
+	hs(f, o, center - o + Vector2(-110, 44), "Release to pick", 12, Art.UI_MUTED, HORIZONTAL_ALIGNMENT_CENTER, 220.0)
 
 func hb_pitch(n: int) -> float:
 	if n <= 9: return 60.0
@@ -7470,7 +7825,26 @@ func hb_x0(n: int) -> float:
 	return start + tools_w
 
 func menu_pitch() -> float:
-	return minf(52.0, floorf(500.0 / float(maxi(1, menu_items.size()))))
+	return minf(52.0, floorf(500.0 / float(maxi(1, menu_rows()))))
+
+# long menus (the pause menu has sixteen entries) split into two columns rather than squeezing
+# every row down to a sliver; the stick or d-pad left and right moves between the columns
+func menu_cols() -> int:
+	return 2 if menu_items.size() > 10 else 1
+
+func menu_rows() -> int:
+	return (menu_items.size() + menu_cols() - 1) / menu_cols()
+
+func menu_rect(i: int) -> Rect2:
+	var mp: float = menu_pitch()
+	if menu_cols() == 1: return Rect2(380, 190 + i * mp, 520, mp - 6.0)
+	var col: int = i / menu_rows()
+	var row: int = i % menu_rows()
+	return Rect2(250 + col * 400, 190 + row * mp, 380, mp - 6.0)
+
+func menu_panel() -> Rect2:
+	if menu_cols() == 1: return Rect2(360, 130, 560, 90 + menu_items.size() * menu_pitch())
+	return Rect2(230, 130, 820, 90 + menu_rows() * menu_pitch())
 
 func hotbar_slot_at(p: Vector2) -> int:
 	var n: int = G.SEL_ORDER.size()
@@ -7510,6 +7884,11 @@ func draw_goal_arrow(o: Vector2, f: Font) -> void:
 
 func draw_hud(o: Vector2, f: Font) -> void:
 	if mode != "cs":
+		draw_pops(f)
+		# hit: a red wash in from the edges; nearly out of hearts: a slow red pulse until you heal
+		var va: float = clampf(w_hurt_fx / 0.5, 0.0, 1.0)
+		if room == "" and wh <= 2 and wh < wmax() and WILD.grow(260).has_point(P.pos): va =maxf(va, 0.35 + 0.25 * sin(float(Time.get_ticks_msec()) / 260.0))
+		Art.vignette(self, Rect2(o, Vector2(1280, 720)), Color(0.85, 0.08, 0.1), va)
 		draw_wild_hearts(o)
 		# status panel: date, time, money, energy
 		Art.panel(self, Rect2(o + Vector2(10, 10), Vector2(290, 96)), 0.86, false)
@@ -7584,13 +7963,19 @@ func draw_hud(o: Vector2, f: Font) -> void:
 		draw_dialogue(o, f)
 	if mode == "menu":
 		draw_rect(Rect2(o, Vector2(1280, 720)), Color(0, 0, 0, 0.45))
-		Art.panel(self, Rect2(o + Vector2(360, 130), Vector2(560, 90 + menu_items.size() * menu_pitch())), 0.97)
-		hs(f, o, Vector2(360, 170), menu_title, 20, Art.UI_BRASS, HORIZONTAL_ALIGNMENT_CENTER, 560.0)
+		var mpr: Rect2 = menu_panel()
+		Art.panel(self, Rect2(o + mpr.position, mpr.size), 0.97)
+		hs(f, o, Vector2(mpr.position.x, 170), menu_title, 20, Art.UI_BRASS, HORIZONTAL_ALIGNMENT_CENTER, mpr.size.x)
 		for i in menu_items.size():
 			var mp: float = menu_pitch()
-			var r := Rect2(o + Vector2(380, 190 + i * mp), Vector2(520, mp - 6.0))
+			var mr: Rect2 = menu_rect(i)
+			var r := Rect2(o + mr.position, mr.size)
 			Art.button(self, r, i == menu_sel)
-			draw_string(f, r.position + Vector2(0, mp * 0.58), menu_items[i].label, HORIZONTAL_ALIGNMENT_CENTER, 520, 18 if mp >= 46.0 else 15, Art.UI_BRASS_INK if i == menu_sel else Art.UI_INK)
+			var lsz: int = 18 if mp >= 46.0 else (17 if mp >= 40.0 else 15)
+			while lsz > 12 and f.get_string_size(String(menu_items[i].label), HORIZONTAL_ALIGNMENT_LEFT, -1, lsz).x > mr.size.x - 16.0: lsz -= 1
+			draw_string(f, r.position + Vector2(0, mp * 0.58), menu_items[i].label, HORIZONTAL_ALIGNMENT_CENTER, mr.size.x, lsz, Art.UI_BRASS_INK if i == menu_sel else Art.UI_INK)
+		if menu_cols() > 1:
+			hs(f, o, Vector2(mpr.position.x, mpr.end.y - 14.0), "Left and right move between the columns", 12, Art.UI_MUTED, HORIZONTAL_ALIGNMENT_CENTER, mpr.size.x)
 	if mode == "panel": draw_panel(o, f)
 	draw_tutorial(o, f)
 	if saved_flash > 0.0:

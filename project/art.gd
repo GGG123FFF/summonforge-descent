@@ -207,6 +207,22 @@ func dani(ci: CanvasItem, feet: Vector2, face: Vector2, moving: bool, t_ms: floa
 
 # ---- fight sprites: monster sheets (side-on, facing right; blocks: 0 walk, 1 idle, 2 hurt, 3 death, 4 attack; one row each)
 var mon_info := {}
+# empty rows under the feet in each monster sheet (the slimes sit in the middle of a 32px frame), so a
+# monster stands on its shadow and its hit point instead of floating a hand's width above both
+var mon_pad := {}
+func mon_foot(key: String, t: Texture2D, fw: int, fh: int, n: int) -> int:
+	if mon_pad.has(key): return int(mon_pad[key])
+	var img: Image = t.get_image()
+	var low := 0
+	if img != null:
+		for fr in mini(n, 4):
+			for y in range(fh - 1, -1, -1):
+				var hit := false
+				for x in fw:
+					if img.get_pixel(fr * fw + x, y).a > 0.3: hit = true; break
+				if hit: low = maxi(low, y); break
+	mon_pad[key] = maxi(0, fh - 1 - low) if low > 0 else 0
+	return int(mon_pad[key])
 
 func mon(ci: CanvasItem, key: String, feet: Vector2, face_x: float, state: String, prog: float, t_ms: float, tint: Color = Color.WHITE) -> bool:
 	if mon_info.is_empty():
@@ -222,7 +238,9 @@ func mon(ci: CanvasItem, key: String, feet: Vector2, face_x: float, state: Strin
 	var fr := 0
 	match state:
 		"wind":
-			blk = 4; fr = mini(int(prog * float(na[4])), int(na[4]) - 1)
+			# clamped: a wind-up longer than the base tell (feints, slow foes) gave a negative frame, and the
+			# monster vanished for the first part of its attack
+			blk = 4; fr = clampi(int(prog * float(na[4])), 0, int(na[4]) - 1)
 		"stun":
 			blk = 2; fr = int(t_ms / 120.0) % int(na[2])
 		"idle":
@@ -231,8 +249,9 @@ func mon(ci: CanvasItem, key: String, feet: Vector2, face_x: float, state: Strin
 			blk = 0; fr = int(t_ms / 110.0) % int(na[0])
 	var sc: float = float(inf.H5) / float(fh)
 	var sz := Vector2(fw, fh) * sc
+	var pad: float = float(mon_foot(key, t, fw, fh, int(na[0]))) * sc
 	ci.draw_set_transform_matrix(base_xf * Transform2D(0.0, Vector2(-1.0 if face_x < 0.0 else 1.0, 1.0), 0.0, feet))
-	ci.draw_texture_rect_region(t, Rect2(Vector2(-sz.x * 0.5, -sz.y + 4.0), sz), Rect2(fr * fw, blk * fh, fw, fh), tint)
+	ci.draw_texture_rect_region(t, Rect2(Vector2(-sz.x * 0.5, -sz.y + 2.0 + pad), sz), Rect2(fr * fw, blk * fh, fw, fh), tint)
 	ci.draw_set_transform_matrix(base_xf)
 	return true
 
@@ -328,7 +347,73 @@ const UI_BRASS := Color("d8b05a")
 const UI_BRASS_INK := Color("1d1607")
 const UI_INK := Color("f0e7d3")
 const UI_MUTED := Color("9bb2ab")
+const UI_HURT := Color("e0384a")
+# tool tiers, the same five everywhere a tier is shown (hotbar strip, bag, radial, smith)
+const TIER_N := ["Basic", "Copper", "Iron", "Gold", "Iridium"]
+const TIER_COL := [Color("9a9488"), Color("d0804a"), Color("b8c4cc"), Color("f0c850"), Color("b07ae8")]
+# what kind of thing an item is, shown as a coloured chip on every bag cell
+const CAT_COL := {"Seed": Color("8ccf6a"), "Crop": Color("c8e070"), "Fish": Color("5aa8d8"), "Forage": Color("7ab86a"), "Animal": Color("f0e0b0"),
+	"Artisan": Color("e0a060"), "Food": Color("f08a6a"), "Mineral": Color("a8b0c0"), "Material": Color("b0a088"), "Treasure": Color("d8b05a"), "Key item": Color("c890f0")}
 var _sb := {}
+
+# ---- shared feedback pieces (v0.53): the same heart, number and vignette in the valley and in every fight
+# a heart: 2 = full, 1 = left half, 0 = empty. Drawn as one shape at any size so it reads at a glance.
+func heart_pts(c: Vector2, s: float) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	for i in 28:
+		var t: float = float(i) / 28.0 * TAU
+		var x: float = 16.0 * pow(sin(t), 3)
+		var y: float = -(13.0 * cos(t) - 5.0 * cos(2.0 * t) - 2.0 * cos(3.0 * t) - cos(4.0 * t))
+		pts.append(c + Vector2(x, y + 1.5) * s / 17.0)
+	return pts
+
+func heart(ci: CanvasItem, c: Vector2, s: float, fill: int, pulse: float = 0.0) -> void:
+	var sc: float = s * (1.0 + 0.25 * pulse)
+	ci.draw_colored_polygon(heart_pts(c + Vector2(0, 1.5), sc + 2.0), Color(0, 0, 0, 0.55))
+	ci.draw_colored_polygon(heart_pts(c, sc + 1.5), Color("2a0c10"))
+	ci.draw_colored_polygon(heart_pts(c, sc), Color("4a1a20"))
+	if fill >= 2:
+		ci.draw_colored_polygon(heart_pts(c, sc), UI_HURT.lerp(Color.WHITE, 0.6 * pulse))
+		ci.draw_circle(c + Vector2(-sc * 0.38, -sc * 0.3), sc * 0.16, Color(1, 1, 1, 0.55))
+	elif fill == 1:
+		var half := PackedVector2Array()
+		for p in heart_pts(c, sc):
+			half.append(Vector2(minf(p.x, c.x), p.y))
+		ci.draw_colored_polygon(half, UI_HURT)
+
+# a row of hearts for hp half-hearts out of mx (both counted in halves, like Zelda)
+func hearts(ci: CanvasItem, at: Vector2, hp: int, mx: int, s: float = 9.0, pitch: float = 22.0, pulse: float = 0.0, lost: int = -1) -> void:
+	var n: int = (mx + 1) / 2
+	for i in n:
+		var fill: int = clampi(hp - i * 2, 0, 2)
+		heart(ci, at + Vector2(i * pitch, 0), s, fill, pulse if (lost >= 0 and i == lost) else 0.0)
+
+# a soft oval shadow under feet (a full circle reads as a hole in the floor)
+func shadow(ci: CanvasItem, c: Vector2, rx: float, a: float = 0.28) -> void:
+	var pts := PackedVector2Array()
+	for i in 20:
+		var t: float = float(i) / 20.0 * TAU
+		pts.append(c + Vector2(cos(t) * rx, sin(t) * rx * 0.38))
+	ci.draw_colored_polygon(pts, Color(0, 0, 0, a))
+
+# text with a dark outline: damage numbers, combat calls, anything that floats over the world
+func otext(ci: CanvasItem, f: Font, pos: Vector2, s: String, sz: int, col: Color, w: float = 160.0) -> void:
+	var ff: Font = f_body if f_body != null else f
+	ci.draw_string_outline(ff, pos - Vector2(w * 0.5, 0), s, HORIZONTAL_ALIGNMENT_CENTER, w, sz, 5, Color(0.05, 0.03, 0.04, col.a * 0.9))
+	ci.draw_string(ff, pos - Vector2(w * 0.5, 0), s, HORIZONTAL_ALIGNMENT_CENTER, w, sz, col)
+
+# a red wash in from the screen edges: getting hit, and a slower pulse when nearly out of hearts
+func vignette(ci: CanvasItem, r: Rect2, col: Color, a: float) -> void:
+	if a <= 0.01: return
+	var steps := 10
+	for i in steps:
+		var k: float = float(i) / float(steps)
+		var inset: float = k * 90.0
+		var c := Color(col.r, col.g, col.b, a * (1.0 - k) * 0.22)
+		ci.draw_rect(Rect2(r.position.x + inset, r.position.y + inset, r.size.x - inset * 2.0, 9.0), c)
+		ci.draw_rect(Rect2(r.position.x + inset, r.end.y - inset - 9.0, r.size.x - inset * 2.0, 9.0), c)
+		ci.draw_rect(Rect2(r.position.x + inset, r.position.y + inset + 9.0, 9.0, r.size.y - inset * 2.0 - 18.0), c)
+		ci.draw_rect(Rect2(r.end.x - inset - 9.0, r.position.y + inset + 9.0, 9.0, r.size.y - inset * 2.0 - 18.0), c)
 
 func _box(key: String, bg: Color, border: Color, bw: int, rad: int) -> StyleBoxFlat:
 	if not _sb.has(key):

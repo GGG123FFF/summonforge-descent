@@ -433,6 +433,34 @@ func _setup_shot() -> void:
 			wilds.clear(); wilds.append({"pos": Vector2(2290, 1090), "hp": 3.0, "mhp": 4.0, "k": "tf_slime_black", "st": "chase", "t": 1.0, "face": Vector2.LEFT, "hurt": 0.0, "kb": Vector2.ZERO, "tgt": Vector2.ZERO})
 			wilds.append({"pos": Vector2(2100, 1250), "hp": 4.0, "mhp": 4.0, "k": "tf_gob_spear", "st": "roam", "t": 3.0, "face": Vector2.RIGHT, "hurt": 0.0, "kb": Vector2.ZERO, "tgt": Vector2(2100, 1250)})
 			w_sw = 0.2; wh = 9
+		"ui_fight":
+			# a finisher landing on one foe while another winds up its tell, just after taking a hit
+			G.s.ch1_done = true; G.s.cloud = true; P.pos = Vector2(2200, 1100); P.face = Vector2.RIGHT
+			wilds.clear()
+			wilds.append({"pos": Vector2(2262, 1096), "hp": 4.0, "mhp": 4.0, "k": "tf_slime_black", "st": "chase", "t": 1.0, "face": Vector2.LEFT, "hurt": 0.0, "kb": Vector2.ZERO, "tgt": Vector2.ZERO})
+			wilds.append({"pos": Vector2(2160, 1160), "hp": 4.0, "mhp": 4.0, "k": "tf_gob_spear", "st": "wind", "t": 0.62, "face": Vector2(0.6, -0.8), "hurt": 0.0, "kb": Vector2.ZERO, "tgt": Vector2.ZERO})
+			wh = 5; w_combo = 2; w_combo_t = 0.5; w_cd = 0.0
+			wild_swing()
+			w_hurt_fx = 0.42; w_lost = 2; w_lost_t = 0.4; w_stop = 0.0
+		"ui_tool", "ui_wrong", "ui_radial":
+			G.s.ch1_done = true; G.s.day = 20; G.s.time = 11.0; G.s.wx = 0
+			G.s.tools = [2, 2, 1, 3, 4, 1]; G.s.tool = "can" if shot != "ui_wrong" else "hoe"
+			G.s.seeds["turnip"] = 6; G.s.seeds["potato"] = 3; G.s.seeds["sprinkler"] = 1; G.s.seed_sel = "turnip"
+			for px in range(2, 9):
+				for py in range(3, 6):
+					G.s.plots[G.plot_key(Vector2i(px, py))] = {"crop": "turnip", "age": 1, "wet": px < 4, "fert": ""}
+			P.pos = PL + Vector2(5.5, 6.7) * PS; P.face = Vector2.UP
+			if shot == "ui_tool":
+				start_act("water", tool_wp("can"), func(): pass); act.t = 0.33
+			if shot == "ui_radial": radial_open = true; radial_sel = 4
+		"ui_pause":
+			G.s.ch1_done = true; P.pos = Vector2(900, 800); pause_menu()
+		"ui_bag":
+			G.s.ch1_done = true
+			G.s.crops = {"turnip": 4, "potato_s": 2, "egg": 3, "bass": 1, "spring_water": 1, "jam_turnip": 2, "geode": 2, "ancient_coin": 1, "milk": 2, "leek": 5}
+			G.s.seeds["turnip"] = 6; G.s.seeds["sprinkler"] = 2; G.s.ore = 7; G.s.feed = 12
+			G.s.tools = [2, 1, 0, 3, 4, 1]; G.s.tool = "axe"
+			P.pos = Vector2(1500, 900); panel_kind = "bag"; mode = "panel"; bag_sel = 0
 		"fly":
 			G.s.ch1_done = true; G.s.cloud = true; P.pos = Vector2(1500, 900); P.face = Vector2.RIGHT; flying = true
 		"room_house", "room_market", "room_smith", "room_healer", "room_elder":
@@ -2408,6 +2436,7 @@ func run_tests() -> void:
 	test_phase5()
 	test_land()
 	test_observatory()
+	test_feel()
 
 # ---------------------------------------------------------------- v0.44: beyond the hedge
 func test_valley() -> void:
@@ -3377,3 +3406,159 @@ func test_observatory() -> void:
 	check("observatory: out onto the hill", room == "" and P.pos.distance_to(OBS_DOOR) < 80.0)
 	check("credits: the night sky is credited", FileAccess.get_file_as_string("res://credits.txt").contains("132099795"))
 	G.fresh(); _build_solids(); room = ""; mode = "play"
+
+# ---------------------------------------------------------------- v0.53: the feel pass (combat, tools, hotbar, bag)
+func wm_make(at: Vector2, hp: float, st: String = "roam") -> Dictionary:
+	return {"pos": at, "hp": hp, "mhp": hp, "k": "tf_slime_black", "st": st, "t": 9.0, "face": Vector2.LEFT, "hurt": 0.0, "kb": Vector2.ZERO, "tgt": at}
+
+func test_feel() -> void:
+	G.fresh(); G.s.ch1_done = true; G.s.intro = true; mode = "play"; room = ""; flying = false; mounted = -1; _build_solids()
+	P.pos = Vector2(2100, 1000); P.face = Vector2.RIGHT; wilds.clear(); pops.clear()
+	w_cd = 0.0; w_combo_t = 0.0; w_combo = 0; w_block = false; w_roll = 0.0; w_flurry = 0.0; w_stop = 0.0
+	var fa: Dictionary = wm_make(Vector2(2150, 1000), 20.0)
+	wilds.append(fa)
+	var s0: int = int(Sfx.played.get("slash", 0))
+	var h0: int = int(Sfx.played.get("hit", 0))
+	wild_swing()
+	check("feel: a swing plays its sound and lands with a hit sound", int(Sfx.played.get("slash", 0)) == s0 + 1 and int(Sfx.played.get("hit", 0)) == h0 + 1)
+	check("feel: a landed blow shows its damage as a number over the foe", pops.any(func(q): return String(q.s) == str(int(round(G.dmg_mult() * 10.0)))))
+	check("feel: a landed blow freezes the world for a moment (hit-stop)", w_stop > 0.0)
+	var hp1: float = fa.hp
+	w_stop = 0.0
+	# pressing a moment early is kept, not dropped
+	w_cd = 0.1; wild_swing()
+	check("feel: an attack pressed just before the swing is ready is buffered", w_buf > 0.0 and fa.hp == hp1)
+	wild_tick(0.12)
+	check("feel: and swung the moment it can be", w_buf <= 0.0 and fa.hp < hp1 and w_combo == 2)
+	var hp2: float = fa.hp
+	w_cd = 0.0; w_stop = 0.0; fa.pos = Vector2(2150, 1000); fa.st = "roam"
+	wild_swing()
+	check("feel: the third swing is a finisher that hits twice as hard", w_combo == 3 and absf((hp2 - fa.hp) - (hp1 - hp2) * 2.0) < 0.01)
+	check("feel: the finisher knocks the foe back harder", fa.kb.length() > 400.0)
+	w_combo_t = 0.0; w_cd = 0.0; wild_swing()
+	check("feel: the combo starts over after a pause", w_combo == 1)
+	# a press during the cool-down is ignored if it comes too early, so mashing doesn't queue swings
+	w_cd = 0.3; w_buf = 0.0; wild_swing()
+	check("feel: a press long before the swing is ready is not queued", w_buf <= 0.0)
+	# catching a foe mid-tell staggers it
+	w_cd = 0.0; w_combo_t = 0.0; fa.pos = Vector2(2150, 1000); fa.st = "wind"; fa.t = 0.3; fa.hp = 20.0
+	wild_swing()
+	check("feel: hitting a foe mid-tell staggers it for longer and lands harder", fa.st == "rec" and fa.t >= 0.7 and absf((20.0 - fa.hp) - G.dmg_mult() * 1.5) < 0.01)
+	# getting hit
+	wilds.clear(); w_inv = 0.0; wh = wmax(); w_hurt_fx = 0.0; w_kb = Vector2.ZERO
+	var hu: int = int(Sfx.played.get("hurt", 0))
+	var fb: Dictionary = wm_make(P.pos + Vector2(30, 0), 4.0, "wind")
+	wild_hurt(fb)
+	check("feel: taking a hit plays a sound, washes the screen red and shoves you away from the blow", int(Sfx.played.get("hurt", 0)) == hu + 1 and w_hurt_fx > 0.0 and w_kb.x < -100.0)
+	check("feel: taking a hit names the loss over your head, not in a toast", pops.any(func(q): return String(q.s) == "-1" and bool(q.heart)) and not toast_s.begins_with("Ouch"))
+	check("feel: the emptied heart is the one that pulses", w_lost == (wh) / 2 and w_lost_t > 0.0)
+	var pp0: Vector2 = P.pos
+	for i in 10: play_tick(0.016)
+	check("feel: the knockback slides you, rather than jumping you", P.pos.x < pp0.x - 10.0 and P.pos.x > pp0.x - 120.0)
+	# creative mode takes no damage
+	G.s.creative = true; var whc: int = wh; wild_hurt(fb)
+	check("feel: creative mode takes no hits in the wilds", wh == whc)
+	G.s.creative = false
+	# hearts come back once you are out of the wilds
+	P.pos = Vector2(900, 700); wh = 4; w_regen = 0.0
+	for i in 70: wild_tick(0.1)
+	check("feel: out of the wilds, hearts come back slowly", wh == 5)
+	P.pos = Vector2(2400, 800); wh = 4; w_regen = 0.0
+	for i in 70: wild_tick(0.1)
+	check("feel: but not while you are still in the wilds", wh == 4)
+	wh = wmax()
+	# the kill
+	P.pos = Vector2(2100, 1000); P.face = Vector2.RIGHT; wilds.clear(); pops.clear(); w_cd = 0.0; w_combo_t = 0.0
+	var fc: Dictionary = wm_make(Vector2(2150, 1000), 0.5)
+	wilds.append(fc)
+	var k0: int = int(Sfx.played.get("kill", 0))
+	var gk: int = int(G.s.gold)
+	wild_swing()
+	check("feel: a kill has its own sound and shows the gold over the foe", int(Sfx.played.get("kill", 0)) == k0 + 1 and pops.any(func(q): return String(q.s).begins_with("+%dg" % (int(G.s.gold) - gk))))
+	check("feel: a kill no longer toasts across the screen", not toast_s.begins_with("Slain"))
+	check("feel: wild monsters give a longer tell than before", W_WIND >= 0.5)
+	# parry and block call it out over your head
+	wilds.clear(); pops.clear(); w_inv = 0.0; wh = wmax()
+	var fd: Dictionary = wm_make(P.pos + Vector2(40, 0), 4.0, "wind"); wilds.append(fd)
+	w_block = true; w_parry = 0.2
+	wild_hurt(fd)
+	check("feel: a parry is called out and freezes the moment", pops.any(func(q): return String(q.s) == "Parry!") and w_stop > 0.0 and wh == wmax())
+	w_block = false; w_parry = 0.0; wilds.clear(); w_stop = 0.0
+	# ---- tools
+	G.s.tools = [2, 0, 0, 4, 1, 0]
+	check("tools: iridium tools use the gold art washed violet (no missing icon or hand sprite)", tool_icon("axe") == "ti_axe4" and tool_wp("axe") == "axe4" and tool_mod("axe") != Color.WHITE and Art.atlas.has(tool_icon("axe")))
+	check("tools: every tool icon at every tier exists", [0, 1, 2, 3, 4].all(func(t): G.s.tools = [t, t, t, t, t, t]; return TOOLS.all(func(k): return k == "auto" or Art.atlas.has(tool_icon(k)))))
+	G.s.tools = [2, 0, 0, 4, 1, 0]
+	check("tools: tiers read 0-4 for the upgradeable tools and -1 for the rest", tool_tier("hoe") == 2 and tool_tier("axe") == 4 and tool_tier("auto") == -1 and tool_tier("net") == -1)
+	G.s.tool = "auto"; cycle_tool(1)
+	check("tools: switching tools names the tool over your head and lights its slot", G.s.tool == "hoe" and pops.any(func(q): return bool(q.get("tool", false)) and String(q.s).contains("hoe")) and qb_flash_i == TOOLS.find("hoe"))
+	cycle_tool(1); cycle_tool(1)
+	check("tools: only the latest tool name is shown", pops.filter(func(q): return bool(q.get("tool", false))).size() == 1)
+	# the plot cursor says when the tool in hand can't do the job
+	P.pos = PL + Vector2(1.5, 1.5) * PS; P.face = Vector2.DOWN
+	var pc: Vector2i = plot_cell()
+	G.s.plots.erase(G.plot_key(pc))
+	G.s.tool = "can"
+	check("tools: untilled field soil with the can in hand names the hoe it needs", String(find_target().get("need", "")) == "hoe")
+	G.s.tool = "hoe"
+	var tg: Dictionary = find_target()
+	check("tools: with the hoe it is, and the hoe is the right tool", tg.get("id", "") == "plot" and String(tg.get("need", "x")) == "")
+	G.s.plots[G.plot_key(pc)] = {"crop": "turnip", "age": 0, "wet": false, "fert": ""}
+	tg = find_target()
+	check("tools: a dry crop with the hoe in hand names the can it needs", String(tg.get("need", "")) == "can" and String(tg.label).contains("watering can"))
+	G.s.tool = "axe"; tg = find_target()
+	check("tools: and the axe is no use on soil either", String(tg.get("need", "")) == "can")
+	G.s.tool = "auto"; tg = find_target()
+	check("tools: Auto never needs another tool", String(tg.get("need", "x")) == "")
+	G.s.plots[G.plot_key(pc)] = {"crop": "", "age": 0, "wet": false, "fert": ""}
+	G.s.tool = "hoe"; tg = find_target()
+	check("tools: planting asks for Auto when a tool is in hand", String(tg.get("need", "")) == "auto" and String(tg.label).contains("Auto"))
+	G.s.plots.erase(G.plot_key(pc))
+	# tool actions flash the slot of the tool that did the work, even on Auto
+	G.s.tool = "auto"; qb_flash_i = -1
+	start_act("chop", tool_wp("axe"), func(): pass)
+	check("tools: an action lights the slot of the tool that did it (so Auto shows its pick)", qb_flash_i == TOOLS.find("axe") and qb_flash_t > 0.0)
+	act = {}
+	# each tool lands its own way
+	fx.clear(); shake_mag = 0.0
+	tool_impact("chop", P.pos)
+	var chop_n: int = fx.size()
+	check("tools: the axe throws chips and jolts the screen", chop_n >= 12 and shake_mag > 1.0)
+	fx.clear(); shake_mag = 0.0
+	tool_impact("water", P.pos)
+	check("tools: the can sprays and rings the soil, without a jolt", fx.any(func(e): return e.has("ring")) and fx.size() >= 15 and shake_mag == 0.0)
+	fx.clear(); tool_impact("break", P.pos)
+	check("tools: the pickaxe sparks gold off the stone", fx.any(func(e): return Color(e.c).r > 0.95 and Color(e.c).g > 0.8 and Color(e.c).b < 0.6))
+	fx.clear()
+	# ---- the bag
+	G.s.crops = {"turnip": 2, "spring_water": 1, "bass": 1, "egg": 2, "jam_turnip": 1, "geode": 1, "leek": 3}
+	G.s.seeds["turnip"] = 4; G.s.ore = 2; G.s.feed = 0
+	var its: Array = bag_items()
+	var cats: Array = its.map(func(it): return String(it.cat))
+	check("bag: every item has a kind", cats.all(func(c): return Art.CAT_COL.has(c)))
+	check("bag: the kinds come in a fixed order, key items first", cats[0] == "Key item" and cats.find("Seed") < cats.find("Crop") and cats.find("Crop") < cats.find("Fish") and cats.find("Fish") < cats.find("Mineral"))
+	var kinds := {}
+	for it in its: kinds[String(it.n)] = String(it.cat)
+	check("bag: turnips are a crop, a bass a fish, an egg an animal product, jam artisan, a geode treasure, a leek forage", kinds.get("Turnip", "") == "Crop" and kinds.get("Bass", "") == "Fish" and kinds.get("Egg", "") == "Animal" and String(kinds.get("Turnip jam", "")) == "Artisan" and kinds.get("Geode", "") == "Treasure" and kinds.get("Wild leek", "") == "Forage")
+	check("bag: spring water is a key item, and ore a mineral", kinds.get("Spring water", "") == "Key item" and kinds.get("Ore", "") == "Mineral")
+	bag_sel = cats.find("Crop")
+	var en0: float = float(G.s.en); G.s.en = 10.0
+	bag_use(bag_sel)
+	check("bag: using a cell acts on the item shown there after sorting", int(G.s.crops.get("turnip", 0)) == 1)
+	G.s.en = en0
+	# the pause menu in two columns, every row on screen and none overlapping
+	room = ""; P.pos = Vector2(900, 800); pause_menu()
+	var mrs: Array = []
+	for i in menu_items.size(): mrs.append(menu_rect(i))
+	var fits: bool = mrs.all(func(r): return Rect2(0, 0, 1280, 720).encloses(r)) and Rect2(0, 0, 1280, 720).encloses(menu_panel())
+	var overl := false
+	for i in mrs.size():
+		for j in range(i + 1, mrs.size()):
+			if (mrs[i] as Rect2).intersects(mrs[j]): overl = true
+	check("ui: the pause menu splits into two columns that fit the screen without overlap", menu_cols() == 2 and fits and not overl and menu_pitch() >= 46.0)
+	check("ui: no menu entry repeats another (Journal and Missions are separate)", menu_items.map(func(m): return String(m.label)).filter(func(l): return l.begins_with("Missions and journal")).is_empty())
+	mode = "play"
+	open_menu("Short", [{"label": "One", "id": "a"}, {"label": "Two", "id": "b"}], func(_x): return false)
+	check("ui: short menus stay one column", menu_cols() == 1 and menu_rect(1).position.x == 380.0)
+	mode = "play"
+	G.fresh(); _build_solids(); room = ""; mode = "play"; wilds.clear(); pops.clear(); fx.clear(); wh = wmax(); w_hurt_fx = 0.0; w_kb = Vector2.ZERO

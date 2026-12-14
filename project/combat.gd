@@ -20,6 +20,10 @@ var fx: Array = []
 var wave := 0
 var kills := 0
 var hitstop := 0.0
+var atk_buf := 0.0   # an attack pressed just before the last swing recovered
+var hurt_fx := 0.0   # red edge wash after a hit
+var lost_i := -1     # the heart that just emptied pulses on the HUD
+var lost_t := 0.0
 var slow_t := 0.0
 var msg := ""
 var msg_t := 0.0
@@ -103,6 +107,7 @@ func _ready() -> void:
 				var sp: Vector2 = (stairs - ARENA.position) / 32.0 * 5.0
 				im.fill_rect(Rect2i(int(sp.x) - 5, int(sp.y) - 5, 10, 10), Color("40ff40"))
 				im.save_png("res://layout.png"); get_tree().quit(0); return
+			Inp.rb = -1
 			if v == "start": pass
 			else:
 				for i in mini(8, groom.size()):
@@ -116,9 +121,12 @@ func _ready() -> void:
 			frames = 10
 			return
 	if "--shot" in OS.get_cmdline_user_args():
-		shot_mode = true
+		shot_mode = true; Inp.rb = -1
 		enemies[0].st = "wind"; enemies[0].t = 0.3; enemies[0].pos = P.pos + Vector2(70, 10)
 		lock = enemies[0]; P.block = true; P.parry_t = 0.1; held_atk = 0.5
+		if enemies.size() > 1:
+			enemies[1].pos = P.pos + Vector2(-60, 30); hurt_enemy(enemies[1], 2.0, 120.0, P.pos)
+		hurt_fx = 0.3; lost_i = 5; lost_t = 0.4
 
 func _reset() -> void:
 	P = {"pos": ARENA.get_center(), "face": Vector2.RIGHT, "hp": 12, "maxhp": 12, "cd": 0.0, "combo": 0, "combo_t": 0.0,
@@ -1116,8 +1124,8 @@ func burst(pos: Vector2, col: Color, n: int = 8) -> void:
 		var a := rng.randf() * TAU
 		fx.append({"k": "spark", "pos": pos, "v": Vector2(cos(a), sin(a)) * rng.randf_range(60, 200), "t": 0.0, "max": 0.35, "col": col})
 
-func ftext(pos: Vector2, s: String, col: Color) -> void:
-	fx.append({"k": "text", "pos": pos, "s": s, "t": 0.0, "max": 0.8, "col": col})
+func ftext(pos: Vector2, s: String, col: Color, sz: int = 18) -> void:
+	fx.append({"k": "text", "pos": pos, "s": s, "t": 0.0, "max": 0.8, "col": col, "sz": sz})
 
 func hurt_enemy(e: Dictionary, dmg: float, kb: float, from: Vector2, dot: bool = false) -> void:
 	if e.hp <= 0.0:
@@ -1149,6 +1157,10 @@ func hurt_enemy(e: Dictionary, dmg: float, kb: float, from: Vector2, dot: bool =
 	e.hp -= dmg
 	e.hurt = 0.15
 	if not dot:
+		# the number the blow did (tenths, so every hit reads as a whole number), gold for the heavy ones
+		ftext(e.pos + Vector2(rng.randf_range(-10.0, 10.0), -e.r - 26.0), str(int(round(dmg * 10.0))), Color("ffe08a") if dmg >= 1.9 else Color.WHITE, 22 if dmg >= 1.9 else 18)
+		hit_stop(0.035)
+	if not dot:
 		for o2 in enemies:
 			if o2 != e and o2.get("doze", false) and o2.pos.distance_to(e.pos) < 300.0:
 				o2.doze = false; ftext(o2.pos + Vector2(0, -50), "!", Color("ffe08a"))
@@ -1163,7 +1175,8 @@ func hurt_enemy(e: Dictionary, dmg: float, kb: float, from: Vector2, dot: bool =
 		if e.get("guardian", false) and fmode == "mine":
 			mine_gold(300 + ffloor * 15); ore_got += 5; G.s.guardians = int(G.s.get("guardians", 0)) + 1
 			say("Guardian down. +%dg, +5 ore. The way down opens." % (300 + ffloor * 15), 3.5)
-		burst(e.pos, TYPES[e.type].col, 14); hit_stop(0.05)
+		burst(e.pos, TYPES[e.type].col, 14); hit_stop(0.07); Sfx.play("kill", -3.0)
+		fx.append({"k": "ring", "pos": e.pos, "r": e.r * 2.6, "t": 0.0, "max": 0.35, "col": Color(1, 1, 1, 0.9)})
 		if lock == e:
 			lock = null
 
@@ -1196,16 +1209,28 @@ func hurt_player(dmg: int, src: Vector2, e: Variant = null) -> void:
 	P.invul = 0.9
 	P.vel = -to_src * 260.0
 	shake = 0.25
-	ftext(P.pos + Vector2(0, -50), "-%d" % dmg, Color("ff5a50"))
+	hurt_fx = 0.5; lost_i = maxi(P.hp, 0) / 2; lost_t = 0.5
+	hit_stop(0.05)
+	ftext(P.pos + Vector2(0, -50), "-%d" % dmg, Color("ff5a50"), 20)
 	if P.hp <= 0:
 		P.hp = 0; state = "dead"; say("Defeated. A/R = retry, B = menu.", 99.0)
 		if fmode != "": end_fight(false)
 
 # ---------------------------------------------------------------- player actions
+# the attack buffer: a press made a moment before the last swing recovered goes off the instant it can
+func buf_fire(dt: float) -> void:
+	atk_buf -= dt
+	if atk_buf > 0.0 and P.cd <= 0.0:
+		atk_buf = 0.0; do_swing()
+
 func do_swing() -> void:
-	Sfx.play("slash", -2.0)
-	if P.cd > 0.0 or P.roll_t > 0.0 or P.block:
+	if P.roll_t > 0.0 or P.block:
 		return
+	if P.cd > 0.0:
+		# a press a moment early is kept and swung the instant the last swing recovers
+		if P.cd <= 0.18: atk_buf = 0.18
+		return
+	Sfx.play("slash", -2.0, 0.1)
 	var step: int = (P.swing_step % 3) + 1 if P.combo_t > 0.0 else 1
 	P.swing_step = step
 	var fin := step == 3
@@ -1417,6 +1442,7 @@ func player_tick(dt: float) -> void:
 		cycle_elem()
 	P.cd -= dt; P.combo_t -= dt; P.roll_cd -= dt; P.invul -= dt; P.parry_t -= dt
 	P.flurry -= dt; P.swing_t -= dt; P.bow_cd -= dt; P.spin_cd -= dt
+	hurt_fx -= dt; lost_t -= dt
 	if state == "play":
 		if tot() == 3 and P.hp < P.maxhp:
 			P.regen += dt
@@ -1456,6 +1482,8 @@ func player_tick(dt: float) -> void:
 		held_atk = 0.0
 	if Input.is_action_just_pressed("attack"):
 		do_swing()
+	else:
+		buf_fire(dt)
 	# bow
 	if Input.is_action_pressed("bow"):
 		held_bow += dt
@@ -1786,9 +1814,12 @@ func _draw() -> void:
 	if fmode == "mine" and gen_on: draw_mine_things()
 	for pr in props:
 		if pr.pos.y <= P.pos.y: draw_prop(pr)
+	# foes in front of the hero draw over the hero, foes behind draw under (a small slime used to vanish behind you)
 	for e in enemies:
-		draw_enemy(e)
+		if e.pos.y <= P.pos.y: draw_enemy(e)
 	draw_player()
+	for e in enemies:
+		if e.pos.y > P.pos.y: draw_enemy(e)
 	for pr in props:
 		if pr.pos.y > P.pos.y: draw_prop(pr)
 	for p in projs:
@@ -1801,7 +1832,10 @@ func _draw() -> void:
 			"spark":
 				draw_circle(f.pos, 3.0 * (1.0 - k), Color(f.col, 1.0 - k))
 			"text":
-				draw_string(ThemeDB.fallback_font, f.pos + Vector2(-30, -k * 30.0), f.s, HORIZONTAL_ALIGNMENT_CENTER, 120, 18, Color(f.col, 1.0 - k * 0.6))
+				var grow: float = 1.0 + maxf(0.0, 0.12 - float(f.t)) * 3.0
+				Art.otext(self, ThemeDB.fallback_font, f.pos + Vector2(0, -k * 34.0), f.s, int(float(f.get("sz", 18)) * grow), Color(f.col, 1.0 - k * 0.6), 160.0)
+			"ring":
+				draw_arc(f.pos, f.r * (0.3 + 0.7 * k), 0.0, TAU, 24, Color(f.col, (1.0 - k) * 0.9), 3.0 * (1.0 - k) + 1.0)
 	if fmode == "mine" and gen_on and seen.size() == GW * GH: mine_fog()
 	draw_set_transform(Vector2.ZERO)
 	Art.base_xf = Transform2D.IDENTITY
@@ -1859,7 +1893,7 @@ func mon_key(e: Dictionary) -> String:
 
 func draw_enemy(e: Dictionary) -> void:
 	var T: Dictionary = TYPES[e.type]
-	draw_circle(e.pos + Vector2(0, e.r * 0.7), e.r * 0.9, Color(0, 0, 0, 0.25))
+	Art.shadow(self, e.pos + Vector2(0, e.r * 0.8 - 2.0), e.r * 1.05)
 	var col: Color = T.col
 	if e.hurt > 0.0:
 		col = Color.WHITE
@@ -1868,7 +1902,7 @@ func draw_enemy(e: Dictionary) -> void:
 	var drew := false
 	if USE_ART:
 		var stt := "wind" if e.st == "wind" else ("stun" if e.st == "stun" else "walk")
-		var prog: float = 1.0 - e.t / T.wind if e.st == "wind" else 0.0
+		var prog: float = clampf(1.0 - e.t / T.wind, 0.0, 1.0) if e.st == "wind" else 0.0
 		var tint := Color(2.2, 2.2, 2.2) if e.hurt > 0.0 else Color.WHITE
 		drew = Art.mon(self, mon_key(e), e.pos + Vector2(0, e.r * 0.8), e.face.x, stt, prog, float(Time.get_ticks_msec()) + e.pos.x * 3.0, tint)
 	if not drew:
@@ -1878,9 +1912,9 @@ func draw_enemy(e: Dictionary) -> void:
 		draw_circle(e.pos + e.face * e.r * 0.4 + eye, 3, Color.WHITE)
 		draw_circle(e.pos + e.face * e.r * 0.4 - eye, 3, Color.WHITE)
 	if e.st == "wind":
-		var k: float = 1.0 - e.t / T.wind
+		var k: float = clampf(1.0 - e.t / T.wind, 0.0, 1.0)
 		var pulse := 0.6 + 0.4 * sin(Time.get_ticks_msec() * 0.04)
-		draw_string(ThemeDB.fallback_font, e.pos + Vector2(-6, -e.r - 10 - 6 * k), "!", HORIZONTAL_ALIGNMENT_CENTER, 20, 28, Color(1, 0.2, 0.15, pulse))
+		Art.otext(self, ThemeDB.fallback_font, e.pos + Vector2(0, -e.r - 34 - 6 * k), "!", 28, Color(1, 0.25, 0.18, pulse), 30.0)
 		if e.type == "archer":
 			draw_line(e.pos, e.pos + e.face * 300.0, Color(1, 0.3, 0.2, 0.25 + 0.4 * k), 2.0)
 		else:
@@ -1900,7 +1934,7 @@ func draw_enemy(e: Dictionary) -> void:
 
 func draw_player() -> void:
 	var pos: Vector2 = P.pos
-	draw_circle(pos + Vector2(0, 12), 15, Color(0, 0, 0, 0.25))
+	Art.shadow(self, pos + Vector2(0, 12), 16.0)
 	var col := Color("5aa0ff")
 	if P.roll_t > 0.0:
 		col = Color("9fd8ff")
@@ -1961,15 +1995,16 @@ func draw_hud() -> void:
 	draw_minimap()
 	var f := ThemeDB.fallback_font
 	var nh: int = P.maxhp / 2
+	# hit: a red wash in from the edges; down to the last heart: a slow pulse
+	var va: float = clampf(hurt_fx / 0.5, 0.0, 1.0)
+	if state == "play" and P.hp <= 2: va = maxf(va, 0.35 + 0.25 * sin(float(Time.get_ticks_msec()) / 260.0))
+	Art.vignette(self, Rect2(0, 0, 1280, 720), Color(0.85, 0.08, 0.1), va)
 	Art.panel(self, Rect2(12, 10, 28 + nh * 30, 46), 0.86, false)
 	for i in range(nh):
 		var full: int = clamp(P.hp - i * 2, 0, 2)
-		var c := Vector2(36 + i * 30, 33)
-		draw_circle(c, 11, Color(0.15, 0.05, 0.05))
-		if full == 2:
-			draw_circle(c, 10, Color("e0384a"))
-		elif full == 1:
-			draw_circle(c, 10, Color("e0384a")); draw_rect(Rect2(c + Vector2(0, -11), Vector2(11, 22)), Color(0.15, 0.05, 0.05))
+		var pl: float = clampf(lost_t / 0.5, 0.0, 1.0) if i == lost_i else 0.0
+		if i == 0 and P.hp <= 2 and state == "play": pl = maxf(pl, 0.2 + 0.2 * sin(float(Time.get_ticks_msec()) / 160.0))
+		Art.heart(self, Vector2(36 + i * 30, 33), 11.0, full, pl)
 	var tx := ""
 	var sub := ""
 	if fmode == "":
@@ -2445,3 +2480,27 @@ func run_tests() -> void:
 	hurt_player(1, Vector2(900, 360), null)
 	check("dying in the arena loses the banked haul and records 1 wave held", state == "dead" and G.s.gold < g1 and G.s.arena_best == 1 and done_msg.contains("1 wave"))
 	G.fight = {}
+	# ---- v0.53: the feel pass
+	G.fresh(); _reset(); enemies.clear(); projs.clear(); fx.clear(); state = "play"; wave = 99; elem = 2
+	for ia in ["attack", "block", "roll", "bow", "lock", "elem"]: Input.action_release(ia)
+	P.pos = Vector2(600, 360); P.face = Vector2.RIGHT; hitstop = 0.0; lock = null
+	var fg := spawn("grunt", Vector2(650, 360)); fg.hp = 10.0; fg.maxhp = 10.0; fg.cd = 99.0
+	var sl0: int = int(Sfx.played.get("slash", 0))
+	P.cd = 0.3; do_swing()
+	check("feel: a swing still cooling down makes no sound and does nothing", int(Sfx.played.get("slash", 0)) == sl0 and fg.hp == 10.0 and atk_buf <= 0.0)
+	P.cd = 0.1; do_swing()
+	check("feel: a press just before the swing is ready is buffered", atk_buf > 0.0 and fg.hp == 10.0)
+	P.cd = 0.0; P.roll_t = 0.0; buf_fire(0.02)
+	check("feel: and the buffered swing goes off as soon as it can", fg.hp < 10.0 and int(Sfx.played.get("slash", 0)) == sl0 + 1)
+	check("feel: a landed blow shows its damage as a number", fx.any(func(e): return e.k == "text" and String(e.s) == "10"))
+	check("feel: and holds the frame for a moment", hitstop > 0.0)
+	hitstop = 0.0
+	var kl0: int = int(Sfx.played.get("kill", 0))
+	fg.hp = 0.5; P.cd = 0.0; P.combo_t = 0.0; do_swing()
+	check("feel: a kill has its own sound and a ring", int(Sfx.played.get("kill", 0)) == kl0 + 1 and fx.any(func(e): return e.k == "ring"))
+	P.hp = 12; P.invul = 0.0; P.block = false; hurt_fx = 0.0
+	hurt_player(2, Vector2(700, 360), null)
+	check("feel: taking a hit washes the screen red and pulses the emptied heart", hurt_fx > 0.0 and lost_i == 5 and lost_t > 0.0)
+	check("feel: the heart art draws (28-point outline)", Art.heart_pts(Vector2.ZERO, 10.0).size() == 28)
+	check("feel: monsters stand on their feet (the slime's empty rows are measured)", Art.mon_foot("tf_slime_green", Art.tex("mon/tf_slime_green.png"), 32, 32, 4) == 11)
+	G.fresh(); _reset()
