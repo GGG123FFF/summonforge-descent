@@ -58,6 +58,7 @@ Read this first. Find things with `grep -n 'func name' project/*.gd`, then read 
 - Inventory screen: `draw_bag`, `open_inventory`, `inv_*` (INV_X0/INV_Y0/INV_P, trash 40, sort 41), bag branch of `panel_tick`.
 - Chest (v0.54): slots too. `G.chest_used`, `G.chest_room`, `G.chest_put`/`chest_get`/`chest_quick_stack`; `chest_cap()` is slots.
 - Bow in the wilds: `wild_shoot`, `wild_arrows_tick`, `draw_arrows`, `w_arrows` (X fires when `G.weapon_now() == "bow"`).
+- Eating in fights (v0.54.1, combat.gd): `food_in_hand`, `food_heal`, `try_eat` (`EAT_GAP`, `EAT_LOCK`, `eat_cd`); A calls `mine_pick`/`mine_interact` first in the mine. Item pictures: `G.item_icon` (dishes via `DISH_ICON` or main ingredient + plate flag, `PRODUCT_ICON`, machine goods via their input, quality via the plain id); `art/food_icons.png` (`na_*`, Ninja Adventure CC0 + a drawn cheese); `icon_tests()` in world.gd.
 - Placement (v0.54): `keep_*` / `tree_blocked` (world_core, above `draw_tree`) hide any tree whose trunk lands in a structure's base. Structures register from the `ds` queue each frame (`keep_scan`), plus cart stops, the board and the temple ruins. `placement_tests()` in world.gd guards cart stops, prop overlaps and button clashes. The sweep audit: `--shot=atlasb --audit` writes `res://audit_atlasb.json` (each record tagged with its sweep tile) for an offline overlap check.
 - Game data / balance: g.gd (`G.SEASON_DAYS`, `CROPS`, `FISH`, `DISHES`, `PET_*`, `HEART_EVENTS`, `BDAYS`).
 - Updater: hub.gd (`_on_zip_done`, `copy_tree`, `same_file`, `write_helper`, `upd_report`).
@@ -80,8 +81,8 @@ Read this first. Find things with `grep -n 'func name' project/*.gd`, then read 
 ## Test and ship loop
 ```
 GD=/home/claude/tools/Godot_v4.3-stable_linux.x86_64   # from /home/claude/summonforge-descent/project
-timeout 170 $GD --headless --path . res://world.tscn --quit-after 60 -- --selftest   # 1393 PASS / 0 FAIL at v0.54.0 (prints a BALANCE line: farming year, quarry year, full-play year)
-timeout 120 $GD --headless --path . res://combat.tscn --quit-after 60 -- --selftest  # 95/0
+timeout 170 $GD --headless --path . res://world.tscn --quit-after 60 -- --selftest   # 1395 PASS / 0 FAIL at v0.54.1 (prints a BALANCE line: farming year, quarry year, full-play year)
+timeout 120 $GD --headless --path . res://combat.tscn --quit-after 60 -- --selftest  # 104/0
 timeout 120 $GD --headless --path . res://hub.tscn --quit-after 30 -- --selftest     # 129/0
 timeout 170 $GD --headless --path . res://cards.tscn --quit-after 600 -- --selftest # 63/0 (card table, ~3 min incl. balance sims)
 ```
