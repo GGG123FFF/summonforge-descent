@@ -151,6 +151,12 @@ var mode := "play"          # play / dlg / menu / cs
 var rng := RandomNumberGenerator.new()
 var frames := 0
 var shot := ""
+var atlas_i := 0      # dev: the "atlas" screenshot sweeps the camera over the whole overworld, one tile a step
+func atlas_tiles() -> Array:
+	var out: Array = []
+	for cy in [360.0, 930.0, 1650.0, 2370.0, 3090.0, 3140.0]:
+		for cx in [640.0, 1920.0, 2880.0]: out.append(Vector2(cx, cy))
+	return out
 var shot_caps := {}   # labels already screenshotted for the "awaken" shot preset, keyed by name so capture is state-based, not frame-count based (real-time rendering speed varies run to run)
 var test_mode := false
 var toast_s := ""
@@ -665,12 +671,13 @@ func build_roads() -> void:
 		var a: Vector2 = NODES[e[0]]
 		var b: Vector2 = NODES[e[1]]
 		var steps: int = int(a.distance_to(b) / 12.0) + 1
+		var rrad: float = 38.0 if lx_main_edge(e) else 34.0
 		for i in steps + 1:
 			var p: Vector2 = a.lerp(b, float(i) / float(steps))
 			for dx in range(-2, 3):
 				for dy in range(-2, 3):
 					var cell := Vector2i(int(floor(p.x / 32.0)) + dx, int(floor(p.y / 32.0)) + dy)
-					if p.distance_to(Vector2(float(cell.x) * 32.0 + 16.0, float(cell.y) * 32.0 + 16.0)) <= 38.0: road_cells[cell] = true
+					if p.distance_to(Vector2(float(cell.x) * 32.0 + 16.0, float(cell.y) * 32.0 + 16.0)) <= rrad: road_cells[cell] = true
 	# the road from the village gate north of the plaza, and south through the town gate to the Descent
 	for p0 in [[Vector2(1180, 1360), Vector2(1180, 1450)], [Vector2(1280, 2250), Vector2(1280, 2330)]]:
 		var stp: int = int(p0[0].distance_to(p0[1]) / 12.0) + 1
@@ -696,6 +703,7 @@ func build_roads() -> void:
 				for dy in range(-2, 3):
 					var cell := Vector2i(int(floor(p.x / 32.0)) + dx, int(floor(p.y / 32.0)) + dy)
 					if p.distance_to(Vector2(float(cell.x) * 32.0 + 16.0, float(cell.y) * 32.0 + 16.0)) <= float(ln[2]): lane_cells[cell] = true
+	lx_roads()
 	# dirt lanes from the village to the pond shore and round the market
 	for ln in [[Vector2(1790, 1890), Vector2(1790, 2040)], [Vector2(1930, 1710), Vector2(2150, 1710)], [Vector2(690, 1710), Vector2(420, 1710)]]:
 		var s2: int = int(ln[0].distance_to(ln[1]) / 12.0) + 1
@@ -716,7 +724,6 @@ func _build_solids() -> void:
 		Rect2(0, 2296, 1206, 34), Rect2(1354, 2296, W - 1354, 34),   # town wall along the south, open at the Cinder Stair road
 		Rect2(0, CINDER_Y0, CIN_X0, H - CINDER_Y0), Rect2(CIN_X1, CINDER_Y0, W - CIN_X1, H - CINDER_Y0),   # the ravine walls
 		Rect2(0, 3360, W, H - 3360),   # the cliff the Descent gate is cut into
-		Rect2(VIL_W - 56.0, BAND_Y0, W - VIL_W + 56.0, H - BAND_Y0),   # village east edge (the map only runs on for the temple)
 		Rect2(0, BAND_Y0, W, BAND_Y1 - BAND_Y0),   # forest wall: farm and village are separate areas, joined by two gates
 	]
 	for pi in int(G.s.get("ranch", 0)) + 1:
@@ -726,8 +733,9 @@ func _build_solids() -> void:
 			Rect2(pr.position.x - 4, pr.position.y, 8, 72), Rect2(pr.position.x - 4, pr.position.y + 132, 8, 68)])
 	for b in BUILD:
 		if bld_up(b): solids.append(bld_rect(b, bat(b)))
+	solids.append_array(lx_solids())
 	rebuild_fences()
-	rounds = [[Vector2(1280, 1810), 30.0], [Vector2(1090, 1960), 46.0], [Vector2(1470, 1800), 46.0], [Vector2(1330, 1560), 46.0], [Vector2(1900, 2000), 110.0], [GATE + Vector2(-70, 0), 20.0], [GATE + Vector2(70, 0), 20.0]]
+	rounds = [[Vector2(1280, 1810), 30.0], [Vector2(1090, 1960), 46.0], [Vector2(1900, 2000), 110.0], [GATE + Vector2(-70, 0), 20.0], [GATE + Vector2(70, 0), 20.0]]
 	# trees: ring the wilds and edges, deterministic
 	trees.clear()
 	for i in 140:
@@ -743,8 +751,10 @@ func _build_solids() -> void:
 	for bz in BRAZIERS: rounds.append([bz, 14.0])
 	for ln in LAVA:
 		for pp in ln: rounds.append([pp, 16.0])
+	rounds.append_array(lx_rounds())
 
 func _tree_ok(v: Vector2) -> bool:
+	if not lx_tree_ok(v): return false
 	var tc := cell_of(v)
 	for ddx in range(-1, 2):
 		for ddy in range(-1, 2):
@@ -810,6 +820,7 @@ func blocked(p: Vector2) -> bool:
 	for r in solids:
 		if r.grow(12).has_point(p): return true
 	if not flying and fence_cells.has(cell_of(p)): return true
+	if not flying and lx_blocked(p): return true
 	if not flying:
 		for c in rounds:
 			if p.distance_to(c[0]) < c[1] + 12.0: return true
@@ -1122,6 +1133,7 @@ func find_target() -> Dictionary:
 	list.append({"id": "orchard", "pos": ORCHARD_DOOR, "r": 80.0, "label": "The Old Orchard"})
 	if G.wild_open("fen"): list.append({"id": "fen", "pos": FEN_DOOR, "r": 80.0, "label": "The Hollow Fen"})
 	vx_world_targets(list, pp)
+	lx_targets(list, pp)
 	var names := ["Ember", "Tide", "Gale", "Stone"]
 	for i in 4:
 		var done: bool = G.s.runes[i]
@@ -1293,6 +1305,7 @@ func interact(t: Dictionary) -> void:
 	elif id == "orchard": enter_room("orchard")
 	elif id == "fen": enter_room("fen")
 	elif vx_world_interact(id): pass
+	elif lx_interact(id): pass
 	elif id == "gate":
 		if not G.s.ch1_done:
 			say_lines([{"who": "", "text": "The gate is sealed, and there is no keyhole in it."},
@@ -2285,6 +2298,11 @@ func machine_menu(i: int) -> void:
 const FORAGE_ZONES := [Rect2(1820, 380, 700, 780), Rect2(1300, 440, 400, 300), Rect2(2290, 1280, 250, 720), Rect2(80, 360, 120, 900)]
 const BUSHES := [Vector2(1760, 520), Vector2(1880, 1150), Vector2(2460, 420), Vector2(2300, 2080), Vector2(140, 900)]
 
+func forage_zones() -> Array:
+	var out: Array = FORAGE_ZONES.duplicate()
+	out.append_array(lx_forage_zones())
+	return out
+
 func forage_spawn() -> void:
 	if int(G.s.get("fday", 0)) == int(G.s.day): return
 	G.s.fday = int(G.s.day)
@@ -2295,7 +2313,8 @@ func forage_spawn() -> void:
 	var r := RandomNumberGenerator.new(); r.seed = int(G.s.day) * 131 + 7
 	var extra_f: int = int(roundf(4.0 * G.pet_power())) if G.pet_perk_is("hamster") else 0
 	for i in clampi(8 + int(roundf(G.luck() * 3.0)) + extra_f, 5, 15):
-		var z: Rect2 = FORAGE_ZONES[i % FORAGE_ZONES.size()]
+		var fzs: Array = forage_zones()
+		var z: Rect2 = fzs[i % fzs.size()]
 		for _t in 12:
 			var p := Vector2(r.randf_range(z.position.x, z.end.x), r.randf_range(z.position.y, z.end.y))
 			var near := false
@@ -2309,7 +2328,8 @@ func forage_spawn() -> void:
 	var dg: Array = []
 	var extra_d: int = int(roundf(3.0 * G.pet_power())) if G.pet_perk_is("puppy") else 0
 	for i in 4 + extra_d:
-		var z2: Rect2 = FORAGE_ZONES[(i * 3 + 1) % FORAGE_ZONES.size()]
+		var fzs2: Array = forage_zones()
+		var z2: Rect2 = fzs2[(i * 3 + 1) % fzs2.size()]
 		for _t in 12:
 			var p2 := Vector2(r.randf_range(z2.position.x, z2.end.x), r.randf_range(z2.position.y, z2.end.y))
 			if blocked(p2) or area_of(p2) == "temple": continue
@@ -2817,9 +2837,9 @@ const GLADE_LO := Color(0.58, 0.74, 0.54)
 # Twelve places in the valley with something under them, in the same order as G.OSECRETS.
 # You will never find these by walking over them: your companion smells one out per day.
 const OSPOTS := [
-	Vector2(940, 330), Vector2(1550, 560), Vector2(2120, 700), Vector2(2420, 1500),
+	Vector2(940, 330), Vector2(1550, 560), Vector2(2120, 700), Vector2(2560, 1520),
 	Vector2(2230, 1160), Vector2(900, 2620), Vector2(1640, 2760), Vector2(700, 2150),
-	Vector2(1900, 1760), Vector2(1780, 3140), Vector2(1600, 3300), Vector2(1210, 3230)]
+	Vector2(1900, 1760), Vector2(1700, 3120), Vector2(1600, 3300), Vector2(1210, 3230)]
 
 const FEN_LO := Color(0.34, 0.44, 0.34)
 const FEN_HI := Color(0.60, 0.68, 0.48)
@@ -2893,6 +2913,21 @@ func vx_leave() -> bool: return false
 func vx_draw_back() -> void: pass
 func vx_room_ds(_ds: Array) -> void: pass
 func vx_draw_ds(_e: Dictionary, _f: Font, _tms: float) -> void: pass
+# ---- hooks for world_land.gd (the remade valley, v0.51): empty stand-ins here, overridden there
+func lx_ground(_vis: Rect2) -> void: pass
+func lx_cinder(vis: Rect2) -> void: draw_cinder(vis)
+func lx_ds(_ds: Array, _vis: Rect2) -> void: pass
+func lx_draw_ds(_d: Dictionary, _f: Font) -> void: pass
+func lx_blocked(_p: Vector2) -> bool: return false
+func lx_tree_ok(_v: Vector2) -> bool: return true
+func lx_targets(_list: Array, _pp: Vector2) -> void: pass
+func lx_interact(_id: String) -> bool: return false
+func lx_roads() -> void: pass
+func lx_main_edge(_e: Array) -> bool: return true
+func lx_solids() -> Array: return []
+func lx_rounds() -> Array: return []
+func lx_forage_zones() -> Array: return []
+func lx_village_edges(vis: Rect2, ds: Array) -> void: draw_forest(Rect2(VIL_W - 60.0, BAND_Y0, W - VIL_W + 60.0, H - BAND_Y0), vis, false, false, ds)
 func vx_world_targets(_list: Array, _pp: Vector2) -> void: pass
 func vx_world_interact(_id: String) -> bool: return false
 func vx_draw_world_doors(_vr: Rect2) -> void: pass
@@ -4748,7 +4783,7 @@ func fish_press() -> void:
 	match fs.phase:
 		"wait": fish_end("Too early. Nothing was biting.")
 		"bite":
-			var lg: String = G.leg_bite(G.water_of(bool(fs.get("sea", false)), bool(fs.get("pond", false))), rng)
+			var lg: String = "" if bool(fs.get("river", false)) else G.leg_bite(G.water_of(bool(fs.get("sea", false)), bool(fs.get("pond", false))), rng)
 			if lg != "": fs.fish = lg
 			else: fs.fish = G.fish_roll_pond(rng) if bool(fs.get("pond", false)) else G.fish_roll(rng, bool(fs.get("sea", false)))
 			fs.need = int(G.FISH[fs.fish].rd); fs.got = 0; fs.phase = "reel"; fs.t = 0.0
@@ -5318,6 +5353,11 @@ func _process(delta: float) -> void:
 				shot_caps[want] = true
 				get_viewport().get_texture().get_image().save_png("res://shot_awaken_%s.png" % want)
 			if frames == 260 or shot_caps.size() >= 7: get_tree().quit(0)
+		elif shot.begins_with("atlas"):
+			if frames > 10 and frames % 4 == 0:
+				get_viewport().get_texture().get_image().save_png("res://shot_%s_%02d.png" % [shot, atlas_i])
+				atlas_i += 1
+				if atlas_i >= atlas_tiles().size(): get_tree().quit(0)
 		elif frames == 12:
 			get_viewport().get_texture().get_image().save_png("res://shot_%s.png" % shot)
 			get_tree().quit(0)
@@ -5366,12 +5406,14 @@ func _process(delta: float) -> void:
 	# camera
 	var focus: Vector2 = cam_pos if cam_over else P.pos
 	cam.position = cam_for(focus)
+	if shot.begins_with("atlas") and atlas_i < atlas_tiles().size():
+		cam.position = atlas_tiles()[atlas_i]; P.pos = cam.position
 	queue_redraw()
 
 func cam_for(focus: Vector2) -> Vector2:
 	if room == "pass": return Vector2(640, clampf(focus.y, 360.0, PASS_H - 360.0))
 	if room != "": return Vector2(640, 360)
-	var xmax: float = (VIL_W if focus.y >= BAND_Y0 else W) - 640.0
+	var xmax: float = W - 640.0
 	return Vector2(clampf(focus.x, 640.0, xmax), clampf(focus.y, 360.0, H - 360.0))
 
 func play_tick(dt: float) -> void:
@@ -6005,13 +6047,13 @@ func _draw() -> void:
 					var tile_pos := Vector2(ctr.x + dx * 32.0, ctr.y + dy * 32.0) - o
 					draw_rect(Rect2(tile_pos - Vector2(16, 16), Vector2(32, 32)), Color(0.4, 0.7, 1.0, 0.08))
 	draw_weather(o)
-	draw_atmosphere(o)
+	if not shot.begins_with("atlas"): draw_atmosphere(o)
 	# cutscenes still need draw_hud for their dialogue/title/flash/fade overlays (previously this whole
 	# function was skipped in "cs" mode, which meant every cutscene flash, title card and "say" line
 	# was silently invisible - the cutscene played out as a blank pause with only the camera moving).
 	# draw_hud() itself now hides the gameplay-only panels (status bar, hotbar, goal pill, etc.) while
 	# mode == "cs", so the cinematic reads clean with no HUD clutter.
-	draw_hud(o, f)
+	if not shot.begins_with("atlas"): draw_hud(o, f)
 
 var vig_tex: ImageTexture = null
 # The light of the day. The world used to look identical at ten in the morning and eleven at
@@ -6182,9 +6224,12 @@ var tag_q: Array = []
 func queue_tag(r: Rect2, pos: Vector2, text: String, w: float = 190.0) -> void:
 	tag_q.append({"r": r, "pos": pos, "t": text, "w": w})
 func flush_tags(f: Font) -> void:
+	# place names are carved on the signposts, not pinned over the world: the words only surface as
+	# you walk up to the sign, the same way building names do
 	for q in tag_q:
-		Art.tag(self, q.r)
-		draw_string(f, q.pos, q.t, HORIZONTAL_ALIGNMENT_CENTER, q.w, 13, Art.UI_BRASS_INK)
+		var at: Vector2 = Vector2(q.pos) + Vector2(float(q.w) * 0.5, -4.0)
+		var a: float = label_fade(at, 150.0, 300.0)
+		if a > 0.02: draw_fade_label(f, Vector2(q.pos) + Vector2(0, -8), q.t, a, float(q.w), 14, Color(1.0, 0.94, 0.8))
 	tag_q.clear()
 
 # The forest wall is meant to be a real border: standing on the farm you should see trees, not the
@@ -6297,7 +6342,7 @@ func draw_world(o: Vector2, f: Font) -> void:
 				nm = "sd%d" % (int(hv2 * 10.0) % 4)
 				tint = Color(1.05, 0.86, 0.76) if road_cells.has(cell) else Color(0.98, 0.8, 0.68)
 			elif area_of(cp) != "temple":
-				var wk: float = maxf(_zone_k(Rect2(1800, 340, 760, 860), cp), _zone_k(Rect2(2270, 1260, 290, 760), cp))
+				var wk: float = _zone_k(Rect2(1800, 340, 760, 860), cp) if cp.y < BAND_Y0 else 0.0
 				if wk > 0.0: tint = Color.WHITE.lerp(Color(0.75, 0.9, 0.8), wk)
 			if cp.y < 300 or cp.y >= CINDER_Y0: continue
 			if tint == Color.WHITE: Art.piece_tl(self, nm, Vector2(tx * 32.0, ty * 32.0), Vector2(32, 32))
@@ -6309,8 +6354,9 @@ func draw_world(o: Vector2, f: Font) -> void:
 				var sn: float = 0.52 + vnoise(float(tx) / 6.0 + 5.0, float(ty) / 6.0 + 9.0) * 0.34
 				draw_rect(Rect2(float(tx) * 32.0, float(ty) * 32.0, 32, 32), Color(0.93, 0.96, 1.0, sn))
 			if dirt and cp.y >= 300: dirt_edges(cell, Vector2(tx * 32.0, ty * 32.0), hv2)
+	lx_ground(vis)
 	draw_cliffs(vis)
-	if vis.end.y > CINDER_Y0: draw_cinder(vis)
+	if vis.end.y > CINDER_Y0: lx_cinder(vis)
 	draw_gardens(vis)
 	draw_door_stones(vis)
 	if area_of(P.pos) == "temple": draw_temple_floor(vis)
@@ -6433,6 +6479,7 @@ func draw_world(o: Vector2, f: Font) -> void:
 		if int(G.s.herd[i].get("pen", 0)) != 3 and not vx_away(i): ds.append({"y": apos[i].pos.y, "k": "animal", "i": i})
 	if G.pet_active() >= 0: ds.append({"y": pet_pos.y, "k": "pet"})
 	vx_world_ds(ds, vis)
+	lx_ds(ds, vis)
 	ds.sort_custom(func(a, b): return a.y < b.y)
 	for d in ds:
 		if d.k in SIDE_KINDS and side_hidden(float(d.y)): continue
@@ -6441,6 +6488,7 @@ func draw_world(o: Vector2, f: Font) -> void:
 			"ftree": Art.piece(self, d.nm, d.p, d.sc, d.mod)
 			"vxtrough": vx_draw_trough()
 			"vx": vx_draw_ds(d, f, float(Time.get_ticks_msec()))
+			"lx": lx_draw_ds(d, f)
 			"circle": draw_circle_site(d.i, f)
 			"cpil": draw_circle_pillar(d.i, d.pk)
 			"bld":
@@ -6635,6 +6683,8 @@ func draw_forest(r: Rect2, vis: Rect2, hedge_top: bool, hedge_bot: bool, ds: Arr
 			var fk: float = clampf((fe - 40.0) / 80.0, 0.0, 1.0)
 			_tile_tint("gr0" if fh < 0.6 else "gr%d" % (1 + int(fh * 10.0) % 4), fat, Color.WHITE.lerp(Color(0.6, 0.74, 0.58), fk))
 			if fh > 0.78: Art.piece(self, "cl_tuft" if fh > 0.9 else "cl_tuftg", fat + Vector2(16, 28), 0.8, Color(0.7, 0.85, 0.7))
+			elif fh < 0.035: Art.piece(self, "a11_fern" if fh < 0.02 else "a11_fern2", fat + Vector2(16, 30), 0.9, Color(0.7, 0.82, 0.7))
+			elif fh > 0.765 and fh < 0.775: Art.piece(self, "cm_mush%d" % (int(fh * 9973.0) % 8), fat + Vector2(16, 28), 1.0, Color(0.85, 0.85, 0.85))
 	# the gate road cuts through the band of forest between farm and village
 	var lane: bool = (is_equal_approx(r.position.y, BAND_Y0) or is_equal_approx(r.end.y, BAND_Y1)) and r.position.x < GATE_X and r.end.x > GATE_X
 	var lane_y0: float = (r.position.y if is_equal_approx(r.position.y, BAND_Y0) else BAND_Y0 - 120.0)
@@ -6677,8 +6727,10 @@ func draw_forest(r: Rect2, vis: Rect2, hedge_top: bool, hedge_bot: bool, ds: Arr
 			if not r.has_point(p) or not cr.grow(60).has_point(p): continue
 			if hedge_top and p.y < r.position.y + 100.0: continue
 			if lane and p.y > lane_y0 + 30.0 and p.y < lane_y1 + 20.0 and absf(p.x - GATE_X) < lane_halfw(p.y) - 18.0: continue
-			var shade: float = 0.5 + 0.35 * float(gy % 3) / 2.0
+			var shade: float = 0.48 + 0.34 * vnoise(float(gx) / 4.0 + 13.0, float(gy) / 4.0 + 7.0) + 0.06 * (h - 0.5)
 			var mod := Color(shade, shade + 0.12, shade + 0.04)
+			if h > 0.955:
+				ds.append({"y": p.y, "k": "ftree", "nm": "a11_birch" if h > 0.98 else "a11_oak", "p": p, "sc": 0.8 + h * 0.15, "mod": mod}); continue
 			# queued into the shared y-sort list, not drawn here directly, so these forest trees
 			# correctly occlude (or are occluded by) buildings, shrines and signs near the treeline
 			# instead of always painting behind them, whatever their actual depth (see "ftree" below)
@@ -6752,9 +6804,10 @@ func draw_area_edges(vis: Rect2, f: Font, ds: Array) -> void:
 	# the world's edges: forest left, right and south
 	draw_forest(Rect2(0, 300, 60, H - 300.0), vis, false, false, ds)
 	draw_forest(Rect2(W - 60.0, 300, 60, BAND_Y0 - 300.0), vis, false, false, ds)
-	draw_forest(Rect2(VIL_W - 60.0, BAND_Y0, W - VIL_W + 60.0, H - BAND_Y0), vis, false, false, ds)
+	if area_of(P.pos) == "village": lx_village_edges(vis, ds)
+	else: draw_forest(Rect2(VIL_W - 60.0, BAND_Y0, W - VIL_W + 60.0, H - BAND_Y0), vis, false, false, ds)
 	if vis.end.y > 2200.0:
-		draw_stone_wall_gap(2320.0, vis.position.x - 64.0, vis.end.x + 64.0, 1280.0, 72.0)
+		draw_stone_wall_gap(2320.0, vis.position.x - 64.0, minf(vis.end.x + 64.0, 2360.0), 1280.0, 72.0)
 		draw_forest(Rect2(0, CINDER_Y0, CIN_X0 - 90.0, H - CINDER_Y0), vis, false, false, ds)
 		draw_forest(Rect2(CIN_X1 + 90.0, CINDER_Y0, W - CIN_X1 - 90.0, H - CINDER_Y0), vis, false, false, ds)
 
@@ -7075,7 +7128,7 @@ func draw_building(r: Rect2, wall: Color, roof: Color, label: String, f: Font) -
 	for k in 2: draw_rect(Rect2(r.position + Vector2(26 + k * (r.size.x - 86), 70), Vector2(34, 30)), Color("9ac8e0"))
 	draw_string(f, r.position + Vector2(0, -8), label, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 16, Color(1, 1, 1, 0.9))
 
-const FOUNTAINS := [Vector2(1090, 1960), Vector2(1470, 1800), Vector2(1330, 1560)]
+const FOUNTAINS := [Vector2(1090, 1960)]
 func draw_fountain(at: Vector2) -> void:
 	var fr := int(float(Time.get_ticks_msec()) / 160.0) % 4
 	Art.piece(self, "tf_fnt%d" % fr, at + Vector2(0, 40), 2.0)
@@ -7090,7 +7143,7 @@ func draw_pond(f: Font) -> void:
 		draw_arc(rp, 6.0 + ph * 16.0, 0, TAU, 16, Color(1, 1, 1, 0.25 * (1.0 - ph)), 1.5)
 	Art.piece(self, "cl_tuft", c + Vector2(-112, 20), 1.1); Art.piece(self, "cl_tuftg", c + Vector2(-96, 66), 1.0)
 	Art.piece(self, "cl_tuft", c + Vector2(110, -10), 1.1); Art.piece(self, "cl_tuftg", c + Vector2(94, 60), 1.0)
-	Art.piece(self, "tf_canoe", c + Vector2(122, 100), 2.0)
+	Art.piece(self, "tf_canoe", c + Vector2(64, 74), 2.0)   # moored in the shallows, not beached on the grass
 	draw_string(f, c + Vector2(-100, -128), "Pond", HORIZONTAL_ALIGNMENT_CENTER, 200, 14, Color(1, 1, 1, 0.8))
 
 func draw_tree(p: Vector2) -> void:
@@ -7586,6 +7639,14 @@ func dirt_edges(cell: Vector2i, at: Vector2, h: float, mod: Color = Color.WHITE)
 		if cell.x == 24: lf = false; wl = true
 		else: rt = false; wr = true
 	var sz := Vector2(32, 32)
+	if G.season() == 3:
+		# winter: the road's edge is drifted snow, not a fringe of green grass
+		var sn := Color(0.93, 0.96, 1.0, 0.85)
+		if up: draw_rect(Rect2(at.x, at.y, 32, 7 + v * 2), sn)
+		if dn: draw_rect(Rect2(at.x, at.y + 25.0 - float(v) * 2.0, 32, 7 + v * 2), sn)
+		if lf: draw_rect(Rect2(at.x, at.y, 7 + v * 2, 32), sn)
+		if rt: draw_rect(Rect2(at.x + 25.0 - float(v) * 2.0, at.y, 7 + v * 2, 32), sn)
+		return
 	if up: Art.piece_tl(self, "gT%d" % v, at, sz, mod)
 	if dn: Art.piece_tl(self, "gB%d" % v, at, sz, mod)
 	if lf: Art.piece_tl(self, "gL%d" % v, at, sz, mod)

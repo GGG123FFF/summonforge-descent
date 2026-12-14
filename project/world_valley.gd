@@ -1,4 +1,4 @@
-extends "res://world_core.gd"
+extends "res://world_land.gd"
 # ---------------------------------------------------------------- beyond the hedge (v0.44)
 # The valley's three new places, plus the storyline journal. Core calls in through the vx_* hooks
 # (empty stand-ins in world_core.gd); everything here overrides them. world.gd sits on top of this.

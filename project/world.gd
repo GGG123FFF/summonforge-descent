@@ -9,6 +9,17 @@ func _setup_shot() -> void:
 	Inp.rb = -1   # screenshots never need the first-launch controller card
 	G.s.intro = true
 	G.s.time = 10.0
+	if shot.begins_with("at_"):
+		# dev: --shot=at_X_Y stands you at (X, Y) at noon on a settled mid-game save
+		var q := shot.split("_")
+		G.s.ch1_done = true; G.s.day = 20; G.s.time = 12.0; G.s.wx = 0
+		for bk in G.FARM_BUILD_ORDER: G.set_flag(G.build_flag(String(bk)))
+		_build_solids()
+		P.pos = Vector2(float(q[1]), float(q[2])); P.face = Vector2.DOWN
+		if q.size() > 3 and q[3] == "w": G.s.day = G.SEASON_DAYS * 3 + 5
+		if q.size() > 3 and q[3] == "e": G.s.time = 19.2
+		if q.size() > 3 and q[3] == "a": G.s.day = G.SEASON_DAYS * 2 + 5
+		return
 	match shot:
 		"farm":
 			for cx in 8:
@@ -272,6 +283,12 @@ func _setup_shot() -> void:
 			G.s.herd = [cow(25), cow(25), cow(10)]; apos.clear(); sync_herd()
 			G.basket()["milk"] = 2; G.basket()["milk_g"] = 1
 			P.pos = DOG_BASKET + Vector2(0, 44); P.face = Vector2.UP; cam.position = cam_for(P.pos)
+		"atlas":
+			G.s.time = 12.0; G.s.wx = 0; P.pos = Vector2(370, 660)
+		"atlasb":
+			G.s.time = 12.0; G.s.wx = 0; P.pos = Vector2(370, 660); G.s.ch1_done = true; G.s.day = 20
+			for bk in G.FARM_BUILD_ORDER: G.set_flag(G.build_flag(String(bk)))
+			_build_solids()
 		"vault0":
 			G.fresh(); G.s.intro = true; G.s.ch1_done = true; G.set_flag("land_quarry"); G.set_flag("pip_vault_rumour"); G.s.friend["pip"] = 100
 			St.npc_act("pip", "vault"); enter_room("vault"); P.pos = VT_WORK + Vector2(0, 40)
@@ -2383,6 +2400,7 @@ func run_tests() -> void:
 	test_winter_record()
 	test_fish_round()
 	test_phase5()
+	test_land()
 
 # ---------------------------------------------------------------- v0.44: beyond the hedge
 func test_valley() -> void:
@@ -3240,4 +3258,66 @@ func test_phase5() -> void:
 	G.inv_add("crops", "spring_water", 2)
 	check("hot spring: once a day per animal", not G.hs_water_ok(cw))
 	check("hot spring: spring water has an icon and a name", G.ITEM_ICON.has("spring_water") and G.item_name("spring_water") == "Spring water")
+	G.fresh(); _build_solids(); room = ""; mode = "play"
+
+# ---------------------------------------------------------------- v0.51: the remade valley
+func land_reach(from: Vector2, goals: Array, box: Rect2, step: float = 16.0) -> Array:
+	var seen := {}
+	var q: Array = [Vector2i(int(from.x / step), int(from.y / step))]
+	seen[q[0]] = true
+	while not q.is_empty():
+		var c: Vector2i = q.pop_back()
+		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var n: Vector2i = c + d
+			if seen.has(n): continue
+			var p := Vector2(float(n.x) * step, float(n.y) * step)
+			if not box.has_point(p) or blocked(p): continue
+			seen[n] = true; q.append(n)
+	var out: Array = []
+	for gp in goals:
+		var hit := false
+		for ox in range(-3, 4):
+			for oy in range(-3, 4):
+				if seen.has(Vector2i(int(gp.x / step) + ox, int(gp.y / step) + oy)): hit = true
+		out.append(hit)
+	return out
+
+func test_land() -> void:
+	G.fresh(); G.s.ch1_done = true; room = ""; mode = "play"
+	for bk in G.FARM_BUILD_ORDER: G.set_flag(G.build_flag(String(bk)))
+	_build_solids()
+	P.pos = Vector2(2000, 1760)
+	check("river: its water is not walkable", blocked(Vector2(2446, 1800)) and blocked(Vector2(2402, 2060)) and blocked(Vector2(2396, 1490)))
+	check("river: the bridge carries you across", not blocked(BRIDGE.get_center()) and not blocked(Vector2(BRIDGE.position.x + 10.0, BRIDGE.get_center().y)) and not blocked(Vector2(BRIDGE.end.x - 10.0, BRIDGE.get_center().y)))
+	check("river: so do the stepping stones at the ford", FORD.all(func(s): return not blocked(s)))
+	var rch: Array = land_reach(VIL_GATE + Vector2(0, 40), [OBS_DOOR, STONES_C + Vector2(-140, -40), BOATHOUSE + Vector2(0, 30), Vector2(3104, 1700), DOCK + Vector2(60, 40)], Rect2(300, 1370, 3180, 930))
+	check("Brookside: the observatory, the stones, the boathouse and the hill ramp are all reachable from the village gate", rch.all(func(x): return x))
+	if not rch.all(func(x): return x): print("  reach: %s" % str(rch))
+	check("Brookside: the hill's cliff face is solid, the ramp is open", blocked(Vector2(3300, 1650)) and not blocked(Vector2(HILL_RAMP_X + 32.0, 1650)))
+	P.pos = Vector2(2380, 1800)
+	var ft: Dictionary = find_target()
+	check("river: you can fish from the bank", String(ft.get("id", "")) == "lx:fish" and String(ft.label).contains("river"))
+	interact(find_target())
+	check("river: a cast from the bank is river water (no pond legends)", mode == "fish" and bool(fs.get("river", false)))
+	fish_end("")
+	P.pos = DUCK_POND + Vector2(0, -DUCK_POND_R.y - 20.0)
+	check("farm: the duck pond is fishable and solid", String(find_target().get("id", "")) == "lx:fish" and blocked(DUCK_POND))
+	check("farm: the paddock lane reaches the temple gate and the mine", is_dirt(cell_of(Vector2(1280, 1000))) and is_dirt(cell_of(Vector2(1312, 660))) and is_dirt(cell_of(Vector2(1700, 790))))
+	P.pos = Vector2(2900, 1800)
+	var fz: Array = forage_zones()
+	check("Brookside: has forage of its own", fz.any(func(z): return Rect2(z).has_point(Vector2(2800, 1900))))
+	P.pos = STONES_C + Vector2(0, 50)
+	check("Brookside: the standing stones are a place you can stop at", String(find_target().get("id", "")) == "lx:stones")
+	interact(find_target())
+	check("Brookside: the stones remember you found them", G.flag_get("stones_found") and G.flag_get("brookside_found"))
+	mode = "play"
+	check("village: the square keeps one fountain and its well", FOUNTAINS.size() == 1 and not blocked(Vector2(1280, 1890)))
+	check("village: the high street is paved", paved.has(cell_of(Vector2(1180, 1600))) and paved.has(cell_of(Vector2(1280, 2200))))
+	# the Cinder Stair
+	check("Cinder Stair: the ravine walls wander but always leave the road clear", CINDER_ROAD.all(func(p): return not blocked(p)))
+	check("Cinder Stair: lava pools and the marsh are not walkable", lava_pools().all(func(lp): return blocked(lp[0])) and MARSH.all(func(mp): return blocked(mp[0])))
+	check("Cinder Stair: the fen and the harbour paths stay open", not blocked(FEN_DOOR + Vector2(40, 0)) and not blocked(HARBOUR_DOOR + Vector2(0, -30)))
+	var crch: Array = land_reach(Vector2(1280, 2360), [FEN_DOOR + Vector2(40, 0), HARBOUR_DOOR + Vector2(0, -40), GATE + Vector2(0, -60), RUINS_POS + Vector2(0, 40)], Rect2(CIN_X0, CINDER_Y0, CIN_X1 - CIN_X0, 1040))
+	check("Cinder Stair: the fen, the harbour path, the ruins and the gate are all reachable", crch.all(func(x): return x))
+	if not crch.all(func(x): return x): print("  cinder reach: %s" % str(crch))
 	G.fresh(); _build_solids(); room = ""; mode = "play"
