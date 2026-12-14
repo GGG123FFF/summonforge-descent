@@ -7,4 +7,9 @@ Code written with Claude, an AI assistant from Anthropic.
 Sound effects: Ninja Adventure asset pack by Pixel-boy and AAA, CC0.
 Interface skin, logo and world layout: made for Summonforge.
 
+Night sky (Fenn's observatory): "Seamless night forest background with starry
+sky", Magnific (Freepik) free licence, item 132099795. Reduced to pixel scale.
+Fish icons: Pixel Reef Fish by Polar Harbor, and a free 16px fish pack.
+Swimming koi, observatory dome and telescopes: free asset packs supplied by Jon.
+
 Thank you for playing.

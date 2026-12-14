@@ -19,7 +19,7 @@ const SEEDHOUSE_DOOR := Vector2(180, 1500)
 const PADDOCK_TROUGH := Vector2(1680, 1046)   # v0.45: between the paddocks, one press feeds everyone outside
 const DOG_BASKET := Vector2(1612, 1050)       # v0.46: where the dog leaves the morning's produce
 const STALL_POS := Vector2(1372, 2040)        # v0.47: the market stall on the village plaza (foot of the counter)
-const VX_ROOMS := ["pasture", "quarry", "seedhouse", "vault"]
+const VX_ROOMS := ["pasture", "quarry", "seedhouse", "vault", "observatory"]
 
 # pasture layout (room coordinates: the floor runs x 256-1024, y 140-620)
 const PA_POND := Vector2(800, 320)
@@ -329,6 +329,10 @@ func vx_leave() -> bool:
 		room = "quarry"; P.pos = QY_LAIR + Vector2(0, 70); P.face = Vector2.DOWN
 		fade = 1.0; fade_to = 0.0
 		return true
+	if room == "observatory":
+		room = ""; P.pos = OBS_DOOR + Vector2(0, 40); P.face = Vector2.DOWN
+		fade = 1.0; fade_to = 0.0
+		return true
 	return false   # the pasture is a wild room: core sends you back to where you came in
 
 func vx_room_target(pp: Vector2) -> Dictionary:
@@ -338,6 +342,7 @@ func vx_room_target(pp: Vector2) -> Dictionary:
 		"quarry": quarry_targets(list)
 		"seedhouse": seedhouse_targets(list)
 		"vault": vault_targets(list)
+		"observatory": obs_targets(list)
 	var best := {}
 	var bd := 1e9
 	for t in list:
@@ -351,6 +356,7 @@ func vx_interact(id: String) -> bool:
 		"quarry": return quarry_interact(id)
 		"seedhouse": return seedhouse_interact(id)
 		"vault": return vault_interact(id)
+		"observatory": return obs_interact(id)
 	return false
 
 func vx_blocked(p: Vector2) -> bool:
@@ -373,6 +379,7 @@ func vx_draw_back() -> void:
 		"quarry": draw_quarry_back()
 		"seedhouse": draw_seedhouse_back()
 		"vault": draw_vault_back()
+		"observatory": draw_obs_back()
 
 func vx_room_ds(ds: Array) -> void:
 	if not sight.is_empty(): ds.append({"y": -1000.0, "k": "vx", "w": "sight"})
@@ -792,6 +799,93 @@ func draw_vault_back() -> void:
 		# daylight through the broken roof
 		draw_colored_polygon(PackedVector2Array([Vector2(600, 140), Vector2(700, 140), Vector2(760, 600), Vector2(560, 600)]), Color(0.9, 0.86, 0.7, 0.06))
 
+# ---------------------------------------------------------------- Fenn's observatory (v0.52)
+const OB_SCOPE := Vector2(640, 372)
+const OB_CHART := Vector2(392, 262)
+var night_tex: Texture2D = null
+
+func obs_targets(list: Array) -> void:
+	list.append({"id": "r:out", "pos": Vector2(640, 596), "r": 60.0, "label": "Out onto the hill"})
+	var c: Dictionary = G.constellation_now()
+	var lbl := "Look through the great telescope (%s tonight)" % String(c.n) if G.night_now() else "The great telescope (come back after dark)"
+	list.append({"id": "ob:scope", "pos": OB_SCOPE + Vector2(0, 40), "r": 80.0, "label": lbl})
+	list.append({"id": "ob:chart", "pos": OB_CHART + Vector2(0, 80), "r": 70.0, "label": "Fenn's star charts (%d/%d)" % [G.stars_seen(), G.CONSTELLATIONS.size()]})
+
+func obs_interact(id: String) -> bool:
+	match id:
+		"ob:scope":
+			if not G.night_now():
+				toast("The shutter's closed in daylight. Come back after 8pm.", 2.5); return true
+			star_new = G.stargaze()
+			star_t = 0.0
+			G.save()
+			panel_kind = "stars"; mode = "panel"
+			return true
+		"ob:chart":
+			var lines: Array = []
+			for c in G.CONSTELLATIONS:
+				var seen: bool = G.s.get("stars", {}).has(String(c.id))
+				lines.append({"who": "", "text": ("%s (%s): %s" % [String(c.n), String(G.SEASONS[int(c.se)]), String(c.text)]) if seen else "A blank space on the chart, marked %s in Fenn's hand." % String(G.SEASONS[int(c.se)]).to_lower()})
+			say_lines(lines)
+			return true
+	return false
+
+var star_new := false
+var star_t := 0.0
+func sky_tex() -> Texture2D:
+	if night_tex == null: night_tex = Art.tex("night_sky.png")
+	return night_tex
+
+func draw_obs_back() -> void:
+	var tms := float(Time.get_ticks_msec()) / 1000.0
+	draw_rect(Rect2(0, 0, 1280, 720), Color("0b0d14"))
+	# the floor, then the dome's curved wall with the shutter slit in the middle
+	for ty in 15:
+		for tx in 24:
+			var at := Vector2(256 + tx * 32, 140 + ty * 32)
+			if ty < 5: _tile_tint("ci_sbrick" if (tx + ty) % 3 else "ci_sbrick2", at, Color(0.46, 0.46, 0.56))
+			else: _tile_tint("ci_parq" if (tx + ty) % 2 else "ci_parq2", at, Color(0.92, 0.88, 0.82))
+	var slit := Rect2(512, 140, 256, 156)
+	if G.night_now():
+		var t := sky_tex()
+		if t != null: draw_texture_rect_region(t, slit, Rect2(240, 0, 128, 78))
+		for k in 6:
+			var sp := slit.position + Vector2(20.0 + float(k) * 40.0, 18.0 + 30.0 * hash_f(k, 7))
+			draw_circle(sp, 1.5 + 0.8 * sin(tms * 2.0 + float(k)), Color(1, 1, 1, 0.8))
+	else:
+		draw_rect(slit, Color(0.62, 0.64, 0.68))
+		for k in 6: draw_rect(Rect2(slit.position.x, slit.position.y + 8.0 + float(k) * 25.0, slit.size.x, 3), Color(0.48, 0.5, 0.55))
+	draw_rect(Rect2(slit.position.x - 6.0, slit.position.y, 6, slit.size.y), Color(0.78, 0.8, 0.84))
+	draw_rect(Rect2(slit.end.x, slit.position.y, 6, slit.size.y), Color(0.78, 0.8, 0.84))
+	draw_rect(Rect2(256, 296, 768, 6), Color(0.1, 0.1, 0.14))
+	Art.piece(self, "ob_chart", OB_CHART + Vector2(0, 40), 0.9)
+	# moonlight down the middle at night, lamp warmth by day
+	if G.night_now(): draw_colored_polygon(PackedVector2Array([Vector2(512, 300), Vector2(768, 300), Vector2(820, 600), Vector2(460, 600)]), Color(0.6, 0.7, 1.0, 0.07))
+	else: draw_circle(Vector2(920, 420), 180, Color(1.0, 0.8, 0.5, 0.05))
+
+func vx_draw_panel(o: Vector2, f: Font) -> void:
+	if panel_kind != "stars": return
+	star_t += get_process_delta_time()
+	var tms := float(Time.get_ticks_msec()) / 1000.0
+	var t := sky_tex()
+	draw_rect(Rect2(o, Vector2(1280, 720)), Color("0d1b33"))
+	if t != null: draw_texture_rect(t, Rect2(o + Vector2(0, -12), Vector2(1288, 642)), false)
+	# the eyepiece: everything outside a soft circle falls away
+	var c: Dictionary = G.constellation_now()
+	var k: float = clampf(star_t / 1.6, 0.0, 1.0)
+	for li in c.lines:
+		var a: Vector2 = o + Vector2(c.pts[li[0]]); var b: Vector2 = o + Vector2(c.pts[li[1]])
+		draw_line(a, a.lerp(b, k), Color(0.6, 0.85, 1.0, 0.55), 2.0)
+	for pi in c.pts.size():
+		var p: Vector2 = o + Vector2(c.pts[pi])
+		var tw: float = 0.75 + 0.25 * sin(tms * 3.0 + float(pi) * 1.7)
+		draw_circle(p, 7.0, Color(0.7, 0.85, 1.0, 0.18 * tw))
+		draw_circle(p, 3.0, Color(1, 1, 1, tw))
+	Art.panel(self, Rect2(o + Vector2(290, 560), Vector2(700, 120)))
+	hs(f, o, Vector2(290, 600), String(c.n) + ("   (new to Fenn's catalogue)" if star_new else ""), 24, Art.UI_BRASS, HORIZONTAL_ALIGNMENT_CENTER, 700.0)
+	hs(f, o, Vector2(310, 634), String(c.text), 15, Art.UI_INK, HORIZONTAL_ALIGNMENT_CENTER, 660.0)
+	hs(f, o, Vector2(0, 708), "Press any button to look away", 13, Art.UI_MUTED, HORIZONTAL_ALIGNMENT_CENTER, 1280.0)
+
 func quarry_fight() -> void:
 	G.s.pos = [float(MINE_DOOR.x), float(MINE_DOOR.y) + 50.0]
 	go_fight("land", 4)
@@ -839,6 +933,7 @@ func draw_quarry_back() -> void:
 # ---------------------------------------------------------------- The Old Seed House
 func room_pieces(r: String) -> Array:
 	if r == "vault": return vault_pieces()
+	if r == "observatory": return [["ob_telebig", OB_SCOPE.x, OB_SCOPE.y, 2.4, true], ["cr_shelfL", 920, 312, 1.6, true], ["cr_shelfS", 1000, 306, 1.6, true]]
 	if r != "seedhouse": return super(r)
 	return [
 		["cr_shelfL", 340, 270, 1.6, true], ["cr_shelfS", 440, 262, 1.6, true],
@@ -962,7 +1057,11 @@ func journal_book_cells() -> Array:
 			var fw: bool = G.secret_found(String(wsx.id))
 			cat.append({"n": String(wsx.n).capitalize() if fw else "???", "c": -1, "icon": "tf_mound", "dim": not fw,
 				"lines": [String(wsx.text) if fw else "Buried somewhere in %s." % String(G.WILDS.get(wr, {}).get("n", "the wilds"))]})
-	books.append({"head": "Fenn's catalogue  (%d/%d)" % [nrel + G.secrets_found(), G.RELIC_ORDER.size() + G.secrets_total()], "cells": cat})
+	for cst in G.CONSTELLATIONS:
+		var fs2: bool = G.s.get("stars", {}).has(String(cst.id))
+		cat.append({"n": String(cst.n) if fs2 else "???", "c": -1, "icon": "st_" + String(cst.id), "dim": not fs2,
+			"lines": [String(cst.text) if fs2 else "A %s constellation, seen from Fenn's observatory after dark." % String(G.SEASONS[int(cst.se)]).to_lower()]})
+	books.append({"head": "Fenn's catalogue  (%d/%d)" % [nrel + G.secrets_found() + G.stars_seen(), G.RELIC_ORDER.size() + G.secrets_total() + G.CONSTELLATIONS.size()], "cells": cat})
 	# Bree's stud book: one of every kind raised to devoted, and a blue ribbon
 	var studc: Array = []
 	for ak in G.ANIMALS:

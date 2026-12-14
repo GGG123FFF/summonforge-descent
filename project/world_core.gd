@@ -1766,7 +1766,7 @@ const ROOM_MUSIC := {"house": ["22"], "market": ["22"], "smith": ["22"], "healer
 	"glade": ["n_peaceful", "n_sunny"], "barn": ["n_goodtime"], "stable": ["n_goodtime"], "guild": ["n_adventure"], "cellar": ["n_quiet"],
 	"museum": ["n_calmvillage"], "harbour": ["n_boat", "n_aquatic"], "isle": ["n_mystical"],
 	"fen": ["n_mystical", "n_quiet"], "orchard": ["n_peaceful", "n_sunny"],
-	"pasture": ["n_sunny", "n_goodtime"], "quarry": ["10", "n_adventure"], "seedhouse": ["n_calmvillage", "n_quiet"], "vault": ["10", "n_adventure"]}
+	"pasture": ["n_sunny", "n_goodtime"], "quarry": ["10", "n_adventure"], "seedhouse": ["n_calmvillage", "n_quiet"], "vault": ["10", "n_adventure"], "observatory": ["n_quiet", "n_calmvillage"]}
 
 func world_music() -> void:
 	if room != "":
@@ -2404,6 +2404,7 @@ const ROOMS := {
 	"quarry": {"n": "The Old Quarry", "fl": "ci_stone"},
 	"seedhouse": {"n": "the Old Seed House", "fl": "ci_parq"},
 	"vault": {"n": "the guild vault", "fl": "ci_sbrick"},
+	"observatory": {"n": "Fenn's observatory", "fl": "ci_parq"},
 }
 const HARBOUR_DOOR := Vector2(1700, 3280)
 const MUSEUM_DOOR := Vector2(1560, 1900)
@@ -2742,7 +2743,7 @@ func enter_room(r: String) -> void:
 	if r == "glade": G.s.flags["glade_found"] = true
 	if r == "harbour": G.s.flags["harbour_found"] = true
 	var rn: String = String(ROOMS[r].n)
-	toast("You step inside %s." % (rn if rn.begins_with("The ") or rn.begins_with("the ") or rn.begins_with("your ") else "the " + rn), 1.5)
+	toast("You step inside %s." % (rn if rn.begins_with("The ") or rn.begins_with("the ") or rn.begins_with("your ") or rn.contains("'s ") else "the " + rn), 1.5)
 	var sv: String = St.on_visit(r)
 	if sv != "": toast(sv, 3.5)
 	vx_scene_enter(r)
@@ -2934,6 +2935,7 @@ func vx_draw_world_doors(_vr: Rect2) -> void: pass
 func vx_pass_targets(_list: Array) -> void: pass
 func vx_pass_interact(_id: String) -> bool: return false
 func vx_draw_journal(_o: Vector2, _f: Font) -> void: pass
+func vx_draw_panel(_o: Vector2, _f: Font) -> void: pass
 func vx_journal_input(_dir: String) -> bool: return false
 func vx_pond_catch(_fish: String) -> String: return ""
 func vx_map_labels(_lab: Callable) -> void: pass
@@ -5681,6 +5683,7 @@ func draw_panel(o: Vector2, f: Font) -> void:
 		"social": draw_social(o, f)
 		"calendar": draw_calendar(o, f)
 		"summary": draw_summary(o, f)
+		"stars": vx_draw_panel(o, f)
 
 func bag_items() -> Array:
 	var out: Array = []

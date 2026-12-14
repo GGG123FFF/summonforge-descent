@@ -313,7 +313,8 @@ func lx_targets(list: Array, pp: Vector2) -> void:
 		if not G.flag_get("brookside_found"):
 			G.s.flags["brookside_found"] = true
 			toast("Brookside", 2.5)
-		list.append({"id": "lx:obs", "pos": OBS_DOOR, "r": 64.0, "label": "Fenn's observatory"})
+		var oopen: bool = St.status("obs") == "done" or (St.status("obs") == "active" and St.stage_i("obs") >= 3)
+		list.append({"id": "lx:obs", "pos": OBS_DOOR, "r": 64.0, "label": "Go into Fenn's observatory" if oopen else "Fenn's observatory (locked)"})
 		list.append({"id": "lx:scope", "pos": OBS_SCOPE + Vector2(0, 30), "r": 56.0, "label": "Look through the old telescope"})
 		list.append({"id": "lx:stones", "pos": STONES_C, "r": 70.0, "label": "The standing stones"})
 		list.append({"id": "lx:boathouse", "pos": BOATHOUSE + Vector2(0, 24), "r": 70.0, "label": "The old boathouse"})
@@ -325,6 +326,8 @@ func lx_interact(id: String) -> bool:
 			fs["river"] = true
 			return true
 		"lx:obs":
+			if St.status("obs") == "done" or (St.status("obs") == "active" and St.stage_i("obs") >= 3):
+				enter_room("observatory"); return true
 			say_lines([{"who": "", "text": "A dome of white plates, half lost in ivy, on the only hill in the valley. The door is locked."},
 				{"who": "", "text": "Someone has chalked a star map across it, careful and small. It's Fenn's hand: you'd know those sevens anywhere."}])
 			G.s.flags["obs_seen"] = true

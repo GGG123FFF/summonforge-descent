@@ -601,7 +601,7 @@ func pet_day(news: Array) -> void:
 			s.gold += take
 			news.append("%s left %dg on the doorstep. You decide not to ask." % [p.name, take])
 
-const VERSION := "0.51.0"
+const VERSION := "0.52.0"
 const VERSION_DATE := "13 Dec 2026"
 # mine easter eggs by floor (found in the hidden chambers); EGGS holds what they say and give
 const MINE_EGGS := {2: "duck", 3: "frog", 4: "bell", 5: "ghost", 8: "cat", 9: "bat", 11: "totem", 13: "rock", 17: "bard", 21: "jon", 25: "map", 33: "dev", 42: "answer"}
@@ -2747,7 +2747,7 @@ func valley_parts() -> Array:
 	return [
 		{"n": "Hesper's ledger", "have": seedbank().size(), "of": CROPS.size(), "w": 8.0},
 		{"n": "Wren's herbarium", "have": herb_count(), "of": herb_total(), "w": 8.0},
-		{"n": "Fenn's catalogue", "have": nrel + secrets_found(), "of": RELIC_ORDER.size() + secrets_total(), "w": 8.0},
+		{"n": "Fenn's catalogue", "have": nrel + secrets_found() + stars_seen(), "of": RELIC_ORDER.size() + secrets_total() + CONSTELLATIONS.size(), "w": 8.0},
 		{"n": "Bree's stud book", "have": stud_count(), "of": stud_total(), "w": 8.0},
 		{"n": "Tolly's catch log", "have": fish_caught(), "of": FISH.size(), "w": 8.0},
 		{"n": "Hearts", "have": hh, "of": hn, "w": 20.0},
@@ -3010,6 +3010,49 @@ func hs_water(a: Dictionary) -> String:
 	a.sw_day = int(s.day)
 	a.love = int(a.get("love", 0)) + HS_LOVE
 	return "It drinks the warm water and leans against you. (+%d love)" % HS_LOVE
+
+# ---------------------------------------------------------------- Fenn's observatory (v0.52)
+# One constellation stands highest each season. Look at it through the great telescope, after dark,
+# and it goes into Fenn's catalogue. pts are on the 1280x640 night-sky view; lines join them.
+const CONSTELLATIONS := [
+	{"id": "c_lantern", "n": "The Lantern", "se": 0,
+		"pts": [Vector2(560, 80), Vector2(620, 60), Vector2(680, 80), Vector2(690, 160), Vector2(650, 200), Vector2(590, 200), Vector2(550, 160)],
+		"lines": [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 0]],
+		"text": "Seven stars in a ring, like a lantern held up. Sailors took their bearings from it before the harbour had a light."},
+	{"id": "c_heron", "n": "The Heron", "se": 1,
+		"pts": [Vector2(300, 220), Vector2(360, 150), Vector2(420, 120), Vector2(470, 90), Vector2(500, 60), Vector2(520, 110), Vector2(430, 200), Vector2(400, 260)],
+		"lines": [[0, 1], [1, 2], [2, 3], [3, 4], [2, 5], [1, 6], [6, 7]],
+		"text": "A long neck, one long leg, a beak aimed at the moon. It stands over the river all summer."},
+	{"id": "c_wheel", "n": "The Harvest Wheel", "se": 2,
+		"pts": [Vector2(900, 150), Vector2(970, 150), Vector2(935, 90), Vector2(865, 90), Vector2(830, 150), Vector2(865, 210), Vector2(935, 210)],
+		"lines": [[0, 1], [0, 2], [0, 3], [0, 4], [0, 5], [0, 6], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 1]],
+		"text": "Six stars round a seventh. The old farmers sowed their winter wheat when it stood upright at midnight."},
+	{"id": "c_wyrm", "n": "The Sleeping Wyrm", "se": 3,
+		"pts": [Vector2(150, 120), Vector2(230, 90), Vector2(320, 110), Vector2(400, 90), Vector2(470, 130), Vector2(520, 110), Vector2(580, 150), Vector2(600, 200)],
+		"lines": [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7]],
+		"text": "A long curl of stars low in the winter sky. Fenn swears it's the same shape as the skull in the Cinder Stair."},
+]
+
+func night_now() -> bool:
+	return float(s.time) >= 20.0 or float(s.time) < 4.0
+
+func constellation_now() -> Dictionary:
+	for c in CONSTELLATIONS:
+		if int(c.se) == season(): return c
+	return {}
+
+func stars_seen() -> int:
+	return s.get("stars", {}).size()
+
+# look through the great telescope: records this season's constellation; true when it's new
+func stargaze() -> bool:
+	var c := constellation_now()
+	if not s.has("stars"): s["stars"] = {}
+	var fresh: bool = not s.stars.has(String(c.id))
+	s.stars[String(c.id)] = int(s.day)
+	St.bump("stargaze")
+	if fresh and stars_seen() >= CONSTELLATIONS.size(): set_flag("star_atlas_done")
+	return fresh
 
 # ---------------------------------------------------------------- farming
 func plot_key(c: Vector2i) -> String:

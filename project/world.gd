@@ -289,6 +289,12 @@ func _setup_shot() -> void:
 			G.s.time = 12.0; G.s.wx = 0; P.pos = Vector2(370, 660); G.s.ch1_done = true; G.s.day = 20
 			for bk in G.FARM_BUILD_ORDER: G.set_flag(G.build_flag(String(bk)))
 			_build_solids()
+		"obsroom":
+			G.fresh(); G.s.intro = true; G.s.ch1_done = true; G.s.time = 21.0; G.set_flag("obs_done")
+			enter_room("observatory"); P.pos = Vector2(640, 500); P.face = Vector2.UP
+		"stars":
+			G.fresh(); G.s.intro = true; G.s.ch1_done = true; G.s.time = 22.0; G.s.day = G.SEASON_DAYS * 2 + 3; G.set_flag("obs_done")
+			enter_room("observatory"); star_new = G.stargaze(); star_t = 5.0; panel_kind = "stars"; mode = "panel"
 		"vault0":
 			G.fresh(); G.s.intro = true; G.s.ch1_done = true; G.set_flag("land_quarry"); G.set_flag("pip_vault_rumour"); G.s.friend["pip"] = 100
 			St.npc_act("pip", "vault"); enter_room("vault"); P.pos = VT_WORK + Vector2(0, 40)
@@ -2401,6 +2407,7 @@ func run_tests() -> void:
 	test_fish_round()
 	test_phase5()
 	test_land()
+	test_observatory()
 
 # ---------------------------------------------------------------- v0.44: beyond the hedge
 func test_valley() -> void:
@@ -3026,6 +3033,8 @@ func test_winter_record() -> void:
 	for ak in G.ANIMALS: G.stud()[ak] = 1
 	G.s.shows = {"1_0": 0}
 	for fk in G.FISH: G.catch_note(String(fk), 10)
+	G.s.stars = {}
+	for cst in G.CONSTELLATIONS: G.s.stars[String(cst.id)] = 1
 	for id in G.NPCS: G.s.friend[id] = 100
 	for sk in G.SKILLS: G.s.xp[sk] = 999999
 	for sid in St.ORDER: St.st()[sid] = {"st": 99, "done": true}
@@ -3047,7 +3056,7 @@ func test_winter_record() -> void:
 	check("journal: five books on the shelf, Tolly's catch log among them", heads.has("Hesper's ledger") and heads.has("Fenn's catalogue") and heads.has("Wren's herbarium") and heads.has("Bree's stud book") and heads.has("Tolly's catch log"))
 	var nsec := 0
 	for c4 in jc: if String(c4.get("book", "")).begins_with("Fenn") and not bool(c4.get("pad", false)): nsec += 1
-	check("journal: Fenn's catalogue now lists the secrets as well as the relics", nsec == G.RELIC_ORDER.size() + G.secrets_total())
+	check("journal: Fenn's catalogue lists the relics, the secrets and the constellations", nsec == G.RELIC_ORDER.size() + G.secrets_total() + G.CONSTELLATIONS.size())
 	journal_sub = "stories"
 	G.fresh(); _build_solids()
 
@@ -3320,4 +3329,51 @@ func test_land() -> void:
 	var crch: Array = land_reach(Vector2(1280, 2360), [FEN_DOOR + Vector2(40, 0), HARBOUR_DOOR + Vector2(0, -40), GATE + Vector2(0, -60), RUINS_POS + Vector2(0, 40)], Rect2(CIN_X0, CINDER_Y0, CIN_X1 - CIN_X0, 1040))
 	check("Cinder Stair: the fen, the harbour path, the ruins and the gate are all reachable", crch.all(func(x): return x))
 	if not crch.all(func(x): return x): print("  cinder reach: %s" % str(crch))
+	G.fresh(); _build_solids(); room = ""; mode = "play"
+
+# ---------------------------------------------------------------- v0.52: Fenn's observatory
+func test_observatory() -> void:
+	G.fresh(); G.s.ch1_done = true; room = ""; mode = "play"; _build_solids()
+	G.s.friend["fenn"] = 100
+	check("observatory: Fenn's story waits until you've seen the place", St.status("obs") == "locked")
+	P.pos = OBS_DOOR + Vector2(0, 10)
+	var ot: Dictionary = find_target()
+	check("observatory: locked on the hill at first", String(ot.get("id", "")) == "lx:obs" and String(ot.label).contains("locked"))
+	interact(ot); mode = "play"
+	check("observatory: seeing the door opens Fenn's story", G.flag_get("obs_seen") and St.status("obs") == "ready")
+	St.npc_act("fenn", "obs")
+	check("observatory: Fenn wants gold and stone for the dome", String(St.stage("obs").do) == "bring" and St.bring_text(St.stage("obs")).contains("40 stone"))
+	G.s.gold = 800; G.s.stone = 40
+	St.npc_act("fenn", "obs")
+	check("observatory: paid, then two days' wait", int(G.s.gold) == 0 and G.stone() == 0 and String(St.stage("obs").do) == "wait")
+	G.s.day += 2; St.refresh()
+	P.pos = OBS_DOOR + Vector2(0, 10)
+	check("observatory: then the door opens", String(find_target().get("label", "")).begins_with("Go into"))
+	interact(find_target())
+	check("observatory: inside, the visit counts", room == "observatory" and String(St.stage("obs").key) == "stargaze")
+	var orr: Array = audit_room("observatory")
+	check("observatory: exit, telescope and charts are reachable", orr.has("r:out") and orr.has("ob:scope") and orr.has("ob:chart"))
+	G.s.time = 12.0
+	P.pos = OB_SCOPE + Vector2(0, 40)
+	interact(room_target())
+	check("observatory: no stars at noon", mode != "panel" and G.stars_seen() == 0)
+	mode = "play"; G.s.time = 22.0
+	var cat0: float = 0.0
+	for vp in G.valley_parts(): if String(vp.n) == "Fenn's catalogue": cat0 = float(vp.have)
+	interact(room_target())
+	check("observatory: at night the telescope shows this season's constellation", mode == "panel" and panel_kind == "stars" and star_new and G.stars_seen() == 1)
+	check("observatory: and the story is done", St.status("obs") == "done" and G.flag_get("obs_done"))
+	var cat1: float = 0.0
+	for vp2 in G.valley_parts(): if String(vp2.n) == "Fenn's catalogue": cat1 = float(vp2.have)
+	check("observatory: the constellation counts towards Fenn's catalogue", cat1 == cat0 + 1.0)
+	check("observatory: looking again the same season adds nothing", not G.stargaze() and G.stars_seen() == 1)
+	for se in 4:
+		G.s.day = G.SEASON_DAYS * se + 2; G.stargaze()
+	check("observatory: one constellation a season, four in all", G.stars_seen() == 4 and G.flag_get("star_atlas_done"))
+	check("observatory: every constellation has an icon", G.CONSTELLATIONS.all(func(c): return Art.atlas.has("st_" + String(c.id))))
+	check("observatory: the night sky art loads", sky_tex() != null)
+	mode = "play"; panel_kind = ""
+	leave_room()
+	check("observatory: out onto the hill", room == "" and P.pos.distance_to(OBS_DOOR) < 80.0)
+	check("credits: the night sky is credited", FileAccess.get_file_as_string("res://credits.txt").contains("132099795"))
 	G.fresh(); _build_solids(); room = ""; mode = "play"

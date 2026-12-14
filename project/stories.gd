@@ -159,8 +159,24 @@ const STORIES := {
 			{"t": "See the hot spring in the Greenwood Glade.", "do": "visit", "room": "glade"}],
 		"reward": {"friend": {"wick": 20}, "flag": "hotspring",
 			"text": "The hot spring is open in the Greenwood Glade: a bottle of warm water a day for one of your animals (+3 love), and a soak in the evenings that puts your energy back."}},
+	# v0.52: Fenn's observatory, on the hill in Brookside
+	"obs": {"n": "The Observatory", "who": "fenn", "sys": "Exploring", "hearts": 3, "day": 1, "need": "obs_seen",
+		"blurb": "There's a locked observatory on the hill past the river, with Fenn's star map chalked on the door. Fenn has been hoping nobody would ask about it.",
+		"stages": [
+			{"t": "Ask Fenn about the observatory in Brookside.", "do": "talk", "npc": "fenn",
+				"lines": [["Fenn", "You found it. Of course you found it. You find everything, it's very inconvenient for a man with secrets."],
+					["Fenn", "My teacher built it. She said a valley that only looks down at its soil forgets there's anything above it."],
+					["Fenn", "The dome's seized and half the glass is cracked. I've had the key for eleven years and not the nerve, or the money."]]},
+			{"t": "Bring Fenn 800g and 40 stone to mend the dome.", "do": "bring", "npc": "fenn", "gold": 800, "stone": 40,
+				"lines": [["Fenn", "That's... that's actually enough. Brann can do the stonework and I'll do the glass myself. I've been practising on jam jars."],
+					["Fenn", "Give me two days. Then come up after dark. Not before. The first look should be a proper one."]]},
+			{"t": "Fenn is mending the dome. Give it two days.", "do": "wait", "days": 2},
+			{"t": "Go into Fenn's observatory on the hill.", "do": "visit", "room": "observatory"},
+			{"t": "Come back after dark (8pm to 4am) and look through the great telescope.", "do": "count", "key": "stargaze", "goal": 1}],
+		"reward": {"friend": {"fenn": 25}, "flag": "obs_done",
+			"text": "The observatory is open. One constellation stands highest each season: look at it through the great telescope and it goes into Fenn's catalogue."}},
 }
-const ORDER := ["seed", "stray", "quarry", "mirror", "leg_dawn", "leg_lion", "leg_queen", "leg_frost", "vault", "spring"]
+const ORDER := ["seed", "stray", "quarry", "mirror", "leg_dawn", "leg_lion", "leg_queen", "leg_frost", "vault", "spring", "obs"]
 
 # ---------------------------------------------------------------- state
 func st() -> Dictionary:
