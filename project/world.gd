@@ -442,7 +442,7 @@ func _setup_shot() -> void:
 			wh = 5; w_combo = 2; w_combo_t = 0.5; w_cd = 0.0
 			wild_swing()
 			w_hurt_fx = 0.42; w_lost = 2; w_lost_t = 0.4; w_stop = 0.0
-		"ui_tool", "ui_wrong", "ui_radial":
+		"ui_tool", "ui_wrong":
 			G.s.ch1_done = true; G.s.day = 20; G.s.time = 11.0; G.s.wx = 0
 			G.s.tools = [2, 2, 1, 3, 4, 1]; G.s.tool = "can" if shot != "ui_wrong" else "hoe"
 			G.s.seeds["turnip"] = 6; G.s.seeds["potato"] = 3; G.s.seeds["sprinkler"] = 1; G.s.seed_sel = "turnip"
@@ -452,7 +452,11 @@ func _setup_shot() -> void:
 			P.pos = PL + Vector2(5.5, 6.7) * PS; P.face = Vector2.UP
 			if shot == "ui_tool":
 				start_act("water", tool_wp("can"), func(): pass); act.t = 0.33
-			if shot == "ui_radial": radial_open = true; radial_sel = 4
+		"ui_tut":
+			# the busiest the play HUD gets: tutorial card, a toast, an interact prompt, the hotbar and its name plate
+			P.pos = Vector2(560, 860); P.face = Vector2.UP
+			tut_start(); tut = 1
+			toast("You pick up the hoe. The handle is worn smooth where someone held it for years.", 6.0)
 		"ui_pause":
 			G.s.ch1_done = true; P.pos = Vector2(900, 800); pause_menu()
 		"ui_bag":
@@ -481,6 +485,72 @@ func _setup_shot() -> void:
 
 func check(name: String, ok: bool) -> void:
 	print(("PASS  " if ok else "FAIL  ") + name)
+
+# ---- v0.54 placement audit: nothing that stands on the ground stands in anything else ----
+# every fixed structure with its base footprint (the same footprint the keep-clear tree check uses)
+func placement_bases() -> Array:
+	var out: Array = []
+	for pr in PROPS:
+		var pn: String = pr.p
+		if not is_tree_piece(pn) and not keep_skip(pn): out.append([pn + "@%d,%d" % [int(pr.at.x), int(pr.at.y)], keep_base(pn, pr.at, float(pr.s))])
+	for lst in [FARM_DECO, VILLAGE_DECO, BROOK_DECO, TEMPLE_DECO, CINDER_DECO]:
+		for d in lst:
+			var dn: String = String(d[1])
+			if not is_tree_piece(dn) and not keep_skip(dn): out.append([dn + "@%d,%d" % [int(Vector2(d[0]).x), int(Vector2(d[0]).y)], keep_base(dn, d[0], float(d[2]))])
+	out.append(["board", keep_base("a13_board", BOARD + Vector2(0, 30), 2.2)])
+	return out
+
+func placement_tests() -> void:
+	var bases: Array = placement_bases()
+	# cart stops: the rails and sign clear every structure, and the stop's prompt clears the board's
+	var cart_hits: Array = []
+	for ck in G.CART_STOPS:
+		var cp: Vector2 = G.CART_STOPS[ck].pos
+		var cr := Rect2(cp.x - 64, cp.y - 40, 130, 72)
+		for b in bases:
+			if Rect2(b[1]).intersects(cr): cart_hits.append("%s x %s" % [ck, b[0]])
+		for bd in BUILD:
+			if bld_rect(bd, bat(bd)).intersects(cr): cart_hits.append("%s x %s" % [ck, bd.p])
+	check("cart stops clear every prop, sign, bench and building (%s)" % ", ".join(cart_hits), cart_hits.is_empty())
+	var vcp: Vector2 = G.CART_STOPS["village"].pos
+	check("the plaza cart stop's prompt does not overlap the Help Wanted board's", vcp.distance_to(BOARD) >= 160.0)
+	# no two placed props share ground (lamps against shop fronts are by design, so buildings are left out)
+	var prop_hits: Array = []
+	for i in bases.size():
+		for j in range(i + 1, bases.size()):
+			var ra: Rect2 = bases[i][1]
+			var rb2: Rect2 = bases[j][1]
+			if ra.intersects(rb2) and ra.intersection(rb2).get_area() > 0.25 * minf(ra.get_area(), rb2.get_area()): prop_hits.append("%s x %s" % [bases[i][0], bases[j][0]])
+	check("no two props stand in each other (%s)" % ", ".join(prop_hits), prop_hits.is_empty())
+	# the keep-clear check hides a tree whose trunk lands in a structure's base, and only then
+	keep_reg.clear(); keep_hide.clear()
+	keep_note(Vector2(5000, 5000), Rect2(4960, 4980, 80, 20))
+	check("a tree planted in a structure's base is not drawn", tree_blocked("cl_pineS", Vector2(5000, 5000), 1.0))
+	check("a tree beside it still is", not tree_blocked("cl_pineS", Vector2(5200, 5000), 1.0))
+	check("non-trees are never hidden", not tree_blocked("cl_bench", Vector2(5000, 5000), 1.0))
+	keep_reg.clear(); keep_hide.clear()
+	# controls: in play, no pad button or key does two jobs
+	var seen := {}
+	var clash: Array = []
+	for a in ["attack", "block", "lock", "roll", "interact", "elem", "slot_prev", "slot_next", "row_prev", "row_next", "inventory", "restart"]:
+		for ev in InputMap.action_get_events(a):
+			var key := ""
+			if ev is InputEventJoypadButton: key = "pad%d" % ev.button_index
+			elif ev is InputEventJoypadMotion: key = "axis%d%s" % [ev.axis, "+" if ev.axis_value > 0.0 else "-"]
+			elif ev is InputEventKey: key = "key%d" % ev.physical_keycode
+			if key == "": continue
+			if seen.has(key) and seen[key] != a: clash.append("%s: %s / %s" % [key, seen[key], a])
+			seen[key] = a
+	check("no button is bound to two play actions (%s)" % ", ".join(clash), clash.is_empty())
+	var back_skips := false
+	for ev in InputMap.action_get_events("inventory"):
+		if ev is InputEventJoypadButton and ev.is_action("elem"): back_skips = true
+	check("the tutorial's skip button is not the backpack button", not back_skips)
+	var hb_keys := [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9, KEY_0, KEY_TAB, KEY_K, KEY_M, KEY_B]
+	var hk_clash: Array = []
+	for hk in hb_keys:
+		if seen.has("key%d" % hk): hk_clash.append(OS.get_keycode_string(hk))
+	check("the fixed keys (1-0, Tab, K, M, B) are not also remappable actions (%s)" % ", ".join(hk_clash), hk_clash.is_empty())
 
 func run_tests() -> void:
 	G.fresh()
@@ -1287,6 +1357,7 @@ func run_tests() -> void:
 	for ck in G.CART_STOPS:
 		if blocked(G.CART_STOPS[ck].pos): stops_ok = false
 	check("cart stops are on open ground", stops_ok)
+	placement_tests()
 	G.fresh(); G.s.ch1_done = true; G.s.intro = true; G.s.crops = {}; G.s.chest = {}; mode = "play"; room = ""
 	# guild and chapter 2
 	G.fresh(); G.s.ch1_done = true; G.s.intro = true; G.s.day = 9; G.s.mine_best = 4

@@ -9,3 +9,4 @@ project/shot*.png
 
 # Steam Deck build output (build_steamdeck.sh)
 build/
+project/audit_*.json

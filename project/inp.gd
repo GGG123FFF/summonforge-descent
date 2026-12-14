@@ -64,7 +64,8 @@ func _defaults() -> void:
 	# the old bow button, kept as an empty action so nothing that asks about it errors
 	if not InputMap.has_action("bow"): InputMap.add_action("bow")
 	# page turning in the menus (the bag's pages, the Journal's sections): the triggers, or [ ] / PgUp PgDn.
-	# Not remappable: they share the triggers with block and attack, and menus check these first.
+	# Not remappable: they share the triggers with the hotbar-row actions, which only act in play, while
+	# these only act inside the tabbed screens, so the two never fire in the same place.
 	_ja("pg_prev", JOY_AXIS_TRIGGER_LEFT, 1.0); _k("pg_prev", KEY_BRACKETLEFT); _k("pg_prev", KEY_PAGEUP)
 	_ja("pg_next", JOY_AXIS_TRIGGER_RIGHT, 1.0); _k("pg_next", KEY_BRACKETRIGHT); _k("pg_next", KEY_PAGEDOWN)
 	# "advance": moves dialogue and cutscenes on, so Enter, Space and a mouse click all work there too

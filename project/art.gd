@@ -54,6 +54,13 @@ func piece_size(name: String) -> Vector2:
 	return Vector2(r[2], r[3])
 
 # draw an atlas piece with its bottom-centre at `at`
+# the placement audit (--audit): every piece drawn into the world is recorded with the rect it covers
+var audit_on := false
+var audit: Dictionary = {}
+var audit_view := 0   # which sweep tile drew it: the farm side and the temple side draw the same ground differently
+func audit_add(name: String, r: Rect2) -> void:
+	if audit_on: audit["%d:%s@%d,%d" % [audit_view, name, int(r.position.x), int(r.position.y)]] = [name, r.position.x, r.position.y, r.size.x, r.size.y, audit_view]
+
 func piece(ci: CanvasItem, name: String, at: Vector2, sc: float = 1.0, mod: Color = Color.WHITE) -> void:
 	if not atlas.has(name): return
 	var a: Dictionary = atlas[name]
@@ -62,6 +69,7 @@ func piece(ci: CanvasItem, name: String, at: Vector2, sc: float = 1.0, mod: Colo
 	var r: Array = a.r
 	var sz := Vector2(r[2], r[3]) * sc
 	ci.draw_texture_rect_region(t, Rect2(at - Vector2(sz.x * 0.5, sz.y), sz), Rect2(r[0], r[1], r[2], r[3]), mod)
+	if audit_on: audit_add(name, Rect2(at - Vector2(sz.x * 0.5, sz.y), sz))
 
 # the swimming koi sheet (art/koi.png, 48px cells, rows face down/left/right/up, three frames a fish):
 # 0 orange, 1 dark, 2 silver-blue koi; 3 red and 4 cyan dragon koi (the legendaries)
@@ -348,7 +356,7 @@ const UI_BRASS_INK := Color("1d1607")
 const UI_INK := Color("f0e7d3")
 const UI_MUTED := Color("9bb2ab")
 const UI_HURT := Color("e0384a")
-# tool tiers, the same five everywhere a tier is shown (hotbar strip, bag, radial, smith)
+# tool tiers, the same five everywhere a tier is shown (hotbar, backpack, smith)
 const TIER_N := ["Basic", "Copper", "Iron", "Gold", "Iridium"]
 const TIER_COL := [Color("9a9488"), Color("d0804a"), Color("b8c4cc"), Color("f0c850"), Color("b07ae8")]
 # what kind of thing an item is, shown as a coloured chip on every bag cell

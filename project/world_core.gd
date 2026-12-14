@@ -49,7 +49,7 @@ const PROPS := [
 	{"p": "a11_flowers", "at": Vector2(300, 700), "s": 1.0, "n": ""},
 	{"p": "a11_flowers", "at": Vector2(1560, 830), "s": 1.0, "n": ""},
 	{"p": "a11_fern", "at": Vector2(1850, 1100), "s": 1.0, "n": ""},
-	{"p": "a11_stump", "at": Vector2(1700, 900), "s": 1.0, "n": ""},
+	{"p": "a11_stump", "at": Vector2(1600, 1090), "s": 1.0, "n": ""},
 	{"p": "cl_lamp", "at": Vector2(800, 1678), "s": 0.6, "n": ""},
 	{"p": "cl_lamp", "at": Vector2(1020, 1678), "s": 0.6, "n": ""},
 	{"p": "cl_lamp", "at": Vector2(1500, 1678), "s": 0.6, "n": ""},
@@ -65,7 +65,7 @@ const PROPS := [
 	{"p": "cl_lamp", "at": Vector2(1700, 2098), "s": 0.6, "n": ""},
 	{"p": "cl_lamp", "at": Vector2(1110, 1930), "s": 0.6, "n": ""},
 	{"p": "cl_lamp", "at": Vector2(1450, 1930), "s": 0.6, "n": ""},
-	{"p": "cl_bench", "at": Vector2(1040, 1790), "s": 0.9, "n": ""}, {"p": "cl_bench", "at": Vector2(1440, 1930), "s": 0.9, "n": ""}, {"p": "cl_bench", "at": Vector2(700, 1760), "s": 0.9, "n": ""},
+	{"p": "cl_bench", "at": Vector2(1040, 1790), "s": 0.9, "n": ""}, {"p": "cl_bench", "at": Vector2(700, 1760), "s": 0.9, "n": ""},
 	{"p": "cl_apple", "at": Vector2(170, 640), "s": 0.9, "n": ""},
 	{"p": "cl_cherry", "at": Vector2(560, 560), "s": 0.9, "n": ""},
 	{"p": "cl_pear", "at": Vector2(110, 820), "s": 0.9, "n": ""},
@@ -209,9 +209,6 @@ const ACTS := {"hoe": [5, 6, 0.5, 0.6], "water": [8, 8, 0.75, 0.5], "harvest": [
 var act: Dictionary = {}
 var charge_time: float = 0.0  # for tool charging (hold Interact)
 var charge_tool: String = ""   # tool being charged
-var radial_open: bool = false
-var radial_prev: bool = false
-var radial_sel: int = 0
 const BF_KINDS := ["cabbage", "monarch", "azure", "admiral", "morpho", "luna"]
 var bugs: Array = []        # butterflies on the farm: {pos, vel, k, t}
 var bug_day := -1
@@ -942,7 +939,7 @@ func npc_sheltered(id: String) -> bool:
 
 # villagers walk the village roads between their haunts through the day
 const NODES := {"gate": Vector2(1180, 1450), "plaza": Vector2(1180, 1710), "door_m": Vector2(690, 1710), "door_s": Vector2(1350, 1710), "door_h": Vector2(1930, 1710), "door_e": Vector2(690, 2130),
-	"elA": Vector2(560, 1760), "elB": Vector2(560, 2120), "board": Vector2(1120, 1790), "wellW": Vector2(1215, 1850), "wellS": Vector2(1280, 1890), "wellE": Vector2(1345, 1850),
+	"elA": Vector2(560, 1760), "elB": Vector2(560, 2120), "board": Vector2(1178, 1786), "wellW": Vector2(1215, 1850), "wellS": Vector2(1280, 1890), "wellE": Vector2(1345, 1850),
 	"pond": Vector2(1790, 1890), "south": Vector2(1280, 2250), "sC": Vector2(1280, 2130), "eA": Vector2(2060, 1710), "eB": Vector2(2060, 2130)}
 const EDGES := [["gate", "plaza"], ["plaza", "door_m"], ["plaza", "door_s"], ["door_s", "door_h"], ["door_m", "elA"], ["elA", "elB"], ["elB", "door_e"], ["plaza", "board"], ["board", "wellW"],
 	["wellW", "wellS"], ["wellS", "wellE"], ["wellE", "pond"], ["wellS", "south"], ["door_h", "pond"], ["door_e", "sC"], ["sC", "eB"], ["eB", "eA"], ["eA", "door_h"], ["sC", "south"]]
@@ -4033,7 +4030,8 @@ func draw_wild_gates() -> void:
 func draw_museum_gate() -> void:
 	if not Rect2(cam.position - Vector2(760, 440), Vector2(1520, 880)).has_point(MUSEUM_DOOR): return
 	Art.piece(self, "tf_statue", MUSEUM_DOOR + Vector2(0, -6), 1.4)
-	draw_string(ThemeDB.fallback_font, MUSEUM_DOOR + Vector2(-70, -64), "Curator's Hall", HORIZONTAL_ALIGNMENT_CENTER, 140, 13, Color("ffe08a"))
+	# queued like the other place names so it is drawn over the world (the plaza bench used to cover half of it)
+	queue_tag(Rect2(MUSEUM_DOOR + Vector2(-70, -80), Vector2(140, 22)), MUSEUM_DOOR + Vector2(-70, -56), "Curator's Hall", 140.0)
 
 func BDAYS_HAS(id: String) -> bool:
 	return G.BDAYS.has(id)
@@ -4112,6 +4110,7 @@ func draw_cart_stops() -> void:
 			draw_line(Vector2(cp.x - 58, cp.y + ry - 1), Vector2(cp.x + 58, cp.y + ry - 1), hi_c, 1.0)
 		for bx in [-64.0, 58.0]:
 			draw_rect(Rect2(cp.x + bx, cp.y + 4, 6, 24), Color("2e1e10")); draw_rect(Rect2(cp.x + bx + 1, cp.y + 6, 4, 6), Color("c8402a"))
+		Art.audit_add("cart_stop_" + k, Rect2(cp.x - 64, cp.y - 40, 130, 72))
 		if built: Art.piece(self, "dp_cm_cartB", cp + Vector2(0, 22), 1.5)
 		else:
 			# a little wooden sign: this stop can be restored
@@ -5239,9 +5238,9 @@ var tut_tool := ""
 
 const TUT_STEPS := [
 	["Walk the place", "WASD, the arrow keys or the left stick. Have a look round before you decide what you've bought."],
-	["Pick up a tool", "Q and E cycle your tools, or click the bar at the bottom. Anything but Auto will do."],
-	["Break the ground", "Stand on open grass with the Hoe out and hold Interact (A / Space). Forty years of nothing comes up easier than you'd think."],
-	["Get something in", "Open your pack (I, or the pack tab), choose a seed, then Interact on the soil you turned."],
+	["Pick up a tool", "LB and RB (the mouse wheel, or 1 to 0) step along your hotbar, or click it. Anything but Auto will do."],
+	["Break the ground", "Stand on open grass with the Hoe out and hold Interact (A / F). Forty years of nothing comes up easier than you'd think."],
+	["Get something in", "Your seeds sit on the hotbar too: pick a packet, then Interact on the soil you turned."],
 	["Go and be seen", "South through the gate to Lanternrest. Talk to anyone (Interact). They'll have opinions either way, so you may as well pick which."],
 	["Listen to the hum", "East, past the stone gate, to the Lost Temple. Find the Ember circle and stand in it. Ashe won't say more than that."]]
 
@@ -5281,7 +5280,7 @@ func draw_tutorial(o: Vector2, f: Font) -> void:
 	draw_multiline_string(f, r.position + Vector2(16, 46), TUT_STEPS[tut][1], HORIZONTAL_ALIGNMENT_LEFT, 570, 15, 2, Art.UI_INK)
 	var sk := Rect2(o + TUT_SKIP.position, TUT_SKIP.size)
 	draw_rect(sk, Color(0, 0, 0, 0.55)); draw_rect(sk, Color(Art.UI_BRASS, 0.7), false, 1.5)
-	draw_string(f, sk.position + Vector2(0, 21), "Skip tutorial  (K / Back)", HORIZONTAL_ALIGNMENT_CENTER, sk.size.x, 14, Art.UI_INK)
+	draw_string(f, sk.position + Vector2(0, 21), "Skip tutorial  (%s)" % ("R3" if Inp.pad_last else "K"), HORIZONTAL_ALIGNMENT_CENTER, sk.size.x, 14, Art.UI_INK)
 
 func awaken(i: int) -> void:
 	var first: bool = not G.s.ch1_done
@@ -5437,7 +5436,9 @@ func _unhandled_input(ev: InputEvent) -> void:
 			hb_pick(hotbar_slot_at(ev.position)); get_viewport().set_input_as_handled()
 		elif mode == "play" and PILL.has_point(ev.position) and not target.is_empty():
 			interact(target); get_viewport().set_input_as_handled()
-	if mode == "play" and tut >= 0 and ((ev is InputEventKey and ev.pressed and not ev.echo and ev.physical_keycode == KEY_K) or (ev is InputEventJoypadButton and ev.pressed and ev.button_index == 4)):
+	# K, or on a pad the elements button (R3, which does nothing else on the overworld). It used to be
+	# Back, which since v0.54 also opens the backpack, so one press did both
+	if mode == "play" and tut >= 0 and ((ev is InputEventKey and ev.pressed and not ev.echo and ev.physical_keycode == KEY_K) or (ev is InputEventJoypadButton and ev.pressed and ev.is_action("elem"))):
 		tut_skip(); get_viewport().set_input_as_handled(); return
 	if mode == "play" and ((ev is InputEventKey and ev.pressed and not ev.echo and ev.physical_keycode == KEY_M) or (ev is InputEventJoypadButton and ev.pressed and ev.button_index == 7)):
 		toggle_cloud()
@@ -5527,10 +5528,15 @@ func _process(delta: float) -> void:
 				get_viewport().get_texture().get_image().save_png("res://shot_awaken_%s.png" % want)
 			if frames == 260 or shot_caps.size() >= 7: get_tree().quit(0)
 		elif shot.begins_with("atlas"):
+			if "--audit" in OS.get_cmdline_user_args(): Art.audit_on = true
 			if frames > 10 and frames % 4 == 0:
 				get_viewport().get_texture().get_image().save_png("res://shot_%s_%02d.png" % [shot, atlas_i])
 				atlas_i += 1
-				if atlas_i >= atlas_tiles().size(): get_tree().quit(0)
+				if atlas_i >= atlas_tiles().size():
+					if Art.audit_on:
+						var af := FileAccess.open("res://audit_%s.json" % shot, FileAccess.WRITE)
+						af.store_string(JSON.stringify(Art.audit.values())); af.close()
+					get_tree().quit(0)
 		elif frames == 12:
 			get_viewport().get_texture().get_image().save_png("res://shot_%s.png" % shot)
 			get_tree().quit(0)
@@ -5585,7 +5591,7 @@ func _process(delta: float) -> void:
 	var focus: Vector2 = cam_pos if cam_over else P.pos
 	cam.position = cam_for(focus)
 	if shot.begins_with("atlas") and atlas_i < atlas_tiles().size():
-		cam.position = atlas_tiles()[atlas_i]; P.pos = cam.position
+		cam.position = atlas_tiles()[atlas_i]; P.pos = cam.position; Art.audit_view = atlas_i
 	queue_redraw()
 
 func cam_for(focus: Vector2) -> Vector2:
@@ -6109,7 +6115,6 @@ func draw_bag(o: Vector2, f: Font) -> void:
 		if i >= G.pack_open():
 			Art.button(self, rr, false)
 			draw_rect(rr.grow(-2), Color(0, 0, 0, 0.45))
-			if i % 10 == 0: hs(f, o, cr.position + Vector2(0, 36), "Row 4: Marta sells it for %dg" % G.ROW4_COST, 13, Art.UI_MUTED, HORIZONTAL_ALIGNMENT_LEFT, 10 * INV_P)
 			continue
 		var e: Dictionary = p[i]
 		Art.pack_cell(self, f, rr, e, i == inv_c, i % 10 if i / 10 == row else -1)
@@ -6119,6 +6124,13 @@ func draw_bag(o: Vector2, f: Font) -> void:
 			var gc: Color = GROUP_COL[G.pack_group(id)]
 			draw_colored_polygon(PackedVector2Array([rr.position + Vector2(3, rr.size.y - 3), rr.position + Vector2(17, rr.size.y - 3), rr.position + Vector2(3, rr.size.y - 17)]), gc if i != inv_c else gc.darkened(0.35))
 		if i == inv_c: draw_rect(rr.grow(2), Art.UI_BRASS, false, 3.0)
+	# the locked fourth row: one plate centred over the whole row (the note used to start in the first
+	# slot and run under the next ones, so only "Row 4: Marta" showed)
+	if G.pack_open() < 40:
+		var lr0: Rect2 = inv_rect(30)
+		var lrr := Rect2(o + lr0.position + Vector2(2 * INV_P, 16), Vector2(6 * INV_P - 6, 28))
+		draw_rect(lrr, Color(0.05, 0.08, 0.08, 0.9)); draw_rect(lrr, Color(Art.UI_BRASS, 0.6), false, 1.5)
+		draw_string(f, lrr.position + Vector2(0, 19), "Row 4 locked  ·  Marta at the general store sells it for %dg" % G.ROW4_COST, HORIZONTAL_ALIGNMENT_CENTER, lrr.size.x, 13, Art.UI_INK)
 	# trash and sort
 	var tr := Rect2(o + inv_rect(INV_TRASH).position, inv_rect(INV_TRASH).size)
 	Art.button(self, tr, inv_c == INV_TRASH)
@@ -6461,9 +6473,23 @@ func draw_map(o: Vector2, f: Font) -> void:
 	z.call(Rect2(PL, Vector2(PCOLS * PS, PROWS * PS)), Color("6a4a2a"))
 	for pr in PENS: z.call(pr, Color("9a7a4a"))
 	draw_circle(mr.position + POND * sc, 110 * sc, Color("2f6a9a"))
+	# labels dodge each other: each tries above its dot, then below, right and left, and takes the first
+	# spot that is clear of every label already placed (Help Wanted used to print straight over Smithy)
+	var placed: Array = []
 	var lab := func(p: Vector2, s: String, c: Color):
-		draw_circle(mr.position + p * sc, 4, c)
-		draw_string(f, mr.position + p * sc + Vector2(-60, -8), s, HORIZONTAL_ALIGNMENT_CENTER, 120, 12, Art.UI_INK)
+		var dp: Vector2 = mr.position + p * sc
+		draw_circle(dp, 4, c)
+		var tw: float = f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 4.0
+		var cands: Array = [Vector2(-tw * 0.5, -22), Vector2(-tw * 0.5, 6), Vector2(8, -8), Vector2(-tw - 8.0, -8), Vector2(-tw * 0.5, -36), Vector2(-tw * 0.5, 20)]
+		var pick: Rect2 = Rect2(dp + Vector2(cands[0]), Vector2(tw, 15))
+		for cv in cands:
+			var rr := Rect2(dp + Vector2(cv), Vector2(tw, 15))
+			var clear := true
+			for q in placed:
+				if Rect2(q).intersects(rr): clear = false; break
+			if clear: pick = rr; break
+		placed.append(pick)
+		draw_string(f, pick.position + Vector2(2, 12), s, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Art.UI_INK)
 	lab.call(HOUSE_DOOR, "Home", Art.UI_BRASS)
 	lab.call(MINE_DOOR, "Mountain pass", Art.UI_INK)
 	lab.call(GATE, "Descent gate", Color("b890ff") if G.s.ch1_done else Art.UI_MUTED)
@@ -6898,8 +6924,6 @@ func draw_world(o: Vector2, f: Font) -> void:
 		draw_string(f, Vector2(500, 722), "Shipping bin", HORIZONTAL_ALIGNMENT_CENTER, 120, 13, Color(1, 1, 1, 0.85))
 		draw_field(f)
 		draw_pen()
-		Art.piece(self, "a13_board", BOARD + Vector2(0, 30), 2.2)
-		draw_string(f, BOARD + Vector2(-80, 48), "Help Wanted", HORIZONTAL_ALIGNMENT_CENTER, 160, 14, Color(1, 1, 1, 0.9))
 	var dl: Array = G.s.decor.duplicate()
 	dl.sort_custom(func(a, b): return a.y < b.y)
 	for dc in dl:
@@ -6943,7 +6967,9 @@ func draw_world(o: Vector2, f: Font) -> void:
 	draw_festival()
 	draw_trail_glints()
 	# wilds / circles - queued too, so the forest can correctly overlap their edges
-	for i in 4:
+	# (only from inside the temple: from the farm side the temple ground is woodland, and the totems used to
+	# stand up through the middle of those trees)
+	for i in (4 if area_of(P.pos) == "temple" else 0):
 		ds.append({"y": CIRCLES[i].y - 400.0, "k": "circle", "i": i})   # the shrine floor lies under everything
 		for pk in pil_n(i): ds.append({"y": pillar_pos(CIRCLES[i], pk, pil_n(i)).y + 16.0, "k": "cpil", "i": i, "pk": pk})
 	# village buildings: nothing of Lanternrest is drawn while you are still up on the farm
@@ -6963,6 +6989,9 @@ func draw_world(o: Vector2, f: Font) -> void:
 			if on_farm: draw_plot_marker(b, vis)
 			continue
 		ds.append({"y": bat(b).y - (400.0 if bool(b.get("flat", false)) else 0.0), "k": "bld", "b": b, "at": bat(b)})
+	# the Help Wanted board stands in the plaza: drawn y-sorted with everything else (it used to be drawn only
+	# while the farm was on screen, so from the plaza itself you could use the board but never see it)
+	if vis.grow(120).has_point(BOARD): ds.append({"y": BOARD.y + 30.0, "k": "board"})
 	var migd: bool = int(G.s.get("farm_mig", 0)) >= 1
 	for pr in PROPS:
 		if migd and MIG_PROPS.has(pr.p) and area_of(pr.at) == "farm": continue
@@ -6985,11 +7014,18 @@ func draw_world(o: Vector2, f: Font) -> void:
 	vx_world_ds(ds, vis)
 	lx_ds(ds, vis)
 	ds.sort_custom(func(a, b): return a.y < b.y)
+	keep_scan(ds)
 	for d in ds:
 		if d.k in SIDE_KINDS and side_hidden(float(d.y)): continue
 		match d.k:
-			"tree": draw_tree(d.p)
-			"ftree": Art.piece(self, d.nm, d.p, d.sc, d.mod)
+			"tree":
+				if not tree_blocked("", d.p, 1.0): draw_tree(d.p)
+			"ftree":
+				if not tree_blocked(d.nm, d.p, d.sc): Art.piece(self, d.nm, d.p, d.sc, d.mod)
+			"board":
+				Art.piece(self, "a13_board", BOARD + Vector2(0, 30), 2.2)
+				# the label rides above the board: below it, whoever was reading the board stood on it
+				Art.otext(self, f, BOARD + Vector2(0, -42), "Help Wanted", 14, Color(1, 1, 1, 0.92))
 			"vxtrough": vx_draw_trough()
 			"vx": vx_draw_ds(d, f, float(Time.get_ticks_msec()))
 			"lx": lx_draw_ds(d, f)
@@ -7490,6 +7526,7 @@ func draw_temple_wall(vis: Rect2, f: Font, inside: bool, ds: Array) -> void:
 		var ruins := [[Vector2(2000, 470), "dp_pil_b", 1.3], [Vector2(2560, 400), "dp_cc_tall4", 1.7], [Vector2(2780, 400), "dp_pil_b", 1.2], [Vector2(3300, 470), "dp_cc_tall4", 1.7], [Vector2(3460, 620), "dp_pil_b", 1.3],
 			[Vector2(3460, 1000), "dp_cc_tall1", 1.7], [Vector2(3320, 1240), "dp_pil_b", 1.2], [Vector2(2780, 1250), "dp_cc_tall4", 1.7], [Vector2(2560, 1244), "dp_pil_b", 1.3], [Vector2(2010, 1150), "dp_cc_tall4", 1.7]]
 		for rn in ruins:
+			keep_note(rn[0], keep_base(String(rn[1]), rn[0], float(rn[2])))
 			if vis.has_point(rn[0]): Art.piece(self, rn[1], rn[0], rn[2])
 		var tmm: float = float(Time.get_ticks_msec()) * 0.0002
 		var mr: Rect2 = TEMPLE.intersection(vis)
@@ -7683,6 +7720,71 @@ func draw_pond(f: Font) -> void:
 	Art.piece(self, "cl_tuft", c + Vector2(110, -10), 1.1); Art.piece(self, "cl_tuftg", c + Vector2(94, 60), 1.0)
 	Art.piece(self, "tf_canoe", c + Vector2(64, 74), 2.0)   # moored in the shallows, not beached on the grass
 	draw_string(f, c + Vector2(-100, -128), "Pond", HORIZONTAL_ALIGNMENT_CENTER, 200, 14, Color(1, 1, 1, 0.8))
+
+# ---- keep-clear (v0.54 placement audit): no tree trunk stands in the base of a building, prop, sign or stop ----
+# Trees come from half a dozen generators (the random ring, the clearing fringes, the groves, the forest
+# fill, the temple woods). Rather than teach each one every structure, every structure that is drawn
+# registers its base here, and a tree whose trunk would sit in one is simply not drawn. Results are cached
+# per tree position and the cache is dropped whenever a new structure turns up.
+const TREE_PFX := ["cl_pine", "cl_oak", "a11_oak", "a11_birch", "a11_pine", "cl_apple", "cl_cherry", "cl_pear"]
+# ground cover and soft edges never push a tree out: tufts, flowers, beds, hedges, ponds, boulder clusters
+const KEEP_SKIP := ["cl_tuft", "bf_", "g_n_fibre", "g_d_", "cm_mush", "a11_fern", "tf_flower", "a11_flowers", "a13_reed", "a13_pad",
+	"cl_hedge", "a12_bed", "cl_pool", "e2_rock", "pb0", "fs", "a11_boulder", "cl_log", "a11_log", "sw_pil"]
+var keep_reg: Dictionary = {}    # structure foot -> Rect2 of its base
+var keep_hide: Dictionary = {}   # tree foot -> true when its trunk would stand in a structure
+
+func is_tree_piece(nm: String) -> bool:
+	for px in TREE_PFX:
+		if nm.begins_with(px): return true
+	return false
+
+func keep_skip(nm: String) -> bool:
+	for px in KEEP_SKIP:
+		if nm.begins_with(px): return true
+	return false
+
+func keep_base(nm: String, at: Vector2, sc: float) -> Rect2:
+	var sz: Vector2 = Art.piece_size(nm) * sc
+	var bh: float = maxf(16.0, sz.y * 0.35)
+	return Rect2(at.x - sz.x * 0.42, at.y - bh, sz.x * 0.84, bh)
+
+func keep_note(at: Vector2, r: Rect2) -> void:
+	if keep_reg.has(at): return
+	keep_reg[at] = r
+	keep_hide.clear()
+
+func keep_scan(ds: Array) -> void:
+	for d in ds:
+		match d.k:
+			"ftree":
+				var nm: String = d.nm
+				if not is_tree_piece(nm) and not keep_skip(nm): keep_note(d.p, keep_base(nm, d.p, d.sc))
+			"bld":
+				var bp: Vector2 = d.get("at", d.b.at)
+				var bn: String = d.b.p
+				if not is_tree_piece(bn) and not keep_skip(bn): keep_note(bp, keep_base(bn, bp, d.b.s))
+			"board": keep_note(BOARD + Vector2(0, 30), keep_base("a13_board", BOARD + Vector2(0, 30), 2.2))
+	for k in G.CART_STOPS:
+		var cp: Vector2 = G.CART_STOPS[k].pos
+		keep_note(cp, Rect2(cp.x - 64, cp.y - 40, 130, 72))
+
+# the trunk's footprint: the bottom-middle of the sprite (draw_tree's random trees are drawn 18px lower)
+func tree_trunk(nm: String, p: Vector2, sc: float) -> Rect2:
+	if nm == "": return Rect2(p.x - 14, p.y + 6, 28, 14)
+	var sz: Vector2 = Art.piece_size(nm) * sc
+	return Rect2(p.x - sz.x * 0.2, p.y - sz.y * 0.18, sz.x * 0.4, sz.y * 0.18)
+
+func tree_blocked(nm: String, p: Vector2, sc: float) -> bool:
+	if nm != "" and not is_tree_piece(nm): return false
+	if keep_hide.has(p): return keep_hide[p]
+	var tb: Rect2 = tree_trunk(nm, p, sc)
+	var hit := false
+	var ta: float = maxf(1.0, tb.get_area())
+	for r in keep_reg.values():
+		var rr: Rect2 = r
+		if rr.intersects(tb) and rr.intersection(tb).get_area() >= ta * 0.25: hit = true; break
+	keep_hide[p] = hit
+	return hit
 
 func draw_tree(p: Vector2) -> void:
 	var h := hash_f(int(p.x), int(p.y))
@@ -7966,6 +8068,10 @@ func draw_goal_arrow(o: Vector2, f: Font) -> void:
 	var d: Vector2 = (sp - c).normalized()
 	var t: float = minf(absf(560.0 / maxf(absf(d.x), 0.001)), absf(270.0 / maxf(absf(d.y), 0.001)))
 	var at: Vector2 = c + d * t
+	# keep it off the bottom-centre controls (hotbar, its name plate, the interact pill): an arrow
+	# pointing south slides out to whichever side of the hotbar is nearer
+	if at.y > 520.0 and absf(at.x - 640.0) < 440.0:
+		at = Vector2(640.0 + (450.0 if at.x >= 640.0 else -450.0), minf(at.y, 610.0))
 	var pulse: float = 1.0 + 0.12 * sin(float(Time.get_ticks_msec()) / 180.0)
 	var tip := at + d * 18.0 * pulse
 	draw_colored_polygon(PackedVector2Array([o + tip, o + at + d.orthogonal() * 12.0, o + at - d.orthogonal() * 12.0]), Art.UI_BRASS)
@@ -7981,23 +8087,25 @@ func draw_hud(o: Vector2, f: Font) -> void:
 		Art.vignette(self, Rect2(o, Vector2(1280, 720)), Color(0.85, 0.08, 0.1), va)
 		draw_wild_hearts(o)
 		# status panel: date, time, money, energy
-		Art.panel(self, Rect2(o + Vector2(10, 10), Vector2(290, 96)), 0.86, false)
-		hs(f, o, Vector2(24, 40), clock_s(), 26, Art.UI_INK)
-		hs(f, o, Vector2(110, 26), "Day %d" % int(G.s.day), 13, Art.UI_MUTED)
-		hs(f, o, Vector2(110, 43), "%s %d  ·  %s%s" % [G.season_name(), G.day_of_season(), G.wx_name(), "  ·  FAIR" if G.is_fair() else ""], 13, Art.UI_BRASS if G.is_fair() else Art.UI_MUTED)
-		draw_circle(o + Vector2(32, 64), 8, Color("e8b84a")); draw_circle(o + Vector2(32, 64), 5, Color("c8922a"))
-		hs(f, o, Vector2(46, 70), "%d" % int(G.s.gold), 17, Art.UI_INK)
-		draw_colored_polygon(PackedVector2Array([o + Vector2(132, 56), o + Vector2(141, 62), o + Vector2(138, 72), o + Vector2(126, 72), o + Vector2(123, 62)]), Color("8a96a8"))
-		hs(f, o, Vector2(146, 70), "%d ore" % int(G.s.ore), 15, Art.UI_INK)
-		draw_rect(Rect2(o + Vector2(206, 58), Vector2(14, 12)), Color("a8a49a")); draw_rect(Rect2(o + Vector2(206, 58), Vector2(14, 12)), Color("6a665e"), false, 1.0)
-		hs(f, o, Vector2(224, 70), "%d stone" % G.stone(), 15, Art.UI_INK)
-		var ef: float = clampf(float(G.s.en) / float(G.max_en()), 0.0, 1.0)
-		draw_rect(Rect2(o + Vector2(24, 82), Vector2(262, 14)), Color(0, 0, 0, 0.55))
-		draw_rect(Rect2(o + Vector2(25, 83), Vector2(260.0 * ef, 12)), Color("6ad06a") if ef > 0.25 else Color("e05a4a"))
-		hs(f, o, Vector2(24, 94), "Energy %d / %d" % [int(G.s.en), G.max_en()], 11, Color(1, 1, 1, 0.9), HORIZONTAL_ALIGNMENT_CENTER, 262.0)
-		if bool(G.s.get("creative", false)):
-			Art.tag(self, Rect2(o + Vector2(228, 13), Vector2(64, 20)))
-			hs(f, o, Vector2(228, 27), "CREATIVE", 10, Art.UI_BRASS_INK, HORIZONTAL_ALIGNMENT_CENTER, 64.0)
+		# (not under a tabbed screen: the tab row and the panel sat on top of it)
+		if mode != "panel":
+			Art.panel(self, Rect2(o + Vector2(10, 10), Vector2(290, 96)), 0.86, false)
+			hs(f, o, Vector2(24, 40), clock_s(), 26, Art.UI_INK)
+			hs(f, o, Vector2(110, 26), "Day %d" % int(G.s.day), 13, Art.UI_MUTED)
+			hs(f, o, Vector2(110, 43), "%s %d  ·  %s%s" % [G.season_name(), G.day_of_season(), G.wx_name(), "  ·  FAIR" if G.is_fair() else ""], 13, Art.UI_BRASS if G.is_fair() else Art.UI_MUTED)
+			draw_circle(o + Vector2(32, 64), 8, Color("e8b84a")); draw_circle(o + Vector2(32, 64), 5, Color("c8922a"))
+			hs(f, o, Vector2(46, 70), "%d" % int(G.s.gold), 17, Art.UI_INK)
+			draw_colored_polygon(PackedVector2Array([o + Vector2(132, 56), o + Vector2(141, 62), o + Vector2(138, 72), o + Vector2(126, 72), o + Vector2(123, 62)]), Color("8a96a8"))
+			hs(f, o, Vector2(146, 70), "%d ore" % int(G.s.ore), 15, Art.UI_INK)
+			draw_rect(Rect2(o + Vector2(206, 58), Vector2(14, 12)), Color("a8a49a")); draw_rect(Rect2(o + Vector2(206, 58), Vector2(14, 12)), Color("6a665e"), false, 1.0)
+			hs(f, o, Vector2(224, 70), "%d stone" % G.stone(), 15, Art.UI_INK)
+			var ef: float = clampf(float(G.s.en) / float(G.max_en()), 0.0, 1.0)
+			draw_rect(Rect2(o + Vector2(24, 82), Vector2(262, 14)), Color(0, 0, 0, 0.55))
+			draw_rect(Rect2(o + Vector2(25, 83), Vector2(260.0 * ef, 12)), Color("6ad06a") if ef > 0.25 else Color("e05a4a"))
+			hs(f, o, Vector2(24, 94), "Energy %d / %d" % [int(G.s.en), G.max_en()], 11, Color(1, 1, 1, 0.9), HORIZONTAL_ALIGNMENT_CENTER, 262.0)
+			if bool(G.s.get("creative", false)):
+				Art.tag(self, Rect2(o + Vector2(228, 13), Vector2(64, 20)))
+				hs(f, o, Vector2(228, 27), "CREATIVE", 10, Art.UI_BRASS_INK, HORIZONTAL_ALIGNMENT_CENTER, 64.0)
 	if mode == "play": draw_quickbar(o, f)
 	var wxi: int = int(G.s.wx)
 	if wxi != 0:
@@ -8220,7 +8328,11 @@ func draw_gardens(vis: Rect2) -> void:
 				var at := g.position + Vector2(cx, cy) * 32.0
 				Art.piece_tl(self, "f_soil", at, Vector2(32, 32))
 				Art.piece_tl(self, "f_%s3" % crops[(cx + cy + gi) % crops.size()], at, Vector2(32, 32))
-		Art.piece(self, "cl_hedgeH", Vector2(g.position.x + g.size.x * 0.5, g.position.y + 2.0), g.size.x / 126.0)
+		# a low clipped hedge in short lengths along the top: one full-width hedge stood 76px tall and hid
+		# the front door of the cottage behind the plaza garden
+		var segs: int = maxi(1, int(round(g.size.x / 80.0)))
+		var sw: float = g.size.x / float(segs)
+		for si in segs: Art.piece(self, "cl_hedgeH", Vector2(g.position.x + sw * (float(si) + 0.5), g.position.y + 2.0), sw / 126.0)
 
 # terrace cliff on the farm's northern foothills: rock face, ramp gap in the middle
 func draw_cliffs(vis: Rect2) -> void:

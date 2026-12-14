@@ -673,7 +673,7 @@ const CINDER_DECO := [
 	[Vector2(1600, 2420), "a11_web", 1.3, Color(0.5, 0.42, 0.42)], [Vector2(880, 2700), "a11_web", 1.2, Color(0.46, 0.4, 0.4)], [Vector2(1700, 2980), "a11_web", 1.2, Color(0.5, 0.42, 0.42)],
 	[Vector2(980, 3236), "dp_pa51", 2.4, Color(0.86, 0.8, 0.74)],
 	[Vector2(820, 2610), "cl_bigrock", 1.3, Color(0.55, 0.44, 0.42)], [Vector2(1520, 2560), "cl_bigrock2", 1.2, Color(0.55, 0.44, 0.42)], [Vector2(1200, 2780), "cl_rock2", 1.2, Color(0.52, 0.42, 0.4)],
-	[Vector2(1730, 2780), "cl_bigrock", 1.4, Color(0.5, 0.4, 0.38)], [Vector2(860, 3110), "cl_bigrock2", 1.4, Color(0.5, 0.4, 0.38)], [Vector2(1620, 3260), "cl_rock2", 1.2, Color(0.52, 0.42, 0.4)],
+	[Vector2(1730, 2780), "cl_bigrock", 1.4, Color(0.5, 0.4, 0.38)], [Vector2(860, 3110), "cl_bigrock2", 1.4, Color(0.5, 0.4, 0.38)], [Vector2(1540, 3236), "cl_rock2", 1.2, Color(0.52, 0.42, 0.4)],
 	[Vector2(1340, 2990), "cc_rock2", 1.4, Color(0.6, 0.5, 0.48)], [Vector2(1100, 3000), "cc_rock4", 1.4, Color(0.6, 0.5, 0.48)],
 	[Vector2(770, 2460), "a13_reedL", 0.9, Color(0.72, 0.7, 0.5)], [Vector2(850, 2420), "a13_reedS", 0.9, Color(0.72, 0.7, 0.5)], [Vector2(860, 2560), "a13_reedS", 0.9, Color(0.72, 0.7, 0.5)],
 ]
