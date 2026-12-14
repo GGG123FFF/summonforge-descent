@@ -34,7 +34,12 @@ const VIL_GATE := Vector2(1180, 1412)    # and here on the village side to walk 
 const PASS_H := 1840.0
 const PASS_PTS := [Vector2(560, 1790), Vector2(560, 1690), Vector2(760, 1620), Vector2(980, 1560), Vector2(1000, 1450), Vector2(780, 1380), Vector2(540, 1320), Vector2(430, 1210), Vector2(580, 1130), Vector2(840, 1080), Vector2(990, 980), Vector2(900, 880), Vector2(640, 820), Vector2(420, 750), Vector2(380, 640), Vector2(560, 560), Vector2(800, 500), Vector2(950, 400), Vector2(840, 330), Vector2(770, 266)]
 const PASS_HW := 44.0
-const GATE := Vector2(1280, 3300)
+const GATE := Vector2(1280, 2940)
+# v0.55 (Phase 8): the Cinder Stair is one straight road from the town wall down to the Gate Court; below
+# CIN_END the ravine drops away into a lava lake you look at but never walk on
+const CIN_END := 3020.0
+const HB_X0 := 2240.0                    # east of here, below the town wall, is the Harbour Road and Lantern Quay
+const HB_OPEN := Vector2(2524.0, 2640.0)  # the gap in the town wall the Harbour Road leaves Brookside by (x from, x to)
 const PEN := Rect2(1320, 820, 320, 200)
 const PENS := [Rect2(1320, 820, 320, 200), Rect2(1320, 1060, 320, 200), Rect2(1700, 820, 180, 200)]
 const POND := Vector2(1900, 2000)
@@ -816,9 +821,10 @@ func _build_solids() -> void:
 		Rect2(426, 694, 48, 30),              # storage chest
 		TWALL,
 		Rect2(544, 384, 224, 96), Rect2(864, 384, 224, 96),   # farm terrace cliff face (ramp gap between)
-		Rect2(0, 2296, 1206, 34), Rect2(1354, 2296, W - 1354, 34),   # town wall along the south, open at the Cinder Stair road
-		Rect2(0, CINDER_Y0, CIN_X0, H - CINDER_Y0), Rect2(CIN_X1, CINDER_Y0, W - CIN_X1, H - CINDER_Y0),   # the ravine walls
-		Rect2(0, 3360, W, H - 3360),   # the cliff the Descent gate is cut into
+		# town wall along the south, open at the Cinder Stair road and (v0.55) at the Harbour Road out of Brookside
+		Rect2(0, 2296, 1206, 34), Rect2(1354, 2296, HB_OPEN.x - 1354, 34), Rect2(HB_OPEN.y, 2296, W - HB_OPEN.y, 34),
+		Rect2(0, CINDER_Y0, CIN_X0, H - CINDER_Y0), Rect2(CIN_X1, CINDER_Y0, HB_X0 - CIN_X1, H - CINDER_Y0),   # the ravine walls
+		Rect2(0, CIN_END, HB_X0, H - CIN_END),   # the lip of the lava lake below the Gate Court
 		Rect2(0, BAND_Y0, W, BAND_Y1 - BAND_Y0),   # forest wall: farm and village are separate areas, joined by two gates
 	]
 	for pi in int(G.s.get("ranch", 0)) + 1:
@@ -1181,7 +1187,7 @@ func find_target() -> Dictionary:
 		list.append({"id": "braz:%d" % bi, "pos": BRAZIERS[bi] + Vector2(0, 36), "r": 70.0, "label": ("The %s brazier burns" % G.EL_NAME[bi]) if G.braz_lit(bi) else ("Light the %s brazier" % G.EL_NAME[bi] if G.s.elems[bi] else "A cold brazier (wake the %s circle)" % G.EL_NAME[bi])})
 	list.append({"id": "ruins", "pos": RUINS_POS, "r": 80.0, "label": "Sealed stone door" if not G.flag_get("c3_done") else "The Forge Ruins vault"})
 	list.append({"id": "door:museum", "pos": MUSEUM_DOOR, "r": 70.0, "label": "Enter the Curator's Hall"})
-	list.append({"id": "door:harbour", "pos": HARBOUR_DOOR, "r": 70.0, "label": "Take the shingle path down to the Harbour Lantern"})
+	list.append({"id": "door:harbour", "pos": HARBOUR_DOOR, "r": 70.0, "label": "Walk out along the pier to the Harbour Lantern"})
 	list.append({"id": "door:glade", "pos": GLADE_DOOR, "r": 70.0, "label": "Follow the deer path into the Greenwood Glade"})
 	if G.pet_active() >= 0:
 		list.append({"id": "petme", "pos": pet_pos, "r": 70.0, "label": "Pet %s" % G.pets()[G.pet_active()].name})
@@ -2645,7 +2651,7 @@ const ROOMS := {
 	"vault": {"n": "the guild vault", "fl": "ci_sbrick"},
 	"observatory": {"n": "Fenn's observatory", "fl": "ci_parq"},
 }
-const HARBOUR_DOOR := Vector2(1700, 3280)
+const HARBOUR_DOOR := Vector2(2960, 3126)   # v0.55: the foot of the pier on Lantern Quay, at the end of the Harbour Road
 const MUSEUM_DOOR := Vector2(1560, 1900)
 const RM_X0 := 280.0
 const RM_X1 := 1000.0
@@ -2848,24 +2854,33 @@ func in_cinder(p: Vector2) -> bool:
 	return p.y >= CINDER_Y0
 
 # the winding stair road: town gate -> down the ravine -> the Descent gate
-const CINDER_ROAD := [Vector2(1280, 2330), Vector2(1280, 2470), Vector2(1100, 2600), Vector2(1080, 2760), Vector2(1440, 2900), Vector2(1470, 3060), Vector2(1280, 3190), Vector2(1280, 3300)]
-const LAVA := [[Vector2(820, 2520), Vector2(900, 2580), Vector2(880, 2680), Vector2(960, 2740)], [Vector2(1700, 2480), Vector2(1640, 2560), Vector2(1720, 2660)],
-	[Vector2(860, 3000), Vector2(980, 3060), Vector2(1040, 3160)], [Vector2(1600, 3150), Vector2(1700, 3220), Vector2(1760, 3120)]]
+const CINDER_ROAD := [Vector2(1280, 2330), Vector2(1280, 2940)]
+# the branch west from Delvers' Landing to the Hollow Fen, and the three cobbled landings on the way down
+const CINDER_FEN := [Vector2(1240, 2444), Vector2(1080, 2468), Vector2(946, 2470)]
+const CINDER_LANDINGS := [[Vector2(1280, 2436), 118.0], [Vector2(1280, 2690), 84.0], [Vector2(1280, 2872), 150.0]]
+# lava keeps to the ravine's sides, well off the road, and the last two runs spill over the lip into the lake
+const LAVA := [[Vector2(790, 2620), Vector2(860, 2690), Vector2(826, 2790)], [Vector2(1770, 2470), Vector2(1700, 2570), Vector2(1756, 2680)],
+	[Vector2(1640, 2780), Vector2(1700, 2880), Vector2(1660, 2990)], [Vector2(840, 2930), Vector2(800, 2990)]]
+# columns pair up either side of the road: once at the head of the stair, once at the mouth of the Gate Court
 const CINDER_PROPS := [
-	{"p": "tf_col", "at": Vector2(1130, 2500), "s": 2.4, "n": ""}, {"p": "tf_colb", "at": Vector2(1440, 2480), "s": 2.4, "n": ""},
-	{"p": "tf_colb", "at": Vector2(960, 2620), "s": 2.4, "n": ""}, {"p": "tf_pilb", "at": Vector2(1330, 2620), "s": 2.4, "n": ""},
-	{"p": "tf_col2", "at": Vector2(1580, 2840), "s": 2.4, "n": ""}, {"p": "tf_pilb", "at": Vector2(1000, 2860), "s": 2.4, "n": ""},
-	{"p": "tf_colb", "at": Vector2(1620, 3010), "s": 2.4, "n": ""}, {"p": "tf_col", "at": Vector2(1150, 3230), "s": 2.4, "n": ""}, {"p": "tf_col2", "at": Vector2(1410, 3230), "s": 2.4, "n": ""},
-	{"p": "tf_statue", "at": Vector2(1530, 3290), "s": 2.4, "n": ""},
+	{"p": "tf_col", "at": Vector2(1150, 2570), "s": 2.4, "n": ""}, {"p": "tf_colb", "at": Vector2(1410, 2570), "s": 2.4, "n": ""},
+	{"p": "tf_pilb", "at": Vector2(1160, 2790), "s": 2.4, "n": ""}, {"p": "tf_col2", "at": Vector2(1400, 2790), "s": 2.4, "n": ""},
+	{"p": "tf_colb", "at": Vector2(980, 2640), "s": 2.4, "n": ""}, {"p": "tf_col2", "at": Vector2(1580, 2640), "s": 2.4, "n": ""},
+	{"p": "tf_statue", "at": Vector2(1560, 2940), "s": 2.4, "n": ""},
 ]
-const BRAZIERS := [Vector2(1010, 2700), Vector2(1520, 2960), Vector2(1200, 3320), Vector2(1360, 3320)]
+# two element braziers on the middle landing, two flanking the court (kept 180px+ from the gate's prompt)
+const BRAZIERS := [Vector2(1150, 2700), Vector2(1410, 2700), Vector2(1100, 2880), Vector2(1460, 2880)]
 
 func cinder_road_d(p: Vector2) -> float:
 	var best := 1e9
-	for i in CINDER_ROAD.size() - 1:
-		var a: Vector2 = CINDER_ROAD[i]; var b: Vector2 = CINDER_ROAD[i + 1]
-		var t: float = clampf((p - a).dot(b - a) / maxf((b - a).length_squared(), 1.0), 0.0, 1.0)
-		best = minf(best, p.distance_to(a + (b - a) * t))
+	for path in [CINDER_ROAD, CINDER_FEN]:
+		for i in path.size() - 1:
+			var a: Vector2 = path[i]; var b: Vector2 = path[i + 1]
+			var t: float = clampf((p - a).dot(b - a) / maxf((b - a).length_squared(), 1.0), 0.0, 1.0)
+			best = minf(best, p.distance_to(a + (b - a) * t))
+	# the landings read as road all the way across
+	for ld in CINDER_LANDINGS:
+		best = minf(best, maxf(0.0, p.distance_to(ld[0]) - float(ld[1]) + 40.0))
 	return best
 
 func draw_cinder(vis: Rect2) -> void:
@@ -3078,8 +3093,8 @@ const GLADE_LO := Color(0.58, 0.74, 0.54)
 # You will never find these by walking over them: your companion smells one out per day.
 const OSPOTS := [
 	Vector2(940, 330), Vector2(1550, 560), Vector2(2120, 700), Vector2(2560, 1520),
-	Vector2(2230, 1160), Vector2(900, 2620), Vector2(1640, 2760), Vector2(700, 2150),
-	Vector2(1900, 1760), Vector2(1700, 3120), Vector2(1600, 3300), Vector2(1210, 3230)]
+	Vector2(2230, 1160), Vector2(900, 2620), Vector2(1540, 2730), Vector2(700, 2150),
+	Vector2(1900, 1760), Vector2(2880, 3130), Vector2(3180, 3150), Vector2(1180, 2990)]   # v0.55: the harbour's two on Lantern Quay, the gate's at the new gate
 
 const FEN_LO := Color(0.34, 0.44, 0.34)
 const FEN_HI := Color(0.60, 0.68, 0.48)
@@ -3156,6 +3171,9 @@ func vx_draw_ds(_e: Dictionary, _f: Font, _tms: float) -> void: pass
 # ---- hooks for world_land.gd (the remade valley, v0.51): empty stand-ins here, overridden there
 func lx_ground(_vis: Rect2) -> void: pass
 func lx_cinder(vis: Rect2) -> void: draw_cinder(vis)
+func forest_hole(_p: Vector2) -> bool: return false
+func lx_harbour(_vis: Rect2, _ds: Array) -> void: pass
+func lx_after_world() -> void: pass
 func lx_ds(_ds: Array, _vis: Rect2) -> void: pass
 func lx_draw_ds(_d: Dictionary, _f: Font) -> void: pass
 func lx_blocked(_p: Vector2) -> bool: return false
@@ -4898,7 +4916,7 @@ func mount_mult() -> float:
 	return float(G.ANIMALS[G.s.herd[mounted].k].get("ride", 1.0))
 
 const FEST_POS := Vector2(1130, 1700)
-const RUINS_POS := Vector2(1280, 3170)
+const RUINS_POS := Vector2(900, 2900)    # cut into the ravine's west wall, off the Gate Court (240px+ from the gate)
 const GLADE_DOOR := Vector2(230, 900)
 const ORCHARD_DOOR := Vector2(240, 1140)
 const FEN_DOOR := Vector2(900, 2470)
@@ -6599,7 +6617,9 @@ func _draw() -> void:
 	var f := ThemeDB.fallback_font
 	draw_world(o, f)
 	draw_drops()
-	if room == "": draw_arrows()
+	if room == "":
+		draw_arrows()
+		lx_after_world()
 	# Sprinkler range preview when laying a sprinkler
 	if lay_k == "sprinkler" and mode == "play" and area_of(P.pos) == "farm":
 		var cell: Vector2i = cell_of(P.pos + P.face.normalized() * 36.0)
@@ -6996,7 +7016,6 @@ func draw_world(o: Vector2, f: Font) -> void:
 	draw_area_edges(vis, f, ds)
 	draw_cart_stops()
 	draw_glade_gate()
-	draw_harbour_gate()
 	draw_museum_gate()
 	draw_wild_gates()
 	draw_festival()
@@ -7286,7 +7305,7 @@ func draw_forest(r: Rect2, vis: Rect2, hedge_top: bool, hedge_bot: bool, ds: Arr
 		for ftx in range(int(floor(cr.position.x / 32.0)), int(ceil(cr.end.x / 32.0))):
 			var fh: float = hash_f(ftx + 51, fty + 17)
 			var fat := Vector2(float(ftx) * 32.0, float(fty) * 32.0)
-			if fat.y < 300.0: continue
+			if fat.y < 300.0 or forest_hole(fat + Vector2(16, 16)): continue
 			var fe: float = minf(fat.y + 16.0 - r.position.y, r.end.y - fat.y - 16.0)
 			fe = minf(fe, minf(fat.x + 16.0 - r.position.x, r.end.x - fat.x - 16.0)) if r.size.x < 400.0 else fe
 			var fk: float = clampf((fe - 40.0) / 80.0, 0.0, 1.0)
@@ -7334,6 +7353,7 @@ func draw_forest(r: Rect2, vis: Rect2, hedge_top: bool, hedge_bot: bool, ds: Arr
 			var h: float = hash_f(gx + 400, gy + 900)
 			var p := Vector2(float(gx) * 48.0 + float(gy % 2) * 24.0 + h * 16.0, float(gy) * 40.0 + hash_f(gy + 5, gx) * 10.0)
 			if not r.has_point(p) or not cr.grow(60).has_point(p): continue
+			if forest_hole(p): continue
 			if hedge_top and p.y < r.position.y + 100.0: continue
 			if lane and p.y > lane_y0 + 30.0 and p.y < lane_y1 + 20.0 and absf(p.x - GATE_X) < lane_halfw(p.y) - 18.0: continue
 			var shade: float = 0.48 + 0.34 * vnoise(float(gx) / 4.0 + 13.0, float(gy) / 4.0 + 7.0) + 0.06 * (h - 0.5)
@@ -7419,6 +7439,7 @@ func draw_area_edges(vis: Rect2, f: Font, ds: Array) -> void:
 		draw_stone_wall_gap(2320.0, vis.position.x - 64.0, minf(vis.end.x + 64.0, 2360.0), 1280.0, 72.0)
 		draw_forest(Rect2(0, CINDER_Y0, CIN_X0 - 90.0, H - CINDER_Y0), vis, false, false, ds)
 		draw_forest(Rect2(CIN_X1 + 90.0, CINDER_Y0, W - CIN_X1 - 90.0, H - CINDER_Y0), vis, false, false, ds)
+		lx_harbour(vis, ds)
 
 # the Lost Temple: ruined purple stone, broken pillars and glowing crystals around the four circles
 # the mine mouth at the foot of the mountain: Craftland cave rubble face, timber adit, rails and an apron of worked ground

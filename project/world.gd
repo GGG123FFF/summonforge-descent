@@ -3590,10 +3590,20 @@ func test_land() -> void:
 	# the Cinder Stair
 	check("Cinder Stair: the ravine walls wander but always leave the road clear", CINDER_ROAD.all(func(p): return not blocked(p)))
 	check("Cinder Stair: lava pools and the marsh are not walkable", lava_pools().all(func(lp): return blocked(lp[0])) and MARSH.all(func(mp): return blocked(mp[0])))
-	check("Cinder Stair: the fen and the harbour paths stay open", not blocked(FEN_DOOR + Vector2(40, 0)) and not blocked(HARBOUR_DOOR + Vector2(0, -30)))
-	var crch: Array = land_reach(Vector2(1280, 2360), [FEN_DOOR + Vector2(40, 0), HARBOUR_DOOR + Vector2(0, -40), GATE + Vector2(0, -60), RUINS_POS + Vector2(0, 40)], Rect2(CIN_X0, CINDER_Y0, CIN_X1 - CIN_X0, 1040))
-	check("Cinder Stair: the fen, the harbour path, the ruins and the gate are all reachable", crch.all(func(x): return x))
+	check("Cinder Stair: the fen path stays open", not blocked(FEN_DOOR + Vector2(40, 0)))
+	var crch: Array = land_reach(Vector2(1280, 2360), [FEN_DOOR + Vector2(40, 0), GATE + Vector2(0, -60), RUINS_POS + Vector2(0, 40), DEPTH_BOARD + Vector2(0, 30), CAMP_STASH + Vector2(0, 30), G.CART_STOPS["landing"].pos + Vector2(0, 46)] + BRAZIERS.map(func(bz): return bz + Vector2(0, 36)), Rect2(CIN_X0, CINDER_Y0, CIN_X1 - CIN_X0, CIN_END - CINDER_Y0))
+	check("Cinder Stair: the fen, the ruins, the gate, the landing's board, stash and cart stop and all four braziers are reachable", crch.all(func(x): return x))
 	if not crch.all(func(x): return x): print("  cinder reach: %s" % str(crch))
+	# Phase 8 (v0.55): the Descent approach and the port
+	check("Cinder Stair: one straight road, the gate in line with the town's south gate", CINDER_ROAD.size() == 2 and is_equal_approx(CINDER_ROAD[0].x, GATE.x) and GATE.y - CINDER_Y0 <= 640.0)
+	check("Cinder Stair: below the Gate Court is the lava lake, not ground", blocked(Vector2(1280, CIN_END + 60.0)) and blocked(Vector2(1000, 3200)))
+	check("Gate Court: the Forge Ruins door's prompt stays clear of the gate's and the braziers'", RUINS_POS.distance_to(GATE) >= 240.0 and BRAZIERS.all(func(bz): return (bz + Vector2(0, 36)).distance_to(GATE) >= 160.0 and (bz + Vector2(0, 36)).distance_to(RUINS_POS) >= 150.0))
+	check("the harbour door is no longer in the lava ravine", HARBOUR_DOOR.x > CIN_X1 + 200.0)
+	var hrch: Array = land_reach(Vector2(2580, 2200), [HARBOUR_DOOR + Vector2(0, -10), PIER.get_center(), LIGHTHOUSE + Vector2(-60, 30), OSPOTS[9], OSPOTS[10]], Rect2(2240, 2100, W - 2240, H - 2100))
+	check("Harbour Road: Lantern Quay, the pier, the lighthouse and both harbour secrets are reachable from Brookside", hrch.all(func(x): return x))
+	if not hrch.all(func(x): return x): print("  harbour reach: %s" % str(hrch))
+	check("Harbour Road: the sea and the river are not walkable, the road beside the river is", blocked(Vector2(3100, 3400)) and blocked(Vector2(2500, 2640)) and not blocked(Vector2(2626, 2600)))
+	check("Harbour Road: the forest still walls off the rest of the south-east", blocked(Vector2(2100, 2700)) and blocked(Vector2(3200, 2600)))
 	G.fresh(); _build_solids(); room = ""; mode = "play"
 
 # ---------------------------------------------------------------- v0.52: Fenn's observatory

@@ -2437,7 +2437,8 @@ const CART_STOPS := {
 	"farm": {"n": "Hearthfield farm", "pos": Vector2(470, 925)},
 	"village": {"n": "Lanternrest plaza", "pos": Vector2(944, 1720)},
 	"pass": {"n": "Mountain pass", "pos": Vector2(1336, 466)},
-	"temple": {"n": "Temple gate", "pos": Vector2(1760, 900)}}
+	"temple": {"n": "Temple gate", "pos": Vector2(1760, 900)},
+	"landing": {"n": "Delvers' Landing", "pos": Vector2(1660, 2456)}}
 const CART_COST_STONE := 30
 const CART_COST_GOLD := 120
 

@@ -14,7 +14,9 @@ extends "res://world_core.gd"
 # leaves under the town wall.
 const RIVER := [[Vector2(2392, 1376), 30.0], [Vector2(2396, 1480), 60.0], [Vector2(2376, 1556), 40.0], [Vector2(2396, 1640), 34.0],
 	[Vector2(2412, 1700), 32.0], [Vector2(2446, 1800), 42.0], [Vector2(2434, 1930), 48.0], [Vector2(2398, 2050), 38.0],
-	[Vector2(2402, 2160), 40.0], [Vector2(2430, 2310), 44.0]]
+	[Vector2(2402, 2160), 40.0], [Vector2(2430, 2310), 44.0],
+	# v0.55: on under the wall, through the wood beside the Harbour Road, and out to sea at Lantern Quay
+	[Vector2(2468, 2470), 40.0], [Vector2(2500, 2640), 42.0], [Vector2(2530, 2820), 46.0], [Vector2(2560, 2980), 54.0], [Vector2(2590, 3120), 70.0], [Vector2(2600, 3260), 90.0]]
 const FALLS_TOP := 1366.0          # the rock lip the river spills over
 const FALLS_FOOT := 1462.0         # where it hits the pool
 const BRIDGE := Rect2(2334, 1678, 152, 48)     # the stone bridge on the Brookside lane: walkable over the water
@@ -61,7 +63,7 @@ func land_init() -> void:
 			var r: Array = a.r
 			water_tex = ImageTexture.create_from_image(img.get_region(Rect2i(int(r[0]) + 34, int(r[1]) + 34, 80, 80)))
 
-const RIVER_BOX := Rect2(2290, 1320, 220, 1000)
+const RIVER_BOX := Rect2(2290, 1320, 400, 2040)
 
 # Where a clearing meets the forest the trees used to stop on a ruler line. Now a staggered row of
 # trees steps out of the wood, with brambles and bushes between them, so every edge is ragged.
@@ -283,6 +285,7 @@ func lx_rounds() -> Array:
 	var r: Array = []
 	for g in GROVES: r.append([Vector2(g[0]) + Vector2(0, -6), 15.0])
 	for tt in TEMPLE_TREES: r.append([Vector2(tt[0]) + Vector2(0, -6), 15.0])
+	r.append_array(harbour_rounds())
 	for fr in fringe:
 		if bool(fr[3]): r.append([Vector2(fr[0]) + Vector2(0, -6), 14.0])
 	for st in stone_ring(): r.append([st + Vector2(0, -6), 13.0])
@@ -291,7 +294,8 @@ func lx_rounds() -> Array:
 
 func lx_blocked(p: Vector2) -> bool:
 	if in_water(p): return true
-	if in_cinder(p) and p.y < 3360.0:
+	if p.y >= 2296.0 and p.x >= HB_X0: return not harbour_walk(p)
+	if in_cinder(p) and p.y < CIN_END:
 		if p.x < cin_x0(p.y) - 6.0 or p.x > cin_x1(p.y) + 6.0: return true
 		for lp in lava_pools():
 			var e: Vector2 = (p - Vector2(lp[0])) / Vector2(lp[1])
@@ -309,7 +313,8 @@ func lx_targets(list: Array, pp: Vector2) -> void:
 		list.append({"id": "lx:fish", "pos": pp + Vector2(0, -4), "r": 30.0, "label": "Fish the river"})
 	elif pp.y < BAND_Y0 and duck_d(pp) > -2.0 and duck_d(pp) < 40.0:
 		list.append({"id": "lx:fish", "pos": pp + Vector2(0, -4), "r": 30.0, "label": "Fish the duck pond"})
-	if pp.x > 2470.0 and pp.y >= BAND_Y0:
+	harbour_targets(list, pp)
+	if pp.x > 2470.0 and pp.y >= BAND_Y0 and pp.y < 2296.0:
 		if not G.flag_get("brookside_found"):
 			G.s.flags["brookside_found"] = true
 			toast("Brookside", 2.5)
@@ -321,6 +326,10 @@ func lx_targets(list: Array, pp: Vector2) -> void:
 
 func lx_interact(id: String) -> bool:
 	match id:
+		"lx:depth":
+			depth_board(); return true
+		"lx:stash":
+			chest_menu(); return true
 		"lx:fish":
 			start_fish(false)
 			fs["river"] = true
@@ -639,7 +648,9 @@ func lx_ds(ds: Array, vis: Rect2) -> void:
 		return
 	if ar != "village": return
 	_deco(ds, vis, VILLAGE_DECO)
-	if in_cinder(P.pos) or P.pos.y > 2200.0: _deco(ds, vis, CINDER_DECO)
+	if in_cinder(P.pos) or P.pos.y > 2200.0:
+		_deco(ds, vis, CINDER_DECO)
+		landing_ds(ds, vis)
 	if not BROOKSIDE.grow(200).intersects(vis): return
 	_deco(ds, vis, BROOK_DECO)
 	# the bridge's south parapet sits in front of whoever's crossing
@@ -669,12 +680,17 @@ func lx_village_edges(vis: Rect2, ds: Array) -> void:
 # by the fen mouth, dead trees, and the skull of something that died here long before the gate.
 const MARSH := [[Vector2(796, 2436), Vector2(44, 22)], [Vector2(824, 2540), Vector2(34, 17)]]
 const CINDER_DECO := [
-	[Vector2(1086, 2414), "a11_tent", 1.2, Color(0.46, 0.38, 0.36)], [Vector2(1140, 2440), "a11_log", 1.0, Color(0.5, 0.42, 0.38)], [Vector2(1050, 2452), "cl_log1", 1.0, Color(0.45, 0.38, 0.34)],
-	[Vector2(1600, 2420), "a11_web", 1.3, Color(0.5, 0.42, 0.42)], [Vector2(880, 2700), "a11_web", 1.2, Color(0.46, 0.4, 0.4)], [Vector2(1700, 2980), "a11_web", 1.2, Color(0.5, 0.42, 0.42)],
-	[Vector2(980, 3236), "dp_pa51", 2.4, Color(0.86, 0.8, 0.74)],
-	[Vector2(820, 2610), "cl_bigrock", 1.3, Color(0.55, 0.44, 0.42)], [Vector2(1520, 2560), "cl_bigrock2", 1.2, Color(0.55, 0.44, 0.42)], [Vector2(1200, 2780), "cl_rock2", 1.2, Color(0.52, 0.42, 0.4)],
-	[Vector2(1730, 2780), "cl_bigrock", 1.4, Color(0.5, 0.4, 0.38)], [Vector2(860, 3110), "cl_bigrock2", 1.4, Color(0.5, 0.4, 0.38)], [Vector2(1540, 3236), "cl_rock2", 1.2, Color(0.52, 0.42, 0.4)],
-	[Vector2(1340, 2990), "cc_rock2", 1.4, Color(0.6, 0.5, 0.48)], [Vector2(1100, 3000), "cc_rock4", 1.4, Color(0.6, 0.5, 0.48)],
+	# Delvers' Landing: the burnt camp under the wall is a working one now (tent, seats, a woodpile)
+	[Vector2(1104, 2382), "a11_tent", 1.2, Color(0.96, 0.9, 0.84)], [Vector2(1168, 2428), "a11_log", 1.0, Color(0.9, 0.84, 0.78)],
+	[Vector2(1050, 2428), "cl_log1", 1.0, Color(0.9, 0.84, 0.78)], [Vector2(1196, 2376), "cr_barrels", 1.4, Color(0.95, 0.9, 0.86)],
+	[Vector2(1384, 2470), "cr_crate", 1.4, Color(0.95, 0.9, 0.86)],
+	# webs and fallen rock against the walls, clear of the road
+	[Vector2(1730, 2560), "a11_web", 1.3, Color(0.5, 0.42, 0.42)], [Vector2(860, 2760), "a11_web", 1.2, Color(0.46, 0.4, 0.4)], [Vector2(1720, 2860), "a11_web", 1.2, Color(0.5, 0.42, 0.42)],
+	[Vector2(1560, 2610), "cl_bigrock2", 1.2, Color(0.55, 0.44, 0.42)], [Vector2(1010, 2540), "cl_rock2", 1.2, Color(0.52, 0.42, 0.4)],
+	[Vector2(1650, 2720), "cl_bigrock", 1.3, Color(0.5, 0.4, 0.38)], [Vector2(920, 2700), "cc_rock2", 1.4, Color(0.6, 0.5, 0.48)],
+	[Vector2(1520, 2830), "cc_rock4", 1.3, Color(0.6, 0.5, 0.48)],
+	# the skull of something that died here long before the gate, at the edge of the drop
+	[Vector2(1020, 3000), "dp_pa51", 2.0, Color(0.86, 0.8, 0.74)],
 	[Vector2(770, 2460), "a13_reedL", 0.9, Color(0.72, 0.7, 0.5)], [Vector2(850, 2420), "a13_reedS", 0.9, Color(0.72, 0.7, 0.5)], [Vector2(860, 2560), "a13_reedS", 0.9, Color(0.72, 0.7, 0.5)],
 ]
 
@@ -702,7 +718,10 @@ func lx_cinder(vis: Rect2) -> void:
 			var at := Vector2(float(tx) * 32.0, float(ty) * 32.0)
 			var c := at + Vector2(16, 16)
 			var hv := hash_f(tx + 7, ty + 3)
-			if c.x < wl - 16.0 or c.x > wr + 16.0 or c.y > 3360.0:
+			if (c.x < wl - 16.0 or c.x > wr + 16.0) and forest_hole(c): continue   # the Harbour Road and the quay have their own ground
+			if c.y > CIN_END + 10.0 and c.y < 3380.0 and c.x >= wl - 16.0 and c.x <= wr + 16.0:
+				cinder_lake_tile(at, c, hv, tms); continue
+			if c.x < wl - 16.0 or c.x > wr + 16.0 or c.y > 3380.0:
 				if tm != null: draw_texture_rect_region(tm, Rect2(at, Vector2(32, 32)), Rect2(224 + 32 * (int(hv * 977.0) % 4), 352 + 32 * (int(hash_f(ty, tx) * 977.0) % 3), 32, 32), Color(0.58, 0.47, 0.45))
 				continue
 			# three grounds by broad noise: pale ash, dark basalt flags, and scorched earth
@@ -718,10 +737,12 @@ func lx_cinder(vis: Rect2) -> void:
 				if hv < 0.2: Art.piece(self, "e2_rock%d" % (1 + int(hv * 100.0) % 3), c + Vector2(hv * 20.0 - 6.0, 12), 0.55, Color(0.62, 0.55, 0.52))
 			elif hv > 0.94: Art.piece(self, "e2_rock%d" % (1 + int(hv * 1000.0) % 3), c + Vector2(0, 12), 0.6, Color(0.55, 0.48, 0.46))
 		# the ravine's lip: a shadow along the foot of each wall, following its wander
-		if cy < 3360.0:
+		if cy < CIN_END:
 			draw_rect(Rect2(wl - 18.0, float(ty) * 32.0, 10.0, 32.0), Color(0.12, 0.08, 0.07, 0.55))
 			draw_rect(Rect2(wr + 8.0, float(ty) * 32.0, 10.0, 32.0), Color(0.12, 0.08, 0.07, 0.55))
-	draw_rect(Rect2(CIN_X0, 3356, CIN_X1 - CIN_X0, 6), Color(0.15, 0.1, 0.09, 0.7))
+	cinder_lip(vis)
+	# the dark of the ruins doorway, behind its arch
+	if vis.grow(80).has_point(RUINS_POS): draw_rect(Rect2(RUINS_POS.x - 26.0, RUINS_POS.y - 74.0, 52, 72), Color(0.06, 0.04, 0.05))
 	# the marsh at the fen's mouth
 	for mp in MARSH:
 		if vis.grow(80).has_point(mp[0]): draw_pool(mp[0], mp[1], true)
@@ -777,5 +798,218 @@ func lx_cinder(vis: Rect2) -> void:
 	for i in 30:
 		var ph := fposmod(tms / 4200.0 + float(i) * 0.137, 1.0)
 		var ex := CIN_X0 + fposmod(float(i) * 173.0 + sin(ph * 6.0 + float(i)) * 30.0, CIN_X1 - CIN_X0)
-		var ey := 3340.0 - ph * 1100.0
+		var ey := 3300.0 - ph * 980.0
 		if vis.has_point(Vector2(ex, ey)): draw_circle(Vector2(ex, ey), 2.0, Color(1.0, 0.6, 0.2, 0.8 * (1.0 - ph)))
+
+
+# ---------------------------------------------------------------- Phase 8 (v0.55): Delvers' Landing, the Gate Court's lip, the Harbour Road and Lantern Quay
+# Delvers' Landing, under the town wall: a working camp to get ready at before the Descent
+const LANDING_FIRE := Vector2(1110, 2424)
+const DEPTH_BOARD := Vector2(1430, 2404)
+const CAMP_STASH := Vector2(1520, 2478)
+
+# the lava lake below the Gate Court: crusted plates drifting on a molten sea, brighter towards the gate
+func cinder_lake_tile(at: Vector2, c: Vector2, hv: float, _tms: float) -> void:
+	# black crust plates; the glowing seams between them are drawn over the top in cinder_lip
+	var depth: float = clampf((c.y - CIN_END) / 340.0, 0.0, 1.0)
+	var m: float = vnoise(c.x / 60.0, c.y / 60.0)
+	_tile_tint("sd%d" % (int(hv * 10.0) % 4), at, Color(0.24, 0.13, 0.1).lerp(Color(0.13, 0.07, 0.07), depth).lerp(Color(0.32, 0.12, 0.07), clampf(m - 0.5, 0.0, 0.3)))
+
+# the broken lip where the court ends and the ravine drops into the lake
+func cinder_lip(vis: Rect2) -> void:
+	if vis.end.y < CIN_END - 60.0 or vis.position.y > CIN_END + 80.0: return
+	var x: float = floorf(maxf(vis.position.x, CIN_X0) / 24.0) * 24.0
+	while x < minf(vis.end.x, CIN_X1):
+		var wl: float = cin_x0(CIN_END); var wr: float = cin_x1(CIN_END)
+		if x >= wl - 20.0 and x <= wr + 20.0:
+			var hv: float = hash_f(int(x / 24.0), 333)
+			var lip: float = CIN_END + 2.0 + hv * 6.0
+			draw_rect(Rect2(x, lip - 6.0, 24, 12), Color(0.18, 0.12, 0.1))
+			draw_rect(Rect2(x, lip - 6.0, 24, 3), Color(0.5, 0.42, 0.38))
+			draw_rect(Rect2(x, lip + 6.0, 24, 18), Color(0.1, 0.05, 0.04, 0.6))
+			if hv > 0.7: Art.piece(self, "e2_rock%d" % (1 + int(hv * 100.0) % 3), Vector2(x + 12.0, lip + 2.0), 0.7, Color(0.5, 0.42, 0.4))
+		x += 24.0
+	# the lake's seams: molten cracks wandering between the crust plates, slowly creeping
+	var tm2 := float(Time.get_ticks_msec())
+	var lk := Rect2(CIN_X0, CIN_END + 14.0, CIN_X1 - CIN_X0, 3380.0 - CIN_END - 14.0).intersection(vis.grow(40))
+	if lk.size.x > 0.0 and lk.size.y > 0.0:
+		var pl2: float = 0.8 + 0.2 * sin(tm2 / 600.0)
+		for k in 9:
+			var by: float = CIN_END + 34.0 + float(k) * 38.0
+			if by < lk.position.y - 30.0 or by > lk.end.y + 30.0: continue
+			# broken into lengths where the crust has split, and kept inside the ravine walls
+			var runs: Array = []
+			var seam := PackedVector2Array()
+			var sx: float = lk.position.x
+			while sx <= lk.end.x + 24.0:
+				var on: bool = vnoise(sx / 90.0 + float(k) * 3.1, float(k) * 1.3 + tm2 / 20000.0) > 0.47 and sx > cin_x0(by) + 10.0 and sx < cin_x1(by) - 10.0
+				if on: seam.append(Vector2(sx, by + 14.0 * sin(sx * 0.021 + float(k) * 1.7 + tm2 / 4000.0) + 7.0 * sin(sx * 0.067 + float(k) * 2.3)))
+				elif seam.size() > 1: runs.append(seam); seam = PackedVector2Array()
+				else: seam = PackedVector2Array()
+				sx += 16.0
+			if seam.size() > 1: runs.append(seam)
+			for sm in runs:
+				draw_polyline(sm, Color(0.45, 0.08, 0.03, 0.9), 8.0, true)
+				draw_polyline(sm, Color(0.95, 0.38 * pl2, 0.06), 3.5, true)
+				draw_polyline(sm, Color(1.0, 0.85, 0.45, 0.8 * pl2), 1.2, true)
+		draw_rect(Rect2(lk.position.x, CIN_END + 8.0, lk.size.x, 40.0), Color(1.0, 0.4, 0.1, 0.12 * pl2))
+	# heat haze off the lake
+	var tms := float(Time.get_ticks_msec())
+	draw_rect(Rect2(CIN_X0, CIN_END - 40.0, CIN_X1 - CIN_X0, 40.0), Color(1.0, 0.45, 0.1, 0.05 + 0.03 * sin(tms / 700.0)))
+
+# ---- the Harbour Road: out of Brookside through a gap in the wall, down the river's east bank to the sea
+const HARBOUR_ROAD := [Vector2(2582, 2240), Vector2(2590, 2420), Vector2(2626, 2600), Vector2(2672, 2780), Vector2(2730, 2930), Vector2(2820, 3030), Vector2(2960, 3080)]
+const QUAY_LAND := Rect2(2540, 2960, 920, 440)       # the shingle shore of Lantern Quay (the sea takes its south)
+const PIER := Rect2(2930, 3140, 60, 230)
+const LIGHTHOUSE := Vector2(3300, 3120)                # the Harbour Lantern: a beacon tower on the point
+const QUAY_CRANE := Vector2(3110, 3150)
+const QUAY_NET := Vector2(2760, 3070)
+
+func harbour_road_d(p: Vector2) -> float:
+	var best := 1e9
+	for i in HARBOUR_ROAD.size() - 1:
+		var a: Vector2 = HARBOUR_ROAD[i]; var b: Vector2 = HARBOUR_ROAD[i + 1]
+		var t: float = clampf((p - a).dot(b - a) / maxf((b - a).length_squared(), 1.0), 0.0, 1.0)
+		best = minf(best, p.distance_to(a + (b - a) * t))
+	return best
+
+# where the shingle ends and the sea begins, wandering along the shore
+# where the shingle starts at the top of the shore: ragged, not a ruler line
+func quay_top(x: float) -> float:
+	return 3000.0 + 18.0 * sin(x * 0.013) + 10.0 * sin(x * 0.031 + 2.0)
+
+func on_shore(p: Vector2) -> bool:
+	return QUAY_LAND.has_point(p) and p.y > quay_top(p.x)
+
+func sea_y(x: float) -> float:
+	return 3196.0 + 22.0 * sin(x * 0.006) + 12.0 * sin(x * 0.019 + 1.0)
+
+func harbour_walk(p: Vector2) -> bool:
+	if harbour_road_d(p) < 44.0: return true
+	if PIER.has_point(p): return true
+	if on_shore(p) and p.y < sea_y(p.x) - 10.0: return true
+	return false
+
+# the forest's floor and trees leave the road, the river and the shore clear
+func forest_hole(p: Vector2) -> bool:
+	if p.x < HB_X0 - 40.0 or p.y < 2236.0: return false
+	if harbour_road_d(p) < 96.0: return true
+	if p.y > 2290.0 and river_d(p) < 34.0: return true
+	if QUAY_LAND.has_point(p) and p.y > quay_top(p.x) - 40.0: return true
+	return p.y > sea_y(p.x) - 30.0
+
+func lx_harbour(vis: Rect2, ds: Array) -> void:
+	if not Rect2(HB_X0 - 60.0, 2200, W - HB_X0 + 60.0, H - 2200).intersects(vis): return
+	var tms := float(Time.get_ticks_msec())
+	var cr: Rect2 = Rect2(HB_X0 - 60.0, 2280, W - HB_X0 + 60.0, H - 2280).intersection(vis.grow(40))
+	# ground: grass verges, the dirt road and the shingle
+	for ty in range(int(floor(cr.position.y / 32.0)), int(ceil(cr.end.y / 32.0))):
+		for tx in range(int(floor(cr.position.x / 32.0)), int(ceil(cr.end.x / 32.0))):
+			var at := Vector2(float(tx) * 32.0, float(ty) * 32.0)
+			var c := at + Vector2(16, 16)
+			if not forest_hole(c) or c.y > sea_y(c.x) + 16.0: continue
+			if c.y > 2290.0 and river_d(c) < 4.0: continue
+			var hv := hash_f(tx + 61, ty + 29)
+			var rd: float = harbour_road_d(c)
+			var shore: bool = on_shore(c)
+			if shore:
+				_tile_tint("sd%d" % (int(hv * 10.0) % 4), at, Color(0.98, 0.9, 0.74).lerp(Color(0.84, 0.8, 0.72), clampf((c.y - 3060.0) / 120.0, 0.0, 1.0)))
+				if hv > 0.9: Art.piece(self, "e2_rock%d" % (1 + int(hv * 100.0) % 3), c + Vector2(0, 10), 0.5, Color(0.8, 0.78, 0.74))
+			else:
+				_tile_tint("gr0" if hv < 0.6 else "gr%d" % (1 + int(hv * 10.0) % 4), at, Color(0.88, 0.96, 0.86))
+				if hv > 0.86 and rd > 50.0: Art.piece(self, "cl_tuft", c + Vector2(0, 12), 0.8)
+			if rd < 40.0:
+				_tile_tint("sd%d" % (int(hv * 10.0) % 4), at, Color(1.0, 0.84, 0.7))
+			elif rd < 54.0 and not shore:
+				_tile_tint("sd%d" % (int(hv * 10.0) % 4), at, Color(1.0, 0.84, 0.7, 0.45))
+	# the sea, from the shore line to the bottom of the world
+	var pts := PackedVector2Array()
+	var x0: float = maxf(HB_X0 - 40.0, cr.position.x - 40.0)
+	var x1: float = minf(W, cr.end.x + 40.0)
+	if x1 > x0 and cr.end.y > 3140.0:
+		var x: float = x0
+		while x <= x1:
+			pts.append(Vector2(x, sea_y(x))); x += 24.0
+		pts.append(Vector2(x1, H)); pts.append(Vector2(x0, H))
+		draw_colored_polygon(pts, Color(0.12, 0.3, 0.38))
+		if water_tex != null:
+			var uv := PackedVector2Array(); var cols := PackedColorArray()
+			for v in pts: uv.append(v / 96.0 + Vector2(tms / 60000.0, tms / 90000.0)); cols.append(Color(0.75, 0.92, 1.0, 0.7))
+			draw_polygon(pts, cols, uv, water_tex)
+		# surf: two foam lines that run up the shingle and back
+		var fl := PackedVector2Array(); var fl2 := PackedVector2Array()
+		x = x0
+		while x <= x1:
+			var sw: float = sin(tms / 900.0 + x * 0.02) * 4.0
+			fl.append(Vector2(x, sea_y(x) + 2.0 + sw)); fl2.append(Vector2(x, sea_y(x) + 14.0 - sw * 0.6)); x += 24.0
+		draw_polyline(fl, Color(0.95, 0.98, 1.0, 0.75), 3.0, true)
+		draw_polyline(fl2, Color(0.85, 0.94, 1.0, 0.35), 2.0, true)
+	# the pier: planks on piles out over the water
+	if vis.grow(60).intersects(PIER):
+		for py in range(int(PIER.position.y), int(PIER.end.y), 12):
+			draw_rect(Rect2(PIER.position.x, float(py), PIER.size.x, 11), Color("8a5a32"))
+			draw_rect(Rect2(PIER.position.x, float(py) + 9.0, PIER.size.x, 2), Color("4a2e18"))
+		for side in [PIER.position.x - 4.0, PIER.end.x - 4.0]:
+			for py2 in range(int(PIER.position.y) + 30, int(PIER.end.y), 60):
+				draw_rect(Rect2(side, float(py2), 8, 26), Color("3a2414"))
+	# a boat riding at the pier's end, and the beacon's glow on the water at night
+	if vis.grow(120).has_point(PIER.end):
+		var bob: float = sin(tms / 700.0) * 2.5
+		Art.piece(self, "na_boat", Vector2(PIER.position.x - 70.0, PIER.end.y - 20.0 + bob), 2.4)
+	var night: bool = float(G.s.time) >= 18.5 or float(G.s.time) < 6.0
+	if night and vis.grow(300).has_point(LIGHTHOUSE):
+		draw_circle(LIGHTHOUSE + Vector2(0, -96), 70.0, Color(1.0, 0.85, 0.4, 0.12 + 0.05 * sin(tms / 400.0)))
+	# y-sorted pieces
+	if vis.grow(200).has_point(LIGHTHOUSE): ds.append({"y": LIGHTHOUSE.y, "k": "ftree", "nm": "na_tower", "p": LIGHTHOUSE, "sc": 3.6, "mod": Color.WHITE})
+	if vis.grow(160).has_point(QUAY_CRANE): ds.append({"y": QUAY_CRANE.y, "k": "ftree", "nm": "na_crane", "p": QUAY_CRANE, "sc": 2.4, "mod": Color.WHITE})
+	if vis.grow(160).has_point(QUAY_NET): ds.append({"y": QUAY_NET.y, "k": "ftree", "nm": "na_fishnet", "p": QUAY_NET, "sc": 2.2, "mod": Color.WHITE})
+	for cp in [Vector2(3060, 3070), Vector2(3082, 3056), Vector2(2850, 3092)]:
+		if vis.grow(80).has_point(cp): ds.append({"y": cp.y, "k": "ftree", "nm": "cr_crate", "p": cp, "sc": 1.3, "mod": Color.WHITE})
+	for lp in [Vector2(2920, 3150), Vector2(3000, 3150)]:
+		if vis.grow(80).has_point(lp): ds.append({"y": lp.y, "k": "ftree", "nm": "tf_lamp" if night else "tf_lampo", "p": lp, "sc": 1.6, "mod": Color.WHITE})
+	if vis.grow(100).has_point(Vector2(2660, 2262)):
+		ds.append({"y": 2262.0, "k": "ftree", "nm": "tf_sign1", "p": Vector2(2660, 2262), "sc": 2.0, "mod": Color.WHITE})
+		queue_tag(Rect2(2670, 2200, 170, 22), Vector2(2670, 2216), "Harbour Road", 170)
+	if vis.grow(100).has_point(Vector2(2900, 3020)): queue_tag(Rect2(2840, 2960, 170, 22), Vector2(2840, 2976), "Lantern Quay", 170)
+
+func harbour_rounds() -> Array:
+	return [[LIGHTHOUSE + Vector2(0, -8), 34.0], [QUAY_CRANE + Vector2(0, -6), 18.0], [QUAY_NET + Vector2(0, -4), 16.0],
+		[LANDING_FIRE + Vector2(0, -6), 22.0], [DEPTH_BOARD + Vector2(0, -6), 18.0], [CAMP_STASH + Vector2(0, -6), 14.0]]
+
+# Delvers' Landing: the fire, the depth board and the stash (drawn y-sorted with the rest)
+func landing_ds(ds: Array, vis: Rect2) -> void:
+	# the Forge Ruins door, cut into the ravine's west wall off the Gate Court
+	if vis.grow(160).has_point(RUINS_POS):
+		ds.append({"y": RUINS_POS.y - 2.0, "k": "ftree", "nm": "a11_arch", "p": RUINS_POS + Vector2(0, -2), "sc": 1.1, "mod": Color(0.62, 0.52, 0.5)})
+		if G.flag_get("c3_done"): queue_tag(Rect2(RUINS_POS.x - 70.0, RUINS_POS.y - 150.0, 140, 22), RUINS_POS + Vector2(-70, -134), "Forge Ruins", 140)
+	if not vis.grow(200).has_point(LANDING_FIRE): return
+	ds.append({"y": LANDING_FIRE.y, "k": "ftree", "nm": "na_firepit", "p": LANDING_FIRE, "sc": 1.5, "mod": Color(0.85, 0.8, 0.75)})
+	ds.append({"y": DEPTH_BOARD.y, "k": "ftree", "nm": "tf_board", "p": DEPTH_BOARD, "sc": 2.0, "mod": Color.WHITE})
+	ds.append({"y": CAMP_STASH.y, "k": "ftree", "nm": "cr_chest", "p": CAMP_STASH, "sc": 1.6, "mod": Color.WHITE})
+
+func landing_fx() -> void:
+	if not Rect2(cam.position - Vector2(700, 420), Vector2(1400, 840)).has_point(LANDING_FIRE): return
+	var tms := float(Time.get_ticks_msec())
+	for k in 5:
+		var ph: float = fposmod(tms / 700.0 + float(k) * 0.2, 1.0)
+		var fp: Vector2 = LANDING_FIRE + Vector2(sin(tms / 150.0 + float(k) * 2.0) * 6.0, -14.0 - ph * 26.0)
+		draw_circle(fp, 6.0 * (1.0 - ph) + 1.0, Color(1.0, 0.75 - ph * 0.5, 0.2, 0.9 * (1.0 - ph)))
+	draw_circle(LANDING_FIRE + Vector2(0, -12), 46.0, Color(1.0, 0.6, 0.2, 0.08))
+
+func harbour_targets(list: Array, pp: Vector2) -> void:
+	if pp.y < 2300.0: return
+	if pp.distance_to(DEPTH_BOARD) < 140.0: list.append({"id": "lx:depth", "pos": DEPTH_BOARD + Vector2(0, 30), "r": 56.0, "label": "Read the depth board"})
+	if pp.distance_to(CAMP_STASH) < 140.0: list.append({"id": "lx:stash", "pos": CAMP_STASH + Vector2(0, 30), "r": 56.0, "label": "Open the camp stash (your farm chest)"})
+
+func depth_board() -> void:
+	var db: int = int(G.s.descent_best)
+	var nb: int = (db / 5 + 1) * 5
+	var lines: Array = [{"who": "", "text": "Chalked on the board in a dozen hands: who went down, how far, and who came back."}]
+	if db <= 0: lines.append({"who": "", "text": "Your name isn't up yet. The first guardian waits on floor 5: %s." % G.BOSSES[0].n})
+	else:
+		lines.append({"who": "", "text": "Your deepest: floor %d, in %s. Next guardian: floor %d, %s." % [db, G.realm(db).n, nb, G.BOSSES[clampi(nb / 5 - 1, 0, G.BOSSES.size() - 1)].n]})
+	lines.append({"who": "", "text": "The Old Mine, up on the farm: your deepest is floor %d. Checkpoints every five floors in both." % int(G.s.mine_best)})
+	say_lines(lines)
+
+func lx_after_world() -> void:
+	landing_fx()
