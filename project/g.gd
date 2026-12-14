@@ -1193,15 +1193,51 @@ func pack_icon(id: String) -> Array:
 			if k == "sprinkler": return ["ti_can3", Color(0.75, 0.9, 1.0)]
 			if k == "scarecrow": return ["g_d_scare", Color.WHITE]
 			return ["f_i_" + k, Color.WHITE]
-		"crops":
-			var base: String = k.split("_")[0] if k.ends_with("_s") or k.ends_with("_g") else k
-			var ic := "f_i_" + base
-			if FORAGE.has(k): ic = String(FORAGE[k].icon)
-			if ITEM_ICON.has(k): ic = String(ITEM_ICON[k])
-			if k.begins_with("roe_"): ic = "f_i_roe"
-			elif k.begins_with("aged_roe_"): ic = "f_i_aroe"
-			return [ic, Color.WHITE]
+		"crops": return item_icon(k)
 	return ["", Color.WHITE]
+
+# v0.54.1: every carried thing has a real picture. A third entry, true, asks for a plate under it (a cooked
+# dish shown by its main ingredient). Cooked dishes with a fitting Ninja Adventure food picture use that.
+const DISH_ICON := {"stew": ["na_noodle", Color.WHITE], "soup": ["na_noodle", Color(0.8, 1.0, 0.8)], "fishstew": ["na_noodle", Color(1.0, 0.88, 0.7)],
+	"chowder": ["na_noodle", Color(1.0, 0.97, 0.88)], "roast": ["na_meat", Color.WHITE], "skewers": ["na_yakitori", Color.WHITE], "smoked": ["na_beaf", Color.WHITE],
+	"tea": ["na_tea", Color.WHITE], "ration": ["na_onigiri", Color.WHITE], "honeycake": ["na_honey", Color.WHITE], "platter": ["na_sushi2", Color.WHITE],
+	"feast": ["na_sushi", Color.WHITE], "terrine": ["na_beaf", Color(0.85, 0.95, 0.8)]}
+
+# animal products and their makings (Ninja Adventure milk pot and honey, the gathering pack's egg, a cheese
+# drawn to match), each with a tint to tell the kinds apart
+const PRODUCT_ICON := {"egg": ["g_m_egg", Color.WHITE], "duck_egg": ["g_m_egg", Color(0.82, 0.95, 0.9)], "ostrich_egg": ["g_m_egg", Color(1.0, 0.92, 0.75)],
+	"milk": ["na_milk", Color.WHITE], "goat_milk": ["na_milk", Color(1.0, 0.95, 0.85)], "cream": ["na_milk", Color(1.0, 1.0, 0.82)],
+	"truffle": ["na_nut2", Color(0.62, 0.5, 0.42)], "honey": ["na_honey", Color.WHITE], "honey_clover": ["na_honey", Color(1.0, 0.96, 0.85)],
+	"honey_meadow": ["na_honey", Color(1.0, 0.9, 0.7)], "honey_heather": ["na_honey", Color(0.95, 0.82, 0.95)], "honey_frost": ["na_honey", Color(0.85, 0.95, 1.0)],
+	"cloth_wool": ["na_scroll", Color(1.0, 0.97, 0.92)], "cheese_milk": ["na_cheese", Color.WHITE], "cheese_goat_milk": ["na_cheese", Color(1.0, 0.97, 0.86)]}
+
+func icon_ok(k: String) -> bool:
+	return Art.atlas.has(k)
+
+func item_icon(k: String, depth: int = 0) -> Array:
+	if k.begins_with("dish_") and DISHES.has(k.substr(5)):
+		var dk: String = k.substr(5)
+		if DISH_ICON.has(dk): return [String(DISH_ICON[dk][0]), DISH_ICON[dk][1]]
+		var need: Dictionary = DISHES[dk].need
+		if depth < 3:
+			for nk in need:
+				var sub: Array = item_icon(String(nk), depth + 1)
+				if icon_ok(String(sub[0])): return [String(sub[0]), sub[1], true]
+	if PRODUCT_ICON.has(k): return [String(PRODUCT_ICON[k][0]), PRODUCT_ICON[k][1]]
+	# silver and gold quality: the same picture as the plain one
+	if (k.ends_with("_s") or k.ends_with("_g")) and depth < 3: return item_icon(k.substr(0, k.length() - 2), depth + 1)
+	var ic := "f_i_" + k
+	if FORAGE.has(k): ic = String(FORAGE[k].icon)
+	if ITEM_ICON.has(k): ic = String(ITEM_ICON[k])
+	if k.begins_with("roe_"): ic = "f_i_roe"
+	elif k.begins_with("aged_roe_"): ic = "f_i_aroe"
+	if icon_ok(ic) or depth >= 3: return [ic, Color.WHITE]
+	# machine goods (jam, juice, flour...) and anything named after what it was made from
+	for m in MACHINES.values():
+		if k.begins_with(String(m.pre)):
+			var made: Array = item_icon(k.substr(String(m.pre).length()), depth + 1)
+			if icon_ok(String(made[0])): return made
+	return [ic, Color.WHITE]
 
 # ---- moving stacks on the inventory screen
 func pack_pick(i: int, half: bool = false) -> bool:

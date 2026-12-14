@@ -674,7 +674,18 @@ func pack_cell(ci: CanvasItem, f: Font, r: Rect2, e: Dictionary, on: bool, key_n
 	elif String(ic[0]) == "g_d_scare":
 		piece_tl(ci, "g_d_scare", r.position + Vector2((r.size.x - isz * 0.6) * 0.5, 6), Vector2(isz * 0.6, isz), mod)
 	else:
-		piece_tl(ci, String(ic[0]), r.position + (r.size - Vector2(isz, isz)) * 0.5 - Vector2(0, 2), Vector2(isz, isz), mod)
+		if ic.size() > 2 and bool(ic[2]):
+			# a cooked dish shown by its main ingredient sits on a plate, so it never reads as the raw crop
+			var pc: Vector2 = r.position + r.size * 0.5 + Vector2(0, isz * 0.28)
+			ci.draw_set_transform(pc, 0.0, Vector2(1.0, 0.42))
+			ci.draw_circle(Vector2.ZERO, isz * 0.52, Color(0.93, 0.92, 0.88, mod.a))
+			ci.draw_arc(Vector2.ZERO, isz * 0.52, 0.0, TAU, 24, Color(0.55, 0.5, 0.45, mod.a), 2.0)
+			ci.draw_circle(Vector2.ZERO, isz * 0.34, Color(0.85, 0.83, 0.78, mod.a))
+			ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			var dz: float = isz * 0.8
+			piece_tl(ci, String(ic[0]), r.position + (r.size - Vector2(dz, dz)) * 0.5 - Vector2(0, 5), Vector2(dz, dz), mod)
+		else:
+			piece_tl(ci, String(ic[0]), r.position + (r.size - Vector2(isz, isz)) * 0.5 - Vector2(0, 2), Vector2(isz, isz), mod)
 	if G.ns_kind(id) == "tool":
 		var t: int = G.tool_tier_of(G.ns_key(id))
 		if t >= 0: ci.draw_rect(Rect2(r.position + Vector2(6, r.size.y - 8), Vector2(r.size.x - 12, 4)), TIER_COL[t])

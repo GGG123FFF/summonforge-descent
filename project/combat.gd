@@ -118,6 +118,12 @@ func _ready() -> void:
 					P.pos = (sroom[0] as Rect2).get_center() + Vector2(-80, 0); seen_t = Vector2i(-99, -99); mine_reveal()
 				if v == "stairs":
 					P.pos = stairs + Vector2(-70, 20); seen_t = Vector2i(-99, -99); mine_reveal()
+				if v == "food":
+					# a hurt delver with a stew in hand, the eat hint over the hotbar and a bite just taken
+					G.pack_unbounded = false; G.s.crops["dish_stew"] = 3; G.pack_sync()
+					for fi in G.pack().size():
+						if String(G.pack()[fi].id) == "c:dish_stew": G.s.hb_row = fi / G.PACK_ROW; G.hb_select(fi % G.PACK_ROW)
+					P.hp = 5; try_eat(); eat_cd = 0.0
 			cam_o = cam_target()
 			frames = 10
 			return
@@ -788,7 +794,8 @@ func do_egg(e: Dictionary) -> void:
 
 # Interact takes whatever you are actually standing closest to. It used to run down a fixed list,
 # so a chest that happened to generate beside a cart was opened when you meant to ride.
-func mine_interact() -> void:
+# what A would use in the cave right now: ["chest"|"egg"|"shroom"|"cart"|"ladder"|"stairs"|"", index]
+func mine_pick() -> Array:
 	var bd: float = 1e9
 	var bk: String = ""
 	var bi: int = -1
@@ -809,21 +816,66 @@ func mine_interact() -> void:
 			if not near_pos(carts[k].pos, 64.0): continue
 			var d4: float = P.pos.distance_to(carts[k].pos)
 			if d4 <= bd: bd = d4; bk = "cart"; bi = k
+	if bk == "" and near_pos(ladder, 70.0): bk = "ladder"
+	if bk == "" and near_pos(stairs, 70.0): bk = "stairs"
+	return [bk, bi]
+
+func mine_interact() -> bool:
+	var pk: Array = mine_pick()
+	var bk: String = pk[0]
+	var bi: int = pk[1]
 	match bk:
-		"chest": open_chest(chests[bi]); return
-		"egg": do_egg(eggs[bi]); return
+		"chest": open_chest(chests[bi]); return true
+		"egg": do_egg(eggs[bi]); return true
 		"shroom":
 			shrooms[bi].used = true; P.hp = mini(P.maxhp, P.hp + 3)
-			ftext(P.pos + Vector2(0, -50), "+3 health", Color("8affa0")); say("The glowing mushrooms mend your wounds.", 2.0); return
+			ftext(P.pos + Vector2(0, -50), "+3 health", Color("8affa0")); say("The glowing mushrooms mend your wounds.", 2.0); return true
 		"cart":
 			var o: Dictionary = cart_far(bi)
 			P.pos = o.pos + Vector2(0, -30); seen_t = Vector2i(-99, -99); mine_reveal()
-			say("The cart rattles along the old rails to %s." % cart_name(o), 2.6); burst(P.pos, Color("ffd890"), 14); return
-	if near_pos(ladder, 70.0):
-		end_fight(true); return
-	if near_pos(stairs, 70.0):
-		if boss_alive(): say("The way down is sealed. The guardian must fall first.", 2.4); return
-		mine_descend()
+			say("The cart rattles along the old rails to %s." % cart_name(o), 2.6); burst(P.pos, Color("ffd890"), 14); return true
+		"ladder":
+			end_fight(true); return true
+		"stairs":
+			if boss_alive(): say("The way down is sealed. The guardian must fall first.", 2.4); return true
+			mine_descend(); return true
+	return false
+
+# ---- v0.54.1: eating from the hotbar mid-fight ----
+# Put food on your hotbar, pick its slot with LB / RB, and A eats it whenever there is nothing closer to
+# use (a chest, a cart, the stairs always win). Food mends health here as well as the energy it gives on
+# the farm: a crop or an egg a heart, a fish two, a cooked dish three or four. One bite a second, and the
+# bite costs you a beat: no swing for a third of a second.
+const EAT_GAP := 1.0
+const EAT_LOCK := 0.35
+var eat_cd := 0.0
+
+func food_in_hand() -> String:
+	var id := String(G.hb_entry().id)
+	if G.ns_kind(id) != "crops": return ""
+	var k: String = G.ns_key(id)
+	if G.eat_value(k) <= 0 or int(G.s.crops.get(k, 0)) <= 0: return ""
+	return k
+
+func food_heal(k: String) -> int:
+	return clampi(1 + G.eat_value(k) / 35, 1, 4)
+
+func try_eat() -> bool:
+	var k := food_in_hand()
+	if k == "": return false
+	if eat_cd > 0.0: return true
+	if P.hp >= P.maxhp:
+		say("You're not hurt. Save the %s." % G.item_name(k).to_lower(), 1.4); return true
+	if not G.inv_take("crops", k): return false
+	var h: int = food_heal(k)
+	P.hp = mini(P.maxhp, P.hp + h)
+	G.s.en = minf(float(G.max_en()), float(G.s.en) + float(G.eat_value(k)))
+	G.pack_sync()
+	eat_cd = EAT_GAP; P.cd = maxf(float(P.cd), EAT_LOCK); hb_flash = 0.3
+	ftext(P.pos + Vector2(0, -50), "+%d health" % h, Color("8affa0"))
+	burst(P.pos + Vector2(0, -20), Color("c8ffb0"), 8)
+	Sfx.play("heal", -4.0)
+	return true
 
 func boss_alive() -> bool:
 	for e in enemies:
@@ -1436,9 +1488,10 @@ func _unhandled_input(ev: InputEvent) -> void:
 			elem = n
 
 func player_tick(dt: float) -> void:
-	if fmode == "mine" and gen_on:
-		mine_reveal()
-		if Input.is_action_just_pressed("interact") and state == "play": mine_interact()
+	if fmode == "mine" and gen_on: mine_reveal()
+	eat_cd -= dt
+	if Input.is_action_just_pressed("interact") and state == "play":
+		if not (fmode == "mine" and gen_on and mine_interact()): try_eat()
 	if Input.is_action_just_pressed("elem"):
 		cycle_elem()
 	P.cd -= dt; P.combo_t -= dt; P.roll_cd -= dt; P.invul -= dt; P.parry_t -= dt
@@ -2049,7 +2102,16 @@ func draw_hud() -> void:
 			if i == elem: draw_arc(c, 16, 0, TAU, 20, Art.UI_BRASS, 2.0)
 			k += 1
 		draw_string(f, Vector2(40 + ne * 40, 91), "%s: %s" % [EL_NAME[elem], EL_FX[elem]], HORIZONTAL_ALIGNMENT_LEFT, 320, 16, EL_COL[elem])
-	if state == "play": Art.hotbar(self, f, Vector2.ZERO, 646.0, int(G.s.get("hb_sel", 0)), hb_flash)
+	if state == "play":
+		Art.hotbar(self, f, Vector2.ZERO, 646.0, int(G.s.get("hb_sel", 0)), hb_flash)
+		var fk := food_in_hand()
+		# (not while A would use something in the cave instead: a chest, a cart, the stairs win)
+		if fk != "" and not (fmode == "mine" and gen_on and String(mine_pick()[0]) != ""):
+			# what A does with food in hand, and how much it mends, over the slot's name plate
+			var sx: float = Art.HB_X0 + float(int(G.s.get("hb_sel", 0))) * Art.HB_PITCH + Art.HB_CELL * 0.5
+			var tip := "%s: eat  +%d health  (%d left)" % [Inp.glyph("interact"), food_heal(fk), int(G.s.crops.get(fk, 0))]
+			if P.hp >= P.maxhp: tip = "%s: eat (you're not hurt)" % Inp.glyph("interact")
+			Art.otext(self, f, Vector2(clampf(sx, 180.0, 1100.0), 586.0), tip, 14, Color("c8ffb0") if P.hp < P.maxhp else Color("c8c8c8"), 340.0)
 	draw_string(f, Vector2(0, 704), "Start / R: pause", HORIZONTAL_ALIGNMENT_RIGHT, 1266, 13, Color(Art.UI_MUTED, 0.8))
 	if msg_t > 0.0:
 		var mw: float = minf(f.get_string_size(msg, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x + 48.0, 1100.0)
@@ -2255,6 +2317,38 @@ func run_tests() -> void:
 	for eg0 in eggs: eg0.done = true
 	P.pos = stairs; mine_interact()
 	check("the stairs lead to the next floor with a new cave", ffloor == fl0 + 1 and int(G.fight.cleared) == fl0 and enemies.size() >= 20 and not is_seen(stairs))
+	# eating from the hotbar (v0.54.1)
+	for ch5 in chests: ch5.open = true
+	for sh5 in shrooms: sh5.used = true
+	for eg5 in eggs: eg5.done = true
+	P.pos = Vector2(-5000, -5000)
+	check("food: with nothing in reach, A has nothing in the cave to use", not mine_interact())
+	G.pack_unbounded = false
+	G.s.crops["dish_stew"] = 2; G.s.crops["turnip"] = 3; G.pack_sync()
+	var fslot: int = -1
+	for fi in G.pack().size():
+		if String(G.pack()[fi].id) == "c:dish_stew": fslot = fi
+	G.s.hb_row = fslot / G.PACK_ROW; G.hb_select(fslot % G.PACK_ROW)
+	check("food: a dish picked on the hotbar is food in hand", food_in_hand() == "dish_stew" and food_heal("dish_stew") == 3)
+	P.hp = 4; eat_cd = 0.0; P.cd = 0.0
+	var en5: float = float(G.s.en)
+	check("food: A eats it, mends 3 health and a little energy, and the stack drops by one", try_eat() and P.hp == 7 and int(G.s.crops["dish_stew"]) == 1 and float(G.s.en) >= en5 and G.pack_count("c:dish_stew") == 1)
+	check("food: the bite costs a beat (no swing straight after)", float(P.cd) >= EAT_LOCK - 0.001)
+	try_eat()
+	check("food: one bite a second, so mashing A can't drain the stack", int(G.s.crops["dish_stew"]) == 1 and P.hp == 7)
+	eat_cd = 0.0; P.hp = P.maxhp
+	try_eat()
+	check("food: at full health it is kept", int(G.s.crops["dish_stew"]) == 1)
+	eat_cd = 0.0; P.hp = 3; try_eat()
+	check("food: the last one eaten empties the slot and hands are empty of food", int(G.s.crops.get("dish_stew", 0)) == 0 and food_in_hand() == "" and P.hp == 6)
+	for fi2 in G.pack().size():
+		if String(G.pack()[fi2].id) == "c:turnip": G.s.hb_row = fi2 / G.PACK_ROW; G.hb_select(fi2 % G.PACK_ROW)
+	eat_cd = 0.0; P.hp = 3; try_eat()
+	check("food: a raw crop mends a heart", P.hp == 4 and int(G.s.crops["turnip"]) == 2)
+	G.s.hb_row = 0; G.hb_select(1)
+	eat_cd = 0.0; P.hp = 3
+	check("food: with the sword in hand A does nothing to your bag", not try_eat() and P.hp == 3)
+	G.pack_unbounded = true
 	P.pos = ladder; mine_interact()
 	check("the ladder ends the delve with your haul", state == "won" and G.fight_result.msg.contains("Floors cleared 1"))
 	G.start_fight("mine", 3); _reset()

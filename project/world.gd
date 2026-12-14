@@ -500,6 +500,37 @@ func slots_with(id: String) -> int:
 		if String(e.id) == id: c += 1
 	return c
 
+# every thing that can sit in a backpack slot has a real picture (v0.54.1: cooked dishes had none, and drew
+# as a blank square on the hotbar)
+func icon_tests() -> void:
+	var ids: Array = []
+	for k in G.CROPS: ids.append(String(k))
+	for k in G.FORAGE: ids.append(String(k))
+	for k in G.FISH: ids.append(String(k))
+	for k in G.EAT: ids.append(String(k))
+	for k in G.DISHES: ids.append("dish_" + String(k))
+	for k in G.HONEYS: ids.append(String(k))
+	for k in G.BAIT: ids.append(String(k))
+	for k in G.ITEM_ICON: ids.append(String(k))
+	for mk in G.MACHINES:
+		var m: Dictionary = G.MACHINES[mk]
+		if m.get("seed", false): continue
+		var ins: Array = m.get("ins", G.CROPS.keys())
+		for k in ins: ids.append(String(m.pre) + String(k))
+	var qids: Array = []
+	for id in ids: qids.append(String(id) + "_s"); qids.append(String(id) + "_g")
+	ids.append_array(qids)
+	var missing: Array = []
+	for id in ids:
+		var ic: Array = G.item_icon(id)
+		if not Art.atlas.has(String(ic[0])): missing.append(id)
+	check("every item that can be carried has a picture (%d missing: %s)" % [missing.size(), ", ".join(missing.slice(0, 30))], missing.is_empty())
+	var dishes_plain := 0
+	for k in G.DISHES:
+		var dic: Array = G.item_icon("dish_" + String(k))
+		if not G.DISH_ICON.has(k) and not (dic.size() > 2 and bool(dic[2])): dishes_plain += 1
+	check("a cooked dish never looks like its raw ingredient (a food picture, or the ingredient on a plate)", dishes_plain == 0)
+
 func backpack_tests() -> void:
 	G.pack_unbounded = false
 	G.fresh(); G.s.intro = true; G.s.ch1_done = true; mode = "play"; room = ""; G.spill.clear(); G.s.drops = []
@@ -1467,6 +1498,7 @@ func run_tests() -> void:
 	check("cart stops are on open ground", stops_ok)
 	placement_tests()
 	backpack_tests()
+	icon_tests()
 	G.fresh(); G.s.ch1_done = true; G.s.intro = true; G.s.crops = {}; G.s.chest = {}; mode = "play"; room = ""
 	# guild and chapter 2
 	G.fresh(); G.s.ch1_done = true; G.s.intro = true; G.s.day = 9; G.s.mine_best = 4
