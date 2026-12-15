@@ -71,14 +71,14 @@ const RIVER_BOX := Rect2(2290, 1864, 400, 2040)
 # Where a clearing meets the forest the trees used to stop on a ruler line. Now a staggered row of
 # trees steps out of the wood, with brambles and bushes between them, so every edge is ragged.
 # Edge trees are solid; they only stand where nobody has any reason to walk.
-const FRINGE_KEEP := [Vector2(230, 900), Vector2(240, 1140), Vector2(1830, 800), Vector2(1180, 1246), Vector2(306, 676), Vector2(140, 900),
+const FRINGE_KEEP := [Vector2(230, 900), Vector2(240, 1140), TGATE_F, FARM_GATE, Vector2(306, 676), Vector2(140, 900),
 	Vector2(180, 2044), Vector2(2808, 1150)]
 func build_fringe() -> void:
 	fringe.clear()
 	var runs := [
 		# [from, to, outward normal, side]: the farm's west, south and east edges, the village's west edge
 		[Vector2(76, 380), Vector2(76, 1250), Vector2(-1, 0)],
-		[Vector2(1872, 340), Vector2(1872, 1240), Vector2(1, 0)],
+		[Vector2(TWALL.position.x - 24.0, 340), Vector2(TWALL.position.x - 24.0, BAND_Y0 - 50.0), Vector2(1, 0)],   # v0.56: the east edge is the temple wood now
 		[Vector2(76, 1964), Vector2(76, 2814), Vector2(-1, 0)],
 	]
 	for ri in runs.size():
