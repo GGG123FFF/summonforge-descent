@@ -601,7 +601,7 @@ func pet_day(news: Array) -> void:
 			s.gold += take
 			news.append("%s left %dg on the doorstep. You decide not to ask." % [p.name, take])
 
-const VERSION := "0.58.0"
+const VERSION := "0.58.1"
 const VERSION_DATE := "15 Dec 2026"
 # mine easter eggs by floor (found in the hidden chambers); EGGS holds what they say and give
 const MINE_EGGS := {2: "duck", 3: "frog", 4: "bell", 5: "ghost", 8: "cat", 9: "bat", 11: "totem", 13: "rock", 17: "bard", 21: "jon", 25: "map", 33: "dev", 42: "answer"}
@@ -2685,7 +2685,7 @@ func isle_chest() -> String:
 # Three places that open the valley out: Thistledown Pasture (the herd's summer grazing, a
 # millpond and the season's show), the Old Quarry up the pass (surface mining and the seam),
 # and Hesper's Old Seed House (the crop ledger and heirloom strains). Storylines in stories.gd.
-const ITEM_ICON := {"quarry_charge": "cr_barrel", "pearl": "g_m_glass",
+const ITEM_ICON := {"quarry_charge": "pk_sacks", "pearl": "g_m_glass",
 	"spring_water": "g_m_glass", "bait_dawnkoi": "tf_flower", "bait_lionmane": "f_i_herring", "bait_millqueen": "tf_nut", "bait_frostfin": "tf_holly"}
 
 # ---- seed ledger and heirloom strains

@@ -2775,12 +2775,12 @@ func room_pieces(r: String) -> Array:
 				if G.museum().has(G.RELIC_ORDER[mi]): a.append([String(G.RELIC_ICON[G.RELIC_ORDER[mi]]), 360 + mi * 85, 316, 1.4, false])
 			a.append(["fu_ctr_lt", 600, 470, 2.0, true]); a.append(["fu_ctr_lt", 680, 470, 2.0, true]); a.append(["fu_pl_flow", 990, 420, 2.0, false])
 		"harbour":
-			a.append(["cr_barrels", 880, 520, 1.7, true]); a.append(["cr_crate", 380, 570, 1.6, true]); a.append(["cr_barrel", 430, 574, 1.7, false]); a.append(["a13_board", 800, 470, 2.0, true])
+			a.append(["pk_sacks", 880, 520, 2.0, true]); a.append(["pk_pots", 380, 570, 1.3, true]); a.append(["pk_sacks", 430, 574, 1.0, false]); a.append(["a13_board", 800, 470, 2.0, true])
 		"isle":
 			a.append(["cr_chest", 800, 420, 1.7, true]); a.append(["a11_log", 470, 500, 1.6, false])
 		"cellar":
 			a.append(["cr_shelfL", 360, 336, 2.0, true]); a.append(["cr_shelfS", 470, 332, 2.0, true]); a.append(["cr_chest", 640, 334, 1.7, true]); a.append(["a13_board", 780, 352, 2.0, true])
-			a.append(["cr_barrels", 960, 470, 1.7, true]); a.append(["cr_crate", 320, 556, 1.6, true]); a.append(["cr_barrel", 370, 570, 1.7, false])
+			a.append(["pk_sacks", 960, 470, 2.0, true]); a.append(["pk_pots", 320, 556, 1.3, true]); a.append(["pk_sacks", 370, 570, 1.0, false])
 			a.append(["tf_altar%d" % mini(5, G.s.elems.count(true) + (1 if G.s.get("blessed", false) else 0)), 830, 500, 1.6, true])
 		"camp":
 			var ct: int = clampi(int(G.s.get("camp", 0)), 1, 3)
@@ -2788,7 +2788,7 @@ func room_pieces(r: String) -> Array:
 			a.append(["cr_chest", 590, 334, 1.7, true]); a.append(["a13_board", 640, 352, 2.0, true]); a.append(["cr_ichest", 700, 334, 1.7, true])
 			a.append(["cr_shelfL", 800, 336, 2.0, true]); a.append(["cr_shelfS", 910, 332, 2.0, true])
 			a.append(["cr_wb%d" % ct, 470, 490, 2.0, true]); a.append(["cr_fur%d" % ct, 810, 490, 2.0, true])
-			a.append(["cr_barrels", 970, 470, 1.7, true]); a.append(["cr_crate", 320, 556, 1.6, true]); a.append(["cr_barrel", 360, 570, 1.7, false])
+			a.append(["pk_sacks", 970, 470, 2.0, true]); a.append(["pk_pots", 320, 556, 1.3, true]); a.append(["pk_sacks", 360, 570, 1.0, false])
 			a.append(["dp_cm_cartB", 930, 584, 1.5, false])
 		"glade":
 			a.append(["a11_oak", 330, 350, 2.0, true]); a.append(["a11_birch", 460, 340, 2.0, true]); a.append(["a11_pine", 800, 340, 2.0, true]); a.append(["a11_oak", 960, 360, 2.0, true])
@@ -2797,10 +2797,10 @@ func room_pieces(r: String) -> Array:
 			a.append(["a11_log", 330, 570, 1.6, false]); a.append(["a11_flowers", 980, 560, 1.6, false])
 		"barn":
 			a.append(["cr_shelfL", 380, 336, 2.0, true]); a.append(["cr_shelfS", 490, 332, 2.0, true]); a.append(["a13_board", 640, 352, 2.0, true]); a.append(["tf_feed", 860, 350, 2.0, true])
-			a.append(["cr_barrels", 970, 470, 1.7, true]); a.append(["cr_crate", 320, 560, 1.6, true]); a.append(["cr_barrel", 366, 574, 1.7, false])
+			a.append(["pk_sacks", 970, 470, 2.0, true]); a.append(["pk_pots", 320, 560, 1.3, true]); a.append(["pk_sacks", 366, 574, 1.0, false])
 		"stable":
 			a.append(["cr_shelfL", 380, 336, 2.0, true]); a.append(["fu_ctr_lt", 600, 400, 2.0, true]); a.append(["fu_ctr_lt", 680, 400, 2.0, true]); a.append(["a13_board", 800, 352, 2.0, true])
-			a.append(["tf_feed", 930, 350, 2.0, true]); a.append(["cr_barrel", 330, 574, 1.7, false]); a.append(["fu_pl_flow", 990, 420, 2.0, false])
+			a.append(["tf_feed", 930, 350, 2.0, true]); a.append(["pk_sacks", 330, 574, 1.0, false]); a.append(["fu_pl_flow", 990, 420, 2.0, false])
 		"guild":
 			a.append(["fu_weapons", 380, 330, 2.0, true]); a.append(["fu_armour", 470, 330, 2.0, true]); a.append(["a13_board", 780, 352, 2.0, true]); a.append(["fu_armour2", 900, 330, 2.0, true])
 			a.append(["fu_rug_so", 640, 500, 3.0, false]); a.append(["fu_ctr_lt", 600, 400, 2.0, true]); a.append(["fu_ctr_lt", 680, 400, 2.0, true])
@@ -7884,8 +7884,8 @@ func draw_mine_mouth(vis: Rect2) -> void:
 	Art.piece(cv, "cl_lamp", Vector2(cx + 62, 336), 1.0)
 	for sh in [[Vector2(cx + 132, 356), 30.0], [Vector2(cx + 160, 378), 20.0], [Vector2(cx - 92, 386), 24.0]]:
 		cv.draw_circle(sh[0] + Vector2(0, 2), float(sh[1]), Color(0, 0, 0, 0.20))
-	Art.piece(cv, "dp_crates", Vector2(cx + 132, 356), 1.35)
-	Art.piece(cv, "dp_barrel", Vector2(cx + 160, 378), 1.35)
+	Art.piece(cv, "pk_sacks", Vector2(cx + 132, 356), 1.6)
+	Art.piece(cv, "pk_pots", Vector2(cx + 160, 378), 1.1)
 	Art.piece(cv, "cl_silver", Vector2(cx - 132, 410), 0.9)
 	Art.piece(cv, "cl_gold", Vector2(cx - 112, 420), 0.8)
 	# lantern glow on the apron

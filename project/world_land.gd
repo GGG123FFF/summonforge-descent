@@ -652,7 +652,7 @@ func draw_brookside_ground(vis: Rect2) -> void:
 # [position, piece, scale, (optional tint)]: every one placed by hand
 const FARM_DECO := [
 	[Vector2(300, 640), "a12_bed0", 1.0], [Vector2(592, 604), "cl_bench", 0.9],
-	[Vector2(508, 1112), "cr_barrels", 1.0], [Vector2(538, 1126), "cr_crate", 1.0], [Vector2(360, 1118), "cl_log", 1.4], [Vector2(376, 1126), "cl_log2", 1.3],
+	[Vector2(508, 1112), "pk_sacks", 1.2], [Vector2(538, 1126), "pk_pots", 0.8], [Vector2(360, 1118), "cl_log", 1.4], [Vector2(376, 1126), "cl_log2", 1.3],
 	[Vector2(118, 1046), "a12_hive0", 1.0], [Vector2(150, 1058), "a12_hive1", 1.0], [Vector2(182, 1046), "a12_hive2", 1.0],
 	[Vector2(1722, 1154), "a13_reedL", 0.8], [Vector2(1864, 1210), "a13_reedS", 0.9], [Vector2(1738, 1226), "a13_reedS", 0.8],
 	[Vector2(1640, 1210), "cl_bench", 0.9], [Vector2(1300, 812), "tf_lamp", 1.6], [Vector2(1846, 1124), "a13_basket", 0.9],
@@ -668,7 +668,7 @@ const TEMPLE_DECO := [
 ]
 const VILLAGE_DECO := [
 	# v0.58: Tolly's shack: the hut, his drying net, crates and barrels, a bench and a bed of flowers on the picnic lawn
-	[SHACK, "cl_hut", 0.85], [SHACK + Vector2(110, -6), "na_fishnet", 1.6], [SHACK + Vector2(-96, 4), "cr_barrels", 1.0], [SHACK + Vector2(-118, 16), "cr_crate", 1.0],
+	[SHACK, "cl_hut", 0.85], [SHACK + Vector2(110, -6), "na_fishnet", 1.6], [SHACK + Vector2(-96, 4), "pk_sacks", 1.2], [SHACK + Vector2(-118, 16), "pk_pots", 0.8],
 	[SHACK + Vector2(-150, 92), "cl_bench", 0.9], [SHACK + Vector2(-40, 120), "a12_bed1", 1.0], [SHACK + Vector2(140, 130), "a12_bed3", 1.0], [SHACK + Vector2(220, 60), "cl_bench", 0.9],
 	# v0.57: benches on Pond Green and Hall Green, flower beds at the Square's corners
 	[Vector2(2290, 2880), "cl_bench", 0.9], [Vector2(1960, 2580), "cl_bench", 0.9], [Vector2(560, 2900), "cl_bench", 0.9], [Vector2(820, 2930), "cl_bench", 0.9],
@@ -754,8 +754,8 @@ const MARSH := [[Vector2(796, 3716), Vector2(44, 22)], [Vector2(824, 3820), Vect
 const CINDER_DECO := [
 	# Delvers' Landing: the burnt camp under the wall is a working one now (tent, seats, a woodpile)
 	[Vector2(1104, 3662), "a11_tent", 1.2, Color(0.96, 0.9, 0.84)], [Vector2(1168, 3708), "a11_log", 1.0, Color(0.9, 0.84, 0.78)],
-	[Vector2(1050, 3708), "cl_log1", 1.0, Color(0.9, 0.84, 0.78)], [Vector2(1196, 3656), "cr_barrels", 1.4, Color(0.95, 0.9, 0.86)],
-	[Vector2(1384, 3750), "cr_crate", 1.4, Color(0.95, 0.9, 0.86)],
+	[Vector2(1050, 3708), "cl_log1", 1.0, Color(0.9, 0.84, 0.78)], [Vector2(1196, 3656), "pk_sacks", 1.7, Color(0.95, 0.9, 0.86)],
+	[Vector2(1384, 3750), "pk_pots", 1.1, Color(0.95, 0.9, 0.86)],
 	# webs and fallen rock against the walls, clear of the road
 	[Vector2(1730, 3840), "a11_web", 1.3, Color(0.5, 0.42, 0.42)], [Vector2(860, 4040), "a11_web", 1.2, Color(0.46, 0.4, 0.4)], [Vector2(1720, 4140), "a11_web", 1.2, Color(0.5, 0.42, 0.42)],
 	[Vector2(1560, 3890), "cl_bigrock2", 1.2, Color(0.55, 0.44, 0.42)], [Vector2(1010, 3820), "cl_rock2", 1.2, Color(0.52, 0.42, 0.4)],
@@ -1084,7 +1084,7 @@ func lx_harbour(vis: Rect2, ds: Array) -> void:
 	if vis.grow(160).has_point(QUAY_CRANE): ds.append({"y": QUAY_CRANE.y, "k": "ftree", "nm": "na_crane", "p": QUAY_CRANE, "sc": 2.4, "mod": Color.WHITE})
 	if vis.grow(160).has_point(QUAY_NET): ds.append({"y": QUAY_NET.y, "k": "ftree", "nm": "na_fishnet", "p": QUAY_NET, "sc": 2.2, "mod": Color.WHITE})
 	for cp in [Vector2(4052, 4350), Vector2(4074, 4336), Vector2(3842, 4372)]:
-		if vis.grow(80).has_point(cp): ds.append({"y": cp.y, "k": "ftree", "nm": "cr_crate", "p": cp, "sc": 1.3, "mod": Color.WHITE})
+		if vis.grow(80).has_point(cp): ds.append({"y": cp.y, "k": "ftree", "nm": "pk_pots", "p": cp, "sc": 1.0, "mod": Color.WHITE})
 	for lp in [Vector2(3912, 4430), Vector2(3992, 4430)]:
 		if vis.grow(80).has_point(lp): ds.append({"y": lp.y, "k": "ftree", "nm": "tf_lamp" if night else "tf_lampo", "p": lp, "sc": 1.6, "mod": Color.WHITE})
 	if vis.grow(100).has_point(Vector2(3754, 3515)):

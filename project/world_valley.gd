@@ -722,7 +722,7 @@ func vault_way() -> bool:
 	return St.status("vault") == "done" or (St.status("vault") == "active" and St.stage_i("vault") >= 1)
 
 func vault_pieces() -> Array:
-	var a: Array = [["dp_pa26", 950, 566, 1.6, true], ["dp_pa20", 316, 570, 1.6, true], ["dp_pa37", VT_RACK.x, VT_RACK.y, 1.7, true]]
+	var a: Array = [["pk_sacks", 950, 566, 1.9, true], ["pk_pots", 316, 570, 1.2, true], ["dp_pa37", VT_RACK.x, VT_RACK.y, 1.7, true]]
 	if not G.vault_has("floor"):
 		a.append(["dp_bones", 440, 440, 1.7, true]); a.append(["dp_bones", 830, 480, 1.5, true]); a.append(["dp_rub", 560, 540, 1.3, true])
 	# the roof: broken stumps until it's shored, then sound columns
@@ -918,8 +918,8 @@ func draw_quarry_back() -> void:
 		for ei in 2:
 			draw_circle(QY_LAIR + Vector2(-12.0 + float(ei) * 24.0, -62.0), 3.0, Color(1.0, 0.58, 0.24, 0.5 + 0.4 * sin(tms * 1.3)))
 	Art.piece(self, "dp_cm_cartA", QY_LAIR + Vector2(-84, 30), 1.0)
-	Art.piece(self, "cr_barrels", Vector2(300, 600), 1.0)
-	Art.piece(self, "cr_crate", Vector2(1000, 590), 1.0)
+	Art.piece(self, "pk_sacks", Vector2(300, 600), 1.2)
+	Art.piece(self, "pk_pots", Vector2(1000, 590), 0.8)
 	# loose stone underfoot
 	for u in 50:
 		var up := Vector2(270.0 + hash_f(u, 61) * 740.0, 280.0 + hash_f(u, 63) * 320.0)
@@ -939,7 +939,7 @@ func room_pieces(r: String) -> Array:
 		["cr_shelfL", 340, 270, 1.6, true], ["cr_shelfS", 440, 262, 1.6, true],
 		["cr_shelfL", 940, 270, 1.6, true], ["fu_shelf_bk", 840, 262, 2.0, true],
 		["fu_desk_l", SH_DESK.x, SH_DESK.y, 2.2, true], ["fu_lamp1", SH_DESK.x + 76.0, SH_DESK.y - 6.0, 1.6, false],
-		["fu_potsh", 330, 470, 1.6, true], ["cr_barrel", 960, 470, 1.4, true],
+		["fu_potsh", 330, 470, 1.6, true], ["pk_sacks", 960, 470, 1.0, true],
 		["fu_books1", 760, 520, 1.4, false]]
 
 func seedhouse_targets(list: Array) -> void:

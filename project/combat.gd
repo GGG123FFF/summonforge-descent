@@ -128,7 +128,7 @@ func _ready() -> void:
 			frames = 10
 			return
 	for ar in OS.get_cmdline_user_args():
-		# v0.58 dev: --deepshot=N[_clear|_map] shows Descent floor N: the room beside the start with its crates,
+		# v0.58 dev: --deepshot=N[_clear|_map] shows Descent floor N: the room beside the start with its sacks and pots,
 		# or (_clear) the floor cleared with the stairs lit and the arrow, or (_map) the whole layout as layout.png
 		if ar.begins_with("--deepshot="):
 			var dv: PackedStringArray = ar.substr(11).split("_")
@@ -252,14 +252,14 @@ var props: Array = []      # {k, pos (bottom-centre), r, sc, solid}
 var ledges: Array = []     # solid cliff rects (Greyspine Peaks)
 var plateaus: Array = []   # high ground rects: +25% damage dealt while standing on one
 const PSETS := {
-	"st": ["pa00", "pa00", "pa20", "pa21", "pa24", "pa26", "pa50", "pa51", "pa27", "pa57"], "dr": ["pa01", "pa22", "pa20", "pa24", "pa27", "pa57", "pa50"],
-	"ro": ["pa04", "pa01", "pa22", "pa53", "pa50", "pa43", "pa57", "pa24"], "em": ["pa02", "pa40", "pa41", "pa06", "pa21", "pa51", "pa50", "pa26"],
-	"ic": ["ipil", "ipil2", "ipil", "ibar", "ibench", "ibar2", "icr", "istat", "idrag", "pa07"], "sg": ["pa22", "pa24", "pa53", "pa57", "helm", "pa50", "pa01"],
-	"ar": ["pa03", "pa07", "pa42", "pa43", "pa52", "ipil3", "pa03", "istat"], "ec": ["pa03", "pa52", "pa51", "pa50", "pa44", "pa05", "icr"]}
+	"st": ["pa00", "pa00", "pa36", "pa57", "pa50", "pa36", "pa50", "pa51", "pa57", "pa57"], "dr": ["pa01", "pa53", "pa36", "pa50", "pa57", "pa57", "pa50"],
+	"ro": ["pa04", "pa01", "pa53", "pa53", "pa50", "pa43", "pa57", "pa50"], "em": ["pa02", "pa40", "pa41", "pa06", "pa57", "pa51", "pa50", "pa36"],
+	"ic": ["ipil", "ipil2", "ipil", "pa57", "ibench", "pa57", "pa36", "istat", "idrag", "pa07"], "sg": ["pa53", "pa50", "pa53", "pa57", "helm", "pa50", "pa01"],
+	"ar": ["pa03", "pa07", "pa42", "pa43", "pa52", "ipil3", "pa03", "istat"], "ec": ["pa03", "pa52", "pa51", "pa50", "pa44", "pa05", "pa36"]}
 const PSC := {"cm_cartA": 1.3, "cm_cartB": 1.3, "cm_cartC": 1.3, "cm_cartD": 1.3, "cm_cartE": 1.3, "cm_cartF": 1.3, "cm_brk0": 1.3, "cm_brk1": 1.3, "cm_brk2": 1.3, "cm_brk3": 1.3, "cm_brk4": 1.3,
 	"cc_tall0": 1.6, "cc_tall1": 1.6, "cc_tall3": 1.6, "cc_tall4": 1.6, "cc_tall5": 1.6, "cc_tallb0": 1.6, "cc_tallb1": 1.6, "cc_tallb4": 1.6, "cc_tallb5": 1.6, "pil_b": 1.1, "crates": 1.0, "barrel": 1.0, "crate": 1.0, "skull": 0.9, "tabl": 1.0, "anvil": 0.9, "rub": 1.0, "bones": 1.0, "ipil": 1.6, "ipil2": 1.5, "ipil3": 1.1, "icr": 1.0, "ibar": 0.8, "idrag": 1.0, "istat": 1.0, "ibench": 1.1, "helm": 1.0, "ibar2": 0.9}
 const REALM_SET := ["st", "dr", "ro", "em", "ic", "sg", "ar", "ec"]
-const FLOORY := ["pa27", "pa57", "pa50", "pa20", "pa24", "pa52", "pa53", "bones", "rub"]
+const FLOORY := ["pa57", "pa57", "pa50", "pa36", "pa50", "pa52", "pa53", "bones", "rub"]
 
 const MINE_FLOORY := ["cm_brk0", "cm_brk1", "cm_brk2", "cm_brk3", "cm_brk4"]
 
@@ -1163,7 +1163,7 @@ func next_wave() -> void:
 	if deep:
 		if wave == 0:
 			wave = 1; deep_populate()
-			say("Clear the floor and the stairs open. Crates and ore veins are yours to break.", 3.5)
+			say("Clear the floor and the stairs open. Sacks, pots and ore veins are yours to break.", 3.5)
 		elif not floor_clear:
 			floor_clear = true
 			say("Floor clear. The way down is open: follow the green arrow.", 3.5); Sfx.play("levelup", -8.0)
@@ -1990,7 +1990,7 @@ func _draw() -> void:
 var deep := false               # this floor is one of the new explorable Descent floors
 var floor_clear := false        # every foe on it is down: the stairs are open
 var deep_kind := ""             # "halls" | "great hall" | "gauntlet" | "ring"
-var crates: Array = []          # {pos, k ("cr_crate"|"cr_barrel"), hp, hit}
+var crates: Array = []          # {pos, k ("pk_sacks"|"pk_pots"), hp, hit}
 var gates: Array = []           # {tiles: [Vector2i], lever: Vector2, open: bool}
 const DEEP_KINDS := ["halls", "great hall", "gauntlet", "ring"]
 const VEIN_CAP := 12            # ore from Descent veins a day; after that a vein gives stone
@@ -2121,7 +2121,7 @@ func deep_fill(lr: RandomNumberGenerator, rects: Array, pockets: Array, vault: R
 		var p := Vector2(gr.position.x + 34.0 if edge == 0 else gr.end.x - 34.0, lr.randf_range(gr.position.y + 50.0, gr.end.y - 24.0))
 		if lr.randf() < 0.5: p = Vector2(lr.randf_range(gr.position.x + 40.0, gr.end.x - 40.0), gr.position.y + 50.0)
 		if p.distance_to(stairs) < 110.0 or prop_hit(p, 16.0): continue
-		crates.append({"pos": p, "k": "cr_crate" if lr.randf() < 0.55 else "cr_barrel", "hp": 1.0, "hit": 0.0})
+		crates.append({"pos": p, "k": "pk_sacks" if lr.randf() < 0.55 else "pk_pots", "hp": 1.0, "hit": 0.0})
 	# ore veins: the Great Hall's pockets are rich, elsewhere a few in the rooms
 	var veins: Array = []
 	for pk in pockets: veins.append(Rect2(ARENA.position + Vector2((pk as Rect2i).position) * GT, Vector2((pk as Rect2i).size) * GT))
@@ -2205,7 +2205,7 @@ func draw_deep_things() -> void:
 	for c in crates:
 		if c.hp <= 0.0: continue
 		draw_circle(c.pos + Vector2(0, 12), 16, Color(0, 0, 0, 0.25))
-		Art.piece(self, c.k, c.pos + Vector2(0, 16), 1.7)
+		Art.piece(self, c.k, c.pos + Vector2(0, 16), 0.85 if c.k == "pk_sacks" else 0.7)
 	for g in gates:
 		if not g.open:
 			for t in g.tiles:
