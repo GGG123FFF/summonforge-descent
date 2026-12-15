@@ -21,6 +21,7 @@ func _ready() -> void:
 	# running from the project folder keeps the old windowed default.
 	if bool(setting("video", "fullscreen", default_fullscreen())) and DisplayServer.get_name() != "headless":
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+	apply_fps()
 
 func default_fullscreen() -> bool:
 	return OS.has_feature("template") or OS.get_environment("SteamDeck") == "1"
@@ -34,6 +35,23 @@ func setting(sec: String, key: String, def: Variant) -> Variant:
 func set_setting(sec: String, key: String, val: Variant) -> void:
 	var cf := ConfigFile.new(); cf.load(SETTINGS)
 	cf.set_value(sec, key, val); cf.save(SETTINGS)
+
+# frame cap: 60 is the screen's own pace (vsync); 40 and 30 save a Steam Deck's battery
+const FPS_CAPS := [60, 40, 30]
+func fps_cap() -> int:
+	var c := int(setting("video", "fps", 60))
+	return c if c in FPS_CAPS else 60
+
+func apply_fps() -> void:
+	if DisplayServer.get_name() == "headless": return    # tests and soaks run flat out
+	Engine.max_fps = fps_cap()
+
+func cycle_fps() -> void:
+	set_setting("video", "fps", FPS_CAPS[(FPS_CAPS.find(fps_cap()) + 1) % FPS_CAPS.size()])
+	apply_fps()
+
+func fps_label() -> String:
+	return "Frame rate: %d%s" % [fps_cap(), "  (battery saver)" if fps_cap() < 60 else ""]
 
 func is_fullscreen() -> bool:
 	return DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN

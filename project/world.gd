@@ -767,11 +767,17 @@ func _perf_step(delta: float) -> void:
 		row.calls.append(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
 		row.prims.append(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
 		row.spr.append(Art.n_draw)
+		if not row.has("sec"): row["sec"] = {}
+		for sk in perf_sec: row.sec[sk] = int(row.sec.get(sk, 0)) + int(perf_sec[sk])
+	perf_sec.clear()
 	Art.n_draw = 0
 	if perf_f >= 150:
 		var r2: Dictionary = perf_rows[perf_i]
 		print("PERF|%s|frame %.1f ms (p95 %.1f)|draw script %.2f ms (p95 %.2f, max %.2f)|process %.2f ms (max %.2f)|draw calls %d|primitives %d|sprites %d" % [perf_zones[perf_i][0],
 			_avg(r2.dt), _p95(r2.dt), _avg(r2.draw), _p95(r2.draw), r2.draw.max(), _avg(r2.proc), r2.proc.max(), int(_avg(r2.calls)), int(_avg(r2.prims)), int(_avg(r2.spr))])
+		if r2.has("sec"):
+			var keys: Array = r2.sec.keys()
+			for sk2 in keys: print("PERFSEC|%s|%s|%.2f ms" % [perf_zones[perf_i][0], sk2, float(r2.sec[sk2]) / 120000.0 if not String(sk2).begins_with("ds items") else float(r2.sec[sk2]) / 120.0 * 1000.0 / 1000.0])
 		perf_i += 1
 		if perf_i >= perf_zones.size():
 			get_tree().quit(0); return

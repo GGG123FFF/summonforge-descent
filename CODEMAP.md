@@ -6,7 +6,8 @@ Read this first. Find things with `grep -n 'func name' project/*.gd`, then read 
 
 | file | what | ~lines |
 |---|---|---|
-| world_core.gd | THE GAME: overworld data, logic, input, process loop, drawing, HUD, panels | 7494 |
+| world_core.gd | THE GAME: overworld data, logic, input, process loop, drawing, HUD, panels | 8820 |
+| ground_chunk.gd | v0.55: one 512px square of still ground, drawn once into a SubViewport by `draw_chunk` in world_core | 10 |
 | world_valley.gd | v0.44 "beyond the hedge": Thistledown Pasture, the Old Quarry (off the pass), the Old Seed House, the Journal tab. Extends world_core and overrides its `vx_*` hooks (grep `hooks for world_valley.gd` in core: every hook is an empty stand-in there). Also overrides `_build_solids`, `room_pieces`, `audit_points` via super(). | 683 |
 | stories.gd | autoload St: storylines (STORIES/ORDER). Stage kinds talk/bring/visit/count/flag/wait; `count` may read a live G function (`"live"`). Hooks: `St.bump(key)`, `St.on_visit(room)`, `St.refresh()`, `St.day_tick(news)` (offers by letter), `St.npc_option/npc_act` (villager menu "Story"), `St.journal()`. State in `G.s.story`. | 301 |
 | scenes.gd | autoload Sc (v0.46): the scene engine. `SCENES` table (trig enter/morning/hour, at, hours, seasons, wx, hearts, flag, chance, once/per, cast, lines, fx) or a `make` function (births, Wick's check-up). `Sc.due(trig, room)`, `Sc.apply(d)`. Played by world_valley.gd `scene_play` (from `vx_tick` and `vx_scene_enter`). State in `G.s.scenes`, births in `G.s.births`. | 230 |
@@ -82,6 +83,13 @@ Read this first. Find things with `grep -n 'func name' project/*.gd`, then read 
 - `--measure` (world.tscn, headless): every zone's size in 32px tiles, walkable tiles, tillable plots, real walking routes (16px flood over `blocked()`) timed at `SPEED`, the walk-in rooms, collider counts and `blocked()` cost. `run_measure` in world.gd.
 - `--perf` (world.tscn, needs a renderer: `xvfb-run ... --rendering-driver opengl3`): sweeps the camera through 12 places on a mid-game save and prints draw-script ms, process ms, draw calls, primitives and sprites per frame. `--perfzone=<text>` limits it. `_perf_setup`/`_perf_step` in world.gd; core wraps `_draw`/`_process` (`perf_on`, `perf_draw_us`), `Art.n_draw` counts sprite draws.
 - Phase 8 plan and the numbers: the Claude Doc "Summonforge map scale and performance plan".
+
+## Ground chunks (v0.55): how the overworld is drawn now
+- Still ground (turf, roads, paving, riverbanks, cliffs, cinder floor, temple flags, tufts, the mountain range, forest floors and walls, harbour ground) is drawn once per 512px square into a SubViewport texture; `draw_world` draws those textures (`draw_chunks`) and then only the moving and y-sorted things. Section "ground chunks" in world_core: `chunk_tick` (in `_process_all`), `draw_chunk`, `chunk_dirty_at(rect)`, `chunk_rev`, `ground_sig()`.
+- Ground draw functions draw through `cv` (the world, or the chunk being drawn) - never `self` - and split still from moving with `if gs():` (still part) / `if chunk_pass: return` or `gd()` (moving part). A new still thing on the ground goes in one of the functions `draw_chunk` calls, through `cv`, behind `gs()`; if it depends on save state, bump `chunk_rev` or call `chunk_dirty_at` when that state changes.
+- `--nochunk` draws the old way; compare `--shot=at_X_Y` with and without it (only animated things should differ).
+- `ysort(ds)` is the depth sort (packed native sort, stable). Forest trees are cached per forest in `_ftree_cache` (`forest_trees_in`).
+- Frame cap: `Save.fps_cap()` / `cycle_fps()` (60 / 40 / 30), in both Options menus.
 
 ## Test and ship loop
 ```

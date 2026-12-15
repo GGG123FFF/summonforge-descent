@@ -727,6 +727,7 @@ func _ready() -> void:
 	test_mode = "--selftest" in a
 	if test_mode: G.crows_enabled = false
 	soak = "--soak" in a
+	if "--nochunk" in a: chunk_on = false
 	for s in a:
 		if s.begins_with("--shot"): shot = s.substr(7) if s.length() > 7 else "farm"
 	if "--perf" in a:
@@ -774,6 +775,7 @@ const FARM_ROAD := [[Vector2(372, 700), Vector2(330, 880), 34.0], [Vector2(330, 
 	[Vector2(420, 1205), Vector2(1000, 1215), 36.0], [Vector2(1000, 1215), Vector2(1180, 1250), 40.0], [Vector2(1180, 1250), Vector2(1166, 1296), 40.0], [Vector2(1166, 1296), Vector2(1194, 1340), 40.0], [Vector2(1194, 1340), Vector2(1180, 1400), 42.0]]
 
 func build_roads() -> void:
+	chunk_rev += 1
 	road_cells.clear(); lane_cells.clear()
 	for e in EDGES:
 		var a: Vector2 = NODES[e[0]]
@@ -5528,8 +5530,181 @@ func soak_tick() -> void:
 
 # dev: --perf times every frame's script work (see world.gd _perf_step)
 var perf_on := false
+var perf_sec := {}      # section -> usec this frame
+var perf_last := 0
 var perf_draw_us := 0
 var perf_proc_us := 0
+
+# ---------------------------------------------------------------- ground chunks (v0.55)
+# Everything on the ground that does not move - turf, roads and paving, cliffs, the cinder floor, the
+# temple flags, tufts and flowers, the mountain range, the forest floor - used to be drawn again from
+# scratch every frame: 2,000-odd sprites and 13-17ms of script on the farm alone. Now each 512px square
+# is drawn once into its own small texture (a SubViewport) and the world draws those few textures.
+# A chunk is drawn again only when what is on it changes (a plot tilled, a season turns, the roads
+# rebuilt); the cache is keyed by everything that changes how the ground looks from where you stand.
+const GroundChunk := preload("res://ground_chunk.gd")
+const CHUNK := 512
+const CHUNK_PAD := 128.0        # pieces anchored this far outside a chunk can still reach into it
+const CHUNK_MAX := 40           # textures kept (about 1MB each at 1x)
+var cv: CanvasItem = self       # where the ground draw functions put their pieces: the world, or a chunk
+var chunk_on := true
+var chunk_pass := false         # drawing into a chunk: only the still parts
+var chunk_use := false          # this frame the world draws its ground from the chunks
+var chunk_cache := {}           # "sig#cx,cy" -> {vp, n, t (last frame used), ok (drawn and current)}
+var chunk_sig := ""
+var chunk_rev := 0              # bumped when roads, solids or buildings are rebuilt
+var chunk_scale := 1.0
+var forest_regs := {}           # area -> {key: [rect, hedge_top, hedge_bot]}: the forest floors seen from there
+var _chunk_plots := {}
+var _chunk_frame := 0
+
+func gs() -> bool: return not chunk_use or chunk_pass     # draw the still part here
+func gd() -> bool: return not chunk_pass                   # draw the moving part here
+
+func ground_sig() -> String:
+	return "%d|%s|%d|%d|%d|%.2f" % [G.season(), area_of(P.pos), side_of(P.pos.y), chunk_rev, G.s.flags.size(), chunk_scale]
+
+func _chunk_key(cx: int, cy: int) -> String:
+	return "%s#%d,%d" % [chunk_sig, cx, cy]
+
+func _chunk_make(cx: int, cy: int) -> Dictionary:
+	var vp := SubViewport.new()
+	var px := int(ceil(float(CHUNK) * chunk_scale))
+	vp.size = Vector2i(px, px)
+	vp.disable_3d = true
+	vp.transparent_bg = false
+	vp.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
+	vp.render_target_clear_mode = SubViewport.CLEAR_MODE_ALWAYS
+	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	var n := GroundChunk.new()
+	n.w = self
+	n.rect = Rect2(float(cx * CHUNK), float(cy * CHUNK), CHUNK, CHUNK)
+	n.scale = Vector2(chunk_scale, chunk_scale)
+	n.position = -n.rect.position * chunk_scale
+	vp.add_child(n)
+	add_child(vp)
+	return {"vp": vp, "n": n, "t": _chunk_frame, "ok": true}
+
+func _chunk_redo(e: Dictionary) -> void:
+	e.ok = true
+	(e.n as CanvasItem).queue_redraw()
+	(e.vp as SubViewport).render_target_update_mode = SubViewport.UPDATE_ONCE
+
+# which chunks a world rect covers
+func _chunk_span(r: Rect2) -> Rect2i:
+	var x0 := maxi(0, int(floor(r.position.x / CHUNK)))
+	var y0 := maxi(0, int(floor(r.position.y / CHUNK)))
+	var x1 := mini(int(ceil(W / CHUNK)) - 1, int(floor((r.end.x - 0.01) / CHUNK)))
+	var y1 := mini(int(ceil(H / CHUNK)) - 1, int(floor((r.end.y - 0.01) / CHUNK)))
+	return Rect2i(x0, y0, x1 - x0 + 1, y1 - y0 + 1)
+
+# a change to the ground at p: every cached chunk that draws anything there is drawn again
+func chunk_dirty_at(r: Rect2) -> void:
+	var sp := _chunk_span(r.grow(CHUNK_PAD))
+	for k in chunk_cache:
+		var cc: PackedStringArray = String(k).split("#")[1].split(",")
+		if sp.has_point(Vector2i(int(cc[0]), int(cc[1]))): chunk_cache[k].ok = false
+
+func chunk_tick() -> void:
+	_chunk_frame += 1
+	chunk_use = false
+	if not chunk_on or room != "" or cam == null or Art.audit_on: return
+	var fs: float = get_viewport().get_final_transform().get_scale().x if get_viewport() != null else 1.0
+	chunk_scale = clampf(snappedf(fs, 0.25), 1.0, 2.0)
+	var sig := ground_sig()
+	if sig != chunk_sig: chunk_sig = sig
+	# a plot tilled or cleared changes the tufts under it
+	if G.s.plots.size() != _chunk_plots.size():
+		for pk in G.s.plots:
+			if not _chunk_plots.has(pk): _chunk_plot_dirty(pk)
+		for pk in _chunk_plots:
+			if not G.s.plots.has(pk): _chunk_plot_dirty(pk)
+		_chunk_plots = {}
+		for pk in G.s.plots: _chunk_plots[pk] = true
+	# the forest floors this side sees are learnt the first time it is drawn
+	if not forest_regs.has(area_of(P.pos)): return
+	var view := Rect2(cam.position - Vector2(640, 360), Vector2(1280, 720)).grow(48)
+	var need := _chunk_span(view)
+	var ready := true
+	var built := 0
+	for cy in range(need.position.y, need.end.y):
+		for cx in range(need.position.x, need.end.x):
+			var k := _chunk_key(cx, cy)
+			var e = chunk_cache.get(k)
+			if e == null:
+				if built >= 3: ready = false; continue
+				chunk_cache[k] = _chunk_make(cx, cy); built += 1
+			else:
+				e.t = _chunk_frame
+				if not e.ok and built < 2: _chunk_redo(e); built += 1
+	chunk_use = ready
+	# draw ahead of where you are walking, one square a frame
+	if ready and built == 0:
+		var ahead := _chunk_span(view.grow(320))
+		for cy in range(ahead.position.y, ahead.end.y):
+			for cx in range(ahead.position.x, ahead.end.x):
+				var k := _chunk_key(cx, cy)
+				if not chunk_cache.has(k):
+					chunk_cache[k] = _chunk_make(cx, cy); built = 1; break
+			if built > 0: break
+	# keep the cache to size: the squares longest out of sight go first
+	if chunk_cache.size() > CHUNK_MAX:
+		var ks: Array = chunk_cache.keys()
+		ks.sort_custom(func(a, b): return int(chunk_cache[a].t) < int(chunk_cache[b].t))
+		for i in chunk_cache.size() - CHUNK_MAX:
+			var old: Dictionary = chunk_cache[ks[i]]
+			if int(old.t) >= _chunk_frame - 1: break
+			(old.vp as Node).queue_free()
+			chunk_cache.erase(ks[i])
+	if perf_on:
+		perf_sec["chunks cached"] = chunk_cache.size()
+
+func _chunk_plot_dirty(pk: String) -> void:
+	var xy: PackedStringArray = pk.split(",")
+	if xy.size() < 2: return
+	chunk_dirty_at(Rect2(PL + Vector2(int(xy[0]), int(xy[1])) * PS, Vector2(PS, PS)))
+
+# the world draws its chunks where the ground used to be drawn
+func draw_chunks(vis: Rect2) -> void:
+	var sp := _chunk_span(vis)
+	for cy in range(sp.position.y, sp.end.y):
+		for cx in range(sp.position.x, sp.end.x):
+			var e = chunk_cache.get(_chunk_key(cx, cy))
+			if e == null: continue
+			draw_texture_rect((e.vp as SubViewport).get_texture(), Rect2(float(cx * CHUNK), float(cy * CHUNK), CHUNK, CHUNK), false)
+
+# a chunk drawing itself: the still part of every ground layer, in the order the world draws them
+func draw_chunk(n: CanvasItem, r: Rect2) -> void:
+	var t0 := Time.get_ticks_usec()
+	cv = n; chunk_pass = true
+	var vis := r.grow(CHUNK_PAD)
+	draw_terrain(vis)
+	lx_ground(vis)
+	draw_cliffs(vis)
+	if vis.end.y > CINDER_Y0: lx_cinder(vis)
+	draw_gardens(vis)
+	draw_door_stones(vis)
+	var ar: String = area_of(P.pos)
+	if ar == "temple": draw_temple_floor(vis)
+	draw_ground_detail(vis)
+	if side_of(P.pos.y) == 0:
+		draw_range(vis)
+		draw_mine_mouth(vis)
+		draw_treeline(vis)
+	var none: Array = []
+	for reg in forest_regs.get(ar, {}).values(): draw_forest(reg[0], vis, reg[1], reg[2], none)
+	if ar == "farm" or ar == "temple": draw_temple_wall_tiles(vis)
+	lx_harbour(vis, none)
+	cv = self; chunk_pass = false
+	if perf_on:
+		perf_sec["chunk builds"] = int(perf_sec.get("chunk builds", 0)) + (Time.get_ticks_usec() - t0)
+		perf_sec["chunks built"] = int(perf_sec.get("chunks built", 0)) + 1
+
+func _pm(label: String) -> void:
+	if not perf_on: return
+	var t := Time.get_ticks_usec()
+	perf_sec[label] = int(perf_sec.get(label, 0)) + (t - perf_last)
+	perf_last = t
 
 func _process(delta: float) -> void:
 	if perf_on:
@@ -5619,7 +5794,7 @@ func _process_all(delta: float) -> void:
 	fade = move_toward(fade, fade_to, delta * 1.2)
 	shake_mag = move_toward(shake_mag, 0.0, delta * 26.0)
 	if Inp.rb >= 0:
-		queue_redraw(); return
+		chunk_tick(); queue_redraw(); return
 	match mode:
 		"play": play_tick(delta)
 		"dlg":
@@ -5660,6 +5835,7 @@ func _process_all(delta: float) -> void:
 	cam.position = cam_for(focus)
 	if shot.begins_with("atlas") and atlas_i < atlas_tiles().size():
 		cam.position = atlas_tiles()[atlas_i]; P.pos = cam.position; Art.audit_view = atlas_i
+	chunk_tick()
 	queue_redraw()
 
 func cam_for(focus: Vector2) -> Vector2:
@@ -5796,7 +5972,7 @@ func pause_menu() -> void:
 
 func options_menu() -> void:
 	open_menu("Options", [{"label": Mus.label(), "id": "mus"}, {"label": Sfx.label(), "id": "sfx"}, {"label": "Window: %s" % ("fullscreen" if Save.is_fullscreen() else "windowed"), "id": "full"},
-		{"label": "Controls", "id": "ctl"}, {"label": "Set your own buttons", "id": "rb"}, {"label": "Your name: %s" % (G.hero_name() if G.hero_name() != "" else "(none)"), "id": "nm"}, {"label": "Replay the tutorial", "id": "tut"}, {"label": "Credits", "id": "cred"}, {"label": "Save now", "id": "save"}, {"label": "Back", "id": "b"}], func(a):
+		{"label": Save.fps_label(), "id": "fps"}, {"label": "Controls", "id": "ctl"}, {"label": "Set your own buttons", "id": "rb"}, {"label": "Your name: %s" % (G.hero_name() if G.hero_name() != "" else "(none)"), "id": "nm"}, {"label": "Replay the tutorial", "id": "tut"}, {"label": "Credits", "id": "cred"}, {"label": "Save now", "id": "save"}, {"label": "Back", "id": "b"}], func(a):
 		match a:
 			"mus": Mus.cycle(); call_deferred("options_menu")
 			"sfx": Sfx.cycle(); Sfx.play("coin", -4.0); call_deferred("options_menu")
@@ -5807,6 +5983,9 @@ func options_menu() -> void:
 				call_deferred("paged_menu", "Credits", func(): return cl, func(_c): pass)
 			"full":
 				Save.toggle_fullscreen()
+				call_deferred("options_menu")
+			"fps":
+				Save.cycle_fps()
 				call_deferred("options_menu")
 			"ctl": panel_kind = "controls"; mode = "panel"
 			"rb":
@@ -6646,6 +6825,7 @@ func _draw_all() -> void:
 		o += Vector2(rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0)) * shake_mag
 	var f := ThemeDB.fallback_font
 	draw_world(o, f)
+	_pm("world tail (fx, rings, labels)")
 	draw_drops()
 	if room == "":
 		draw_arrows()
@@ -6896,7 +7076,7 @@ func draw_ground_detail(vis: Rect2) -> void:
 				else: draw_pebble(p, kind)
 
 func draw_tuft(p: Vector2, nm: String, sc: float, col: Color) -> void:
-	Art.piece(self, nm, p, sc, col)
+	Art.piece(cv, nm, p, sc, col)
 
 func draw_bloom(p: Vector2, k: float, se: int) -> void:
 	var pal: Array = SPRING_FLOWERS if se == 0 else SUMMER_FLOWERS
@@ -6904,43 +7084,40 @@ func draw_bloom(p: Vector2, k: float, se: int) -> void:
 	var n: int = 2 + int(k * 31.0) % 3
 	for i in n:
 		var o := Vector2(sin(k * 40.0 + float(i) * 2.1) * 9.0, cos(k * 33.0 + float(i) * 1.7) * 5.0)
-		draw_rect(Rect2(p.x + o.x - 1.0, p.y + o.y - 1.0, 2, 5), Color(0.33, 0.50, 0.16))
-		draw_rect(Rect2(p.x + o.x - 2.0, p.y + o.y - 3.0, 4, 3), col)
-		draw_rect(Rect2(p.x + o.x - 1.0, p.y + o.y - 2.0, 2, 1), Color(1, 1, 1, 0.5))
+		cv.draw_rect(Rect2(p.x + o.x - 1.0, p.y + o.y - 1.0, 2, 5), Color(0.33, 0.50, 0.16))
+		cv.draw_rect(Rect2(p.x + o.x - 2.0, p.y + o.y - 3.0, 4, 3), col)
+		cv.draw_rect(Rect2(p.x + o.x - 1.0, p.y + o.y - 2.0, 2, 1), Color(1, 1, 1, 0.5))
 
 func draw_leaf(p: Vector2, k: float) -> void:
 	var cols := [Color("c8702e"), Color("b8502a"), Color("d89a3a"), Color("96421f")]
 	for i in 3:
 		var o := Vector2(sin(k * 51.0 + float(i) * 2.4) * 13.0, cos(k * 44.0 + float(i) * 1.9) * 7.0)
-		draw_rect(Rect2(p.x + o.x - 2.0, p.y + o.y - 1.0, 5, 3), cols[(int(k * 71.0) + i) % 4])
+		cv.draw_rect(Rect2(p.x + o.x - 2.0, p.y + o.y - 1.0, 5, 3), cols[(int(k * 71.0) + i) % 4])
 
 func draw_pebble(p: Vector2, k: float) -> void:
 	var n: int = 1 + int(k * 23.0) % 3
 	for i in n:
 		var o := Vector2(sin(k * 61.0 + float(i) * 2.2) * 11.0, cos(k * 47.0 + float(i) * 1.5) * 6.0)
 		var rr: float = 2.0 + fmod(k * 13.0 + float(i), 2.0)
-		draw_circle(p + o + Vector2(0, 1), rr, Color(0, 0, 0, 0.16))
-		draw_circle(p + o, rr, Color(0.58, 0.55, 0.50))
-		draw_circle(p + o - Vector2(0, rr * 0.3), rr * 0.5, Color(0.72, 0.70, 0.64))
+		cv.draw_circle(p + o + Vector2(0, 1), rr, Color(0, 0, 0, 0.16))
+		cv.draw_circle(p + o, rr, Color(0.58, 0.55, 0.50))
+		cv.draw_circle(p + o - Vector2(0, rr * 0.3), rr * 0.5, Color(0.72, 0.70, 0.64))
 
-func draw_world(o: Vector2, f: Font) -> void:
-	if room != "":
-		draw_room(f); return
-	tag_q.clear()
-	var vis := Rect2(o - Vector2(80, 80), Vector2(1440, 880))
-	draw_rect(Rect2(0, 0, W, H), [Color("5b8a3c"), Color("5f9a38"), Color("8a7c3a"), Color("c6d4dc")][G.season()])
+# the turf, the roads and the zone washes under everything (drawn into the ground chunks)
+func draw_terrain(vis: Rect2) -> void:
+	cv.draw_rect(Rect2(0, 0, W, H), [Color("5b8a3c"), Color("5f9a38"), Color("8a7c3a"), Color("c6d4dc")][G.season()])
 	# zones
-	draw_rect(Rect2(0, 0, W, 300), Color("6a655e"))
-	draw_rect(Rect2(0, 220, W, 90), Color("56524c"))
-	draw_rect(Rect2(200, 340, 1100, 840), Color("6a9a44"))
-	draw_rect(Rect2(1300, 440, 400, 330), Color("7aae52"))
-	draw_rect(Rect2(1800, 340, 760, 860), Color("4a7a38"))
-	draw_rect(Rect2(300, 1300, 1960, 1000), Color("6a9a44"))
+	cv.draw_rect(Rect2(0, 0, W, 300), Color("6a655e"))
+	cv.draw_rect(Rect2(0, 220, W, 90), Color("56524c"))
+	cv.draw_rect(Rect2(200, 340, 1100, 840), Color("6a9a44"))
+	cv.draw_rect(Rect2(1300, 440, 400, 330), Color("7aae52"))
+	cv.draw_rect(Rect2(1800, 340, 760, 860), Color("4a7a38"))
+	cv.draw_rect(Rect2(300, 1300, 1960, 1000), Color("6a9a44"))
 	# real ground tiles
 	var tx0 := int(floor(vis.position.x / 32.0))
 	var ty0 := maxi(10, int(floor(vis.position.y / 32.0)))
-	for tx in range(maxi(0, tx0), mini(int(W / 32.0), tx0 + 46)):
-		for ty in range(ty0, mini(int(H / 32.0), ty0 + 29)):
+	for tx in range(maxi(0, tx0), mini(int(W / 32.0), int(ceil(vis.end.x / 32.0)))):
+		for ty in range(ty0, mini(int(H / 32.0), int(ceil(vis.end.y / 32.0)))):
 			var cp := Vector2(tx * 32.0 + 16.0, ty * 32.0 + 16.0)
 			var hv2 := hash_f(tx, ty)
 			var nm := "gr0" if hv2 < 0.6 else "gr%d" % (1 + int(hv2 * 10.0) % 4)
@@ -6962,22 +7139,68 @@ func draw_world(o: Vector2, f: Font) -> void:
 				var wk: float = _zone_k(Rect2(1800, 340, 760, 860), cp) if cp.y < BAND_Y0 else 0.0
 				if wk > 0.0: tint = Color.WHITE.lerp(Color(0.75, 0.9, 0.8), wk)
 			if cp.y < 300 or cp.y >= CINDER_Y0: continue
-			if tint == Color.WHITE: Art.piece_tl(self, nm, Vector2(tx * 32.0, ty * 32.0), Vector2(32, 32))
+			if tint == Color.WHITE: Art.piece_tl(cv, nm, Vector2(tx * 32.0, ty * 32.0), Vector2(32, 32))
 			else: _tile_tint(nm, Vector2(tx * 32.0, ty * 32.0), tint)
 			# winter lies snow over the turf rather than merely cooling it: tinting a green tile
 			# can never make it read as white, so the cover is drawn on top, thinner where the
 			# ground is high and the wind scours it
 			if G.season() == 3 and not dirt:
 				var sn: float = 0.52 + vnoise(float(tx) / 6.0 + 5.0, float(ty) / 6.0 + 9.0) * 0.34
-				draw_rect(Rect2(float(tx) * 32.0, float(ty) * 32.0, 32, 32), Color(0.93, 0.96, 1.0, sn))
+				cv.draw_rect(Rect2(float(tx) * 32.0, float(ty) * 32.0, 32, 32), Color(0.93, 0.96, 1.0, sn))
 			if dirt and cp.y >= 300: dirt_edges(cell, Vector2(tx * 32.0, ty * 32.0), hv2)
+
+# the mountain meets the lawn behind a scattered treeline, so the join is never a bare straight edge
+func draw_treeline(vis: Rect2) -> void:
+	for i in 54:
+		var bx := 20.0 + float(i) * 48.0 + hash_f(i, 9) * 44.0
+		if absf(bx - 1280.0) < 200.0: continue
+		var hb := hash_f(i, 4)
+		var by := 288.0 + hb * 30.0
+		if not vis.has_point(Vector2(bx, by)): continue
+		if hash_f(i, 21) < 0.74:
+			Art.piece(cv, "a11_pine", Vector2(bx, by), 1.0 + hb * 0.7)
+		else:
+			Art.piece(cv, "a11_boulder", Vector2(bx, by + 6.0), 0.8 + hb * 0.5)
+
+# depth sort for the y-sorted world. sort_custom calls a GDScript lambda for every comparison (2ms+ for
+# the 700 trees and props of the Harbour Road); instead each item's depth and index are packed into one
+# float and sorted natively. Equal depths keep the order they were queued in.
+func ysort(ds: Array) -> Array:
+	var n: int = ds.size()
+	if n > 8192:
+		ds.sort_custom(func(a, b): return a.y < b.y)
+		return ds
+	var keys := PackedFloat64Array()
+	keys.resize(n)
+	for i in n: keys[i] = floorf((float(ds[i].y) + 4096.0) * 8.0) * 8192.0 + float(i)
+	keys.sort()
+	var out: Array = []
+	out.resize(n)
+	for i in n: out[i] = ds[int(fmod(keys[i], 8192.0))]
+	return out
+
+func draw_world(o: Vector2, f: Font) -> void:
+	if room != "":
+		draw_room(f); return
+	tag_q.clear()
+	perf_last = Time.get_ticks_usec()
+	var vis := Rect2(o - Vector2(80, 80), Vector2(1440, 880))
+	view_o = o
+	if chunk_use:
+		draw_rect(Rect2(0, 0, W, H), [Color("5b8a3c"), Color("5f9a38"), Color("8a7c3a"), Color("c6d4dc")][G.season()])
+		draw_chunks(vis)
+	else: draw_terrain(vis)
+	_pm("terrain tiles")
 	lx_ground(vis)
-	draw_cliffs(vis)
+	_pm("river + lanes (lx_ground)")
+	if gs(): draw_cliffs(vis)
 	if vis.end.y > CINDER_Y0: lx_cinder(vis)
-	draw_gardens(vis)
-	draw_door_stones(vis)
+	_pm("cliffs + cinder floor")
+	if gs():
+		draw_gardens(vis)
+		draw_door_stones(vis)
 	if area_of(P.pos) == "temple": draw_temple_floor(vis)
-	draw_ground_detail(vis)
+	if gs(): draw_ground_detail(vis)
 	for pt in G.s.decor:
 		if G.LAY.has(pt.k) and G.LAY[pt.k].has("tile") and vis.has_point(Vector2(pt.x, pt.y)):
 			Art.piece_tl(self, G.LAY[pt.k].tile, Vector2(floor(float(pt.x) / 32.0) * 32.0, floor(float(pt.y) / 32.0) * 32.0), Vector2(32, 32))
@@ -6987,30 +7210,27 @@ func draw_world(o: Vector2, f: Font) -> void:
 	for seg in []:
 		draw_line(seg[0], seg[1], kc, 6.0)
 		draw_line(seg[0] + Vector2(0, -2), seg[1] + Vector2(0, -2), kl, 2.0)
+	_pm("gardens, door stones, ground detail")
 	# mountain face and mine door (web build's real hand-drawn cliff + timber adit, ported from mtn.js)
 	var on_farm: bool = side_of(P.pos.y) == 0
 	if on_farm:
-		draw_range(vis)
-		draw_mine_mouth(vis)
-		# the mountain meets the lawn behind a scattered treeline, so the join is never a bare straight edge
-		for i in 54:
-			var bx := 20.0 + float(i) * 48.0 + hash_f(i, 9) * 44.0
-			if absf(bx - 1280.0) < 200.0: continue
-			var hb := hash_f(i, 4)
-			var by := 288.0 + hb * 30.0
-			if not vis.has_point(Vector2(bx, by)): continue
-			if hash_f(i, 21) < 0.74:
-				Art.piece(self, "a11_pine", Vector2(bx, by), 1.0 + hb * 0.7)
-			else:
-				Art.piece(self, "a11_boulder", Vector2(bx, by + 6.0), 0.8 + hb * 0.5)
+		if gs():
+			draw_range(vis)
+			draw_mine_mouth(vis)
+			draw_treeline(vis)
 		# farm: house, bin, field
 		draw_circle(Vector2(560, 802), 30.0, Color(0, 0, 0, 0.20))
 		Art.piece(self, "a4_bin", Vector2(560, 800), 2.6)
 		draw_string(f, Vector2(500, 722), "Shipping bin", HORIZONTAL_ALIGNMENT_CENTER, 120, 13, Color(1, 1, 1, 0.85))
 		draw_field(f)
 		draw_pen()
-	var dl: Array = G.s.decor.duplicate()
-	dl.sort_custom(func(a, b): return a.y < b.y)
+	_pm("farm range, mine mouth, field")
+	# placed decor and laid paths: only what is near the screen (a long-kept farm can hold hundreds)
+	var dvis: Rect2 = vis.grow(160)
+	var dl: Array = []
+	for dc0 in G.s.decor:
+		if dvis.has_point(Vector2(dc0.x, dc0.y)): dl.append(dc0)
+	dl = ysort(dl)
 	for dc in dl:
 		var dd: Dictionary = dinfo(dc.k)
 		if place.size() > 0 and place.t == "decor" and G.s.decor[int(place.id)] == dc: continue
@@ -7042,8 +7262,10 @@ func draw_world(o: Vector2, f: Font) -> void:
 	# lamps, signposts, columns) are queued into the shared y-sort list `ds` below instead of being
 	# drawn immediately, so they correctly pass in front of or behind buildings/shrines/player
 	# depending on true depth, rather than always losing to (or always covering) whatever draws later
+	_pm("decor, forage, bugs, plots")
 	var ds: Array = []
 	draw_area_edges(vis, f, ds)
+	_pm("area edges + forest floor")
 	draw_cart_stops()
 	draw_glade_gate()
 	draw_museum_gate()
@@ -7097,8 +7319,11 @@ func draw_world(o: Vector2, f: Font) -> void:
 	if G.pet_active() >= 0: ds.append({"y": pet_pos.y, "k": "pet"})
 	vx_world_ds(ds, vis)
 	lx_ds(ds, vis)
-	ds.sort_custom(func(a, b): return a.y < b.y)
+	_pm("gates, well, gate, ds build")
+	ds = ysort(ds)
 	keep_scan(ds)
+	_pm("ds sort + keep scan (%d items)" % 0)
+	perf_sec["ds items"] = int(perf_sec.get("ds items", 0)) + ds.size()
 	for d in ds:
 		if d.k in SIDE_KINDS and side_hidden(float(d.y)): continue
 		match d.k:
@@ -7203,6 +7428,7 @@ func draw_world(o: Vector2, f: Font) -> void:
 				var nap: Vector2 = d.p
 				Art.person(self, "npc_" + String(d.id), nap + Vector2(0, 8), (P.pos - nap).normalized() if P.pos.distance_to(nap) < 160.0 else Vector2.DOWN, false, float(Time.get_ticks_msec()))
 				draw_fade_label(f, nap + Vector2(-60, -66), G.NPCS[d.id].n, label_fade(nap, 70.0, 150.0), 120.0, 12)
+	_pm("ds draw (trees, buildings, people)")
 	flush_tags(f)
 	# particles and pickup labels sit over the y-sorted world, so a chip of wood is never hidden behind the hero
 	draw_fx()
@@ -7256,14 +7482,17 @@ func _ridge(x: float, L: int, base: float, amp: float) -> float:
 	return base - amp * n
 
 func draw_range(vis: Rect2) -> void:
+	if vis.position.y > 330.0: return
 	var x0: float = floorf(maxf(0.0, vis.position.x - 60.0) / 8.0) * 8.0
 	var x1: float = minf(W, vis.end.x + 60.0)
 	# sky: deep blue at the top fading to a warm haze at the horizon
 	for i in 20:
-		draw_rect(Rect2(x0, i * 15, x1 - x0, 16), Color("6f9bc4").lerp(Color("eaf0ee"), pow(float(i) / 19.0, 1.4)))
+		cv.draw_rect(Rect2(x0, i * 15, x1 - x0, 16), Color("6f9bc4").lerp(Color("eaf0ee"), pow(float(i) / 19.0, 1.4)))
 	# cloud banks: soft, layered and very slow. The old ones were five hard white circles with a bar
 	# under them, sliding past fast enough to pull the eye off the mountain.
-	var tt: float = float(Time.get_ticks_msec()) * 0.0009
+	# (they hold still now the range is drawn once into the ground chunks: at under a pixel a second
+	# nobody saw them move, and a drifting cloud would tear along every chunk edge)
+	var tt: float = 0.0
 	for ci in 11:
 		var cxp: float = fposmod(float(ci) * 340.0 + hash_f(ci, 3) * 240.0 + tt, W + 500.0) - 250.0
 		if cxp < x0 - 200.0 or cxp > x1 + 200.0: continue
@@ -7275,9 +7504,9 @@ func draw_range(vis: Rect2) -> void:
 			var lk: float = float(lump) / 8.0
 			var lx: float = cxp + (lk - 0.5) * 190.0 * csc
 			var lr: float = (16.0 + 26.0 * sin(lk * PI) + hash_f(ci * 7 + lump, 5) * 9.0) * csc
-			draw_circle(Vector2(lx, cyp + (1.0 - sin(lk * PI)) * 7.0), lr, Color(1, 1, 1, ca))
-			draw_circle(Vector2(lx, cyp - lr * 0.22), lr * 0.72, Color(1, 1, 1, ca * 0.9))
-		draw_rect(Rect2(cxp - 96.0 * csc, cyp + 10.0 * csc, 192.0 * csc, 7.0 * csc), Color(0.86, 0.90, 0.95, ca * 0.8))
+			cv.draw_circle(Vector2(lx, cyp + (1.0 - sin(lk * PI)) * 7.0), lr, Color(1, 1, 1, ca))
+			cv.draw_circle(Vector2(lx, cyp - lr * 0.22), lr * 0.72, Color(1, 1, 1, ca * 0.9))
+		cv.draw_rect(Rect2(cxp - 96.0 * csc, cyp + 10.0 * csc, 192.0 * csc, 7.0 * csc), Color(0.86, 0.90, 0.95, ca * 0.8))
 	var cols := [Color("b4c6d8"), Color("93a9c2"), Color("6f849e")]
 	var shade := [Color("c9d6e4"), Color("a5b9cf"), Color("5f7490")]
 	var bases := [250.0, 270.0, 290.0]
@@ -7289,7 +7518,7 @@ func draw_range(vis: Rect2) -> void:
 			ridge.append(Vector2(xs, _ridge(xs, L, bases[L], amps[L]))); xs += 8.0
 		var poly := PackedVector2Array(); poly.append(Vector2(x0, 312))
 		poly.append_array(ridge); poly.append(Vector2(xs, 312))
-		draw_colored_polygon(poly, cols[L])
+		cv.draw_colored_polygon(poly, cols[L])
 		# snow caps hug the high ridge: a jagged skirt under every point above the snow line
 		if L < 2:
 			var snow_y: float = bases[L] - amps[L] * 0.5
@@ -7298,11 +7527,11 @@ func draw_range(vis: Rect2) -> void:
 				if a2.y > snow_y and b2.y > snow_y: continue
 				var da: float = clampf((snow_y - a2.y) * 0.55, 3.0, 40.0) * (0.6 + 0.8 * hash_f(k + int(x0 / 8.0), 70 + L))
 				var db: float = clampf((snow_y - b2.y) * 0.55, 3.0, 40.0) * (0.6 + 0.8 * hash_f(k + 1 + int(x0 / 8.0), 70 + L))
-				draw_colored_polygon(PackedVector2Array([a2, b2, b2 + Vector2(0, db), a2 + Vector2(0, da)]), Color(0.96, 0.98, 1.0, 0.95))
-		for k in range(0, ridge.size() - 1): draw_line(ridge[k], ridge[k + 1], cols[L].lightened(0.16), 2.0)
+				cv.draw_colored_polygon(PackedVector2Array([a2, b2, b2 + Vector2(0, db), a2 + Vector2(0, da)]), Color(0.96, 0.98, 1.0, 0.95))
+		for k in range(0, ridge.size() - 1): cv.draw_line(ridge[k], ridge[k + 1], cols[L].lightened(0.16), 2.0)
 		# haze pooling between layers
 		for hi in 8:
-			draw_rect(Rect2(x0, bases[L] - 34.0 + float(hi) * 4.0, x1 - x0 + 8.0, 5), Color(0.9, 0.94, 0.95, 0.03 + 0.012 * float(hi)))
+			cv.draw_rect(Rect2(x0, bases[L] - 34.0 + float(hi) * 4.0, x1 - x0 + 8.0, 5), Color(0.9, 0.94, 0.95, 0.03 + 0.012 * float(hi)))
 	# forested foothills: a rolling dark-green ridge with pines, sinking into the grass without a hard line
 	var hill := PackedVector2Array(); hill.append(Vector2(x0, 312))
 	var hs: float = x0
@@ -7311,25 +7540,41 @@ func draw_range(vis: Rect2) -> void:
 		var hy: float = _ridge(hs, 3, 292.0, 48.0)
 		hill.append(Vector2(hs, hy)); hr.append(Vector2(hs, hy)); hs += 8.0
 	hill.append(Vector2(hs, 312))
-	draw_colored_polygon(hill, Color("3d5c40"))
-	for k in range(0, hr.size() - 1): draw_line(hr[k], hr[k + 1], Color("5d8a55"), 2.0)
+	cv.draw_colored_polygon(hill, Color("3d5c40"))
+	for k in range(0, hr.size() - 1): cv.draw_line(hr[k], hr[k + 1], Color("5d8a55"), 2.0)
 	for k in range(0, hr.size(), 2):
 		var hp: Vector2 = hr[k]
 		var ph: float = 9.0 + 9.0 * hash_f(k + int(x0 / 8.0), 90)
 		var gcol: Color = Color("2f4d36") if k % 4 == 0 else Color("3a5f40")
-		draw_colored_polygon(PackedVector2Array([hp + Vector2(-5, 8), hp + Vector2(0, -ph), hp + Vector2(5, 8)]), gcol)
+		cv.draw_colored_polygon(PackedVector2Array([hp + Vector2(-5, 8), hp + Vector2(0, -ph), hp + Vector2(5, 8)]), gcol)
 	# fade the foot of the hills into the lawn over a long band so there is no seam to spot
 	for gi in 56:
 		var ga: float = float(gi) / 55.0
-		draw_rect(Rect2(x0, 262.0 + float(gi), x1 - x0 + 8.0, 1.2), Color(0.33, 0.50, 0.09, ga * ga * 0.95))
+		cv.draw_rect(Rect2(x0, 262.0 + float(gi), x1 - x0 + 8.0, 1.2), Color(0.33, 0.50, 0.09, ga * ga * 0.95))
 	# a haze where the far ridges sit behind the near ones
 	for hz in 10:
-		draw_rect(Rect2(x0, 236.0 + float(hz) * 3.0, x1 - x0 + 8.0, 3.0), Color(0.80, 0.86, 0.88, 0.07 * (1.0 - float(hz) / 10.0)))
+		cv.draw_rect(Rect2(x0, 236.0 + float(hz) * 3.0, x1 - x0 + 8.0, 3.0), Color(0.80, 0.86, 0.88, 0.07 * (1.0 - float(hz) / 10.0)))
 
 # dense forest: the wall between the two areas and the world's edge. Trees stand on rows and never overhang the open ground.
 func draw_forest(r: Rect2, vis: Rect2, hedge_top: bool, hedge_bot: bool, ds: Array) -> void:
+	if not chunk_pass:
+		# the ground chunks learn which forest floors this side of the wall shows
+		var ar: String = area_of(P.pos)
+		var fk := "%s|%s|%s" % [r, hedge_top, hedge_bot]
+		if not forest_regs.has(ar): forest_regs[ar] = {}
+		if not forest_regs[ar].has(fk):
+			forest_regs[ar][fk] = [r, hedge_top, hedge_bot]
+			chunk_dirty_at(r)
 	var cr: Rect2 = r.intersection(vis.grow(40))
 	if cr.size.x <= 0.0 or cr.size.y <= 0.0: return
+	var lane: bool = (is_equal_approx(r.position.y, BAND_Y0) or is_equal_approx(r.end.y, BAND_Y1)) and r.position.x < GATE_X and r.end.x > GATE_X
+	var lane_y0: float = (r.position.y if is_equal_approx(r.position.y, BAND_Y0) else BAND_Y0 - 120.0)
+	var lane_y1: float = (r.position.y + 240.0 if is_equal_approx(r.position.y, BAND_Y0) else r.end.y)
+	if gs(): draw_forest_floor(r, cr, hedge_top, hedge_bot, lane, lane_y0, lane_y1)
+	if chunk_pass: return
+	draw_forest_trees(r, cr, hedge_top, lane, lane_y0, lane_y1, ds)
+
+func draw_forest_floor(r: Rect2, cr: Rect2, hedge_top: bool, hedge_bot: bool, lane: bool, lane_y0: float, lane_y1: float) -> void:
 	# forest floor: shaded grass and undergrowth under the trees (no flat dark fill showing through the gaps)
 	for fty in range(int(floor(cr.position.y / 32.0)), int(ceil(cr.end.y / 32.0))):
 		for ftx in range(int(floor(cr.position.x / 32.0)), int(ceil(cr.end.x / 32.0))):
@@ -7340,13 +7585,10 @@ func draw_forest(r: Rect2, vis: Rect2, hedge_top: bool, hedge_bot: bool, ds: Arr
 			fe = minf(fe, minf(fat.x + 16.0 - r.position.x, r.end.x - fat.x - 16.0)) if r.size.x < 400.0 else fe
 			var fk: float = clampf((fe - 40.0) / 80.0, 0.0, 1.0)
 			_tile_tint("gr0" if fh < 0.6 else "gr%d" % (1 + int(fh * 10.0) % 4), fat, Color.WHITE.lerp(Color(0.6, 0.74, 0.58), fk))
-			if fh > 0.78: Art.piece(self, "cl_tuft" if fh > 0.9 else "cl_tuftg", fat + Vector2(16, 28), 0.8, Color(0.7, 0.85, 0.7))
-			elif fh < 0.035: Art.piece(self, "a11_fern" if fh < 0.02 else "a11_fern2", fat + Vector2(16, 30), 0.9, Color(0.7, 0.82, 0.7))
-			elif fh > 0.765 and fh < 0.775: Art.piece(self, "cm_mush%d" % (int(fh * 9973.0) % 8), fat + Vector2(16, 28), 1.0, Color(0.85, 0.85, 0.85))
+			if fh > 0.78: Art.piece(cv, "cl_tuft" if fh > 0.9 else "cl_tuftg", fat + Vector2(16, 28), 0.8, Color(0.7, 0.85, 0.7))
+			elif fh < 0.035: Art.piece(cv, "a11_fern" if fh < 0.02 else "a11_fern2", fat + Vector2(16, 30), 0.9, Color(0.7, 0.82, 0.7))
+			elif fh > 0.765 and fh < 0.775: Art.piece(cv, "cm_mush%d" % (int(fh * 9973.0) % 8), fat + Vector2(16, 28), 1.0, Color(0.85, 0.85, 0.85))
 	# the gate road cuts through the band of forest between farm and village
-	var lane: bool = (is_equal_approx(r.position.y, BAND_Y0) or is_equal_approx(r.end.y, BAND_Y1)) and r.position.x < GATE_X and r.end.x > GATE_X
-	var lane_y0: float = (r.position.y if is_equal_approx(r.position.y, BAND_Y0) else BAND_Y0 - 120.0)
-	var lane_y1: float = (r.position.y + 240.0 if is_equal_approx(r.position.y, BAND_Y0) else r.end.y)
 	if lane:
 		var ly0: float = maxf(cr.position.y, lane_y0)
 		var ly1: float = minf(cr.end.y, lane_y1)
@@ -7366,14 +7608,46 @@ func draw_forest(r: Rect2, vis: Rect2, hedge_top: bool, hedge_bot: bool, ds: Arr
 					_tile_tint("sd%d" % (int(hv * 10.0) % 4), at, Color(1.02 * lt, 0.84 * lt, 0.72 * lt))
 					dirt_edges(cell, at, hv, fl)
 				elif hv > 0.72:
-					Art.piece(self, "cl_tuft" if hv > 0.86 else "cl_tuftg", at + Vector2(16, 26), 0.8)
+					Art.piece(cv, "cl_tuft" if hv > 0.86 else "cl_tuftg", at + Vector2(16, 26), 0.8)
 		# soft, leafy edges: bushes along both sides break up the line of the clearing
 		for ty2 in range(int(floor(ly0 / 24.0)), int(ceil(ly1 / 24.0))):
 			var yy: float = float(ty2) * 24.0
 			var hw2: float = lane_halfw(yy)
 			for sx in [-1.0, 1.0]:
 				var hb: float = hash_f(ty2 + 31, int(sx) + 7)
-				if yy > BAND_Y0 + 20.0 and yy < BAND_Y1 - 30.0: Art.piece(self, "cl_tuft", Vector2(GATE_X + sx * (hw2 - 4.0 + hb * 10.0), yy + 20.0), 1.1 + hb * 0.5, Color(0.85, 1.0, 0.85))
+				if yy > BAND_Y0 + 20.0 and yy < BAND_Y1 - 30.0: Art.piece(cv, "cl_tuft", Vector2(GATE_X + sx * (hw2 - 4.0 + hb * 10.0), yy + 20.0), 1.1 + hb * 0.5, Color(0.85, 1.0, 0.85))
+	if hedge_top: draw_stone_wall(r.position.y + 34.0, cr.position.x - 64.0, cr.end.x + 64.0, r.position.y < H - 200.0)
+	if hedge_bot: draw_stone_wall(r.end.y - 6.0, cr.position.x - 64.0, cr.end.x + 64.0, true)
+
+# the trees of one forest never move, so each forest's are worked out once (bucketed by 512px square)
+# and each frame only the squares on screen are queued
+var view_o := Vector2.ZERO      # the top-left of the screen in the world, this frame
+var _ftree_cache := {}
+func draw_forest_trees(r: Rect2, cr: Rect2, hedge_top: bool, lane: bool, lane_y0: float, lane_y1: float, ds: Array) -> void:
+	var ck := "%s|%s|%s|%s|%s" % [r, hedge_top, lane, lane_y0, lane_y1]
+	var bk = _ftree_cache.get(ck)
+	if bk == null:
+		var all: Array = []
+		forest_trees_in(r, r, hedge_top, lane, lane_y0, lane_y1, all)
+		bk = {}
+		for d in all:
+			var key := Vector2i(int(floor(d.p.x / CHUNK)), int(floor(d.p.y / CHUNK)))
+			if not bk.has(key): bk[key] = []
+			bk[key].append(d)
+		_ftree_cache[ck] = bk
+	# a tree stands on its foot and rises up to ~170px: queue only those whose sprite can reach the screen
+	var gr: Rect2 = cr.grow(60).intersection(Rect2(view_o.x - 72.0, view_o.y - 8.0, 1424.0, 900.0))
+	if gr.size.x <= 0.0 or gr.size.y <= 0.0: return
+	var sp := Rect2i(int(floor(gr.position.x / CHUNK)), int(floor(gr.position.y / CHUNK)), 0, 0)
+	sp.end = Vector2i(int(floor(gr.end.x / CHUNK)) + 1, int(floor(gr.end.y / CHUNK)) + 1)
+	for cy in range(sp.position.y, sp.end.y):
+		for cx in range(sp.position.x, sp.end.x):
+			var lst = bk.get(Vector2i(cx, cy))
+			if lst == null: continue
+			for d in lst:
+				if gr.has_point(d.p): ds.append(d)
+
+func forest_trees_in(r: Rect2, cr: Rect2, hedge_top: bool, lane: bool, lane_y0: float, lane_y1: float, ds: Array) -> void:
 	var y0 := int(floor(cr.position.y / 40.0))
 	var y1 := int(ceil(cr.end.y / 40.0))
 	var x0 := int(floor((cr.position.x - 40.0) / 48.0))
@@ -7395,8 +7669,6 @@ func draw_forest(r: Rect2, vis: Rect2, hedge_top: bool, hedge_bot: bool, ds: Arr
 			# instead of always painting behind them, whatever their actual depth (see "ftree" below)
 			if h > 0.7: ds.append({"y": p.y, "k": "ftree", "nm": ["cl_oak1", "cl_oak3", "cl_oak4", "cl_oak2"][int(h * 977.0) % 4], "p": p, "sc": 0.62 + h * 0.2, "mod": mod})
 			else: ds.append({"y": p.y, "k": "ftree", "nm": ["cl_pineS", "cl_pineT", "cl_pineU", "cl_pineM"][int(h * 977.0) % 4], "p": p, "sc": 0.75 + h * 0.3, "mod": mod})
-	if hedge_top: draw_stone_wall(r.position.y + 34.0, cr.position.x - 64.0, cr.end.x + 64.0, r.position.y < H - 200.0)
-	if hedge_bot: draw_stone_wall(r.end.y - 6.0, cr.position.x - 64.0, cr.end.x + 64.0, true)
 
 # half-width of the clearing the lane cuts through the trees: widest at the walls, wavy in between
 func lane_halfw(y: float) -> float:
@@ -7410,19 +7682,19 @@ func draw_stone_wall(base_y: float, x0: float, x1: float, gap: bool) -> void:
 	while x < x1:
 		var in_gap: bool = gap and x + 64.0 > GATE_X - GATE_HALF and x < GATE_X + GATE_HALF
 		if not in_gap:
-			Art.piece_tl(self, "sw_h", Vector2(x, base_y - 24.0), Vector2(64, 24))
+			Art.piece_tl(cv, "sw_h", Vector2(x, base_y - 24.0), Vector2(64, 24))
 			var hb: float = hash_f(int(x / 64.0), int(base_y))
-			if hb < 0.45: Art.piece(self, "cl_tuft" if hb < 0.3 else "cl_tuftg", Vector2(x + 20.0 + hb * 40.0, base_y + 10.0), 0.9)
+			if hb < 0.45: Art.piece(cv, "cl_tuft" if hb < 0.3 else "cl_tuftg", Vector2(x + 20.0 + hb * 40.0, base_y + 10.0), 0.9)
 		x += 64.0
 	if gap and GATE_X > x0 and GATE_X < x1:
 		# square the wall off either side of the road
-		draw_rect(Rect2(GATE_X - GATE_HALF, base_y - 24.0, GATE_HALF * 2.0, 24.0), Color(0, 0, 0, 0))
+		cv.draw_rect(Rect2(GATE_X - GATE_HALF, base_y - 24.0, GATE_HALF * 2.0, 24.0), Color(0, 0, 0, 0))
 
 func draw_stone_wall_gap(base_y: float, x0: float, x1: float, gx: float, gh: float) -> void:
 	var x: float = floorf(x0 / 64.0) * 64.0
 	while x < x1:
 		if not (x + 64.0 > gx - gh and x < gx + gh):
-			Art.piece_tl(self, "sw_h", Vector2(x, base_y - 24.0), Vector2(64, 24))
+			Art.piece_tl(cv, "sw_h", Vector2(x, base_y - 24.0), Vector2(64, 24))
 		x += 64.0
 
 # the road through the forest wall: stone pillars, lit lamps at dusk, a signpost and a dirt track into the trees
@@ -7465,15 +7737,16 @@ func draw_area_edges(vis: Rect2, f: Font, ds: Array) -> void:
 	draw_forest(Rect2(W - 60.0, 300, 60, BAND_Y0 - 300.0), vis, false, false, ds)
 	if area_of(P.pos) == "village": lx_village_edges(vis, ds)
 	else: draw_forest(Rect2(VIL_W - 60.0, BAND_Y0, W - VIL_W + 60.0, H - BAND_Y0), vis, false, false, ds)
+	draw_forest(Rect2(0, CINDER_Y0, CIN_X0 - 90.0, H - CINDER_Y0), vis, false, false, ds)
+	draw_forest(Rect2(CIN_X1 + 90.0, CINDER_Y0, W - CIN_X1 - 90.0, H - CINDER_Y0), vis, false, false, ds)
 	if vis.end.y > 2200.0:
 		draw_stone_wall_gap(2320.0, vis.position.x - 64.0, minf(vis.end.x + 64.0, 2360.0), 1280.0, 72.0)
-		draw_forest(Rect2(0, CINDER_Y0, CIN_X0 - 90.0, H - CINDER_Y0), vis, false, false, ds)
-		draw_forest(Rect2(CIN_X1 + 90.0, CINDER_Y0, W - CIN_X1 - 90.0, H - CINDER_Y0), vis, false, false, ds)
 		lx_harbour(vis, ds)
 
 # the Lost Temple: ruined purple stone, broken pillars and glowing crystals around the four circles
 # the mine mouth at the foot of the mountain: Craftland cave rubble face, timber adit, rails and an apron of worked ground
 func draw_mine_mouth(vis: Rect2) -> void:
+	if not Rect2(MINE_DOOR.x - 340.0, 0, 680, 470).intersects(vis): return
 	var tm: Texture2D = Art.tex("cl_mine.png")
 	if tm == null: return
 	var cx: float = MINE_DOOR.x
@@ -7499,95 +7772,99 @@ func draw_mine_mouth(vis: Rect2) -> void:
 			var h: float = hash_f(tx + 9, ty)
 			var src_x: float = 224.0 + 32.0 * float(int(h * 977.0) % 4) + sx
 			var src_y: float = 32.0 + 32.0 * float(int(hash_f(ty, tx) * 977.0) % 3) + (yy - float(ty) * 32.0)
-			draw_texture_rect_region(tm, Rect2(px, yy, 8, rows), Rect2(src_x, src_y, 8, rows))
+			cv.draw_texture_rect_region(tm, Rect2(px, yy, 8, rows), Rect2(src_x, src_y, 8, rows))
 			# the pack art is a warm pink-grey; cool it towards mountain stone and shade the depth
 			var shade_k: float = clampf((yy - top) / 190.0, 0.0, 1.0)
-			draw_rect(Rect2(px, yy, 8, rows), Color(0.34, 0.37, 0.46, 0.20 + 0.26 * shade_k))
+			cv.draw_rect(Rect2(px, yy, 8, rows), Color(0.34, 0.37, 0.46, 0.20 + 0.26 * shade_k))
 			yy = row_end; ty += 1
 		# lit crown edge and a dark underside to give the silhouette some weight
-		draw_rect(Rect2(px, top, 8, 2), Color(0.86, 0.74, 0.62, 0.55))
-		if absf(top - prev_top) > 1.0: draw_rect(Rect2(px if top < prev_top else px - 1.0, minf(top, prev_top), 1, absf(top - prev_top)), Color(0.1, 0.07, 0.05, 0.5))
+		cv.draw_rect(Rect2(px, top, 8, 2), Color(0.86, 0.74, 0.62, 0.55))
+		if absf(top - prev_top) > 1.0: cv.draw_rect(Rect2(px if top < prev_top else px - 1.0, minf(top, prev_top), 1, absf(top - prev_top)), Color(0.1, 0.07, 0.05, 0.5))
 		prev_top = top
 	# the face fades into the mountain air at its crown and darkens at its foot
 	for fi in 12:
 		var fa: float = 0.34 * (1.0 - float(fi) / 12.0)
-		draw_rect(Rect2(cx - 300.0, 60.0 + float(fi) * 8.0, 600, 8), Color(0.55, 0.66, 0.78, fa)) if false else null
+		cv.draw_rect(Rect2(cx - 300.0, 60.0 + float(fi) * 8.0, 600, 8), Color(0.55, 0.66, 0.78, fa)) if false else null
 	for fi2 in 10:
-		draw_rect(Rect2(cx - 300.0, 270.0 + float(fi2) * 3.0, 600, 3), Color(0, 0, 0, 0.03 + 0.012 * float(fi2)))
-	draw_rect(Rect2(cx - 300.0, 296.0, 600, 6), Color(0, 0, 0, 0.35))
+		cv.draw_rect(Rect2(cx - 300.0, 270.0 + float(fi2) * 3.0, 600, 3), Color(0, 0, 0, 0.03 + 0.012 * float(fi2)))
+	cv.draw_rect(Rect2(cx - 300.0, 296.0, 600, 6), Color(0, 0, 0, 0.35))
 	# scree and scrub where the rock face meets the grass, so the cliff is planted rather than pasted on
 	for sc in 46:
 		var sx2: float = cx - 296.0 + float(sc) * 13.0 + hash_f(sc, 15) * 9.0
 		if absf(sx2 - cx) < 58.0: continue
 		var sy2: float = 294.0 + hash_f(sc, 6) * 18.0
 		var sr: float = 3.0 + hash_f(sc, 23) * 5.0
-		draw_circle(Vector2(sx2, sy2 + sr * 0.4), sr, Color(0.30, 0.25, 0.21, 0.85))
-		draw_circle(Vector2(sx2, sy2 + sr * 0.1), sr * 0.8, Color(0.46, 0.39, 0.33, 0.9))
-		if hash_f(sc, 31) > 0.62: Art.piece(self, "cl_tuftg", Vector2(sx2 + 6.0, sy2 + 14.0), 0.7, Color(0.72, 0.86, 0.66))
-	Art.piece(self, "cl_adit", MINE_DOOR + Vector2(0, -16), 1.9)
+		cv.draw_circle(Vector2(sx2, sy2 + sr * 0.4), sr, Color(0.30, 0.25, 0.21, 0.85))
+		cv.draw_circle(Vector2(sx2, sy2 + sr * 0.1), sr * 0.8, Color(0.46, 0.39, 0.33, 0.9))
+		if hash_f(sc, 31) > 0.62: Art.piece(cv, "cl_tuftg", Vector2(sx2 + 6.0, sy2 + 14.0), 0.7, Color(0.72, 0.86, 0.66))
+	Art.piece(cv, "cl_adit", MINE_DOOR + Vector2(0, -16), 1.9)
 	for rx in [-14.0, 14.0]:
-		draw_line(Vector2(cx + rx, 306), Vector2(cx + rx, 420), Color("7c8088"), 3.0)
-	for ry in range(0, 6): draw_line(Vector2(cx - 24, 316 + ry * 20.0), Vector2(cx + 24, 316 + ry * 20.0), Color("6b4a2a"), 4.0)
-	Art.piece(self, "dp_cm_cartB", Vector2(cx - 92, 384), 1.0)
-	Art.piece(self, "dp_cm_brk1", Vector2(cx + 100, 372), 1.0)
-	Art.piece(self, "cl_lamp", Vector2(cx - 62, 336), 1.0)
-	Art.piece(self, "cl_lamp", Vector2(cx + 62, 336), 1.0)
+		cv.draw_line(Vector2(cx + rx, 306), Vector2(cx + rx, 420), Color("7c8088"), 3.0)
+	for ry in range(0, 6): cv.draw_line(Vector2(cx - 24, 316 + ry * 20.0), Vector2(cx + 24, 316 + ry * 20.0), Color("6b4a2a"), 4.0)
+	Art.piece(cv, "dp_cm_cartB", Vector2(cx - 92, 384), 1.0)
+	Art.piece(cv, "dp_cm_brk1", Vector2(cx + 100, 372), 1.0)
+	Art.piece(cv, "cl_lamp", Vector2(cx - 62, 336), 1.0)
+	Art.piece(cv, "cl_lamp", Vector2(cx + 62, 336), 1.0)
 	for sh in [[Vector2(cx + 132, 356), 30.0], [Vector2(cx + 160, 378), 20.0], [Vector2(cx - 92, 386), 24.0]]:
-		draw_circle(sh[0] + Vector2(0, 2), float(sh[1]), Color(0, 0, 0, 0.20))
-	Art.piece(self, "dp_crates", Vector2(cx + 132, 356), 1.35)
-	Art.piece(self, "dp_barrel", Vector2(cx + 160, 378), 1.35)
-	Art.piece(self, "cl_silver", Vector2(cx - 132, 410), 0.9)
-	Art.piece(self, "cl_gold", Vector2(cx - 112, 420), 0.8)
+		cv.draw_circle(sh[0] + Vector2(0, 2), float(sh[1]), Color(0, 0, 0, 0.20))
+	Art.piece(cv, "dp_crates", Vector2(cx + 132, 356), 1.35)
+	Art.piece(cv, "dp_barrel", Vector2(cx + 160, 378), 1.35)
+	Art.piece(cv, "cl_silver", Vector2(cx - 132, 410), 0.9)
+	Art.piece(cv, "cl_gold", Vector2(cx - 112, 420), 0.8)
 	# lantern glow on the apron
 	for gl in [-62.0, 62.0]:
-		draw_circle(Vector2(cx + gl, 322), 34.0, Color(1.0, 0.8, 0.4, 0.07)); draw_circle(Vector2(cx + gl, 322), 18.0, Color(1.0, 0.85, 0.5, 0.09))
+		cv.draw_circle(Vector2(cx + gl, 322), 34.0, Color(1.0, 0.8, 0.4, 0.07)); cv.draw_circle(Vector2(cx + gl, 322), 18.0, Color(1.0, 0.85, 0.5, 0.09))
 	# the hillside around the mouth: dark cave holes, mushrooms, foxgloves, rocks and dense pines
 	for i in 7:
 		var side: float = -1.0 if i % 2 == 0 else 1.0
 		var mp := Vector2(cx + side * (130.0 + hash_f(i, 31) * 150.0), 322.0 + hash_f(i, 32) * 60.0)
-		Art.piece(self, "cm_mush%d" % (i % 4), mp, 1.5)
+		Art.piece(cv, "cm_mush%d" % (i % 4), mp, 1.5)
 	for i in 9:
 		var side2: float = -1.0 if i % 2 == 0 else 1.0
 		var fp := Vector2(cx + side2 * (110.0 + hash_f(i, 41) * 260.0), 330.0 + hash_f(i, 42) * 70.0)
-		Art.piece(self, "a11_flowers", fp, 0.9, Color(0.78, 0.5, 1.0))
+		Art.piece(cv, "a11_flowers", fp, 0.9, Color(0.78, 0.5, 1.0))
 	for i in 6:
 		var s3: float = -1.0 if i % 2 == 0 else 1.0
 		var tp := Vector2(cx + s3 * (210.0 + float(i / 2) * 100.0 + hash_f(i, 51) * 30.0), 350.0 + hash_f(i, 52) * 40.0)
-		Art.piece(self, ["cl_pineS", "cl_pineT", "cl_pineM"][i % 3], tp, 1.0)
-	Art.piece(self, "cl_rockb", Vector2(cx - 170, 388), 0.9); Art.piece(self, "cl_rockb2", Vector2(cx + 172, 392), 0.9)
+		Art.piece(cv, ["cl_pineS", "cl_pineT", "cl_pineM"][i % 3], tp, 1.0)
+	Art.piece(cv, "cl_rockb", Vector2(cx - 170, 388), 0.9); Art.piece(cv, "cl_rockb2", Vector2(cx + 172, 392), 0.9)
 	for k in 5:
 		var rp2 := Vector2(cx, 420.0 + float(k) * 0.0)
-		draw_rect(Rect2(cx - 22, 420.0 + float(k) * 0.0 - 2.0, 44, 1), Color(0, 0, 0, 0))
+		cv.draw_rect(Rect2(cx - 22, 420.0 + float(k) * 0.0 - 2.0, 44, 1), Color(0, 0, 0, 0))
 
 func draw_temple_floor(vis: Rect2) -> void:
 	var tm: Texture2D = Art.tex("cl_mine.png")
 	if tm == null: return
+	if gs(): draw_temple_floor_still(vis, tm)
+	if chunk_pass: return
+	var lit := 0
+	for ri in 4:
+		if G.s.runes[ri]: lit += 1
+	var gl := 0.35 + 0.25 * sin(float(Time.get_ticks_msec()) / 600.0)
+	cv.draw_circle(Vector2(2660, 800), 120, Color(0.5, 0.9, 1.0, 0.04 + 0.05 * float(lit) + gl * 0.03 * float(lit)))
+	Art.piece(cv, "tf_altar%d" % mini(5, lit + (1 if lit == 4 and G.s.get("ch1_done", false) else 0)), Vector2(2660, 836), 2.4)
+	# far end of the avenue: the guardian statue between two pedestals
+	Art.piece(cv, "tf_statue", Vector2(3400, 830), 2.6)
+	Art.piece(cv, "tf_ped1", Vector2(3330, 860), 2.2); Art.piece(cv, "tf_ped3", Vector2(3470, 860), 2.2)
+
+func draw_temple_floor_still(vis: Rect2, tm: Texture2D) -> void:
 	var r: Rect2 = TEMPLE.intersection(vis.grow(32))
 	var x0: int = int(floor(r.position.x / 32.0)); var y0: int = int(floor(r.position.y / 32.0))
 	for tx in range(x0, int(ceil(r.end.x / 32.0))):
 		for ty in range(y0, int(ceil(r.end.y / 32.0))):
 			var h: float = hash_f(tx, ty)
-			draw_texture_rect_region(tm, Rect2(float(tx) * 32.0, float(ty) * 32.0, 32, 32), Rect2(352 + 32 * (int(h * 977.0) % 2), 1056 + 32 * (int(hash_f(ty * 3, tx) * 977.0) % 2), 32, 32), Color(0.8, 0.76, 1.0))
+			cv.draw_texture_rect_region(tm, Rect2(float(tx) * 32.0, float(ty) * 32.0, 32, 32), Rect2(352 + 32 * (int(h * 977.0) % 2), 1056 + 32 * (int(hash_f(ty * 3, tx) * 977.0) % 2), 32, 32), Color(0.8, 0.76, 1.0))
 	# worn ritual rings under the circles
-	for ci in 4: draw_arc(CIRCLES[ci], 150.0, 0, TAU, 40, Color(0.55, 0.45, 0.85, 0.35), 4.0)
+	for ci in 4: cv.draw_arc(CIRCLES[ci], 150.0, 0, TAU, 40, Color(0.55, 0.45, 0.85, 0.35), 4.0)
 	# processional avenue from the gate to the central altar, which wakes as the circles are lit
 	for tx in range(62, 108):
 		for ty in range(23, 28):
 			var ap := Vector2(float(tx) * 32.0, float(ty) * 32.0)
 			if ap.x < 1960.0 or ap.x > 3440.0 or not vis.grow(32).has_point(ap): continue
-			if tm != null: draw_texture_rect_region(tm, Rect2(ap, Vector2(32, 32)), Rect2(352 + 32 * ((tx + ty) % 2), 1056 + 32 * (ty % 2), 32, 32), Color(1.25, 1.2, 1.35))
-	draw_rect(Rect2(1960, 736, 1480, 3), Color(0.6, 0.5, 0.9, 0.35)); draw_rect(Rect2(1960, 880, 1480, 3), Color(0.6, 0.5, 0.9, 0.35))
-	var lit := 0
-	for ri in 4:
-		if G.s.runes[ri]: lit += 1
-	var gl := 0.35 + 0.25 * sin(float(Time.get_ticks_msec()) / 600.0)
-	draw_circle(Vector2(2660, 800), 120, Color(0.5, 0.9, 1.0, 0.04 + 0.05 * float(lit) + gl * 0.03 * float(lit)))
-	Art.piece(self, "tf_altar%d" % mini(5, lit + (1 if lit == 4 and G.s.get("ch1_done", false) else 0)), Vector2(2660, 836), 2.4)
-	# far end of the avenue: the guardian statue between two pedestals
-	Art.piece(self, "tf_statue", Vector2(3400, 830), 2.6)
-	Art.piece(self, "tf_ped1", Vector2(3330, 860), 2.2); Art.piece(self, "tf_ped3", Vector2(3470, 860), 2.2)
+			if tm != null: cv.draw_texture_rect_region(tm, Rect2(ap, Vector2(32, 32)), Rect2(352 + 32 * ((tx + ty) % 2), 1056 + 32 * (ty % 2), 32, 32), Color(1.25, 1.2, 1.35))
+	cv.draw_rect(Rect2(1960, 736, 1480, 3), Color(0.6, 0.5, 0.9, 0.35)); cv.draw_rect(Rect2(1960, 880, 1480, 3), Color(0.6, 0.5, 0.9, 0.35))
 
-func draw_temple_wall(vis: Rect2, f: Font, inside: bool, ds: Array) -> void:
+func draw_temple_wall_tiles(vis: Rect2) -> void:
 	var tm: Texture2D = Art.tex("cl_mine.png")
 	if tm != null:
 		var y0: int = int(floor(maxf(TWALL.position.y, vis.position.y - 32.0) / 32.0))
@@ -7595,12 +7872,15 @@ func draw_temple_wall(vis: Rect2, f: Font, inside: bool, ds: Array) -> void:
 		for tx in range(int(TWALL.position.x / 32.0), int(TWALL.end.x / 32.0)):
 			for ty in range(y0, y1):
 				var h: float = hash_f(tx + 31, ty)
-				draw_texture_rect_region(tm, Rect2(float(tx) * 32.0, float(ty) * 32.0, 32, 32), Rect2(224 + 32 * (int(h * 977.0) % 4), 352 + 32 * (int(hash_f(ty, tx) * 977.0) % 3), 32, 32))
+				cv.draw_texture_rect_region(tm, Rect2(float(tx) * 32.0, float(ty) * 32.0, 32, 32), Rect2(224 + 32 * (int(h * 977.0) % 4), 352 + 32 * (int(hash_f(ty, tx) * 977.0) % 3), 32, 32))
 	# the gateway: a gap in the rock paved with temple stone, flanked by two columns
 	if tm != null:
 		for gtx in range(int(TWALL.position.x / 32.0), int(TWALL.end.x / 32.0)):
 			for gty in range(int((TGATE_T.y - 48.0) / 32.0), int((TGATE_T.y + 64.0) / 32.0)):
-				draw_texture_rect_region(tm, Rect2(float(gtx) * 32.0, float(gty) * 32.0, 32, 32), Rect2(352 + 32 * ((gtx + gty) % 2), 1056 + 32 * (gty % 2), 32, 32), Color(1.15, 1.1, 1.3))
+				cv.draw_texture_rect_region(tm, Rect2(float(gtx) * 32.0, float(gty) * 32.0, 32, 32), Rect2(352 + 32 * ((gtx + gty) % 2), 1056 + 32 * (gty % 2), 32, 32), Color(1.15, 1.1, 1.3))
+
+func draw_temple_wall(vis: Rect2, f: Font, inside: bool, ds: Array) -> void:
+	if gs(): draw_temple_wall_tiles(vis)
 	var gx: float = TWALL.position.x + 32.0
 	if inside:
 		ds.append({"y": TGATE_T.y - 44.0, "k": "ftree", "nm": "tf_col", "p": Vector2(gx, TGATE_T.y - 44.0), "sc": 2.4, "mod": Color.WHITE})
@@ -8313,23 +8593,23 @@ func dirt_edges(cell: Vector2i, at: Vector2, h: float, mod: Color = Color.WHITE)
 	if G.season() == 3:
 		# winter: the road's edge is drifted snow, not a fringe of green grass
 		var sn := Color(0.93, 0.96, 1.0, 0.85)
-		if up: draw_rect(Rect2(at.x, at.y, 32, 7 + v * 2), sn)
-		if dn: draw_rect(Rect2(at.x, at.y + 25.0 - float(v) * 2.0, 32, 7 + v * 2), sn)
-		if lf: draw_rect(Rect2(at.x, at.y, 7 + v * 2, 32), sn)
-		if rt: draw_rect(Rect2(at.x + 25.0 - float(v) * 2.0, at.y, 7 + v * 2, 32), sn)
+		if up: cv.draw_rect(Rect2(at.x, at.y, 32, 7 + v * 2), sn)
+		if dn: cv.draw_rect(Rect2(at.x, at.y + 25.0 - float(v) * 2.0, 32, 7 + v * 2), sn)
+		if lf: cv.draw_rect(Rect2(at.x, at.y, 7 + v * 2, 32), sn)
+		if rt: cv.draw_rect(Rect2(at.x + 25.0 - float(v) * 2.0, at.y, 7 + v * 2, 32), sn)
 		return
-	if up: Art.piece_tl(self, "gT%d" % v, at, sz, mod)
-	if dn: Art.piece_tl(self, "gB%d" % v, at, sz, mod)
-	if lf: Art.piece_tl(self, "gL%d" % v, at, sz, mod)
-	if rt: Art.piece_tl(self, "gR%d" % v, at, sz, mod)
-	if up and lf: Art.piece_tl(self, "gcTL", at, sz, mod)
-	if up and rt: Art.piece_tl(self, "gcTR", at, sz, mod)
-	if dn and lf: Art.piece_tl(self, "gcBL", at, sz, mod)
-	if dn and rt: Art.piece_tl(self, "gcBR", at, sz, mod)
-	if not up and not lf and not wl and not is_dirt(cell + Vector2i(-1, -1)): Art.piece_tl(self, "gdTL", at, sz, mod)
-	if not up and not rt and not wr and not is_dirt(cell + Vector2i(1, -1)): Art.piece_tl(self, "gdTR", at, sz, mod)
-	if not dn and not lf and not wl and not is_dirt(cell + Vector2i(-1, 1)): Art.piece_tl(self, "gdBL", at, sz, mod)
-	if not dn and not rt and not wr and not is_dirt(cell + Vector2i(1, 1)): Art.piece_tl(self, "gdBR", at, sz, mod)
+	if up: Art.piece_tl(cv, "gT%d" % v, at, sz, mod)
+	if dn: Art.piece_tl(cv, "gB%d" % v, at, sz, mod)
+	if lf: Art.piece_tl(cv, "gL%d" % v, at, sz, mod)
+	if rt: Art.piece_tl(cv, "gR%d" % v, at, sz, mod)
+	if up and lf: Art.piece_tl(cv, "gcTL", at, sz, mod)
+	if up and rt: Art.piece_tl(cv, "gcTR", at, sz, mod)
+	if dn and lf: Art.piece_tl(cv, "gcBL", at, sz, mod)
+	if dn and rt: Art.piece_tl(cv, "gcBR", at, sz, mod)
+	if not up and not lf and not wl and not is_dirt(cell + Vector2i(-1, -1)): Art.piece_tl(cv, "gdTL", at, sz, mod)
+	if not up and not rt and not wr and not is_dirt(cell + Vector2i(1, -1)): Art.piece_tl(cv, "gdTR", at, sz, mod)
+	if not dn and not lf and not wl and not is_dirt(cell + Vector2i(-1, 1)): Art.piece_tl(cv, "gdBL", at, sz, mod)
+	if not dn and not rt and not wr and not is_dirt(cell + Vector2i(1, 1)): Art.piece_tl(cv, "gdBR", at, sz, mod)
 
 # townsfolk vegetable gardens in the village blocks: tilled soil, grown crops, a hedge behind
 # Craftland fence: post per cell, rail to an east neighbour, upright segment to a south neighbour
@@ -8398,8 +8678,8 @@ func draw_door_stones(vis: Rect2) -> void:
 			if in_g: break
 			var h := (bi * 7 + k * 13) % 5
 			var jx := float(((bi + k * 3) % 5) - 2) * 3.0
-			Art.piece(self, "fs%d" % (h % 4), c + Vector2(jx, 16), 0.8, Color(1.35, 1.28, 1.15))
-			if h % 2 == 0: Art.piece(self, "pb%d" % (h % 2), c + Vector2(jx + 22.0 - float(h) * 4.0, 22), 0.8, Color(1.3, 1.25, 1.15))
+			Art.piece(cv, "fs%d" % (h % 4), c + Vector2(jx, 16), 0.8, Color(1.35, 1.28, 1.15))
+			if h % 2 == 0: Art.piece(cv, "pb%d" % (h % 2), c + Vector2(jx + 22.0 - float(h) * 4.0, 22), 0.8, Color(1.3, 1.25, 1.15))
 			y += 21.0
 			k += 1
 
@@ -8412,13 +8692,13 @@ func draw_gardens(vis: Rect2) -> void:
 		for cx in int(g.size.x / 32.0):
 			for cy in int(g.size.y / 32.0):
 				var at := g.position + Vector2(cx, cy) * 32.0
-				Art.piece_tl(self, "f_soil", at, Vector2(32, 32))
-				Art.piece_tl(self, "f_%s3" % crops[(cx + cy + gi) % crops.size()], at, Vector2(32, 32))
+				Art.piece_tl(cv, "f_soil", at, Vector2(32, 32))
+				Art.piece_tl(cv, "f_%s3" % crops[(cx + cy + gi) % crops.size()], at, Vector2(32, 32))
 		# a low clipped hedge in short lengths along the top: one full-width hedge stood 76px tall and hid
 		# the front door of the cottage behind the plaza garden
 		var segs: int = maxi(1, int(round(g.size.x / 80.0)))
 		var sw: float = g.size.x / float(segs)
-		for si in segs: Art.piece(self, "cl_hedgeH", Vector2(g.position.x + sw * (float(si) + 0.5), g.position.y + 2.0), sw / 126.0)
+		for si in segs: Art.piece(cv, "cl_hedgeH", Vector2(g.position.x + sw * (float(si) + 0.5), g.position.y + 2.0), sw / 126.0)
 
 # terrace cliff on the farm's northern foothills: rock face, ramp gap in the middle
 func draw_cliffs(vis: Rect2) -> void:
@@ -8433,35 +8713,35 @@ func draw_cliffs(vis: Rect2) -> void:
 			var nm := "cfM%d_%d" % [r, i % 4]
 			if tx == 17: nm = "cfL%d" % r
 			elif tx == 32 or tx == 26 or tx == 29: nm = "cfM%d_%d" % [r, i % 4]
-			Art.piece_tl(self, nm, Vector2(px, 352.0 + float(r) * 32.0), Vector2(32, 32))
+			Art.piece_tl(cv, nm, Vector2(px, 352.0 + float(r) * 32.0), Vector2(32, 32))
 	# end caps and ramp shoulders
-	Art.piece_tl(self, "cfR0", Vector2(1056, 352), Vector2(32, 32))
-	for r in 4: Art.piece_tl(self, "cfR%d" % r, Vector2(1056, 352.0 + float(r) * 32.0), Vector2(32, 32))
-	for r in 4: Art.piece_tl(self, "cfR%d" % r, Vector2(736, 352.0 + float(r) * 32.0), Vector2(32, 32))
-	for r in 4: Art.piece_tl(self, "cfL%d" % r, Vector2(864, 352.0 + float(r) * 32.0), Vector2(32, 32))
+	Art.piece_tl(cv, "cfR0", Vector2(1056, 352), Vector2(32, 32))
+	for r in 4: Art.piece_tl(cv, "cfR%d" % r, Vector2(1056, 352.0 + float(r) * 32.0), Vector2(32, 32))
+	for r in 4: Art.piece_tl(cv, "cfR%d" % r, Vector2(736, 352.0 + float(r) * 32.0), Vector2(32, 32))
+	for r in 4: Art.piece_tl(cv, "cfL%d" % r, Vector2(864, 352.0 + float(r) * 32.0), Vector2(32, 32))
 	# the ramp up through the wall is ordinary dirt (is_dirt) so it gets the same soft fringe as the roads and the mine pad
 	# wheel ruts and a few pebbles
 	for rx in [800.0, 832.0]:
-		draw_line(Vector2(rx, 358), Vector2(rx + 2.0, 470), Color(0.45, 0.28, 0.18, 0.28), 3.0)
+		cv.draw_line(Vector2(rx, 358), Vector2(rx + 2.0, 470), Color(0.45, 0.28, 0.18, 0.28), 3.0)
 	for pb in [Vector2(786, 400), Vector2(840, 430), Vector2(812, 456), Vector2(822, 380), Vector2(851, 462)]:
-		draw_circle(pb, 1.8, Color(0.55, 0.42, 0.33, 0.9)); draw_circle(pb + Vector2(-0.6, -0.6), 0.9, Color(0.78, 0.66, 0.55, 0.9))
+		cv.draw_circle(pb, 1.8, Color(0.55, 0.42, 0.33, 0.9)); cv.draw_circle(pb + Vector2(-0.6, -0.6), 0.9, Color(0.78, 0.66, 0.55, 0.9))
 	# shade where the stone wall overhangs each side and where the ramp meets the lawn
 	for i in 10:
 		var a: float = 0.22 * (1.0 - float(i) / 10.0)
-		draw_rect(Rect2(768 + i, 352, 1, 128), Color(0, 0, 0, a))
-		draw_rect(Rect2(863 - i, 352, 1, 128), Color(0, 0, 0, a))
-	draw_rect(Rect2(768, 480, 96, 6), Color(0, 0, 0, 0.12))
+		cv.draw_rect(Rect2(768 + i, 352, 1, 128), Color(0, 0, 0, a))
+		cv.draw_rect(Rect2(863 - i, 352, 1, 128), Color(0, 0, 0, a))
+	cv.draw_rect(Rect2(768, 480, 96, 6), Color(0, 0, 0, 0.12))
 	# scrub banked against both ends and a grass fringe along the top, so the wall grows out of the
 	# slope rather than stopping dead in the middle of the lawn
 	for ex in [528.0, 544.0, 560.0, 1072.0, 1088.0, 1104.0]:
 		var eh: float = hash_f(int(ex), 5)
-		Art.piece(self, "a11_pine" if eh > 0.45 else "a11_boulder", Vector2(ex, 468.0 + eh * 18.0), 0.9 + eh * 0.6)
+		Art.piece(cv, "a11_pine" if eh > 0.45 else "a11_boulder", Vector2(ex, 468.0 + eh * 18.0), 0.9 + eh * 0.6)
 	for gx2 in range(17, 34):
 		var gpx: float = float(gx2) * 32.0
 		if gpx >= 768.0 and gpx < 864.0: continue
-		if hash_f(gx2, 41) > 0.45: Art.piece(self, "cl_tuftg", Vector2(gpx + 16.0, 356.0), 0.75, Color(0.74, 0.88, 0.68))
+		if hash_f(gx2, 41) > 0.45: Art.piece(cv, "cl_tuftg", Vector2(gpx + 16.0, 356.0), 0.75, Color(0.74, 0.88, 0.68))
 	for sfy in 8:
-		draw_rect(Rect2(544, 344.0 + float(sfy), 512, 1), Color(0.33, 0.50, 0.09, 0.5 * (1.0 - float(sfy) / 8.0)))
+		cv.draw_rect(Rect2(544, 344.0 + float(sfy), 512, 1), Color(0.33, 0.50, 0.09, 0.5 * (1.0 - float(sfy) / 8.0)))
 
 func _tile_tint(nm: String, at: Vector2, tint: Color) -> void:
 	Art.n_draw += 1
@@ -8469,7 +8749,7 @@ func _tile_tint(nm: String, at: Vector2, tint: Color) -> void:
 	var t := Art.tex(a.f)
 	if t == null: return
 	var r: Array = a.r
-	draw_texture_rect_region(t, Rect2(at, Vector2(32, 32)), Rect2(r[0], r[1], r[2], r[3]), tint)
+	cv.draw_texture_rect_region(t, Rect2(at, Vector2(32, 32)), Rect2(r[0], r[1], r[2], r[3]), tint)
 
 func draw_pen() -> void:
 	for pi in int(G.s.get("ranch", 0)) + 1:
