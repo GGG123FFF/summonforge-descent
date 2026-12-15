@@ -3762,6 +3762,9 @@ func test_land() -> void:
 	check("Brookside: the stones remember you found them", G.flag_get("stones_found") and G.flag_get("brookside_found"))
 	mode = "play"
 	check("village: the square keeps one fountain and its well", FOUNTAINS.size() == 1 and not blocked(WELL + Vector2(0, 90)))
+	P.pos = SHACK + Vector2(0, 60); room = ""; mode = "play"
+	check("Pond Green: Tolly's chalkboard reads at his shack", String(find_target().get("id", "")) == "lx:shack" and not blocked(SHACK + Vector2(0, 60)) and blocked(SHACK + Vector2(0, -40)))
+	check("Tolly spends his mornings at the shack", ROUTINE["tolly"][0][1] == "shack" and NODES.has("shack"))
 	check("village: the high street is paved", paved.has(cell_of(Vector2(1180, 2280))) and paved.has(cell_of(Vector2(1280, 3405))))
 	# the Cinder Stair
 	check("Cinder Stair: the ravine walls wander but always leave the road clear", CINDER_ROAD.all(func(p): return not blocked(p)))

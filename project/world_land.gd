@@ -24,6 +24,8 @@ const FORD := [Vector2(3356, 3344), Vector2(3386, 3329), Vector2(3416, 3340), Ve
 const FORD_R := 20.0
 # the farm's duck pond, in the empty corner south of the paddocks
 const DUCK_POND := Vector2(1792, 1182)
+# v0.58: Tolly's fishing shack on the lawn east of Pond Green, with its chalkboard of where they're biting
+const SHACK := Vector2(2560, 2800)
 const DUCK_POND_R := Vector2(80, 44)
 # v0.56: the bigger farm's east field has its own pond, fed off the hill, with reeds and pads
 const EAST_POND := Vector2(2380, 1150)
@@ -173,6 +175,8 @@ const VILLAGE_LANES := [
 	[Vector2(2900, 2500), Vector2(3105, 2520), Vector2(3326, 2515)],
 	# Garden Lane's east end down to the ford
 	[Vector2(2900, 3170), Vector2(3124, 3300), Vector2(3336, 3340)],
+	# down from the east high street to Tolly's shack
+	[Vector2(2760, 2505), Vector2(2760, 2866), Vector2(2580, 2870)],
 	# the path round Pond Green
 	[Vector2(2010, 2730), Vector2(2080, 2860), Vector2(2260, 2870), Vector2(2320, 2740), Vector2(2240, 2600)],
 ]
@@ -257,7 +261,7 @@ func stone_ring() -> Array:
 # deliberate groves (not scatter): [position, piece, scale]
 const GROVES := [
 	# v0.57: shade on the village lawns between the quarters
-	[Vector2(1620, 2900), "a11_oak", 1.0], [Vector2(1770, 2990), "cl_oak1", 0.95], [Vector2(1880, 2830), "a11_birch", 0.95], [Vector2(2480, 2640), "a11_birch", 0.9], [Vector2(2630, 2910), "a11_oak", 1.05], [Vector2(2770, 2700), "cl_oak3", 0.95], [Vector2(2500, 2990), "cl_pineT", 0.9], [Vector2(380, 2960), "a11_oak", 1.0], [Vector2(960, 2980), "cl_oak1", 0.9], [Vector2(1800, 2290), "a11_birch", 0.9], [Vector2(2580, 2330), "cl_oak1", 1.0], [Vector2(2790, 2250), "a11_oak", 0.95], [Vector2(1080, 2960), "a11_birch", 0.85], [Vector2(2000, 3000), "cl_oak3", 0.9],
+	[Vector2(1620, 2900), "a11_oak", 1.0], [Vector2(1770, 2990), "cl_oak1", 0.95], [Vector2(1880, 2830), "a11_birch", 0.95], [Vector2(2480, 2640), "a11_birch", 0.9], [Vector2(2630, 2910), "a11_oak", 1.05], [Vector2(2500, 2990), "cl_pineT", 0.9], [Vector2(380, 2960), "a11_oak", 1.0], [Vector2(960, 2980), "cl_oak1", 0.9], [Vector2(1800, 2290), "a11_birch", 0.9], [Vector2(2580, 2330), "cl_oak1", 1.0], [Vector2(2790, 2250), "a11_oak", 0.95], [Vector2(1080, 2960), "a11_birch", 0.85], [Vector2(2000, 3000), "cl_oak3", 0.9],
 	# v0.56: more of the south-east wood, and an old wild orchard of apple, cherry and pear in the north-east field
 	[Vector2(2777, 1332), "cl_pineT", 0.91], [Vector2(2784, 1704), "cl_pineS", 0.91], [Vector2(2445, 1380), "cl_pineS", 1.01], [Vector2(2364, 1391), "a11_birch", 1.01],
 	[Vector2(2335, 1658), "cl_oak3", 1.02], [Vector2(2300, 1554), "a11_birch", 1.04], [Vector2(2657, 1738), "cl_pineT", 1.08], [Vector2(2681, 1381), "cl_oak1", 0.87],
@@ -307,6 +311,7 @@ func lx_tree_ok(v: Vector2) -> bool:
 func lx_solids() -> Array:
 	var s: Array = []
 	s.append(Rect2(5000, BAND_Y1, W - 5000, 3576 - BAND_Y1))   # v0.56: the wood east of Brookside
+	s.append(Rect2(SHACK.x - 62.0, SHACK.y - 74.0, 124.0, 58.0))   # Tolly's shack
 	# the hill's cliff face, open at the ramp; its west shoulder is boulders and trees
 	s.append(Rect2(HILL.position.x, HILL_FACE_Y, HILL_RAMP_X - HILL.position.x, 120))
 	s.append(Rect2(HILL_RAMP_X + 64.0, HILL_FACE_Y, HILL.end.x - HILL_RAMP_X - 64.0, 120))
@@ -350,6 +355,7 @@ func lx_targets(list: Array, pp: Vector2) -> void:
 		list.append({"id": "lx:fish", "pos": pp + Vector2(0, -4), "r": 30.0, "label": "Fish the river"})
 	elif pp.y < BAND_Y0 and duck_d(pp) > -2.0 and duck_d(pp) < 40.0:
 		list.append({"id": "lx:fish", "pos": pp + Vector2(0, -4), "r": 30.0, "label": "Fish the duck pond"})
+	if pp.distance_to(SHACK) < 150.0: list.append({"id": "lx:shack", "pos": SHACK + Vector2(0, 26), "r": 60.0, "label": "Read Tolly's chalkboard"})
 	harbour_targets(list, pp)
 	if pp.x > 3462.0 and pp.y >= BAND_Y0 and pp.y < 3576.0:
 		if not G.flag_get("brookside_found"):
@@ -363,6 +369,8 @@ func lx_targets(list: Array, pp: Vector2) -> void:
 
 func lx_interact(id: String) -> bool:
 	match id:
+		"lx:shack":
+			shack_board(); return true
 		"lx:depth":
 			depth_board(); return true
 		"lx:stash":
@@ -659,6 +667,9 @@ const TEMPLE_DECO := [
 	[Vector2(3488, 604), "dp_bones", 1.4, Color(0.78, 0.68, 0.82)], [Vector2(3758, 604), "dp_bones", 1.2, Color(0.78, 0.68, 0.82)], [Vector2(3588, 1004), "dp_bones", 1.3, Color(0.78, 0.68, 0.82)],
 ]
 const VILLAGE_DECO := [
+	# v0.58: Tolly's shack: the hut, his drying net, crates and barrels, a bench and a bed of flowers on the picnic lawn
+	[SHACK, "cl_hut", 0.85], [SHACK + Vector2(110, -6), "na_fishnet", 1.6], [SHACK + Vector2(-96, 4), "cr_barrels", 1.0], [SHACK + Vector2(-118, 16), "cr_crate", 1.0],
+	[SHACK + Vector2(-150, 92), "cl_bench", 0.9], [SHACK + Vector2(-40, 120), "a12_bed1", 1.0], [SHACK + Vector2(140, 130), "a12_bed3", 1.0], [SHACK + Vector2(220, 60), "cl_bench", 0.9],
 	# v0.57: benches on Pond Green and Hall Green, flower beds at the Square's corners
 	[Vector2(2290, 2880), "cl_bench", 0.9], [Vector2(1960, 2580), "cl_bench", 0.9], [Vector2(560, 2900), "cl_bench", 0.9], [Vector2(820, 2930), "cl_bench", 0.9],
 	[Vector2(960, 2700), "a12_bed1", 1.0], [Vector2(1520, 2700), "a12_bed0", 1.0], [Vector2(960, 2330), "a12_bed3", 1.0], [Vector2(1520, 2330), "a12_bed1", 1.0],
@@ -1104,6 +1115,20 @@ func landing_fx() -> void:
 		var fp: Vector2 = LANDING_FIRE + Vector2(sin(tms / 150.0 + float(k) * 2.0) * 6.0, -14.0 - ph * 26.0)
 		draw_circle(fp, 6.0 * (1.0 - ph) + 1.0, Color(1.0, 0.75 - ph * 0.5, 0.2, 0.9 * (1.0 - ph)))
 	draw_circle(LANDING_FIRE + Vector2(0, -12), 46.0, Color(1.0, 0.6, 0.2, 0.08))
+
+# Tolly's chalkboard: where they're biting today, by season, weather and hour, and how the catch log stands
+func shack_board() -> void:
+	var se: int = G.season()
+	var hr: float = float(G.s.time)
+	var lines: Array = [{"who": "", "text": "Tolly's chalkboard, in a careful round hand: WHERE THEY'RE BITING."}]
+	var tip: String = ["Spring: the river runs high and cold. Try the ford and below the falls.", "Summer: the sea's warm. Off the end of the pier at Lantern Quay.",
+		"Autumn: the ponds are fat before the frost. The mill pond on the farm, and here.", "Winter: the pasture pond freezes. Cut a hole in it."][se]
+	lines.append({"who": "Tolly", "text": tip})
+	if int(G.s.wx) in [1, 2]: lines.append({"who": "Tolly", "text": "Rain today! The river fish come up to it. Best day all season for the river."})
+	elif hr < 9.0: lines.append({"who": "Tolly", "text": "First light: the pond fish feed at the edges. Cast close in."})
+	elif hr >= 19.0: lines.append({"who": "Tolly", "text": "After dark the river's busier than the ponds. Bring a lantern."})
+	lines.append({"who": "", "text": "Under it, your catch log: %d of %d kinds." % [G.s.get("catch", {}).size(), G.LOG_ORDER.size()]})
+	say_lines(lines)
 
 func harbour_targets(list: Array, pp: Vector2) -> void:
 	if pp.y < 3580.0: return

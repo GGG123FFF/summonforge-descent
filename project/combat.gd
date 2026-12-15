@@ -127,6 +127,39 @@ func _ready() -> void:
 			cam_o = cam_target()
 			frames = 10
 			return
+	for ar in OS.get_cmdline_user_args():
+		# v0.58 dev: --deepshot=N[_clear|_map] shows Descent floor N: the room beside the start with its crates,
+		# or (_clear) the floor cleared with the stairs lit and the arrow, or (_map) the whole layout as layout.png
+		if ar.begins_with("--deepshot="):
+			var dv: PackedStringArray = ar.substr(11).split("_")
+			G.fresh(); G.s.elems = [true, true, false, false]; G.s.elem_sel = 1; G.s.flags = {}
+			G.start_fight("descent", int(dv[0])); _reset()
+			shot_mode = true; Inp.rb = -1
+			for i in groom.size():
+				P.pos = (groom[i] as Rect2).get_center(); seen_t = Vector2i(-99, -99); mine_reveal()
+			if dv.size() > 1 and dv[1] == "map":
+				var im := Image.create(GW * 8, GH * 8, false, Image.FORMAT_RGBA8); im.fill(Color("101018"))
+				for y in GH:
+					for x in GW:
+						if not tile_wall(x, y): im.fill_rect(Rect2i(x * 8, y * 8, 8, 8), Color("8a7a66"))
+				for g in gates:
+					for t in g.tiles: im.fill_rect(Rect2i(t.x * 8, t.y * 8, 8, 8), Color("c04030"))
+				var mk := func(p: Vector2, c: Color, r: int): im.fill_rect(Rect2i(int((p.x - ARENA.position.x) / 4.0) - r, int((p.y - ARENA.position.y) / 4.0) - r, r * 2, r * 2), c)
+				for c in crates: mk.call(c.pos, Color("c89a5a"), 3)
+				for r in rocks: mk.call(r.pos, Color("ffd24a") if r.get("ore", false) else Color("909090"), 3)
+				for c in chests: mk.call(c.pos, Color("ffee88"), 5)
+				for e in enemies: mk.call(e.pos, Color("ff5a4a"), 3)
+				for g in gates: mk.call(g.lever, Color("ff40ff"), 5)
+				mk.call((groom[0] as Rect2).get_center(), Color("5ac8ff"), 6); mk.call(stairs, Color("40ff40"), 7)
+				im.save_png("res://layout_%s.png" % dv[0]); get_tree().quit(0); return
+			P.pos = (groom[0] as Rect2).get_center()
+			if dv.size() > 1 and dv[1] == "clear":
+				for e in enemies: e.hp = 0.0
+				enemies.clear(); next_wave()
+				P.pos = (groom[1] as Rect2).get_center()
+			cam_o = cam_target()
+			frames = 10
+			return
 	if "--shot" in OS.get_cmdline_user_args():
 		shot_mode = true; Inp.rb = -1
 		enemies[0].st = "wind"; enemies[0].t = 0.3; enemies[0].pos = P.pos + Vector2(70, 10)
@@ -249,10 +282,12 @@ func prop_add(k: String, at: Vector2, solid: bool = true) -> void:
 
 func build_layout() -> void:
 	props.clear(); ledges.clear(); plateaus.clear(); gen_clear()
+	crates.clear(); gates.clear(); floor_clear = false
+	deep = fmode == "descent" and ffloor % 5 != 0
 	var mbig: bool = fmode == "mine"
-	GW = 144 if mbig else 36
-	GH = 84 if mbig else 18
-	ARENA = Rect2(60, 60, float(GW) * 32.0, float(GH) * 32.0) if mbig else Rect2(60, 60, 1160, 600)
+	GW = 144 if mbig else (52 if deep else 36)
+	GH = 84 if mbig else (30 if deep else 18)
+	ARENA = Rect2(60, 60, float(GW) * 32.0, float(GH) * 32.0) if (mbig or deep) else Rect2(60, 60, 1160, 600)
 	mm_tex = null
 	if fmode == "": return
 	var lr := RandomNumberGenerator.new()
@@ -262,6 +297,13 @@ func build_layout() -> void:
 	for k in set:
 		if not (k in FLOORY): big.append(k)
 	var boss_floor: bool = fmode == "descent" and ffloor % 5 == 0
+	if deep:
+		rtheme.clear()
+		gen_descent(lr, big)
+		P.pos = (groom[0] as Rect2).get_center()
+		flow_update()
+		cam_o = cam_target()
+		return
 	if fmode == "mine":
 		gen_mine(lr, big)
 		P.pos = (groom[0] as Rect2).get_center()
@@ -816,6 +858,10 @@ func mine_pick() -> Array:
 			if not near_pos(carts[k].pos, 64.0): continue
 			var d4: float = P.pos.distance_to(carts[k].pos)
 			if d4 <= bd: bd = d4; bk = "cart"; bi = k
+	for gi in gates.size():
+		if not gates[gi].open and near_pos(gates[gi].lever, 64.0):
+			var d5: float = P.pos.distance_to(gates[gi].lever)
+			if d5 < bd: bd = d5; bk = "lever"; bi = gi
 	if bk == "" and near_pos(ladder, 70.0): bk = "ladder"
 	if bk == "" and near_pos(stairs, 70.0): bk = "stairs"
 	return [bk, bi]
@@ -836,7 +882,11 @@ func mine_interact() -> bool:
 			say("The cart rattles along the old rails to %s." % cart_name(o), 2.6); burst(P.pos, Color("ffd890"), 14); return true
 		"ladder":
 			end_fight(true); return true
+		"lever": open_gate(gates[bi]); return true
 		"stairs":
+			if deep:
+				if not floor_clear: say("Sealed. %d foe%s still on this floor." % [foes_left(), "" if foes_left() == 1 else "s"], 2.4); return true
+				end_fight(true); return true
 			if boss_alive(): say("The way down is sealed. The guardian must fall first.", 2.4); return true
 			mine_descend(); return true
 	return false
@@ -914,12 +964,13 @@ func draw_mine_things() -> void:
 	var tms := float(Time.get_ticks_msec()) / 1000.0
 	# ladder up (leave) and stairs down
 	var lp := ladder
-	draw_rect(Rect2(lp + Vector2(-22, -34), Vector2(44, 52)), Color("2a1c10")); draw_rect(Rect2(lp + Vector2(-22, -34), Vector2(44, 52)), Color("8a6a3a"), false, 3.0)
-	for k in 4: draw_line(lp + Vector2(-18, -26 + k * 12), lp + Vector2(18, -26 + k * 12), Color("c8a060"), 3.0)
+	if fmode == "mine":
+		draw_rect(Rect2(lp + Vector2(-22, -34), Vector2(44, 52)), Color("2a1c10")); draw_rect(Rect2(lp + Vector2(-22, -34), Vector2(44, 52)), Color("8a6a3a"), false, 3.0)
+		for k in 4: draw_line(lp + Vector2(-18, -26 + k * 12), lp + Vector2(18, -26 + k * 12), Color("c8a060"), 3.0)
 	Art.piece(self, "tf_secret", stairs + Vector2(0, 26), 2.0)
 	var f := ThemeDB.fallback_font
 	if near_pos(ladder, 70.0): draw_string(f, ladder + Vector2(-130, -48), "A: climb out with your haul", HORIZONTAL_ALIGNMENT_CENTER, 260, 14, Color("e8d8a8"))
-	if near_pos(stairs, 70.0): draw_string(f, stairs + Vector2(-130, -44), ("Sealed: defeat the guardian" if boss_alive() else "A: descend to floor %d" % (ffloor + 1)), HORIZONTAL_ALIGNMENT_CENTER, 260, 14, Color("e8d8a8"))
+	if near_pos(stairs, 70.0): draw_string(f, stairs + Vector2(-130, -44), (("Sealed: %d foes left" % foes_left()) if (deep and not floor_clear) else ("Sealed: defeat the guardian" if boss_alive() else "A: descend to floor %d" % (ffloor + 1))), HORIZONTAL_ALIGNMENT_CENTER, 260, 14, Color("e8d8a8"))
 	if carts.size() >= 2:
 		for k in carts.size():
 			if near_pos(carts[k].pos, 64.0): draw_string(f, carts[k].pos + Vector2(-110, -40), "A: ride the cart to %s" % cart_name(cart_far(k)), HORIZONTAL_ALIGNMENT_CENTER, 220, 14, Color("ffd890"))
@@ -1036,6 +1087,8 @@ func on_high(p: Vector2) -> bool:
 func prop_hit(p: Vector2, rad: float) -> bool:
 	for pr in props:
 		if pr.solid and p.distance_to(pr.pos + Vector2(0, -8)) < pr.r + rad: return true
+	for cr in crates:
+		if cr.hp > 0.0 and p.distance_to(cr.pos) < 16.0 + rad: return true
 	if gen_on:
 		var t := tile_of(p)
 		for dy in range(-1, 2):
@@ -1106,6 +1159,14 @@ func next_wave() -> void:
 			var e := spawn(t)
 			if wave % 5 == 0: e.hp *= 1.5; e.maxhp = e.hp; e.r *= 1.15
 		say(("Wave %d held! +%dg. Wave %d incoming." % [wave - 1, pay, wave]) if pay > 0 else "Wave %d incoming." % wave, 2.2)
+		return
+	if deep:
+		if wave == 0:
+			wave = 1; deep_populate()
+			say("Clear the floor and the stairs open. Crates and ore veins are yours to break.", 3.5)
+		elif not floor_clear:
+			floor_clear = true
+			say("Floor clear. The way down is open: follow the green arrow.", 3.5); Sfx.play("levelup", -8.0)
 		return
 	if fmode != "":
 		wave += 1
@@ -1310,6 +1371,9 @@ func do_swing() -> void:
 		var tr: Vector2 = r.pos - P.pos
 		if tr.length() <= reach + 24.0 and abs(angle_difference(ang, tr.angle())) <= half + 0.4:
 			hit_rock(r, 2.0 if fin else 1.0)
+	for cr in crates:
+		var tc: Vector2 = cr.pos - P.pos
+		if cr.hp > 0.0 and tc.length() <= reach + 22.0 and abs(angle_difference(ang, tc.angle())) <= half + 0.4: hit_crate(cr)
 	P.cd = (0.5 if fin else 0.24) * (0.6 if P.flurry > 0.0 else 1.0)
 	P.combo_t = 0.65
 	P.swing_t = 0.2
@@ -1326,6 +1390,11 @@ func hit_rock(r: Dictionary, dmg: float) -> void:
 	burst(r.pos, Color("c8c8d8"), 5)
 	if r.hp <= 0.0:
 		var n := 1 + rng.randi() % 2 + (1 if tot() == 3 else 0) + int(G.pstat("ore"))
+		if r.get("ore", false):
+			# a Descent vein: rich, but only so much a day
+			n = vein_ore(n + 1)
+			if n <= 0:
+				G.stone_add(2); ftext(r.pos + Vector2(0, -30), "+2 stone (the veins are spent today)", Color("c8c0b0"), 15); return
 		ore_got += n
 		ftext(r.pos + Vector2(0, -30), "+%d ore" % n, Color("d8e8ff"))
 		if r.get("crack", false): say("The wall crumbles. Something is hidden back there.", 3.0)
@@ -1335,6 +1404,8 @@ func do_spin() -> void:
 		return
 	for r in rocks:
 		if (r.pos - P.pos).length() <= 110.0: hit_rock(r, 2.0)
+	for cr in crates:
+		if cr.hp > 0.0 and (cr.pos - P.pos).length() <= 110.0: hit_crate(cr)
 	P.spin_cd = 1.1; P.cd = 0.5; P.swing_t = 0.3
 	for e in enemies:
 		if e.hp > 0.0 and (e.pos - P.pos).length() <= 96.0 + e.r:
@@ -1488,10 +1559,10 @@ func _unhandled_input(ev: InputEvent) -> void:
 			elem = n
 
 func player_tick(dt: float) -> void:
-	if fmode == "mine" and gen_on: mine_reveal()
+	if cave(): mine_reveal()
 	eat_cd -= dt
 	if Input.is_action_just_pressed("interact") and state == "play":
-		if not (fmode == "mine" and gen_on and mine_interact()): try_eat()
+		if not (cave() and mine_interact()): try_eat()
 	if Input.is_action_just_pressed("elem"):
 		cycle_elem()
 	P.cd -= dt; P.combo_t -= dt; P.roll_cd -= dt; P.invul -= dt; P.parry_t -= dt
@@ -1871,10 +1942,15 @@ func _draw() -> void:
 			draw_circle(r.pos + Vector2(0, 14), 24, Color(0, 0, 0, 0.25))
 			var rk: String = ["cl_gold", "cl_silver", "cl_rock", "cl_rockb", "cl_gold2", "cl_silver2"][(int(r.pos.x) / 7 + int(r.pos.y) / 11) % 6]
 			if fmode == "mine" and ffloor >= 10: rk = "cc_rock%d" % (1 + (int(r.pos.x) / 7 + int(r.pos.y) / 11) % 5)
+			if r.get("ore", false): rk = "cl_gold" if int(r.pos.x) % 2 == 0 else "cl_gold2"
 			Art.piece(self, rk, r.pos + Vector2(0, 22), 2.3, Color(2, 2, 2) if r.hit > 0.0 else (Color(1.25, 0.95, 0.8) if r.get("crack", false) else Color.WHITE))
+			if r.get("ore", false):
+				var sp: float = fposmod(float(Time.get_ticks_msec()) / 700.0 + r.pos.x * 0.01, 1.0)
+				draw_circle(r.pos + Vector2(-10.0 + 20.0 * sp, -6.0 - 8.0 * sp), 2.5 * (1.0 - sp), Color(1.0, 0.95, 0.6, 1.0 - sp))
 			if r.get("crack", false):
 				for kk in 3: draw_line(r.pos + Vector2(-8 + kk * 8, -8), r.pos + Vector2(-2 + kk * 6, 12 + kk * 2), Color(0, 0, 0, 0.7), 2.0)
-	if fmode == "mine" and gen_on: draw_mine_things()
+	if cave(): draw_mine_things()
+	if deep and gen_on: draw_deep_things()
 	for pr in props:
 		if pr.pos.y <= P.pos.y: draw_prop(pr)
 	# foes in front of the hero draw over the hero, foes behind draw under (a small slime used to vanish behind you)
@@ -1899,11 +1975,274 @@ func _draw() -> void:
 				Art.otext(self, ThemeDB.fallback_font, f.pos + Vector2(0, -k * 34.0), f.s, int(float(f.get("sz", 18)) * grow), Color(f.col, 1.0 - k * 0.6), 160.0)
 			"ring":
 				draw_arc(f.pos, f.r * (0.3 + 0.7 * k), 0.0, TAU, 24, Color(f.col, (1.0 - k) * 0.9), 3.0 * (1.0 - k) + 1.0)
-	if fmode == "mine" and gen_on and seen.size() == GW * GH: mine_fog()
+	if cave() and seen.size() == GW * GH: mine_fog()
 	draw_set_transform(Vector2.ZERO)
 	Art.base_xf = Transform2D.IDENTITY
 	draw_hud()
 
+
+
+# ---------------------------------------------------------------- v0.58: the Descent's explorable floors
+# Non-boss Descent floors used to be one screen of small rooms whose single wave ended the floor the
+# moment the last foe fell. Now a floor is 52x30 tiles in one of four layouts, its foes doze in the
+# rooms until you come near, and when the last one falls the stairs open: the floor is yours to loot
+# (crates, ore veins, a chest, the Ring's vault) before you take them down.
+var deep := false               # this floor is one of the new explorable Descent floors
+var floor_clear := false        # every foe on it is down: the stairs are open
+var deep_kind := ""             # "halls" | "great hall" | "gauntlet" | "ring"
+var crates: Array = []          # {pos, k ("cr_crate"|"cr_barrel"), hp, hit}
+var gates: Array = []           # {tiles: [Vector2i], lever: Vector2, open: bool}
+const DEEP_KINDS := ["halls", "great hall", "gauntlet", "ring"]
+const VEIN_CAP := 12            # ore from Descent veins a day; after that a vein gives stone
+
+func cave() -> bool:
+	return gen_on and (fmode == "mine" or deep)
+
+# a one-tile L corridor: the choke points of the Gauntlet and the Great Hall's pockets
+func _choke(a: Rect2i, b: Rect2i, lr: RandomNumberGenerator) -> void:
+	var ca: Vector2i = a.position + a.size / 2
+	var cb: Vector2i = b.position + b.size / 2
+	if lr.randf() < 0.5:
+		carve(Rect2i(mini(ca.x, cb.x), ca.y, absi(cb.x - ca.x) + 1, 1)); carve(Rect2i(cb.x, mini(ca.y, cb.y), 1, absi(cb.y - ca.y) + 1))
+	else:
+		carve(Rect2i(ca.x, mini(ca.y, cb.y), 1, absi(cb.y - ca.y) + 1)); carve(Rect2i(mini(ca.x, cb.x), cb.y, absi(cb.x - ca.x) + 1, 1))
+
+func _jit(r: Rect2i, lr: RandomNumberGenerator, j: int = 1) -> Rect2i:
+	var p := r.position + Vector2i(lr.randi_range(-j, j), lr.randi_range(-j, j))
+	p.x = clampi(p.x, 2, GW - r.size.x - 2); p.y = clampi(p.y, 2, GH - r.size.y - 2)
+	return Rect2i(p, r.size)
+
+func gen_descent(lr: RandomNumberGenerator, big: Array) -> void:
+	gen_on = true
+	grid.resize(GW * GH); grid.fill(1)
+	groom.clear(); sroom.clear(); chests.clear(); carts.clear(); shrooms.clear(); eggs.clear(); crates.clear(); gates.clear()
+	seen.resize(GW * GH); seen.fill(0); seen_t = Vector2i(-99, -99); mm_img = null; mm_tex = null
+	deep_kind = DEEP_KINDS[(ffloor - 1) % DEEP_KINDS.size()]
+	var rects: Array = []
+	var pockets: Array = []     # side rooms for ore and treasure (part of rects)
+	var vault := Rect2i()
+	match deep_kind:
+		"halls":
+			for _try in 900:
+				if rects.size() >= 8: break
+				var w := lr.randi_range(7, 11); var h := lr.randi_range(5, 8)
+				var r := Rect2i(lr.randi_range(2, GW - w - 2), lr.randi_range(2, GH - h - 2), w, h)
+				var ok := true
+				for o in rects:
+					if r.grow(3).intersects(o): ok = false
+				if ok: rects.append(r)
+			rects.sort_custom(func(a, b): return a.position.x < b.position.x)
+			for r in rects: carve(r)
+			for i in range(1, rects.size()): _tunnel(rects[i - 1], rects[i], lr)
+			for _k in 2:
+				var a: int = lr.randi() % rects.size(); var b2: int = lr.randi() % rects.size()
+				if absi(a - b2) > 1: _tunnel(rects[a], rects[b2], lr)
+		"great hall":
+			var st := _jit(Rect2i(3, 11, 7, 7), lr); var hall := _jit(Rect2i(15, 7, 22, 15), lr); var ex := _jit(Rect2i(42, 11, 7, 7), lr)
+			var p1 := _jit(Rect2i(21, 2, 9, 3), lr); var p2 := _jit(Rect2i(21, 25, 9, 3), lr); var p3 := _jit(Rect2i(3, 2, 7, 5), lr); var p4 := _jit(Rect2i(42, 23, 7, 5), lr)
+			rects = [st, hall, ex, p1, p2, p3, p4]; pockets = [p1, p2, p3, p4]
+			for r in rects: carve(r)
+			_corridor(st, hall, lr); _corridor(hall, ex, lr)
+			_choke(hall, p1, lr); _choke(hall, p2, lr); _choke(st, p3, lr); _choke(ex, p4, lr)
+			# pillars break the hall's sight lines without closing it
+			for k in 4:
+				var px: int = hall.position.x + 4 + k * 5
+				for py in [hall.position.y + 4, hall.end.y - 5]:
+					if px < hall.end.x - 3: grid[py * GW + px] = 1
+		"gauntlet":
+			var pts := [Vector2i(3, 3), Vector2i(17, 4), Vector2i(32, 3), Vector2i(41, 13), Vector2i(28, 20), Vector2i(13, 21), Vector2i(3, 18)]
+			if lr.randf() < 0.5: pts.reverse()
+			for p in pts: rects.append(_jit(Rect2i(p, Vector2i(lr.randi_range(7, 9), lr.randi_range(5, 7))), lr))
+			for r in rects: carve(r)
+			for i in range(1, rects.size()): _choke(rects[i - 1], rects[i], lr)
+		"ring":
+			var ring := [Vector2i(4, 3), Vector2i(21, 2), Vector2i(39, 3), Vector2i(40, 20), Vector2i(21, 22), Vector2i(4, 20)]
+			for p in ring: rects.append(_jit(Rect2i(p, Vector2i(lr.randi_range(8, 10), lr.randi_range(5, 6))), lr))
+			for r in rects: carve(r)
+			for i in rects.size(): _tunnel(rects[i], rects[(i + 1) % rects.size()], lr)
+			vault = Rect2i(22, 12, 8, 6)
+			# the vault is cut later: first make sure the ring's tunnels never wandered into it
+			for y in range(vault.position.y - 1, vault.end.y + 1):
+				for x in range(vault.position.x - 1, vault.end.x + 1): grid[y * GW + x] = 1
+			carve(vault)
+			# one way in: a short passage north to the top room, barred until the lever is pulled
+			var gx: int = vault.position.x + vault.size.x / 2
+			var gt: Array = []
+			var ty: int = vault.position.y - 1
+			while ty > 1 and tile_wall(gx, ty):
+				gt.append(Vector2i(gx, ty)); ty -= 1
+			var far: Rect2i = rects[3]
+			var lever: Vector2 = ARENA.position + (Vector2(far.position) + Vector2(far.size) * 0.5) * GT + Vector2(0, -40)
+			gates.append({"tiles": gt, "lever": lever, "open": false})
+	for r in rects: groom.append(Rect2(ARENA.position + Vector2(r.position) * GT, Vector2(r.size) * GT))
+	# start in the first room; the stairs in the room furthest from it along the ground
+	var s0: Vector2i = (rects[0] as Rect2i).get_center()
+	var dist := {s0: 0}
+	var q: Array = [s0]
+	var h := 0
+	while h < q.size():
+		var cc: Vector2i = q[h]; h += 1
+		for dv in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var n: Vector2i = cc + dv
+			if tile_wall(n.x, n.y) or dist.has(n): continue
+			dist[n] = int(dist[cc]) + 1; q.append(n)
+	var far_i := 1; var far_d := -1
+	for i in range(1, rects.size()):
+		if (rects[i] as Rect2i) in pockets: continue
+		var dd: int = int(dist.get(Vector2i((rects[i] as Rect2i).get_center()), -1))
+		if dd > far_d: far_d = dd; far_i = i
+	stairs = (groom[far_i] as Rect2).get_center() + Vector2(0, -10)
+	ladder = Vector2(-9999, -9999)
+	# clutter in room corners, as before
+	for i in groom.size():
+		var gr: Rect2 = groom[i]
+		var corners := [gr.position + Vector2(44, 62), Vector2(gr.end.x - 44, gr.position.y + 62), Vector2(gr.position.x + 44, gr.end.y - 26), Vector2(gr.end.x - 44, gr.end.y - 26)]
+		corners.shuffle()
+		if gr.size.x >= 220.0 and i != 0 and i != far_i: prop_add(big[lr.randi() % big.size()], corners[0])
+		prop_add(FLOORY[lr.randi() % FLOORY.size()], gr.position + Vector2(lr.randf_range(30, gr.size.x - 30), lr.randf_range(40, gr.size.y - 20)), false)
+	var fixed := true
+	while fixed:
+		fixed = false
+		for pr in props:
+			if pr.solid and not rooms_connected():
+				pr.solid = false; fixed = true
+	gflow_t = 0.0
+	deep_fill(lr, rects, pockets, vault, far_i)
+
+func deep_fill(lr: RandomNumberGenerator, rects: Array, pockets: Array, vault: Rect2i, far_i: int) -> void:
+	var rooms: Array = range(1, groom.size())
+	rooms.erase(far_i)
+	# crates and barrels along the room walls
+	var nc: int = 8 + mini(ffloor / 5, 6)
+	for k in nc * 4:
+		if crates.size() >= nc: break
+		var gr: Rect2 = groom[rooms[lr.randi() % rooms.size()]] if not rooms.is_empty() else groom[0]
+		var edge := lr.randi() % 2
+		var p := Vector2(gr.position.x + 34.0 if edge == 0 else gr.end.x - 34.0, lr.randf_range(gr.position.y + 50.0, gr.end.y - 24.0))
+		if lr.randf() < 0.5: p = Vector2(lr.randf_range(gr.position.x + 40.0, gr.end.x - 40.0), gr.position.y + 50.0)
+		if p.distance_to(stairs) < 110.0 or prop_hit(p, 16.0): continue
+		crates.append({"pos": p, "k": "cr_crate" if lr.randf() < 0.55 else "cr_barrel", "hp": 1.0, "hit": 0.0})
+	# ore veins: the Great Hall's pockets are rich, elsewhere a few in the rooms
+	var veins: Array = []
+	for pk in pockets: veins.append(Rect2(ARENA.position + Vector2((pk as Rect2i).position) * GT, Vector2((pk as Rect2i).size) * GT))
+	var nv := 5 + (4 if not pockets.is_empty() else 0)
+	var nveins := 0
+	for k in nv * 4:
+		if nveins >= nv: break
+		var src: Rect2 = veins[k % veins.size()] if (not veins.is_empty() and k < 8) else groom[rooms[lr.randi() % rooms.size()]]
+		var vp := src.position + Vector2(lr.randf_range(28.0, maxf(30.0, src.size.x - 28.0)), lr.randf_range(34.0, maxf(36.0, src.size.y - 18.0)))
+		if prop_hit(vp, 18.0) or vp.distance_to(stairs) < 110.0: continue
+		rocks.append({"pos": vp, "hp": 3.0, "hit": 0.0, "ore": true}); nveins += 1
+	# a chest, a gold chest where there is somewhere worth hiding one, a mushroom
+	if not rooms.is_empty():
+		chests.append({"pos": spot(groom[rooms[lr.randi() % rooms.size()]], lr), "open": false, "gold": false, "secret": false})
+		shrooms.append({"pos": spot(groom[rooms[lr.randi() % rooms.size()]], lr), "used": false})
+	if vault.size.x > 0:
+		var vr := Rect2(ARENA.position + Vector2(vault.position) * GT, Vector2(vault.size) * GT)
+		chests.append({"pos": vr.get_center() + Vector2(-34, 6), "open": false, "gold": true, "secret": true})
+		chests.append({"pos": vr.get_center() + Vector2(40, 10), "open": false, "gold": false, "secret": true})
+		sroom.append(vr)
+	elif not pockets.is_empty():
+		var pr2: Rect2 = veins[lr.randi() % veins.size()]
+		chests.append({"pos": pr2.get_center() + Vector2(0, 6), "open": false, "gold": true, "secret": false})
+
+# foes spread through the rooms; those far from the start doze until you come near
+func deep_populate() -> void:
+	var first := true
+	for t in fight_plan():
+		var e := spawn(t)
+		if mod == "frail": e.hp *= 0.75; e.maxhp = e.hp
+		if mod == "champ" and first and t != "boss":
+			e.hp *= 1.8; e.maxhp = e.hp; e.r *= 1.25; e["elite"] = true
+		first = false
+		if e.pos.distance_to(P.pos) > 520.0: e.doze = true; asleep_n += 1
+	# a deeper floor brings a few more
+	for k in mini(1 + ffloor / 4, 4):
+		var e2 := spawn("grunt" if k % 2 == 0 else "archer")
+		if e2.pos.distance_to(P.pos) > 520.0: e2.doze = true; asleep_n += 1
+
+func foes_left() -> int:
+	return enemies.filter(func(e): return e.hp > 0.0).size()
+
+func open_gate(g: Dictionary) -> void:
+	g.open = true
+	for t in g.tiles: carve(Rect2i(t.x, t.y, 1, 1))
+	if mm_img != null:
+		for t in g.tiles:
+			if seen[t.y * GW + t.x] == 1: mm_img.set_pixel(t.x, t.y, Color(0.62, 0.58, 0.52, 0.95))
+		mm_dirty = true
+	flow_update()
+	say("Somewhere close, a gate grinds open.", 2.6); burst(g.lever, Color("ffd890"), 12); shake = 0.15
+
+func hit_crate(c: Dictionary) -> void:
+	if c.hp <= 0.0: return
+	c.hp = 0.0
+	burst(c.pos, Color("c89a5a"), 10)
+	var g: int = 4 + rng.randi() % 8 + ffloor
+	mine_gold(g)
+	var txt := "+%dg" % g
+	var r := rng.randf()
+	if r < 0.22:
+		var pool := ["mushroom", "hazelnut", "spiceberry", "winterroot"]
+		var it: String = pool[rng.randi() % pool.size()]
+		mine_item(it); txt += ", " + G.item_name(it).to_lower()
+	elif r < 0.32 and P.hp < P.maxhp:
+		P.hp = mini(P.maxhp, P.hp + 1); txt += ", +1 heart"
+	ftext(c.pos + Vector2(0, -30), txt, Color("ffe08a"), 16)
+	Sfx.play("hit", -8.0)
+
+# a vein's ore counts against the day's allowance; past it the rock is only stone
+func vein_ore(n: int) -> int:
+	if int(G.s.get("vein_day", -1)) != int(G.s.day): G.s["vein_day"] = int(G.s.day); G.s["vein_n"] = 0
+	var left: int = VEIN_CAP - int(G.s.get("vein_n", 0))
+	var got: int = clampi(n, 0, maxi(0, left))
+	G.s["vein_n"] = int(G.s.get("vein_n", 0)) + got
+	return got
+
+func draw_deep_things() -> void:
+	var tms := float(Time.get_ticks_msec()) / 1000.0
+	var f := ThemeDB.fallback_font
+	for c in crates:
+		if c.hp <= 0.0: continue
+		draw_circle(c.pos + Vector2(0, 12), 16, Color(0, 0, 0, 0.25))
+		Art.piece(self, c.k, c.pos + Vector2(0, 16), 1.7)
+	for g in gates:
+		if not g.open:
+			for t in g.tiles:
+				var r := Rect2(ARENA.position + Vector2(t) * GT, Vector2(GT, GT))
+				draw_rect(r, Color("1a120c"))
+				for k in 4: draw_line(r.position + Vector2(4 + k * 8, 0), r.position + Vector2(4 + k * 8, GT), Color("8a7a66"), 3.0)
+		# the lever: a post and a handle, thrown once pulled
+		var lp: Vector2 = g.lever
+		draw_rect(Rect2(lp + Vector2(-5, -26), Vector2(10, 30)), Color("4a3a2a"))
+		var hd := Vector2(14, -18) if g.open else Vector2(-14, -18)
+		draw_line(lp + Vector2(0, -20), lp + Vector2(0, -20) + hd, Color("c8a060"), 4.0)
+		draw_circle(lp + Vector2(0, -20) + hd, 5.0, Color("e84a3a") if not g.open else Color("6ac86a"))
+		if not g.open and near_pos(lp, 64.0): draw_string(f, lp + Vector2(-100, -44), "A: pull the lever", HORIZONTAL_ALIGNMENT_CENTER, 200, 14, Color("ffe08a"))
+	# the stairs: dark and sealed while foes remain, lit once the floor is clear
+	if floor_clear:
+		var gl: float = 0.5 + 0.5 * sin(tms * 3.0)
+		draw_circle(stairs + Vector2(0, 14), 46.0 + 6.0 * gl, Color(0.5, 1.0, 0.6, 0.12 + 0.08 * gl))
+		draw_arc(stairs + Vector2(0, 14), 52.0 + 6.0 * gl, 0, TAU, 32, Color(0.6, 1.0, 0.7, 0.5), 2.0)
+
+# off-screen arrow to the open stairs, and the foes-left counter (screen space)
+func draw_deep_hud() -> void:
+	if not deep: return
+	var f := ThemeDB.fallback_font
+	var txt := "The way down is open: follow the green arrow" if floor_clear else deep_kind.capitalize()
+	Art.otext(self, f, Vector2(640, 86), txt, 15, Color("9affb8") if floor_clear else Color("ffd8a0"), 420.0)
+	if floor_clear:
+		var sp: Vector2 = stairs - cam_o
+		if not Rect2(40, 40, 1200, 640).has_point(sp):
+			var c := Vector2(640, 360)
+			var d: Vector2 = (sp - c).normalized()
+			var t: float = minf(560.0 / maxf(0.01, absf(d.x)), 300.0 / maxf(0.01, absf(d.y)))
+			var ap: Vector2 = c + d * t
+			var tms := float(Time.get_ticks_msec()) / 1000.0
+			var s: float = 16.0 + 3.0 * sin(tms * 5.0)
+			var pts := PackedVector2Array([ap + d * s, ap + d.rotated(2.5) * s, ap + d.rotated(-2.5) * s])
+			draw_colored_polygon(pts, Color("7aff9a"))
+			draw_polyline(PackedVector2Array([pts[0], pts[1], pts[2], pts[0]]), Color(0, 0, 0, 0.6), 2.0)
 
 # ---- web dungeon tilesets: Cinder Stair sheet (dgt0) and the realm mosaic (dgt1)
 const DGPOS0 := {"f0": 0, "f1": 32, "f2": 64, "f3": 96, "fc0": 128, "fc1": 160, "fm": 192, "fb": 224, "w0": 256, "w1": 288, "w2": 320, "w3": 352, "wt": 384, "wb": 416, "ww": 448, "wa": 480}
@@ -2049,13 +2388,14 @@ func draw_minimap() -> void:
 		if not c.open and is_seen(c.pos): draw_rect(Rect2(mr.position + (c.pos - ARENA.position) * k - Vector2(2, 2), Vector2(4, 4)), Color("f2c14a") if not c.gold else Color("ffee88"))
 	for s in shrooms:
 		if not s.used and is_seen(s.pos): draw_rect(Rect2(mr.position + (s.pos - ARENA.position) * k - Vector2(1.5, 1.5), Vector2(3, 3)), Color("5affb0"))
-	if is_seen(stairs): draw_rect(Rect2(mr.position + (stairs - ARENA.position) * k - Vector2(3, 3), Vector2(6, 6)), Color("7aff7a"))
-	draw_rect(Rect2(mr.position + (ladder - ARENA.position) * k - Vector2(2, 2), Vector2(4, 4)), Color("c89a5a"))
+	if is_seen(stairs) or floor_clear: draw_rect(Rect2(mr.position + (stairs - ARENA.position) * k - Vector2(3, 3), Vector2(6, 6)), Color("7aff7a"))
+	if fmode == "mine": draw_rect(Rect2(mr.position + (ladder - ARENA.position) * k - Vector2(2, 2), Vector2(4, 4)), Color("c89a5a"))
 	draw_rect(Rect2(mr.position + (P.pos - ARENA.position) * k - Vector2(2, 2), Vector2(4, 4)), Color("5ac8ff"))
 	draw_rect(Rect2(mr.position + (cam_o - ARENA.position) * k, Vector2(1280, 720) * k), Color(1, 1, 1, 0.3), false, 1.0)
 
 func draw_hud() -> void:
 	draw_minimap()
+	draw_deep_hud()
 	var f := ThemeDB.fallback_font
 	var nh: int = P.maxhp / 2
 	# hit: a red wash in from the edges; down to the last heart: a slow pulse
@@ -2491,6 +2831,42 @@ func run_tests() -> void:
 	while tt < 9000 and fe.pos.distance_to(P.pos) > 80.0 and P.hp > 0:
 		P.hp = P.maxhp; fe.cd = 99.0; enemy_tick(0.016); tt += 1
 	check("a foe paths through the corridors to reach the hero", fe.pos.distance_to(P.pos) <= 80.0 and start_d > 300.0)
+	# v0.58: the four explorable Descent layouts
+	for dfl in [1, 2, 3, 4, 6, 7, 8, 9]:
+		G.start_fight("descent", dfl); _reset()
+		var dseen: Dictionary = {}
+		var dq: Array = [tile_of((groom[0] as Rect2).get_center())]
+		dseen[dq[0]] = 0
+		var dh := 0
+		while dh < dq.size():
+			var dc: Vector2i = dq[dh]; dh += 1
+			for dd in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				var dn: Vector2i = dc + dd
+				if not tile_wall(dn.x, dn.y) and not dseen.has(dn): dseen[dn] = int(dseen[dc]) + 1; dq.append(dn)
+		var st_ok: bool = dseen.has(tile_of(stairs)) and int(dseen[tile_of(stairs)]) >= 30
+		check("descent floor %d (%s): 52x30, stairs reachable and far from the start" % [dfl, deep_kind], deep and GW == 52 and st_ok)
+		check("descent floor %d: crates, ore veins, a chest and a mushroom to find" % dfl, crates.size() >= 7 and rocks.filter(func(r): return r.get("ore", false)).size() >= 4 and chests.size() >= 1 and shrooms.size() >= 1)
+		check("descent floor %d: foes far from the start doze" % dfl, enemies.size() >= 3 and enemies.any(func(e): return e.get("doze", false)) and enemies.all(func(e): return e.pos.distance_to(P.pos) > 200.0))
+		if deep_kind == "ring":
+			var vc: Vector2 = (sroom[0] as Rect2).get_center()
+			check("ring: the vault is sealed until the lever is pulled", gates.size() == 1 and not dseen.has(tile_of(vc)))
+			P.pos = gates[0].lever + Vector2(0, 30)
+			check("ring: A at the lever opens the gate", mine_pick()[0] == "lever" and mine_interact() and gates[0].open and not tile_wall(gates[0].tiles[0].x, gates[0].tiles[0].y))
+	G.start_fight("descent", 2); _reset()
+	P.pos = stairs + Vector2(0, 20)
+	check("descent: the stairs stay sealed while foes remain", mine_pick()[0] == "stairs" and mine_interact() and state == "play")
+	var dcr: Dictionary = crates[0]
+	var dg0: int = int(G.fight.get("gold", 0))
+	hit_crate(dcr)
+	check("descent: a crate breaks for gold", dcr.hp <= 0.0 and int(G.fight.get("gold", 0)) > dg0)
+	G.s.vein_day = int(G.s.day); G.s.vein_n = VEIN_CAP - 1
+	check("descent: ore veins stop at the day's allowance", vein_ore(3) == 1 and vein_ore(2) == 0)
+	for e in enemies: e.hp = 0.0
+	tick(0.016)
+	check("descent: clearing the floor opens the stairs, the fight goes on", floor_clear and state == "play")
+	P.pos = stairs + Vector2(0, 20); mine_interact()
+	check("descent: the open stairs end the floor with its haul", state == "won")
+	enemies.clear(); projs.clear(); crates.clear()
 	# stress: on several big mine floors a foe from the farthest room reaches the hero every time
 	var arrived := 0; var tries := 0
 	for fl in [2, 5, 9, 13, 17, 21]:

@@ -1003,18 +1003,19 @@ func npc_sheltered(id: String) -> bool:
 const NODES := {"gate": Vector2(1180, 2065), "plaza": Vector2(1180, 2350), "door_m": Vector2(900, 2372), "door_s": Vector2(1560, 2376), "door_h": Vector2(2074, 2470), "door_e": Vector2(515, 2640),
 	"elA": Vector2(990, 2640), "board": Vector2(1110, 2436), "wellW": Vector2(1150, 2520), "wellS": Vector2(1240, 2600), "wellE": Vector2(1330, 2520),
 	"pond": Vector2(2010, 2730), "south": Vector2(1280, 3494), "sC": Vector2(1280, 3170), "eA": Vector2(1820, 2500), "eB": Vector2(2900, 2500),
-	"nC": Vector2(1180, 2100), "nW": Vector2(300, 2100), "nE": Vector2(2560, 2100), "gW": Vector2(300, 3170), "gE": Vector2(2900, 3170), "hg": Vector2(700, 2640), "wW": Vector2(300, 2640)}
+	"nC": Vector2(1180, 2100), "nW": Vector2(300, 2100), "nE": Vector2(2560, 2100), "gW": Vector2(300, 3170), "gE": Vector2(2900, 3170), "hg": Vector2(700, 2640), "wW": Vector2(300, 2640),
+	"sk": Vector2(2760, 2505), "skb": Vector2(2760, 2866), "shack": Vector2(2600, 2866)}
 # the spine (gate - plaza - square - south), Trade Row, the Square, the west street to Hall Green, the east high street
 # past the Healer to the bridge, North Lane, Garden Lane, and the path round Pond Green
 const EDGES := [["gate", "nC"], ["nC", "plaza"], ["plaza", "door_m"], ["plaza", "door_s"], ["plaza", "board"], ["board", "wellW"],
-	["wellW", "wellS"], ["wellS", "wellE"], ["wellE", "eA"], ["eA", "door_h"], ["door_h", "eB"], ["eA", "pond"],
+	["wellW", "wellS"], ["wellS", "wellE"], ["wellE", "eA"], ["eA", "door_h"], ["door_h", "sk"], ["sk", "eB"], ["sk", "skb"], ["skb", "shack"], ["eA", "pond"],
 	["wellW", "elA"], ["elA", "hg"], ["hg", "door_e"], ["door_e", "wW"], ["wW", "nW"], ["wW", "gW"], ["wellS", "sC"], ["sC", "south"],
 	["sC", "gW"], ["sC", "gE"], ["nC", "nW"], ["nC", "nE"], ["eB", "gE"]]
 const ROUTINE := {
 	"marta": [[6.5, "door_m"], [11.0, "plaza"], [13.5, "door_m"], [17.0, "wellW"], [20.0, "board"]],
 	"brann": [[6.5, "door_s"], [12.0, "board"], [14.0, "door_s"], [17.0, "wellE"], [20.0, "pond"]],
 	"wick": [[6.5, "door_h"], [10.0, "wellS"], [13.0, "door_h"], [17.0, "plaza"], [20.0, "wellW"]],
-	"tolly": [[6.5, "pond"], [12.0, "pond"], [15.0, "wellE"], [17.0, "wellE"], [20.0, "pond"]],
+	"tolly": [[6.5, "shack"], [9.5, "pond"], [12.0, "pond"], [15.0, "wellE"], [17.0, "wellE"], [20.0, "pond"]],   # v0.58: mornings at his shack
 	"ashe": [[6.5, "door_e"], [9.0, "plaza"], [13.0, "wellW"], [16.0, "board"], [18.5, "wellS"], [20.5, "door_e"]],
 }
 var npcs := {}

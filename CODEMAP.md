@@ -92,9 +92,14 @@ Read this first. Find things with `grep -n 'func name' project/*.gd`, then read 
 - Frame cap: `Save.fps_cap()` / `cycle_fps()` (60 / 40 / 30), in both Options menus.
 - Plot keys "x,y" are parsed once each (`pk_xy`); `plot_ground_ok` is cached (`_pgo_cache`, cleared when decor, roads or flags change) because the hoe preview asks it 49 times a frame.
 
+## The Descent's explorable floors (v0.58, combat.gd)
+- Non-boss Descent floors (`deep`) are 52x30 tiles: `gen_descent` picks one of `DEEP_KINDS` by floor (halls / great hall / gauntlet / ring); `deep_fill` lays crates (`crates`, broken by `hit_crate` from `do_swing`/`do_spin`, solid in `prop_hit`), ore veins (rocks with `ore: true`, capped per day by `vein_ore` / `VEIN_CAP`, then stone), a chest, a mushroom, a gold chest in a pocket or the Ring's vault; `gates` hold the Ring's barred passage and its lever (`open_gate`). `deep_populate` spreads `fight_plan()` foes through the rooms (far ones doze). When the last falls, `next_wave` sets `floor_clear` instead of ending the fight; the stairs (`mine_pick`/`mine_interact` "stairs") then end it. `cave()` = mine or deep: both get lantern fog, the minimap and A-to-use. HUD: `draw_deep_hud` (layout name, open-stairs arrow). Dev: `--deepshot=N`, `--deepshot=N_clear`, `--deepshot=N_map` (writes layout_N.png).
+- Boss floors (every 5th) and the Lands keep their fixed arenas.
+
 ## The v0.57 map (village 100x52, Brookside 48x52)
 - World 5440 x 4780 px. Village x 76..3275, y 1904..3576 (town wall at 3576). The river runs about x 3282..3462; Brookside is BROOKSIDE (3462, 1904, 1536, 1672). Below the wall: Cinder Stair from CINDER_Y0 3610, Gate Court, lava lake to ~4660; HB_X0 3232 east of which is the Harbour Road and Lantern Quay (shore ~4280, sea ~4476). Woods: east of Brookside (x 5000+, solid), east of the temple (solid).
 - The village layout lives in a few named places in world_core: `BUILD` (Trade Row, Pond Green, Hall Green, North Lane, Garden Lane), `WELL`, `SQUARE` (paved whole by lx_roads), `POND`, `FOUNTAINS`, `BOARD`, `MUSEUM_DOOR`, `FEST_POS`, `VIL_GARDENS`, `ROOM_DOORS`, `NODES`/`EDGES` (these ARE the village roads: build_roads lays a road along every edge; `lx_main_edge` picks the wide ones; `main` in lx_roads the paved ones), and the village lamps at the top of `PROPS`. world_valley: `STALL_POS`, `SEEDHOUSE_DOOR`. g.gd: `NPCS` home/day/eve spots, `CART_STOPS`.
+- Tolly's shack (v0.58): `SHACK` in world_land, `shack_board()` (lx:shack), nodes `sk`/`skb`/`shack`; Tolly's routine starts there.
 - `map57(v)` (world_core) and tools/warp_v057.py carry a v0.56 position to v0.57: south of the wall +736 down (and +992 east past x 2240); river +992 east; Brookside stretched (x 3462 + (x-2470)*1.536); the village's east half stretched x1.887 about the spine at x 1180, all of it stretched x1.786 down. Every hand-placed village thing was then set by hand.
 
 ## The v0.56 map (88x48-tile farm)
