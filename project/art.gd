@@ -4,6 +4,7 @@ var base_xf := Transform2D.IDENTITY
 # Real art helper (autoload "Art"): atlas pieces, composited character sheets and Dani's own sheet, all loaded at runtime from res://art.
 var tex_cache := {}
 var atlas := {}
+var n_draw := 0   # dev (--perf): sprite draws issued this frame
 var dani_rects := {}
 const DIRS := {"down": 0, "up": 1, "right": 2, "left": 3}
 
@@ -62,6 +63,7 @@ func audit_add(name: String, r: Rect2) -> void:
 	if audit_on: audit["%d:%s@%d,%d" % [audit_view, name, int(r.position.x), int(r.position.y)]] = [name, r.position.x, r.position.y, r.size.x, r.size.y, audit_view]
 
 func piece(ci: CanvasItem, name: String, at: Vector2, sc: float = 1.0, mod: Color = Color.WHITE) -> void:
+	n_draw += 1
 	if not atlas.has(name): return
 	var a: Dictionary = atlas[name]
 	var t := tex(a.f)
@@ -88,6 +90,7 @@ func koi(ci: CanvasItem, v: int, at: Vector2, face: Vector2, t_ms: float, sc: fl
 
 # draw an atlas piece with its top-left at `at`, stretched to `size`
 func piece_tl(ci: CanvasItem, name: String, at: Vector2, size: Vector2, mod: Color = Color.WHITE) -> void:
+	n_draw += 1
 	if not atlas.has(name): return
 	var a: Dictionary = atlas[name]
 	var t := tex(a.f)

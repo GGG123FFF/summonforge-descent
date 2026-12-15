@@ -729,6 +729,14 @@ func _ready() -> void:
 	soak = "--soak" in a
 	for s in a:
 		if s.begins_with("--shot"): shot = s.substr(7) if s.length() > 7 else "farm"
+	if "--perf" in a:
+		perf_on = true
+		call("_perf_setup")
+		return
+	if "--measure" in a:
+		call("run_measure")   # dev: zone sizes and walk times, world.gd
+		get_tree().quit(0)
+		return
 	if test_mode:
 		call("run_tests")   # defined in world.gd, the layer above this one
 		get_tree().quit(0)
@@ -5518,7 +5526,21 @@ func soak_tick() -> void:
 		print("SOAK DONE mode=%s" % mode)
 		get_tree().quit(0)
 
+# dev: --perf times every frame's script work (see world.gd _perf_step)
+var perf_on := false
+var perf_draw_us := 0
+var perf_proc_us := 0
+
 func _process(delta: float) -> void:
+	if perf_on:
+		call("_perf_step", delta)
+		var tp := Time.get_ticks_usec()
+		_process_all(delta)
+		perf_proc_us = Time.get_ticks_usec() - tp
+		return
+	_process_all(delta)
+
+func _process_all(delta: float) -> void:
 	frames += 1
 	if shot.begins_with("ui_"): delta = 1.0 / 60.0   # UI screenshots: a steady clock, so the frame shows the moment it was set up for
 	# Tool charging: track hold time for Interact
@@ -6611,6 +6633,14 @@ func bag_text() -> String:
 
 # ---------------------------------------------------------------- drawing
 func _draw() -> void:
+	if perf_on:
+		var td := Time.get_ticks_usec()
+		_draw_all()
+		perf_draw_us = Time.get_ticks_usec() - td
+		return
+	_draw_all()
+
+func _draw_all() -> void:
 	var o: Vector2 = cam.position - Vector2(640, 360) if cam != null else Vector2.ZERO
 	if shake_mag > 0.05:
 		o += Vector2(rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0)) * shake_mag
@@ -8434,6 +8464,7 @@ func draw_cliffs(vis: Rect2) -> void:
 		draw_rect(Rect2(544, 344.0 + float(sfy), 512, 1), Color(0.33, 0.50, 0.09, 0.5 * (1.0 - float(sfy) / 8.0)))
 
 func _tile_tint(nm: String, at: Vector2, tint: Color) -> void:
+	Art.n_draw += 1
 	var a: Dictionary = Art.atlas[nm]
 	var t := Art.tex(a.f)
 	if t == null: return

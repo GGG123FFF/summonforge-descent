@@ -891,12 +891,37 @@ func harbour_walk(p: Vector2) -> bool:
 	return false
 
 # the forest's floor and trees leave the road, the river and the shore clear
+# cached per 16px cell: this runs for every forest tile and tree on screen, every frame
+var _hole_cache := {}
 func forest_hole(p: Vector2) -> bool:
 	if p.x < HB_X0 - 40.0 or p.y < 2236.0: return false
-	if harbour_road_d(p) < 96.0: return true
-	if p.y > 2290.0 and river_d(p) < 34.0: return true
-	if QUAY_LAND.has_point(p) and p.y > quay_top(p.x) - 40.0: return true
-	return p.y > sea_y(p.x) - 30.0
+	var key := Vector2i(int(p.x) >> 4, int(p.y) >> 4)
+	var hc = _hole_cache.get(key)
+	if hc != null: return hc
+	var h := false
+	if harbour_road_d(p) < 96.0: h = true
+	elif p.y > 2290.0 and absf(p.x - 2520.0) < 220.0 and river_d(p) < 34.0: h = true
+	elif QUAY_LAND.has_point(p) and p.y > quay_top(p.x) - 40.0: h = true
+	else: h = p.y > sea_y(p.x) - 30.0
+	_hole_cache[key] = h
+	return h
+
+# what ground a 32px cell of the harbour gets, worked out once: 0 none (forest or water), 1 grass verge,
+# 2 road, 3 road edge, 4 shingle, 5 road over shingle
+var _hg_cache := {}
+func harbour_ground(cell: Vector2i, c: Vector2) -> int:
+	var g = _hg_cache.get(cell)
+	if g != null: return g
+	var k := 0
+	if forest_hole(c) and c.y <= sea_y(c.x) + 16.0 and not (c.y > 2290.0 and absf(c.x - 2520.0) < 220.0 and river_d(c) < 4.0):
+		var rd: float = harbour_road_d(c)
+		var sh: bool = on_shore(c)
+		if sh: k = 5 if rd < 40.0 else 4
+		elif rd < 40.0: k = 2
+		elif rd < 54.0: k = 3
+		else: k = 1
+	_hg_cache[cell] = k
+	return k
 
 func lx_harbour(vis: Rect2, ds: Array) -> void:
 	if not Rect2(HB_X0 - 60.0, 2200, W - HB_X0 + 60.0, H - 2200).intersects(vis): return
@@ -907,18 +932,18 @@ func lx_harbour(vis: Rect2, ds: Array) -> void:
 		for tx in range(int(floor(cr.position.x / 32.0)), int(ceil(cr.end.x / 32.0))):
 			var at := Vector2(float(tx) * 32.0, float(ty) * 32.0)
 			var c := at + Vector2(16, 16)
-			if not forest_hole(c) or c.y > sea_y(c.x) + 16.0: continue
-			if c.y > 2290.0 and river_d(c) < 4.0: continue
+			var gk: int = harbour_ground(Vector2i(tx, ty), c)
+			if gk == 0: continue
 			var hv := hash_f(tx + 61, ty + 29)
-			var rd: float = harbour_road_d(c)
-			var shore: bool = on_shore(c)
+			var rd: float = 0.0 if gk == 2 else (47.0 if gk == 3 else 99.0)
+			var shore: bool = gk == 4 or gk == 5
 			if shore:
 				_tile_tint("sd%d" % (int(hv * 10.0) % 4), at, Color(0.98, 0.9, 0.74).lerp(Color(0.84, 0.8, 0.72), clampf((c.y - 3060.0) / 120.0, 0.0, 1.0)))
 				if hv > 0.9: Art.piece(self, "e2_rock%d" % (1 + int(hv * 100.0) % 3), c + Vector2(0, 10), 0.5, Color(0.8, 0.78, 0.74))
 			else:
 				_tile_tint("gr0" if hv < 0.6 else "gr%d" % (1 + int(hv * 10.0) % 4), at, Color(0.88, 0.96, 0.86))
 				if hv > 0.86 and rd > 50.0: Art.piece(self, "cl_tuft", c + Vector2(0, 12), 0.8)
-			if rd < 40.0:
+			if gk == 2 or gk == 5:
 				_tile_tint("sd%d" % (int(hv * 10.0) % 4), at, Color(1.0, 0.84, 0.7))
 			elif rd < 54.0 and not shore:
 				_tile_tint("sd%d" % (int(hv * 10.0) % 4), at, Color(1.0, 0.84, 0.7, 0.45))

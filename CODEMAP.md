@@ -78,6 +78,11 @@ Read this first. Find things with `grep -n 'func name' project/*.gd`, then read 
 - A new place: ROOMS + ROOM_MUSIC entries in core, then targets/interact/draw in world_valley.gd (`vx_room_target`, `vx_interact`, `vx_draw_back`, `vx_room_ds`).
 - Valley rules for the new places (ledger, grazing, show, quarry, seam, stray): g.gd section "beyond the hedge (v0.44)".
 
+## Dev measuring tools (v0.55)
+- `--measure` (world.tscn, headless): every zone's size in 32px tiles, walkable tiles, tillable plots, real walking routes (16px flood over `blocked()`) timed at `SPEED`, the walk-in rooms, collider counts and `blocked()` cost. `run_measure` in world.gd.
+- `--perf` (world.tscn, needs a renderer: `xvfb-run ... --rendering-driver opengl3`): sweeps the camera through 12 places on a mid-game save and prints draw-script ms, process ms, draw calls, primitives and sprites per frame. `--perfzone=<text>` limits it. `_perf_setup`/`_perf_step` in world.gd; core wraps `_draw`/`_process` (`perf_on`, `perf_draw_us`), `Art.n_draw` counts sprite draws.
+- Phase 8 plan and the numbers: the Claude Doc "Summonforge map scale and performance plan".
+
 ## Test and ship loop
 ```
 GD=/home/claude/tools/Godot_v4.3-stable_linux.x86_64   # from /home/claude/summonforge-descent/project

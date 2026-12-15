@@ -685,6 +685,173 @@ func placement_tests() -> void:
 		if seen.has("key%d" % hk): hk_clash.append(OS.get_keycode_string(hk))
 	check("the fixed keys (1-0, Tab, K, M, B) are not also remappable actions (%s)" % ", ".join(hk_clash), hk_clash.is_empty())
 
+# ---- dev: --measure prints every zone's size and the walk times that matter (16px grid, real collision)
+const MG := 16.0
+func m_cell(p: Vector2) -> Vector2i: return Vector2i(int(p.x / MG), int(p.y / MG))
+
+# breadth-first walk distances (px) from one point over everything you can stand on
+func m_flood(from: Vector2, box: Rect2) -> Dictionary:
+	var dist := {}
+	var c0 := m_cell(from)
+	dist[c0] = 0.0
+	var q: Array = [c0]
+	var qi := 0
+	while qi < q.size():
+		var c: Vector2i = q[qi]; qi += 1
+		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(-1, 1), Vector2i(1, -1), Vector2i(-1, -1)]:
+			var n: Vector2i = c + d
+			if dist.has(n): continue
+			var np := Vector2((float(n.x) + 0.5) * MG, (float(n.y) + 0.5) * MG)
+			if not box.has_point(np) or blocked(np): continue
+			dist[n] = float(dist[c]) + (22.63 if d.x != 0 and d.y != 0 else 16.0)
+			q.append(n)
+	return dist
+
+func m_route(a: Vector2, b: Vector2, box: Rect2) -> float:
+	var d: Dictionary = m_flood(a, box)
+	var best := 1e9
+	var cb := m_cell(b)
+	for dx in range(-3, 4):
+		for dy in range(-3, 4):
+			var k := cb + Vector2i(dx, dy)
+			if d.has(k): best = minf(best, float(d[k]))
+	return best
+
+# ---- dev: --perf walks the camera through every zone and times the script work of each frame
+var perf_only: String = ""
+var perf_zones := [["farm house and yard", Vector2(600, 800)], ["farm fields + paddocks", Vector2(1300, 900)], ["village square", Vector2(1280, 1800)],
+	["village east + pond", Vector2(1900, 1900)], ["Brookside", Vector2(2900, 1800)], ["Lost Temple", Vector2(2700, 800)], ["Cinder Stair", Vector2(1280, 2600)],
+	["Gate Court + lava lake", Vector2(1280, 2950)], ["Harbour Road", Vector2(2620, 2600)], ["Lantern Quay", Vector2(2960, 3100)],
+	["village square, rain at night", Vector2(1280, 1800)], ["market (room)", Vector2(640, 450)]]
+var perf_i := 0
+var perf_f := 0
+var perf_rows := {}
+
+func _perf_setup() -> void:
+	G.fresh(); G.s.ch1_done = true; G.s.intro = true; G.s.day = 20; G.s.time = 12.0; G.s.wx = 0
+	for bk in G.FARM_BUILD_ORDER: G.set_flag(G.build_flag(String(bk)))
+	for cx in 12:
+		for cy in 6:
+			var k := G.plot_key(Vector2i(cx, cy))
+			var cr: String = G.CROP_ORDER[(cx + cy) % 5]
+			G.s.plots[k] = {"crop": cr, "age": (cx + cy * 2) % (int(G.CROPS[cr].days) + 1), "wet": cx % 2 == 0}
+	_build_solids(); sync_herd()
+	mode = "play"; room = ""
+	Inp.rb = -1   # no controller card over the sweep (it also stops the game ticking)
+	for ua in OS.get_cmdline_user_args():
+		if ua.begins_with("--perfzone="):
+			var want: String = ua.substr(11)
+			perf_zones = perf_zones.filter(func(z): return String(z[0]).to_lower().contains(want))
+	Engine.max_fps = 0
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	_perf_goto(0)
+
+func _perf_goto(i: int) -> void:
+	var z: Array = perf_zones[i]
+	if room != "": room = ""
+	G.s.wx = 0; G.s.time = 12.0
+	if String(z[0]).contains("rain"): G.s.wx = 1; G.s.time = 21.0
+	if String(z[0]).contains("room"):
+		P.pos = ROOM_DOORS.market; enter_room("market"); P.pos = z[1]
+	else:
+		P.pos = z[1]
+	cam_pos = P.pos; cam.position = cam_for(cam_pos)
+	perf_f = 0
+	perf_rows[i] = {"dt": [], "draw": [], "proc": [], "calls": [], "prims": [], "spr": []}
+
+func _perf_step(delta: float) -> void:
+	perf_f += 1
+	if perf_f > 30:
+		var row: Dictionary = perf_rows[perf_i]
+		row.dt.append(delta * 1000.0); row.draw.append(perf_draw_us / 1000.0); row.proc.append(perf_proc_us / 1000.0)
+		row.calls.append(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
+		row.prims.append(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
+		row.spr.append(Art.n_draw)
+	Art.n_draw = 0
+	if perf_f >= 150:
+		var r2: Dictionary = perf_rows[perf_i]
+		print("PERF|%s|frame %.1f ms (p95 %.1f)|draw script %.2f ms (p95 %.2f, max %.2f)|process %.2f ms (max %.2f)|draw calls %d|primitives %d|sprites %d" % [perf_zones[perf_i][0],
+			_avg(r2.dt), _p95(r2.dt), _avg(r2.draw), _p95(r2.draw), r2.draw.max(), _avg(r2.proc), r2.proc.max(), int(_avg(r2.calls)), int(_avg(r2.prims)), int(_avg(r2.spr))])
+		perf_i += 1
+		if perf_i >= perf_zones.size():
+			get_tree().quit(0); return
+		_perf_goto(perf_i)
+
+func _avg(a: Array) -> float:
+	var t := 0.0
+	for v in a: t += float(v)
+	return t / maxf(1.0, float(a.size()))
+
+func _p95(a: Array) -> float:
+	var b: Array = a.duplicate(); b.sort()
+	return float(b[int(float(b.size() - 1) * 0.95)])
+
+func run_measure() -> void:
+	G.fresh(); G.s.ch1_done = true; G.s.intro = true; room = ""; mode = "play"; flying = false; mounted = -1
+	_build_solids()
+	var full := Rect2(0, 0, W, H)
+	print("MEASURE tile 32px, walk speed %d px/s = %.2f tiles/s" % [int(SPEED), SPEED / 32.0])
+	var tb0 := Time.get_ticks_usec()
+	for bi5 in 2000: blocked(Vector2(200.0 + float(bi5 % 50) * 60.0, 400.0 + float(bi5 / 50) * 70.0))
+	print("MEASURE collision|%d solid rects, %d round colliders|blocked() %.1f us per call" % [solids.size(), rounds.size(), float(Time.get_ticks_usec() - tb0) / 2000.0])
+	var zones := {"farm": Rect2(76, 300, 1872 - 76, BAND_Y0 - 300), "temple": TEMPLE, "village (west of river)": Rect2(76, BAND_Y1, 2290 - 76, 2296 - BAND_Y1),
+		"brookside": BROOKSIDE, "cinder stair": Rect2(CIN_X0, CINDER_Y0, CIN_X1 - CIN_X0, CIN_END - CINDER_Y0), "harbour road + quay": Rect2(2240, 2296, W - 2240, H - 112 - 2296)}
+	var flood_all: Dictionary = m_flood(VIL_GATE + Vector2(0, 40), full)
+	flood_all.merge(m_flood(HOUSE_DOOR + Vector2(0, 40), full))
+	flood_all.merge(m_flood(TGATE_T + Vector2(30, 0), full))
+	for zn in zones:
+		var r: Rect2 = zones[zn]
+		var walk := 0
+		for c in flood_all:
+			var cp := Vector2((float(c.x) + 0.5) * MG, (float(c.y) + 0.5) * MG)
+			if r.has_point(cp): walk += 1
+		print("MEASURE zone|%s|%dx%d px|%dx%d tiles|walkable %d tiles|across %.1fs x %.1fs" % [zn, int(r.size.x), int(r.size.y), int(r.size.x / 32.0), int(r.size.y / 32.0), walk / 4, r.size.x / SPEED, r.size.y / SPEED])
+	# tillable 48px plots on the farm
+	var tl := 0
+	for cx in range(-14, 30):
+		for cy in range(-12, 20):
+			if plot_ground_ok(Vector2i(cx, cy)): tl += 1
+	print("MEASURE tillable|%d plots of 48px = %d tiles of 32px (%d at 16px)" % [tl, int(tl * 2.25), tl * 9])
+	var routes := [["house door -> farm gate", HOUSE_DOOR + Vector2(0, 40), FARM_GATE], ["house -> shipping bin", HOUSE_DOOR + Vector2(0, 40), BIN + Vector2(0, 40)],
+		["house -> barn", HOUSE_DOOR + Vector2(0, 40), Vector2(430, 1120)], ["house -> paddock trough", HOUSE_DOOR + Vector2(0, 40), PADDOCK_TROUGH + Vector2(0, 40)],
+		["house -> mine road", HOUSE_DOOR + Vector2(0, 40), MINE_DOOR + Vector2(0, 50)], ["house -> temple gate", HOUSE_DOOR + Vector2(0, 40), TGATE_F],
+		["village gate -> well", VIL_GATE + Vector2(0, 30), Vector2(1280, 1860)], ["well -> market door", Vector2(1280, 1860), ROOM_DOORS.market + Vector2(0, 30)],
+		["well -> smithy door", Vector2(1280, 1860), ROOM_DOORS.smith + Vector2(0, 30)], ["well -> healer door", Vector2(1280, 1860), ROOM_DOORS.healer + Vector2(0, 30)],
+		["well -> elder door", Vector2(1280, 1860), ROOM_DOORS.elder + Vector2(0, 30)], ["well -> Descent gate", Vector2(1280, 1860), GATE + Vector2(0, 50)],
+		["well -> bridge (Brookside)", Vector2(1280, 1860), BRIDGE.get_center()], ["well -> Lantern Quay pier", Vector2(1280, 1860), HARBOUR_DOOR + Vector2(0, 20)],
+		["well -> observatory", Vector2(1280, 1860), OBS_DOOR + Vector2(0, 30)], ["west edge -> east edge of village", Vector2(140, 1720), Vector2(2260, 1720)]]
+	for rt in routes:
+		var a2: Vector2 = rt[1]; var b2: Vector2 = rt[2]
+		var box: Rect2 = full
+		var dd: float = m_route(a2, b2, box)
+		print("MEASURE route|%s|%d px|%.1f s" % [rt[0], int(dd), dd / SPEED])
+	# house to the village square as one trip (through the gate transition)
+	var d1: float = m_route(HOUSE_DOOR + Vector2(0, 40), FARM_GATE, full)
+	var d2: float = m_route(VIL_GATE + Vector2(0, 30), Vector2(1280, 1860), full)
+	print("MEASURE route|house -> village well (both legs)|%d px|%.1f s" % [int(d1 + d2), (d1 + d2) / SPEED])
+	# the walk-in rooms
+	for rn in ["market", "smith", "healer", "elder", "glade", "guild", "harbour", "isle", "museum", "pasture", "quarry", "fen", "orchard", "camp", "barn", "observatory", "vault", "seedhouse", "pass"]:
+		if not ROOMS.has(rn): continue
+		room = rn
+		var rh: float = PASS_H if rn == "pass" else 720.0
+		var cnt := 0
+		var minx := 1e9; var maxx := -1e9; var miny := 1e9; var maxy := -1e9
+		for gx in range(0, int(1280.0 / MG)):
+			for gy in range(0, int(rh / MG)):
+				var pp := Vector2((float(gx) + 0.5) * MG, (float(gy) + 0.5) * MG)
+				if not room_blocked(pp):
+					cnt += 1; minx = minf(minx, pp.x); maxx = maxf(maxx, pp.x); miny = minf(miny, pp.y); maxy = maxf(maxy, pp.y)
+		print("MEASURE room|%s|walkable %d tiles|span %dx%d px|%.1fs across" % [rn, cnt / 4, int(maxx - minx), int(maxy - miny), (maxx - minx) / SPEED])
+	room = "pass"
+	var pc := 0
+	for gx2 in range(0, 80):
+		for gy2 in range(0, int(PASS_H / MG)):
+			if not room_blocked(Vector2((float(gx2) + 0.5) * MG, (float(gy2) + 0.5) * MG)): pc += 1
+	var plen := 0.0
+	for pi2 in PASS_PTS.size() - 1: plen += Vector2(PASS_PTS[pi2]).distance_to(PASS_PTS[pi2 + 1])
+	print("MEASURE room|pass (scrolling)|walkable %d tiles|1280x%d px|trail %d px = %.1f s" % [pc / 4, int(PASS_H), int(plen), plen / SPEED])
+	room = ""
+
 func run_tests() -> void:
 	G.fresh()
 	# the older checks predate the backpack and add far more kinds of thing than 30 slots hold; they run
