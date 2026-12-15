@@ -39,19 +39,19 @@ func _setup_shot() -> void:
 			G.s.flags.erase("built_mill"); G.s.flags.erase("glasshouse")
 			_build_solids(); P.pos = Vector2(820, 1120)
 		"square":
-			P.pos = Vector2(1180, 2304)
+			P.pos = Vector2(1180, 2619)
 		"dusk":
-			G.s.time = 18.4; P.pos = Vector2(1180, 2304)
+			G.s.time = 18.4; P.pos = Vector2(1180, 2619)
 		"night":
-			G.s.time = 21.8; P.pos = Vector2(1180, 2304)
+			G.s.time = 21.8; P.pos = Vector2(1180, 2619)
 		"farmnight":
 			G.s.time = 21.8; P.pos = Vector2(1000, 760)
 		"dawn":
-			G.s.time = 6.6; P.pos = Vector2(1180, 2304)
+			G.s.time = 6.6; P.pos = Vector2(1180, 2619)
 		"rain":
-			G.s.wx = 1; G.s.time = 11.0; P.pos = Vector2(1180, 2304)
+			G.s.wx = 1; G.s.time = 11.0; P.pos = Vector2(1180, 2619)
 		"storm":
-			G.s.wx = 2; G.s.time = 17.5; P.pos = Vector2(1180, 2304)
+			G.s.wx = 2; G.s.time = 17.5; P.pos = Vector2(1180, 2619)
 		"snow":
 			G.s.wx = 3; G.s.day = 24; G.s.time = 11.0; P.pos = Vector2(1000, 760)
 		"market":
@@ -103,7 +103,7 @@ func _setup_shot() -> void:
 		"circ3":
 			G.s.ch1_done = true; G.s.runes[3] = true; P.pos = CIRCLES[3] + Vector2(0, 170)
 		"village":
-			P.pos = Vector2(1280, 2244)
+			P.pos = Vector2(1369, 2511)
 		"chest":
 			P.pos = CHEST + Vector2(0, 70); P.face = Vector2.UP
 		"kitchen":
@@ -118,7 +118,7 @@ func _setup_shot() -> void:
 			G.s.hero_name = "Jon"
 			start_intro()
 		"npcs":
-			G.s.friend["ashe"] = 40; G.s.friend["marta"] = 40; G.s.time = 11.0; G.s.day = 11; P.pos = Vector2(1180, 2334); npc_init(); npcs["ashe"].pos = Vector2(1215, 2394); npcs["marta"].pos = Vector2(1170, 2394); npcs["ashe"].goal = "wellW"; npcs["marta"].goal = "wellW"; npcs["tolly"].pos = Vector2(1250, 2344); npc_greeted.clear(); npc_tick(0.1)
+			G.s.friend["ashe"] = 40; G.s.friend["marta"] = 40; G.s.time = 11.0; G.s.day = 11; P.pos = Vector2(1180, 2672); npc_init(); npcs["ashe"].pos = Vector2(1246, 2779); npcs["marta"].pos = Vector2(1170, 2779); npcs["ashe"].goal = "wellW"; npcs["marta"].goal = "wellW"; npcs["tolly"].pos = Vector2(1312, 2690); npc_greeted.clear(); npc_tick(0.1)
 		"vgate":
 			P.pos = VIL_GATE + Vector2(0, 40)
 		"fgate":
@@ -154,9 +154,9 @@ func _setup_shot() -> void:
 		"vgate":
 			P.pos = VIL_GATE + Vector2(60, 140); P.face = Vector2.UP
 		"cinder":
-			G.s.ch1_done = true; P.pos = Vector2(1300, 3304); P.face = Vector2.DOWN; G.s.time = 17.0
+			G.s.ch1_done = true; P.pos = Vector2(1300, 4040); P.face = Vector2.DOWN; G.s.time = 17.0
 		"cinder2":
-			G.s.ch1_done = true; P.pos = Vector2(1300, 3694); P.face = Vector2.DOWN; G.s.time = 17.0
+			G.s.ch1_done = true; P.pos = Vector2(1300, 4430); P.face = Vector2.DOWN; G.s.time = 17.0
 		"farmb":
 			P.pos = Vector2(700, 1240); P.face = Vector2.UP
 		"editor":
@@ -183,7 +183,7 @@ func _setup_shot() -> void:
 		"wren":
 			G.s.hives = {"0": true}; G.s.hive_day = {"0": 1}; G.s.day = 5; enter_room("glade"); P.pos = Vector2(740, 440)
 		"braz":
-			G.s.elems = [true, true, false, false]; G.s.flags["braz_0"] = true; P.pos = Vector2(1010, 3304); cam.position = cam_for(P.pos)
+			G.s.elems = [true, true, false, false]; G.s.flags["braz_0"] = true; P.pos = Vector2(1010, 4040); cam.position = cam_for(P.pos)
 		"museum":
 			G.s.ch1_done = true; G.s.museum = {"ancient_coin": true, "old_relic": true, "clay_idol": true}; enter_room("museum"); P.pos = Vector2(640, 500)
 		"scare":
@@ -221,7 +221,7 @@ func _setup_shot() -> void:
 		"map":
 			G.s.ch1_done = true; G.s.pets = [{"k": "puppy", "sh": "pt_dog_brown", "name": "Biscuit", "love": 5}]; G.s.pet_on = 0
 			G.set_flag("sec_os_cairn"); G.set_flag("sec_os_well"); G.set_flag("sec_fen_boat")
-			P.pos = Vector2(1280, 2244); panel_kind = "map"; mode = "panel"
+			P.pos = Vector2(1369, 2511); panel_kind = "map"; mode = "panel"
 		"fen":
 			G.s.ch1_done = true; G.s.pets = [{"k": "puppy", "sh": "pt_dog_brown", "name": "Biscuit", "love": 5}]; G.s.pet_on = 0
 			enter_room("fen"); P.pos = Vector2(640, 560); pet_pos = P.pos + Vector2(-54, 16)
@@ -403,15 +403,15 @@ func _setup_shot() -> void:
 		"passtop":
 			enter_pass(); P.pos = PASS_PTS[18] + Vector2(0, 40); cam.position = cam_for(P.pos)
 		"edge":
-			P.pos = Vector2(2440, 3044)
+			P.pos = Vector2(3432, 3780)
 		"temple":
 			P.pos = CIRCLES[0] + Vector2(120, 180)
 		"tgate":
 			P.pos = TGATE_F + Vector2(-60, 40)
 		"south":
-			P.pos = Vector2(1280, 2744)
+			P.pos = Vector2(1369, 3405)
 		"plaza":
-			P.pos = Vector2(1180, 2304)
+			P.pos = Vector2(1180, 2619)
 		"summary", "skills", "social", "calendar":
 			G.s.xp = {"farm": 420, "forage": 120, "fish": 60, "mine": 900, "combat": 1500}
 			G.s.friend = {"ashe": 34, "marta": 62, "brann": 18, "wick": 80, "tolly": 5}; G.s.talked = {"marta": true}; G.s.gifted = {"marta": true}
@@ -427,7 +427,7 @@ func _setup_shot() -> void:
 		"pond":
 			P.pos = POND + Vector2(-200, -60)
 		"glade":
-			P.pos = Vector2(2300, 2094)
+			P.pos = Vector2(3292, 2243)
 		"wilds":
 			G.s.ch1_done = true; G.s.cloud = true; P.pos = Vector2(3128, 1100); P.face = Vector2.RIGHT
 			wilds.clear(); wilds.append({"pos": Vector2(3218, 1090), "hp": 3.0, "mhp": 4.0, "k": "tf_slime_black", "st": "chase", "t": 1.0, "face": Vector2.LEFT, "hurt": 0.0, "kb": Vector2.ZERO, "tgt": Vector2.ZERO})
@@ -482,10 +482,10 @@ func _setup_shot() -> void:
 			P.pos = CIRCLES[0] + Vector2(0, 160)
 			start_puzzle(0); puzzle.t = 0.9
 		"dlg":
-			P.pos = Vector2(1280, 2244); G.s.ch1_done = true
+			P.pos = Vector2(1369, 2511); G.s.ch1_done = true
 			say_lines([{"who": "Marta Reed", "text": G.TALK["marta"][0][0]}])
 		"menu":
-			P.pos = Vector2(1280, 2244); G.s.ch1_done = true
+			P.pos = Vector2(1369, 2511); G.s.ch1_done = true
 			npc_menu("marta")
 	cam.position = cam_for(P.pos)
 	target = find_target()
@@ -657,10 +657,10 @@ func placement_tests() -> void:
 	check("no two props stand in each other (%s)" % ", ".join(prop_hits), prop_hits.is_empty())
 	# the keep-clear check hides a tree whose trunk lands in a structure's base, and only then
 	keep_reg.clear(); keep_hide.clear()
-	keep_note(Vector2(5000, 5544), Rect2(4960, 5524, 80, 20))
-	check("a tree planted in a structure's base is not drawn", tree_blocked("cl_pineS", Vector2(5000, 5544), 1.0))
-	check("a tree beside it still is", not tree_blocked("cl_pineS", Vector2(5200, 5544), 1.0))
-	check("non-trees are never hidden", not tree_blocked("cl_bench", Vector2(5000, 5544), 1.0))
+	keep_note(Vector2(5992, 6280), Rect2(5952, 6260, 80, 20))
+	check("a tree planted in a structure's base is not drawn", tree_blocked("cl_pineS", Vector2(5992, 6280), 1.0))
+	check("a tree beside it still is", not tree_blocked("cl_pineS", Vector2(6192, 6280), 1.0))
+	check("non-trees are never hidden", not tree_blocked("cl_bench", Vector2(5992, 6280), 1.0))
 	keep_reg.clear(); keep_hide.clear()
 	# controls: in play, no pad button or key does two jobs
 	var seen := {}
@@ -719,10 +719,10 @@ func m_route(a: Vector2, b: Vector2, box: Rect2) -> float:
 
 # ---- dev: --perf walks the camera through every zone and times the script work of each frame
 var perf_only: String = ""
-var perf_zones := [["farm house and yard", Vector2(600, 800)], ["farm fields + paddocks", Vector2(1300, 900)], ["east fields, all planted", Vector2(2200, 1100)], ["south fields + wood", Vector2(2000, 1550)], ["village square", Vector2(1280, 2344)],
-	["village east + pond", Vector2(1900, 2444)], ["Brookside", Vector2(2900, 2344)], ["Lost Temple", Vector2(3628, 800)], ["Cinder Stair", Vector2(1280, 3144)],
-	["Gate Court + lava lake", Vector2(1280, 3494)], ["Harbour Road", Vector2(2620, 3144)], ["Lantern Quay", Vector2(2960, 3644)],
-	["village square, rain at night", Vector2(1280, 2344)], ["market (room)", Vector2(640, 450)]]
+var perf_zones := [["farm house and yard", Vector2(600, 800)], ["farm fields + paddocks", Vector2(1300, 900)], ["east fields, all planted", Vector2(2200, 1100)], ["south fields + wood", Vector2(2000, 1550)], ["village square", Vector2(1240, 2500)],
+	["Pond Green", Vector2(2150, 2600)], ["Garden Lane", Vector2(1600, 3160)], ["Brookside", Vector2(4122, 2690)], ["Lost Temple", Vector2(3628, 800)], ["Cinder Stair", Vector2(1280, 3880)],
+	["Gate Court + lava lake", Vector2(1280, 4230)], ["Harbour Road", Vector2(3612, 3880)], ["Lantern Quay", Vector2(3952, 4380)],
+	["village square, rain at night", Vector2(1240, 2500)], ["market (room)", Vector2(640, 450)]]
 var perf_i := 0
 var perf_f := 0
 var perf_rows := {}
@@ -803,8 +803,8 @@ func run_measure() -> void:
 	var tb0 := Time.get_ticks_usec()
 	for bi5 in 2000: blocked(Vector2(200.0 + float(bi5 % 50) * 60.0, 400.0 + float(bi5 / 50) * 70.0))
 	print("MEASURE collision|%d solid rects, %d round colliders|blocked() %.1f us per call" % [solids.size(), rounds.size(), float(Time.get_ticks_usec() - tb0) / 2000.0])
-	var zones := {"farm": Rect2(76, 300, TWALL.position.x - 24.0 - 76.0, BAND_Y0 - 300), "temple": TEMPLE, "village (west of river)": Rect2(76, BAND_Y1, 2290 - 76, 2840 - BAND_Y1),
-		"brookside": BROOKSIDE, "cinder stair": Rect2(CIN_X0, CINDER_Y0, CIN_X1 - CIN_X0, CIN_END - CINDER_Y0), "harbour road + quay": Rect2(2240, 2840, W - 2240, H - 112 - 2840)}
+	var zones := {"farm": Rect2(76, 300, TWALL.position.x - 24.0 - 76.0, BAND_Y0 - 300), "temple": TEMPLE, "village (west of river)": Rect2(76, BAND_Y1, 3275 - 76, 3576 - BAND_Y1),
+		"brookside": BROOKSIDE, "cinder stair": Rect2(CIN_X0, CINDER_Y0, CIN_X1 - CIN_X0, CIN_END - CINDER_Y0), "harbour road + quay": Rect2(HB_X0, 3576, W - HB_X0, H - 112 - 3576)}
 	var flood_all: Dictionary = m_flood(VIL_GATE + Vector2(0, 40), full)
 	flood_all.merge(m_flood(HOUSE_DOOR + Vector2(0, 40), full))
 	flood_all.merge(m_flood(TGATE_T + Vector2(30, 0), full))
@@ -824,11 +824,11 @@ func run_measure() -> void:
 	var routes := [["house door -> farm gate", HOUSE_DOOR + Vector2(0, 40), FARM_GATE], ["house -> shipping bin", HOUSE_DOOR + Vector2(0, 40), BIN + Vector2(0, 40)],
 		["house -> barn", HOUSE_DOOR + Vector2(0, 40), Vector2(430, 1120)], ["house -> paddock trough", HOUSE_DOOR + Vector2(0, 40), PADDOCK_TROUGH + Vector2(0, 40)],
 		["house -> mine road", HOUSE_DOOR + Vector2(0, 40), MINE_DOOR + Vector2(0, 50)], ["house -> temple gate", HOUSE_DOOR + Vector2(0, 40), TGATE_F],
-		["village gate -> well", VIL_GATE + Vector2(0, 30), Vector2(1280, 2404)], ["well -> market door", Vector2(1280, 2404), ROOM_DOORS.market + Vector2(0, 30)],
-		["well -> smithy door", Vector2(1280, 2404), ROOM_DOORS.smith + Vector2(0, 30)], ["well -> healer door", Vector2(1280, 2404), ROOM_DOORS.healer + Vector2(0, 30)],
-		["well -> elder door", Vector2(1280, 2404), ROOM_DOORS.elder + Vector2(0, 30)], ["well -> Descent gate", Vector2(1280, 2404), GATE + Vector2(0, 50)],
-		["well -> bridge (Brookside)", Vector2(1280, 2404), BRIDGE.get_center()], ["well -> Lantern Quay pier", Vector2(1280, 2404), HARBOUR_DOOR + Vector2(0, 20)],
-		["well -> observatory", Vector2(1280, 2404), OBS_DOOR + Vector2(0, 30)], ["west edge -> east edge of village", Vector2(140, 2264), Vector2(2260, 2264)]]
+		["village gate -> well", VIL_GATE + Vector2(0, 30), Vector2(1369, 2797)], ["well -> market door", Vector2(1369, 2797), ROOM_DOORS.market + Vector2(0, 30)],
+		["well -> smithy door", Vector2(1369, 2797), ROOM_DOORS.smith + Vector2(0, 30)], ["well -> healer door", Vector2(1369, 2797), ROOM_DOORS.healer + Vector2(0, 30)],
+		["well -> elder door", Vector2(1369, 2797), ROOM_DOORS.elder + Vector2(0, 30)], ["well -> Descent gate", Vector2(1369, 2797), GATE + Vector2(0, 50)],
+		["well -> bridge (Brookside)", Vector2(1369, 2797), BRIDGE.get_center()], ["well -> Lantern Quay pier", Vector2(1369, 2797), HARBOUR_DOOR + Vector2(0, 20)],
+		["well -> observatory", Vector2(1369, 2797), OBS_DOOR + Vector2(0, 30)], ["west edge -> east edge of village", Vector2(140, 2547), Vector2(3218, 2547)]]
 	for rt in routes:
 		var a2: Vector2 = rt[1]; var b2: Vector2 = rt[2]
 		var box: Rect2 = full
@@ -836,7 +836,7 @@ func run_measure() -> void:
 		print("MEASURE route|%s|%d px|%.1f s" % [rt[0], int(dd), dd / SPEED])
 	# house to the village square as one trip (through the gate transition)
 	var d1: float = m_route(HOUSE_DOOR + Vector2(0, 40), FARM_GATE, full)
-	var d2: float = m_route(VIL_GATE + Vector2(0, 30), Vector2(1280, 2404), full)
+	var d2: float = m_route(VIL_GATE + Vector2(0, 30), Vector2(1369, 2797), full)
 	print("MEASURE route|house -> village well (both legs)|%d px|%.1f s" % [int(d1 + d2), (d1 + d2) / SPEED])
 	# the walk-in rooms
 	for rn in ["market", "smith", "healer", "elder", "glade", "guild", "harbour", "isle", "museum", "pasture", "quarry", "fen", "orchard", "camp", "barn", "observatory", "vault", "seedhouse", "pass"]:
@@ -1151,7 +1151,7 @@ func run_tests() -> void:
 	var _gd: Dictionary = G.s.duplicate(true)
 	G.s.ch1_done = true
 	var _walkable := true
-	var _probe := Vector2(1280.0, 2794.0)
+	var _probe := Vector2(1280.0, 3493.8)
 	for st in 60:
 		if blocked(_probe): _walkable = false; break
 		_probe.y += 20.0
@@ -1617,7 +1617,7 @@ func run_tests() -> void:
 	check("the moon pool shows at midnight near the pond", moon_pool_ready() and find_target().get("id", "") == "moon")
 	moon_pool(); mode = "play"
 	check("the moon pool gives a goldfin once", int(G.s.crops.get("goldfin", 0)) == 1 and not moon_pool_ready())
-	check("the wishing well is reachable", (func(): P.pos = Vector2(1280, 2434); return find_target().get("id", "") == "well").call())
+	check("the wishing well is reachable", (func(): P.pos = WELL + Vector2(0, 90); return find_target().get("id", "") == "well").call())
 	G.s.ch1_done = true; G.s.intro = true; G.s.crops = {}; G.s.chest = {}; mode = "play"; room = ""
 	G.s.flags = {}; G.s.book_reads = 6; G.s.gold = 0; elder_books(); mode = "play"
 	check("the seventh book pays a hidden reward", G.s.gold == 100 and int(G.s.book_reads) == 7)
@@ -2006,7 +2006,7 @@ func run_tests() -> void:
 	check("the fourth flame completes Four Flames", G.mission_done(G.mission_by("m_c3b")))
 	var rmsg: String = G.ruins_open()
 	check("the Forge Ruins open and pay out once", G.flag_get("c3_done") and G.s.gold == 1500 and int(G.s.bonus_en) == 10 and G.ruins_open().contains("quiet") and G.s.gold == 1500 and rmsg.contains("1500"))
-	room = ""; P.pos = Vector2(1280, 3044); play_tick(0.016)
+	room = ""; P.pos = Vector2(1280, 3780); play_tick(0.016)
 	check("walking the Cinder Stair is recorded", G.flag_get("cinder_seen") and G.mission_done(G.mission_by("m_c3a")))
 	G.fresh(); G.s.ch1_done = true; G.s.intro = true; G.s.crops = {}; G.s.chest = {}; mode = "play"; room = ""; _build_solids()
 	G.s.day = dsave; G.s.wx = wsave; G.s.time = tnow; npcs.clear(); npc_init()
@@ -2245,7 +2245,7 @@ func run_tests() -> void:
 	# collision + layout
 	check("farmhouse is solid, field is walkable", blocked(Vector2(370, 500)) and not blocked(PL + Vector2(100, 100)))
 	check("mountain blocks, mine door reachable", blocked(Vector2(1280, 200)) and not blocked(MINE_DOOR + Vector2(0, 40)))
-	check("village paths are walkable (road to gate)", blocked(Vector2(1180, 1869)) and not blocked(VIL_GATE + Vector2(0, 20)) and not blocked(Vector2(1280, 2844)) and not blocked(GATE + Vector2(0, -60)))
+	check("village paths are walkable (road to gate)", blocked(Vector2(1180, 1869)) and not blocked(VIL_GATE + Vector2(0, 20)) and not blocked(Vector2(1280, 3580)) and not blocked(GATE + Vector2(0, -60)))
 	check("no tree blocks the way to the circles", not blocked(CIRCLES[0] + Vector2(0, 100)) and not blocked(CIRCLES[3]))
 	# interaction targets
 	P.pos = HOUSE_DOOR; G.s.time = 10.0
@@ -2260,8 +2260,8 @@ func run_tests() -> void:
 	var step := 24.0
 	var must_farm := {"house door": HOUSE_DOOR, "bin": BIN + Vector2(0, 40), "cliff trail": MINE_DOOR + Vector2(0, 40), "farm gate": FARM_GATE, "temple gate": TGATE_F,
 		"pen inside": PEN.get_center(), "meadow": Vector2(1500, 600)}
-	var must_vil := {"village gate": VIL_GATE, "Descent gate": GATE + Vector2(0, -60), "pond shore": POND + Vector2(0, -140), "market": Vector2(690, 2246), "smith": Vector2(1350, 2246),
-		"healer": Vector2(1930, 2246), "elder": Vector2(690, 2666), "well": Vector2(1280, 2404)}
+	var must_vil := {"village gate": VIL_GATE, "Descent gate": GATE + Vector2(0, -60), "pond shore": POND + Vector2(0, -140), "market": Vector2(690, 2515), "smith": Vector2(1501, 2515),
+		"healer": Vector2(2596, 2515), "elder": Vector2(690, 3265), "well": Vector2(1369, 2797)}
 	var must_tem := {"temple gate (inside)": TGATE_T, "Ember circle": CIRCLES[0], "Tide circle": CIRCLES[1], "Gale circle": CIRCLES[2], "Stone circle": CIRCLES[3]}
 	for pair in [[Vector2(1000, 760), must_farm], [VIL_GATE + Vector2(0, 30), must_vil], [TGATE_T + Vector2(30, 0), must_tem]]:
 		var seen := {}
@@ -2339,7 +2339,7 @@ func run_tests() -> void:
 	G.s.time = 12.0; P.pos = Vector2(100, 760)
 	for i in 1500: npc_tick(0.1)
 	check("villagers walk their routine (Marta moved to the plaza)", npc_pos("marta").distance_to(NODES["plaza"]) < 20.0 and m0.distance_to(NODES["door_m"]) < 20.0)
-	check("town south gate has an opening", not blocked(Vector2(1280, 2854)) and blocked(Vector2(1160, 2856)))
+	check("town south gate has an opening", not blocked(Vector2(1280, 3590)) and blocked(Vector2(1160, 3592)))
 	# chapters 2-4
 	G.fresh(); mode = "play"; G.s.intro = true; G.s.ch1_done = true; G.s.chapter = 2; G.s.bosses = 0
 	check("no chapter ends before a guardian falls", not chapter_check() and G.s.chapter == 2)
@@ -2378,7 +2378,7 @@ func run_tests() -> void:
 	G.s = rt
 	G.s.intro = true
 	check("objective works after a JSON reload", objective().contains("Descent") or objective().contains("Ember"))
-	G.s.time = 10.0; P.pos = Vector2(1280, 2244); target = find_target(); npc_talk("ashe"); mode = "play"; sync_herd(); herd_tick(0.1)
+	G.s.time = 10.0; P.pos = Vector2(1369, 2511); target = find_target(); npc_talk("ashe"); mode = "play"; sync_herd(); herd_tick(0.1)
 	check("talking, herd and targets work after a JSON reload", true)
 	G.new_day()
 	check("new day works after a JSON reload", G.s.day == 6)
@@ -3736,15 +3736,15 @@ func test_land() -> void:
 	G.fresh(); G.s.ch1_done = true; room = ""; mode = "play"
 	for bk in G.FARM_BUILD_ORDER: G.set_flag(G.build_flag(String(bk)))
 	_build_solids()
-	P.pos = Vector2(2000, 2304)
-	check("river: its water is not walkable", blocked(Vector2(2446, 2344)) and blocked(Vector2(2402, 2604)) and blocked(Vector2(2396, 2034)))
+	P.pos = Vector2(2728, 2619)
+	check("river: its water is not walkable", blocked(Vector2(3438, 2690)) and blocked(Vector2(3394, 3154)) and blocked(Vector2(3388, 2136)))
 	check("river: the bridge carries you across", not blocked(BRIDGE.get_center()) and not blocked(Vector2(BRIDGE.position.x + 10.0, BRIDGE.get_center().y)) and not blocked(Vector2(BRIDGE.end.x - 10.0, BRIDGE.get_center().y)))
 	check("river: so do the stepping stones at the ford", FORD.all(func(s): return not blocked(s)))
-	var rch: Array = land_reach(VIL_GATE + Vector2(0, 40), [OBS_DOOR, STONES_C + Vector2(-140, -40), BOATHOUSE + Vector2(0, 30), Vector2(3104, 2244), DOCK + Vector2(60, 40)], Rect2(300, 1914, 3180, 930))
+	var rch: Array = land_reach(VIL_GATE + Vector2(0, 40), [OBS_DOOR, STONES_C + Vector2(-140, -40), BOATHOUSE + Vector2(0, 30), Vector2(4436, 2511), DOCK + Vector2(60, 40)], Rect2(300, 1922, 4700, 1658))
 	check("Brookside: the observatory, the stones, the boathouse and the hill ramp are all reachable from the village gate", rch.all(func(x): return x))
 	if not rch.all(func(x): return x): print("  reach: %s" % str(rch))
-	check("Brookside: the hill's cliff face is solid, the ramp is open", blocked(Vector2(3300, 2194)) and not blocked(Vector2(HILL_RAMP_X + 32.0, 2194)))
-	P.pos = Vector2(2380, 2344)
+	check("Brookside: the hill's cliff face is solid, the ramp is open", blocked(Vector2(4737, 2422)) and not blocked(Vector2(HILL_RAMP_X + 32.0, HILL_FACE_Y + 50.0)))
+	P.pos = Vector2(3372, 2690)
 	var ft: Dictionary = find_target()
 	check("river: you can fish from the bank", String(ft.get("id", "")) == "lx:fish" and String(ft.label).contains("river"))
 	interact(find_target())
@@ -3753,33 +3753,33 @@ func test_land() -> void:
 	P.pos = DUCK_POND + Vector2(0, -DUCK_POND_R.y - 20.0)
 	check("farm: the duck pond is fishable and solid", String(find_target().get("id", "")) == "lx:fish" and blocked(DUCK_POND))
 	check("farm: the paddock lane reaches the temple gate and the mine", is_dirt(cell_of(Vector2(1280, 1000))) and is_dirt(cell_of(Vector2(1312, 660))) and is_dirt(cell_of(Vector2(1700, 790))))
-	P.pos = Vector2(2900, 2344)
+	P.pos = Vector2(4122, 2690)
 	var fz: Array = forage_zones()
-	check("Brookside: has forage of its own", fz.any(func(z): return Rect2(z).has_point(Vector2(2800, 2444))))
+	check("Brookside: has forage of its own", fz.any(func(z): return Rect2(z).has_point(Vector2(3969, 2869))))
 	P.pos = STONES_C + Vector2(0, 50)
 	check("Brookside: the standing stones are a place you can stop at", String(find_target().get("id", "")) == "lx:stones")
 	interact(find_target())
 	check("Brookside: the stones remember you found them", G.flag_get("stones_found") and G.flag_get("brookside_found"))
 	mode = "play"
-	check("village: the square keeps one fountain and its well", FOUNTAINS.size() == 1 and not blocked(Vector2(1280, 2434)))
-	check("village: the high street is paved", paved.has(cell_of(Vector2(1180, 2144))) and paved.has(cell_of(Vector2(1280, 2744))))
+	check("village: the square keeps one fountain and its well", FOUNTAINS.size() == 1 and not blocked(WELL + Vector2(0, 90)))
+	check("village: the high street is paved", paved.has(cell_of(Vector2(1180, 2280))) and paved.has(cell_of(Vector2(1280, 3405))))
 	# the Cinder Stair
 	check("Cinder Stair: the ravine walls wander but always leave the road clear", CINDER_ROAD.all(func(p): return not blocked(p)))
 	check("Cinder Stair: lava pools and the marsh are not walkable", lava_pools().all(func(lp): return blocked(lp[0])) and MARSH.all(func(mp): return blocked(mp[0])))
 	check("Cinder Stair: the fen path stays open", not blocked(FEN_DOOR + Vector2(40, 0)))
-	var crch: Array = land_reach(Vector2(1280, 2904), [FEN_DOOR + Vector2(40, 0), GATE + Vector2(0, -60), RUINS_POS + Vector2(0, 40), DEPTH_BOARD + Vector2(0, 30), CAMP_STASH + Vector2(0, 30), G.CART_STOPS["landing"].pos + Vector2(0, 46)] + BRAZIERS.map(func(bz): return bz + Vector2(0, 36)), Rect2(CIN_X0, CINDER_Y0, CIN_X1 - CIN_X0, CIN_END - CINDER_Y0))
+	var crch: Array = land_reach(Vector2(1280, 3640), [FEN_DOOR + Vector2(40, 0), GATE + Vector2(0, -60), RUINS_POS + Vector2(0, 40), DEPTH_BOARD + Vector2(0, 30), CAMP_STASH + Vector2(0, 30), G.CART_STOPS["landing"].pos + Vector2(0, 46)] + BRAZIERS.map(func(bz): return bz + Vector2(0, 36)), Rect2(CIN_X0, CINDER_Y0, CIN_X1 - CIN_X0, CIN_END - CINDER_Y0))
 	check("Cinder Stair: the fen, the ruins, the gate, the landing's board, stash and cart stop and all four braziers are reachable", crch.all(func(x): return x))
 	if not crch.all(func(x): return x): print("  cinder reach: %s" % str(crch))
 	# Phase 8 (v0.55): the Descent approach and the port
 	check("Cinder Stair: one straight road, the gate in line with the town's south gate", CINDER_ROAD.size() == 2 and is_equal_approx(CINDER_ROAD[0].x, GATE.x) and GATE.y - CINDER_Y0 <= 640.0)
-	check("Cinder Stair: below the Gate Court is the lava lake, not ground", blocked(Vector2(1280, CIN_END + 60.0)) and blocked(Vector2(1000, 3744)))
+	check("Cinder Stair: below the Gate Court is the lava lake, not ground", blocked(Vector2(1280, CIN_END + 60.0)) and blocked(Vector2(1000, 4480)))
 	check("Gate Court: the Forge Ruins door's prompt stays clear of the gate's and the braziers'", RUINS_POS.distance_to(GATE) >= 240.0 and BRAZIERS.all(func(bz): return (bz + Vector2(0, 36)).distance_to(GATE) >= 160.0 and (bz + Vector2(0, 36)).distance_to(RUINS_POS) >= 150.0))
 	check("the harbour door is no longer in the lava ravine", HARBOUR_DOOR.x > CIN_X1 + 200.0)
-	var hrch: Array = land_reach(Vector2(2580, 2744), [HARBOUR_DOOR + Vector2(0, -10), PIER.get_center(), LIGHTHOUSE + Vector2(-60, 30), OSPOTS[9], OSPOTS[10]], Rect2(2240, 2644, W - 2240, H - 2644))
+	var hrch: Array = land_reach(Vector2(3631, 3405), [HARBOUR_DOOR + Vector2(0, -10), PIER.get_center(), LIGHTHOUSE + Vector2(-60, 30), OSPOTS[9], OSPOTS[10]], Rect2(HB_X0, 3380, W - HB_X0, H - 3380))
 	check("Harbour Road: Lantern Quay, the pier, the lighthouse and both harbour secrets are reachable from Brookside", hrch.all(func(x): return x))
 	if not hrch.all(func(x): return x): print("  harbour reach: %s" % str(hrch))
-	check("Harbour Road: the sea and the river are not walkable, the road beside the river is", blocked(Vector2(3100, 3944)) and blocked(Vector2(2500, 3184)) and not blocked(Vector2(2626, 3144)))
-	check("Harbour Road: the forest still walls off the rest of the south-east", blocked(Vector2(2100, 3244)) and blocked(Vector2(3200, 3144)))
+	check("Harbour Road: the sea and the river are not walkable, the road beside the river is", blocked(Vector2(4092, 4680)) and blocked(Vector2(3492, 3920)) and not blocked(Vector2(3618, 3880)))
+	check("Harbour Road: the forest still walls off the rest of the south-east", blocked(Vector2(2100, 3980)) and blocked(Vector2(4192, 3880)))
 	G.fresh(); _build_solids(); room = ""; mode = "play"
 
 # ---------------------------------------------------------------- v0.52: Fenn's observatory
