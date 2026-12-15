@@ -601,7 +601,7 @@ func pet_day(news: Array) -> void:
 			s.gold += take
 			news.append("%s left %dg on the doorstep. You decide not to ask." % [p.name, take])
 
-const VERSION := "0.55.0"
+const VERSION := "0.56.0"
 const VERSION_DATE := "15 Dec 2026"
 # mine easter eggs by floor (found in the hidden chambers); EGGS holds what they say and give
 const MINE_EGGS := {2: "duck", 3: "frog", 4: "bell", 5: "ghost", 8: "cat", 9: "bat", 11: "totem", 13: "rock", 17: "bard", 21: "jon", 25: "map", 33: "dev", 42: "answer"}
@@ -683,15 +683,15 @@ func realm(fl: int) -> Dictionary:
 	return REALMS[((maxi(fl, 1) - 1) / 5) % REALMS.size()]
 # friendship people. role: shop / heal / smith
 const NPCS := {
-	"ashe": {"n": "Elder Ashe", "col": Color("b8a0d8"), "home": Vector2(700, 1980), "day": Vector2(1280, 1700), "eve": Vector2(1280, 1880), "role": ""},
-	"marta": {"n": "Marta Reed", "col": Color("e8a060"), "home": Vector2(640, 1560), "day": Vector2(740, 1640), "eve": Vector2(1190, 1800), "role": "shop"},
-	"brann": {"n": "Brann the Smith", "col": Color("909aa8"), "home": Vector2(1300, 1560), "day": Vector2(1360, 1640), "eve": Vector2(1370, 1800), "role": "smith"},
-	"wick": {"n": "Wick", "col": Color("80c890"), "home": Vector2(1900, 1560), "day": Vector2(1940, 1640), "eve": Vector2(1220, 1860), "role": "heal"},
+	"ashe": {"n": "Elder Ashe", "col": Color("b8a0d8"), "home": Vector2(700, 2524), "day": Vector2(1280, 2244), "eve": Vector2(1280, 2424), "role": ""},
+	"marta": {"n": "Marta Reed", "col": Color("e8a060"), "home": Vector2(640, 2104), "day": Vector2(740, 2184), "eve": Vector2(1190, 2344), "role": "shop"},
+	"brann": {"n": "Brann the Smith", "col": Color("909aa8"), "home": Vector2(1300, 2104), "day": Vector2(1360, 2184), "eve": Vector2(1370, 2344), "role": "smith"},
+	"wick": {"n": "Wick", "col": Color("80c890"), "home": Vector2(1900, 2104), "day": Vector2(1940, 2184), "eve": Vector2(1220, 2404), "role": "heal"},
 	"fenn": {"n": "Fenn the Curator", "col": Color("c8a0e8"), "home": Vector2(240, 900), "day": Vector2(240, 900), "eve": Vector2(240, 900), "role": "", "indoor": true, "sheet": "hl_M200"},
 	"bree": {"n": "Bree the Stablekeeper", "col": Color("e89858"), "home": Vector2(240, 900), "day": Vector2(240, 900), "eve": Vector2(240, 900), "role": "", "indoor": true, "sheet": "hl_F100"},
 	"odo": {"n": "Odo the Harbour Master", "col": Color("5aa8d8"), "home": Vector2(240, 900), "day": Vector2(240, 900), "eve": Vector2(240, 900), "role": "", "indoor": true, "sheet": "hl_M121"},
 	"wren": {"n": "Wren the Beekeeper", "col": Color("e8c860"), "home": Vector2(240, 900), "day": Vector2(240, 900), "eve": Vector2(240, 900), "role": "", "indoor": true, "sheet": "hl_F213"},
-	"tolly": {"n": "Tolly the Diver", "col": Color("5aa8d8"), "home": Vector2(1900, 2000), "day": Vector2(1750, 1990), "eve": Vector2(1340, 1860), "role": ""},
+	"tolly": {"n": "Tolly the Diver", "col": Color("5aa8d8"), "home": Vector2(1900, 2544), "day": Vector2(1750, 2534), "eve": Vector2(1340, 2404), "role": ""},
 	"pip": {"n": "Guildmaster Pip", "col": Color("c89050"), "home": Vector2(240, 900), "day": Vector2(240, 900), "eve": Vector2(240, 900), "role": "", "indoor": true, "sheet": "hl_M310"},
 }
 const TALK := {
@@ -2435,10 +2435,10 @@ func c2_all() -> bool:
 # ---------------------------------------------------------------- mine cart line: four stops you build and ride between
 const CART_STOPS := {
 	"farm": {"n": "Hearthfield farm", "pos": Vector2(470, 925)},
-	"village": {"n": "Lanternrest plaza", "pos": Vector2(944, 1720)},
+	"village": {"n": "Lanternrest plaza", "pos": Vector2(944, 2264)},
 	"pass": {"n": "Mountain pass", "pos": Vector2(1336, 466)},
 	"temple": {"n": "Temple gate", "pos": Vector2(1760, 900)},
-	"landing": {"n": "Delvers' Landing", "pos": Vector2(1660, 2456)}}
+	"landing": {"n": "Delvers' Landing", "pos": Vector2(1660, 3000)}}
 const CART_COST_STONE := 30
 const CART_COST_GOLD := 120
 

@@ -15,10 +15,10 @@ extends "res://world_land.gd"
 # Data and rules live in g.gd ("beyond the hedge") and stories.gd; this file is places, drawing and input.
 
 const PASTURE_DOOR := Vector2(1480, 748)
-const SEEDHOUSE_DOOR := Vector2(180, 1500)
+const SEEDHOUSE_DOOR := Vector2(180, 2044)
 const PADDOCK_TROUGH := Vector2(1680, 1046)   # v0.45: between the paddocks, one press feeds everyone outside
 const DOG_BASKET := Vector2(1612, 1050)       # v0.46: where the dog leaves the morning's produce
-const STALL_POS := Vector2(1372, 2040)        # v0.47: the market stall on the village plaza (foot of the counter)
+const STALL_POS := Vector2(1372, 2584)        # v0.47: the market stall on the village plaza (foot of the counter)
 const VX_ROOMS := ["pasture", "quarry", "seedhouse", "vault", "observatory"]
 
 # pasture layout (room coordinates: the floor runs x 256-1024, y 140-620)

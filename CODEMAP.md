@@ -6,7 +6,7 @@ Read this first. Find things with `grep -n 'func name' project/*.gd`, then read 
 
 | file | what | ~lines |
 |---|---|---|
-| world_core.gd | THE GAME: overworld data, logic, input, process loop, drawing, HUD, panels | 8820 |
+| world_core.gd | THE GAME: overworld data, logic, input, process loop, drawing, HUD, panels | 8890 |
 | ground_chunk.gd | v0.55: one 512px square of still ground, drawn once into a SubViewport by `draw_chunk` in world_core | 10 |
 | world_valley.gd | v0.44 "beyond the hedge": Thistledown Pasture, the Old Quarry (off the pass), the Old Seed House, the Journal tab. Extends world_core and overrides its `vx_*` hooks (grep `hooks for world_valley.gd` in core: every hook is an empty stand-in there). Also overrides `_build_solids`, `room_pieces`, `audit_points` via super(). | 683 |
 | stories.gd | autoload St: storylines (STORIES/ORDER). Stage kinds talk/bring/visit/count/flag/wait; `count` may read a live G function (`"live"`). Hooks: `St.bump(key)`, `St.on_visit(room)`, `St.refresh()`, `St.day_tick(news)` (offers by letter), `St.npc_option/npc_act` (villager menu "Story"), `St.journal()`. State in `G.s.story`. | 301 |
@@ -90,6 +90,13 @@ Read this first. Find things with `grep -n 'func name' project/*.gd`, then read 
 - `--nochunk` draws the old way; compare `--shot=at_X_Y` with and without it (only animated things should differ).
 - `ysort(ds)` is the depth sort (packed native sort, stable). Forest trees are cached per forest in `_ftree_cache` (`forest_trees_in`).
 - Frame cap: `Save.fps_cap()` / `cycle_fps()` (60 / 40 / 30), in both Options menus.
+- Plot keys "x,y" are parsed once each (`pk_xy`); `plot_ground_ok` is cached (`_pgo_cache`, cleared when decor, roads or flags change) because the hoe preview asks it 49 times a frame.
+
+## The v0.56 map (88x48-tile farm)
+- The world is 4448 x 4044 px (W, H). The farm runs x 0..2824 (TWALL), y 300..1834 (BAND_Y0). The Lost Temple is TEMPLE (2888, 300, 1560, 990), with a wood under it (solid) down to the band. The band is 1834..1904; everything south of it (village, Brookside, Cinder Stair, harbour) is the v0.55 layout moved down 544 px. East of Brookside (x 3470+) is a solid wood kept for Tidal Cove.
+- `old_map(v)` in world_core turns a v0.55 position into today's (y >= 1265: +544; else x >= 1880: +928). `tools/warp_v056.py` is the script that moved every Vector2/Rect2 literal; run it (with --dry first) over anything written against the old map, such as the village re-layout in `git stash@{0}`. Screen and room coordinates are never touched by it (they sit inside the farm's corner, which did not move); the pass room (PASS_PTS, PASS_H) is the one tall room and was put back by hand.
+- New farm ground (world_land.gd): the east and south fields, `EAST_POND` (fishable, in `duck_d`), the south field lane and the east cart track in `FARM_LANES`, the south-east wood, the copse under the mountain and the wild fruit orchard in `GROVES`. Tillable: about 800 plots (`--measure`); `plot_ground_ok` keeps an 80 px headland along the hedge and the east wood.
+- Dev map: `--shot=atlasb` sweeps the whole overworld screen by screen (`--atlasbox=x,y,w,h` for one part); stitch with `tools/stitch_atlas.py` or `tools/stitch_box.py`. Each screen draws the side of the wall its centre is on.
 
 ## Test and ship loop
 ```
