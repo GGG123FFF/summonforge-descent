@@ -4781,7 +4781,9 @@ func npc_menu(id: String, away: bool = false) -> void:
 	var rj: Dictionary = G.rad_for(id)
 	if not rj.is_empty(): its.append({"label": ("Odd job: hand it in" if G.rad_done(rj) else "Odd job: how is it going?"), "id": "job"})
 	if n.role == "heal" or id == "ashe": its.append({"label": "What should I do next?", "id": "next"})
-	if G.CARD_RIVALS.has(id): its.append({"label": "Play a hand of Summonforge", "id": "cards"})
+	if G.CARD_RIVALS.has(id): 
+		var clf: int = Cl.left_with(id)
+		its.append({"label": "Play Summonforge" + ("   (%d card%s to win)" % [clf, "" if clf == 1 else "s"] if clf > 0 else ""), "id": "cards"})
 	if away: its = its.filter(func(i): return String(i.id) in NOTE_ITEMS)
 	its.append({"label": "Leave", "id": "no"})
 	if away:
@@ -4822,13 +4824,39 @@ func npc_pick(a, id: String) -> bool:
 		return false
 
 # the card table: Summonforge against this villager (cards.tscn); the result comes back as a toast via G.fight_result
-func card_table(id: String) -> void:
+func card_table(id: String, night: bool = false) -> void:
 	if soak: return
 	G.s.pos = pos_arr()
 	G.save()
-	G.card_duel = {"opp": id}
+	G.card_duel = {"opp": id, "night": night}
 	G.ret = here()
 	Tr.scene("res://cards.tscn")
+
+# the card book: from the pause menu, or straight into a pack you've just bought
+func card_book(pack: String = "") -> void:
+	if soak: return
+	G.s.pos = pos_arr()
+	G.save()
+	G.card_duel = {} if pack == "" else {"pack": pack}
+	G.ret = here()
+	Tr.scene("res://cardbook.tscn")
+
+func shop_packs() -> void:
+	var its: Array = []
+	for f in Cl.FACS:
+		var n: int = Cl.pack_pool(f).size()
+		its.append({"label": "%s pack  %dg   %s" % [Cl.FAC_N[f], Cl.PACK_COST, "%d still to find" % n if n > 0 else "you have them all"], "id": f})
+	if Cl.packs() > 0: its.append({"label": "Open your packs  (%d)" % Cl.packs(), "id": "open"})
+	its.append({"label": "Done", "id": "done"})
+	var left: int = Cl.pack_left()
+	open_menu("Summonforge packs, %d new cards in each   Gold: %d   %s" % [Cl.PACK_N, int(G.s.gold), "%d left today" % left if left > 0 else "Sold out today"], its, func(c):
+		if c == "done": call_deferred("shop_menu"); return false
+		if c == "open": call_deferred("card_book"); return false
+		var why: String = Cl.pack_buy(String(c))
+		if why != "": toast(why, 2.5); call_deferred("shop_packs"); return false
+		Sfx.play("coin", -4.0); G.save()
+		call_deferred("card_book", String(c))
+		return false)
 
 # for folk.gd: at work, at home, at one of the week's gatherings, or just out
 func npc_where(id: String) -> String:
@@ -5050,13 +5078,14 @@ func kitchen_menu() -> void:
 		elif i == "x": toast("Get to know them better to learn that recipe.", 1.8))
 
 func shop_menu() -> void:
-	var shi: Array = [{"label": "Buy seeds", "id": "seeds"}, {"label": "Animals and feed", "id": "animals"}]
+	var shi: Array = [{"label": "Buy seeds", "id": "seeds"}, {"label": "Animals and feed", "id": "animals"}, {"label": "Summonforge card packs  %dg" % Cl.PACK_COST, "id": "packs"}]
 	if not G.gh_owned(): shi.append({"label": "Glasshouse for the old field  %dg" % G.GH_COST, "id": "gh"})
 	shi.append({"label": "Done", "id": "done"})
 	open_menu("Marta's stall   Gold: %d" % G.s.gold, shi, func(c):
 		if c == "gh": toast(G.gh_buy(), 3.5); G.save()
 		elif c == "seeds": call_deferred("shop_seeds")
 		elif c == "animals": call_deferred("shop_animals")
+		elif c == "packs": call_deferred("shop_packs")
 		return false)
 
 func shop_animals() -> void:
@@ -6059,6 +6088,9 @@ func _process_all(delta: float) -> void:
 		var newly: Array = G.ach_check()
 		if not newly.is_empty():
 			toast("Achievement unlocked: %s" % ", ".join(newly), 4.0); Sfx.play("coin", -2.0); G.save()
+		else:
+			var fts: Array = Cl.feats_due()
+			if not fts.is_empty(): toast(Cl.won_text(fts), 5.0); Sfx.play("levelup", -4.0); G.save()
 		# Time warnings at 22:00, 23:00, 23:30
 		var t: float = float(G.s.time)
 		var day_key := "warn_%d" % int(G.s.day)
@@ -6277,7 +6309,7 @@ func play_tick(dt: float) -> void:
 
 func pause_menu() -> void:
 	open_menu("Day %d  ·  %s  ·  %s" % [G.s.day, clock_s(), G.season_name()], [
-		{"label": "Resume", "id": "r"}, {"label": "Pin something", "id": "pin"}, {"label": "Bag", "id": "bag"}, {"label": "Journal", "id": "journal"}, {"label": "Skills", "id": "skills"}, {"label": "Social", "id": "social"}, {"label": "Calendar", "id": "calendar"}, {"label": "Map", "id": "map"}, {"label": "Collections", "id": "coll"}, {"label": "Missions%s" % (("  (%d ready!)" % G.missions_ready()) if G.missions_ready() > 0 else ""), "id": "next"},
+		{"label": "Resume", "id": "r"}, {"label": "Pin something", "id": "pin"}, {"label": "Bag", "id": "bag"}, {"label": "Journal", "id": "journal"}, {"label": "Skills", "id": "skills"}, {"label": "Social", "id": "social"}, {"label": "Calendar", "id": "calendar"}, {"label": "Map", "id": "map"}, {"label": "Collections", "id": "coll"}, {"label": "Card book" + ("  (%d new)" % G.s.get("cg", {}).get("new", {}).size() if not G.s.get("cg", {}).get("new", {}).is_empty() else ""), "id": "book"}, {"label": "Missions%s" % (("  (%d ready!)" % G.missions_ready()) if G.missions_ready() > 0 else ""), "id": "next"},
 		{"label": ("Whistle for %s: turn the herd out" % G.dog_name()) if G.dog_herds() and room == "" and area_of(P.pos) == "farm" and not G.s.herd.is_empty() else "", "id": "whistle"},
 		{"label": "Totem: %s" % G.TOTEMS[int(G.s.get("totem", 0))].n, "id": "totem"}, {"label": "Farm editor (B)", "id": "editor"}, {"label": "Build on the farm", "id": "build"}, {"label": "Change look", "id": "look"},
 		{"label": "Game mode: %s" % ("Creative" if bool(G.s.get("creative", false)) else "Survival"), "id": "mode"},
@@ -6290,6 +6322,7 @@ func pause_menu() -> void:
 				toast(gm if not gm.begins_with("You drive") else "%s goes round the pens at a run, and the herd streams off towards Thistledown." % G.dog_name(), 3.5)
 				G.save()
 			"coll": call_deferred("collections_menu")
+			"book": call_deferred("card_book")
 			"bag": open_inventory()
 			"journal", "skills", "social", "calendar", "map": panel_kind = a; mode = "panel"; bag_sel = 0
 			"look": look_menu()

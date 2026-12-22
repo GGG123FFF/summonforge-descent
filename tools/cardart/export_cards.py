@@ -14,7 +14,7 @@ lines = html.split('\n')
 # effect specs, written by hand from the web build's card code (only what the starter decks use)
 FX = {
   # ember
-  'firebrand': {'cast': ['hit', 2]}, 'blastcharge': {'cast': ['hit', 2]}, 'flashfire': {'cast': ['hit', 4]},
+  'firebrand': {'cast': ['hit', 2]}, 'blastcharge': {'cast': ['hit', 2]}, 'flashfire': {'cast': ['hit', 5]},
   'witch': {'arrive': ['dmg_across', 2]}, 'drums': {'cast': ['atk_all', 1]},
   'drake': {'arrive': ['dmg_enemies', 1]}, 'inferno': {'cast': ['dmg_enemies', 3]},
   'fg_hedge': {'arrive': ['dmg_across', 1]}, 'sg_ashigaru': {'arrive': ['freeze_across']},
@@ -47,7 +47,11 @@ def field(b, k, kind='str'):
     if kind == 'list':
         m = re.search(r"\b" + k + r":\[([^\]]*)\]", b); return re.findall(r"'(\w+)'", m.group(1)) if m else []
 
+_st = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'strength.json')
+STRENGTH = json.load(open(_st)) if os.path.exists(_st) else {}
 RULES = [
+ (r"^\(s\)=>\{ tribeBuff\(s,'dragon',u=>\{(.*)\},'[^']*'\); draw\(s,(\d+)\); \}$", lambda m: [['tribe_buff', 'dragon', 2, 1, 'ready'], ['draw', int(m[2])]]),
+ (r"^\(s\)=>\{ eachUnit\(s,\(u,l\)=>\{ if \(has\(u,'undertow'\)\).*\}\); draw\(s,(\d+)\); \}$", lambda m: [['buff_kw', 'undertow', 1, 1, 'shield'], ['draw', int(m[1])]]),
  (r"^\(s\)=>heal\(s,(\d+)\)$", lambda m: [['heal_hero', int(m[1])]]),
  (r"^\(s,l\)=>buffOthers\(s,l,(\d+),(\d+)\)$", lambda m: [['buff_others', int(m[1]), int(m[2])]]),
  (r"^\(s,l\)=>freezeUnit\(1-s,l\)$", lambda m: [['freeze_across']]),
@@ -126,7 +130,8 @@ def tribe_of(c, sg):
     if re.search(r"dragon|drake|wyrm", n, re.I): return 'dragon'
     if sg and not TRIBE_SG_X.search(n): return 'samurai'
     if c['f'] == 'gloom' or re.search(r"yurei|skeleton|zombie|vampire|wraith|lich|ghost|mummy", n, re.I):
-        return '' if re.search(r"gorgon|troll|ooze|imp\b|witch|assassin", n, re.I) else 'undead'
+        if re.search(r"panther|steed", n, re.I): return 'beast'
+        return '' if re.search(r"gorgon|troll|ooze|imp\b|witch|assassin|slayer|hunter|huntress|kraken|viper|mistress|thief|rogue|sniper|hatchling", n, re.I) else 'undead'
     if c['f'] == 'burrow' or re.search(r"wolf|hound|bear\b|boar|fox|lion|panther|bat\b|spider|toad|bull\b|werewolf", n, re.I): return 'beast'
     return ''
 def grab(b, key):
@@ -145,7 +150,8 @@ def grab(b, key):
 skipped = []
 pools = {f: [] for f in FACS}
 cards = {}; decks = {f: [] for f in FACS}
-for l in lines[816:1434]:
+_a = lines.index('const CARDS = {'); _b = next(i for i in range(_a, len(lines)) if lines[i].startswith('};'))
+for l in lines[_a:_b]:
     m = re.match(r"\s*([A-Za-z0-9_]+):\{(.*)", l)
     if not m: continue
     k, b = m.groups()
@@ -179,6 +185,7 @@ for l in lines[816:1434]:
         for hk, v in FX.get(k, {}).items(): c[hk] = [v]
     a = art.get(k, {})
     c['art'] = {kk: a[kk] for kk in ('sheet', 'dead', 'fx', 'ar', 'iw', 'ih', 'il', 'spell', 'item', 'n', 'paint', 'bust', 'px') if kk in a}
+    if k in STRENGTH: c['s'] = STRENGTH[k]
     cards[k] = c
     if rar: pools[f].append(k)
     elif not tok: decks[f].append(k)
@@ -186,6 +193,7 @@ for l in lines[816:1434]:
 # every effect a card relies on must be covered by a spec, or the Godot side would silently do nothing
 missing = [k for k, c in cards.items() if (('Arrive' in c['x'] or 'Fall' in c['x'] or c['t'] == 'spell') and not any(q in c for q in ('arrive', 'fall', 'cast')))]
 assert not missing, missing
+assert sum(len(v) for v in pools.values()) >= 438, 'cards have gone missing from the export'
 
 # art: the replaced sheets from new/, everything else from the extracted web art
 srcs = {os.path.basename(p).split('.')[0][3:]: p for p in glob.glob(SF + 'img/_a-*')}
@@ -197,6 +205,7 @@ for cf in glob.glob(SF + 'pub/art*.css'):
         if len(names) > 1 and names[0] in srcs:
             for n in names[1:]: srcs.setdefault(n, srcs[names[0]])
 for k in cards:
+    if '--data' in __import__('sys').argv and os.path.exists(OUT + k + '.png'): continue      # numbers only: leave the pictures be
     p = SF + 'new/' + k + '.png'
     if not os.path.exists(p): p = srcs.get(k)
     if not p: print('no art', k); continue

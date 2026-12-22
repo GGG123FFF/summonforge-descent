@@ -538,6 +538,8 @@ func _setup_shot() -> void:
 			P.pos = Vector2(560, 860); P.face = Vector2.UP
 			tut_start(); tut = 1
 			toast("You pick up the hoe. The handle is worn smooth where someone held it for years.", 6.0)
+		"ui_packs":
+			G.s.ch1_done = true; G.s.gold = 900; P.pos = Vector2(900, 800); shop_packs()
 		"ui_pause":
 			G.s.ch1_done = true; P.pos = Vector2(900, 800); pause_menu()
 		"ui_bag":
@@ -2936,6 +2938,7 @@ func run_tests() -> void:
 	test_quay()
 	test_reach()
 	test_works()
+	test_cards()
 
 # ---------------------------------------------------------------- v0.44: beyond the hedge
 func test_valley() -> void:
@@ -5120,3 +5123,31 @@ func test_works() -> void:
 		check("after the ending: everybody has a word about who lit it (%s)" % w, G.NPCS.keys().filter(func(k): return Fk.LINES.has(k)).all(func(k): return Fk.LINES[k].any(func(l): return String(l[0]) == "who_" + w)) and Fk.holds("who_" + w, "marta", "out"))
 	check("words: every tag used is one that means something", Fk.LINES.values().all(func(ls): return ls.all(func(l): return String(l[0]).split(" ").size() > 0 and String(l[1]).length() < 230)))
 	room = ""; room_via = {}; mode = "play"; G.fresh()
+
+# v1.2: cards out in the valley (the rules, the card book and the decks are tested in cards.gd)
+func test_cards() -> void:
+	var keep: Dictionary = G.s.duplicate(true)
+	room = ""; mode = "play"; G.fight = {}; G.s["cg"] = {}; G.s.gold = 1000; G.s["vow_marks"] = 0
+	npc_menu("brann")
+	check("cards: Brann says how many he has left to lose", menu_items.any(func(i): return String(i.label).contains("cards to win"))); close_menu()
+	shop_menu()
+	check("cards: Marta has packs out", menu_items.any(func(i): return String(i.id) == "packs")); close_menu()
+	shop_packs()
+	check("cards: a pack for each faction, and a way out", menu_items.size() == 6 and menu_title.contains("2 left")); close_menu()
+	pause_menu()
+	check("cards: the card book is in the pause menu", menu_items.any(func(i): return String(i.id) == "book")); close_menu()
+	var g0: int = int(G.s.gold)
+	var w := -1
+	for i in G.QUAY_SWAPS.size(): if String(G.QUAY_SWAPS[i][2]) == "cards": w = i
+	G.inv_add("crops", String(G.QUAY_SWAPS[w][0]), 5)
+	check("cards: the Quay swaps fish for a Tide pack, and still pays no gold", G.swap_do(w).contains("Tide pack") and Cl.packs("tide") == 1 and int(G.s.gold) == g0)
+	G.s["descent_best"] = 4
+	G.start_fight("descent", 5); G.fight["gold"] = 0
+	var msg5: String = G.finish_fight(true, 0, 0)
+	check("cards: a fallen guardian drops one, and says which", msg5.contains("carrying a card") and Cl.owned_n() == 1)
+	check("cards: and floor five's legendary comes with it", "dawn_champion" in Cl.feats_due())
+	G.s.vow_marks = Cl.VOW_CARD
+	check("cards: the vow stone gives up a legendary for five marks", G.vow_card().contains("legendary") and int(G.s.vow_marks) == 0 and G.vow_card().contains("5"))
+	G.s["cg"] = {"w": {"brann": 15}}
+	check("cards: fifteen wins is an achievement", G.ach_prog(G.ACHIEVEMENTS.filter(func(a): return a.id == "a_cg2")[0]) == [15, 15])
+	G.s = keep; G.fight = {}; mode = "play"

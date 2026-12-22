@@ -609,7 +609,7 @@ func pet_day(news: Array) -> void:
 			s.gold += take
 			news.append("%s left %dg on the doorstep. You decide not to ask." % [p.name, take])
 
-const VERSION := "1.1.0"
+const VERSION := "1.2.0"
 const VERSION_DATE := "22 Dec 2026"
 # mine easter eggs by floor (found in the hidden chambers); EGGS holds what they say and give
 const MINE_EGGS := {2: "duck", 3: "frog", 4: "bell", 5: "ghost", 8: "cat", 9: "bat", 11: "totem", 13: "rock", 17: "bard", 21: "jon", 25: "map", 33: "dev", 42: "answer"}
@@ -987,7 +987,8 @@ func home_today(id: String) -> bool:
 # a letter apiece about the two places off the edge of the map, unless you've already found them
 func place_mail() -> void:
 	if not s.has("mail"): return
-	for m in [[4, "thorn_seen", "wren", "If you've an hour, walk out through the stone arch at the bottom corner of your farm. That's Thornwood. I lost some pages of my notebook in there, and I'd be glad of them."],
+	for m in [[3, "cards_told", "marta", "I've a box of Summonforge packs in, if you play. Three cards in each, and never one you've got already. Beat any of us across a table and you win one of ours. They all go in your card book: it's in your pause menu."],
+		[4, "thorn_seen", "wren", "If you've an hour, walk out through the stone arch at the bottom corner of your farm. That's Thornwood. I lost some pages of my notebook in there, and I'd be glad of them."],
 		[8, "cove_seen", "odo", "There are steps down to a beach past the lighthouse, at the east end of the quay. Go at low water, %s, or you'll only see the half of it." % LOW_TEXT]]:
 		if int(s.day) < int(m[0]) or flag_get("mail_" + String(m[1])): continue
 		set_flag("mail_" + String(m[1]))
@@ -1304,6 +1305,14 @@ func vow_buy(i: int) -> String:
 	if int(s.get("vow_marks", 0)) < int(w[2]): return "The stone stays a stone. It wants %d mark%s." % [int(w[2]), "" if int(w[2]) == 1 else "s"]
 	s.vow_marks = int(s.vow_marks) - int(w[2]); inv_add("crops", String(w[0]), int(w[1]))
 	return "It's warm for a moment, and there's something in the hollow where your hand was. +%d %s." % [int(w[1]), item_name(String(w[0])).to_lower()]
+
+func vow_card() -> String:
+	if int(s.get("vow_marks", 0)) < Cl.VOW_CARD: return "It wants %d marks for that." % Cl.VOW_CARD
+	var crng := RandomNumberGenerator.new(); crng.randomize()
+	var id: String = Cl.vow_card(crng)
+	if id == "": return "You've every one of them already."
+	s.vow_marks = int(s.vow_marks) - Cl.VOW_CARD
+	return "There's a card in the hollow, dry as a bone: %s." % Cl.card_line(id)
 
 func vow_heart() -> String:
 	if flag_get("vow_heart"): return "You've had that off it already."
@@ -2231,6 +2240,10 @@ const ACHIEVEMENTS := [
 	{"id": "a_wk", "n": "Put Right", "d": "Finish all four valley works.", "kind": "flag", "key": "works_all", "goal": 1},
 	{"id": "a_hk", "n": "All the Way Home", "d": "Hang a lamp on all twelve old hooks.", "kind": "stat", "key": "hooks", "goal": 12},
 	{"id": "a_vw", "n": "Nothing Up My Sleeve", "d": "Earn ten marks from the vow stone.", "kind": "stat", "key": "vow_marks", "goal": 10},
+	{"id": "a_cg1", "n": "Shuffle Up", "d": "Win a game of Summonforge.", "kind": "cardwins", "goal": 1},
+	{"id": "a_cg2", "n": "Table Regular", "d": "Win 15 games of Summonforge.", "kind": "cardwins", "goal": 15},
+	{"id": "a_cg3", "n": "A Proper Collection", "d": "Collect 100 Summonforge cards.", "kind": "cards", "goal": 100},
+	{"id": "a_cg4", "n": "The Whole Book", "d": "Collect every Summonforge card.", "kind": "cards", "goal": 438},
 	{"id": "a_ch", "n": "The Last Calling", "d": "Finish the story.", "kind": "flag", "key": "ending", "goal": 1},
 	{"id": "a_ar", "n": "Arena Champion", "d": "Hold all ten waves of the Summonforge Arena.", "kind": "arena", "goal": 10},
 	{"id": "a_he", "n": "Best Friends", "d": "Reach 10 hearts with any villager.", "kind": "hearts", "goal": 10},
@@ -2249,6 +2262,8 @@ func ach_prog(a: Dictionary) -> Array:
 		"chapter": cur = int(s.get("chapter", 1))
 		"flag": cur = 1 if flag_get(String(a.key)) else 0
 		"arena": cur = int(s.get("arena_best", 0))
+		"cardwins": cur = Cl.wins()
+		"cards": cur = Cl.owned_n()
 		"gold": cur = int(s.get("gold", 0))
 		"day": cur = int(s.get("day", 1))
 		"hearts":
@@ -4554,6 +4569,10 @@ func finish_fight(won: bool, kills: int, ore: int) -> String:
 			if fl % 5 == 0 and first:
 				s.bosses = mini(8, max(int(s.bosses), fl / 5))
 				out += " A guardian has fallen. The lift stops at floor %d now." % (fl + 1)
+			if fl % 5 == 0:
+				var crng := RandomNumberGenerator.new(); crng.randomize()
+				var gc: String = Cl.guardian_card(crng)
+				if gc != "": out += " It was carrying a card: %s." % Cl.card_line(gc)
 			out += vow_t
 		elif mode == "arena":
 			var g3: int = int(fight.get("gold", 0)) + 150
@@ -4839,12 +4858,14 @@ func flag_get(k: String) -> bool:
 # swaps a day, each good once: [give, how many, get kind, get, how many]
 const QUAY_SWAPS := [["sardine", 3, "feed", "feed", 6], ["herring", 3, "seeds", "fert_quality", 2], ["mackerel", 2, "seeds", "fert_basic", 3], ["squid", 2, "seeds", "fert_deluxe", 1],
 	["whelk", 3, "crops", "driftwood", 2], ["crab", 1, "seeds", "fert_retain", 1], ["prawn", 2, "stone", "stone", 8], ["pollack", 2, "seeds", "*", 3], ["gurnard", 2, "seeds", "*", 5],
-	["seabass", 1, "seeds", "fert_deluxe", 1], ["blenny", 2, "feed", "feed", 8], ["wrasse", 2, "seeds", "*", 4], ["sardine", 2, "crops", "driftwood", 1], ["herring", 2, "stone", "stone", 5]]
+	["seabass", 1, "seeds", "fert_deluxe", 1], ["blenny", 2, "feed", "feed", 8], ["wrasse", 2, "seeds", "*", 4], ["sardine", 2, "crops", "driftwood", 1], ["herring", 2, "stone", "stone", 5],
+	["seabass", 2, "cards", "tide", 1], ["squid", 3, "cards", "tide", 1], ["pollack", 3, "cards", "tide", 1]]
 
 func quay_swaps() -> Array:
 	var ok: Array = []
 	for i in QUAY_SWAPS.size():
 		var f: Dictionary = FISH[QUAY_SWAPS[i][0]]
+		if String(QUAY_SWAPS[i][2]) == "cards" and Cl.pack_pool("tide").is_empty(): continue
 		if not f.has("se") or season() in (f.se as Array): ok.append(i)
 	var out: Array = []
 	var seen := {}
@@ -4862,6 +4883,7 @@ func quay_seed() -> String:
 func swap_text(i: int) -> String:
 	var w: Array = QUAY_SWAPS[i]
 	var got: String = String(w[3])
+	if String(w[2]) == "cards": return "%d %s for a Tide pack of %d Summonforge cards" % [int(w[1]), item_name(String(w[0])).to_lower(), Cl.PACK_N]
 	if got == "*": got = "%s seeds" % item_name(quay_seed()).to_lower()
 	elif FERTILIZERS.has(got): got = String(FERTILIZERS[got].n).to_lower()
 	elif got == "feed": got = "animal feed"
@@ -4878,6 +4900,7 @@ func swap_do(i: int) -> String:
 	match String(w[2]):
 		"feed": s.feed = int(s.feed) + int(w[4])
 		"stone": stone_add(int(w[4]))
+		"cards": Cl.pack_add(String(w[3]), int(w[4]))
 		_: inv_add(String(w[2]), quay_seed() if String(w[3]) == "*" else String(w[3]), int(w[4]))
 	if not s.has("swap_day"): s["swap_day"] = {}
 	s.swap_day[str(i)] = int(s.day)

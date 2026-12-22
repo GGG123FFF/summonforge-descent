@@ -292,10 +292,11 @@ func vow_trade() -> void:
 	var its: Array = []
 	for i in G.VOW_SWAPS.size(): its.append({"label": "%d %s   for %d mark%s" % [int(G.VOW_SWAPS[i][1]), G.item_name(String(G.VOW_SWAPS[i][0])).to_lower(), int(G.VOW_SWAPS[i][2]), "" if int(G.VOW_SWAPS[i][2]) == 1 else "s"], "id": "v%d" % i})
 	if not G.flag_get("vow_heart"): its.append({"label": "The heart it kept for you   for %d marks" % G.VOW_HEART, "id": "heart"})
+	if Cl.FACS.any(func(f): return Cl.missing(f).any(func(i): return String(Cl.C[i].r) == "legendary")): its.append({"label": "A legendary Summonforge card   for %d marks" % Cl.VOW_CARD, "id": "card"})
 	its.append({"label": "Back", "id": "back"})
 	open_menu("The stone has %d of your marks" % int(G.s.get("vow_marks", 0)), its, func(c):
 		if String(c) == "back": call_deferred("vow_menu"); return false
-		toast(G.vow_heart() if String(c) == "heart" else G.vow_buy(int(String(c).substr(1))), 3.0); G.save(); call_deferred("vow_trade")
+		toast(G.vow_heart() if String(c) == "heart" else (G.vow_card() if String(c) == "card" else G.vow_buy(int(String(c).substr(1)))), 3.5); G.save(); call_deferred("vow_trade")
 		return false)
 
 # ---------------------------------------------------------------- the small days

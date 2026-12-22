@@ -95,9 +95,9 @@ func gather_join() -> void:
 	if String(g.id) == "cards":
 		var its: Array = here_ids.map(func(k): return {"label": "Sit down opposite %s" % npc_short(k), "id": k})
 		its.append({"label": "Just watch", "id": "no"})
-		open_menu("Card night. Who will you play?", its, func(c):
+		open_menu("Card night: beat somebody and win two cards. Who will you play?", its, func(c):
 			if c == "no": return false
-			gather_done(here_ids); G.save(); call_deferred("card_table", String(c))
+			gather_done(here_ids); G.save(); call_deferred("card_table", String(c), true)
 			return false)
 		return
 	gather_done(here_ids)

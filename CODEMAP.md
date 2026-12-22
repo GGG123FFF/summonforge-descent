@@ -24,7 +24,10 @@ Read this first. Find things with `grep -n 'func name' project/*.gd`, then read 
 | world.gd | test layer ONLY: extends world_works (then world_reach, world_end, world_quay, world_folk, world_cove, world_wood, world_valley, world_land, world_core). `_setup_shot()` presets (--shot=name) and `run_tests()` (--selftest, ~1900 checks in one function; use unique local names). The scene attaches this file. | 2232 |
 | g.gd | autoload G: save state `G.s`, all data tables (crops, fish, dishes, pets, villagers, heart events, achievements), economy rules | 2761 |
 | combat.gd | combat scene (Descent floors, bosses) + its own --selftest | 2442 |
-| cards.gd | the card table: Summonforge (the web card game) played natively vs a villager. Rules engine (op-list effects, Burn/Poison, tribes, hero powers incl. passives), villager AI (ops_value scoring), board drawing, mouse+pad input, collection (win a villager's card; G.s.cg.own), --selftest (56 checks incl. 120 AI-vs-AI games) and --shot=board/pick/hand. Data+art: art/cards/cards.json + <id>.png, 528 cards. Entry: npc_menu -> world_core card_table(id). Prize/decks: G.CARD_RIVALS, G.CARD_PRIZE, G.card_reward, cards.gd win_card. | 1500 |
+| cardlib.gd | v1.2, autoload "Cl": card data, what you own (G.s.cg), where each card comes from (`_home` lists per villager, `FEATS` for the 50 legendaries, `hint`), packs, guardian/vow cards, tags, strength, decks (`deck_for`, `toggle`, `build` quick decks, `readout`, `advice`). | 330 |
+| card_ui.gd | v1.2, base for the two card scenes: colours, words, `_draw_card` / `_draw_sprite` / `_card_words`, and the `hot` list with focus kept by name (`hkey`, `focus_on`, `sync_focus`, `move_focus`, `nav_tick`). | 330 |
+| cards.gd | the card table: Summonforge played natively against a villager. Rules (op lists in `run_op`), villager AI (`ops_value`), `forecast` (what an attack will do), `why_not`, `aim` (pointer to the best target), forfeit, end screen, drawing. Entry: npc_menu -> world_core `card_table(id, night)`. Dev: `--shot=pick/open/board/hand/attack/aim/unit/hit/ask/done/rival`, `--powersim`, `--cardsim=<games> --simseed= --simout=` (per-card win rates), `--padplay` (a whole game through real pad events). | 1950 |
+| cardbook.gd | v1.2, the card book: grid, filters, sorts, missing-card hints, deck building, pack opening. Entry: world_core `card_book(pack)` or the table's Card book button (then it goes back there). `--shot=book/miss/leg/burrow/pack/packs`. | 330 |
 | hub.gd | title screen, options, in-game updater (stage_dir/copy_tree/write_helper/updtest) + its own --selftest | 659 |
 | art.gd | autoload Art: atlas lookups, Art.piece/person/panel/button | 542 |
 | save.gd | autoload Save | 93 |
@@ -120,10 +123,10 @@ Read this first. Find things with `grep -n 'func name' project/*.gd`, then read 
 ## Test and ship loop
 ```
 GD=/home/claude/tools/Godot_v4.3-stable_linux.x86_64   # from /home/claude/summonforge-descent/project
-timeout 170 $GD --headless --path . res://world.tscn --quit-after 60 -- --selftest   # 1847 PASS / 0 FAIL at v1.1.0 (prints a BALANCE line: farming year, quarry year, full-play year)
+timeout 170 $GD --headless --path . res://world.tscn --quit-after 60 -- --selftest   # 1856 PASS / 0 FAIL at v1.2.0 (prints a BALANCE line: farming year, quarry year, full-play year)
 timeout 120 $GD --headless --path . res://combat.tscn --quit-after 60 -- --selftest  # 159/0
 timeout 120 $GD --headless --path . res://hub.tscn --quit-after 30 -- --selftest     # 142/0
-timeout 170 $GD --headless --path . res://cards.tscn --quit-after 20000 -- --selftest # 63/0 (card table, ~3 min incl. balance sims)
+timeout 170 $GD --headless --path . res://cards.tscn --quit-after 20000 -- --selftest # 105/0 at v1.2.0 (card table, book, decks, sources; ~1 min)
 ```
 Count with `grep -c '^PASS'` / `'^FAIL'`. Screenshot: `xvfb-run -a -s "-screen 0 1280x720x24" $GD --rendering-driver opengl3 --path . res://world.tscn -- --shot=<name>`. Delete shot_*.png and .godot before zipping.
 
@@ -139,7 +142,12 @@ Whenever the web Summonforge artifact changes (cards, art, rules), mirror it int
 2. Run tools/cardart/export_cards.py. It rewrites project/art/cards (cards.json + pictures). It translates each rare+ card's arrive/fall/cast JS into op lists via RULES and STOPS on anything untranslated: add a RULES entry (and the op in cards.gd run_op + ops_value + the selftest's known list) rather than skipping it.
 3. Rules changes (keywords, turn flow, powers) go into cards.gd by hand; check the web code for the same function names (dealUnit, combat, startTurn, POWERS, pw_* cards).
 4. Run the cards selftest + a --shot=board, bump G.VERSION, ship.
-5. Balance: `--powersim` (or `--powersim=<faction>`) on cards.tscn plays 1000 mirror games per hero power against no power and prints win rates (about 2 min). The selftest fails if any power leaves 50-64%.
+5. Balance, both ways round, because the two AIs play differently:
+   - Descent: `--powersim` (1000 mirror games per hero power; all 28 were 53-63% at v1.2) and `--cardsim=20000 --simseed=1 --simout=/tmp/a.json` (about 2.5 min; run two at once).
+   - Web: `node tools/cardart/web_sim.js 86400 <index.html>` plays the web build's own engine and rival in about a minute, Valley, Sets and Terrain included.
+   - `tools/cardart/strength.py a.json b.json` turns the first into strength.json (1-10 per card), used by both deck builders.
+6. Hands off the live page by hand: edit a script. `rebalance.py` (v81 -> card numbers) then `web_v82.py` (screens) made v82. Next time start from the LIVE page and write a new pair; these two are the record of what changed.
+7. `export_cards.py --data` writes cards.json only and leaves the pictures alone. The starter cards' effects are hand-written in its FX table: change them there too.
 Not ported yet (export skips them): Terrain (tr_*) and Set traps (set_*), the Valley faction, hero portraits, packs/crafting/quests.
 
 ## Pads and the Deck's desktop layout (v0.58.2, inp.gd)
@@ -224,3 +232,10 @@ Not ported yet (export skips them): Terrain (tr_*) and Set traps (set_*), the Va
 - Words after the ending: Fk tags `after`, `ending`, `who_me|ashe|dani|all` (from `G.s.finale_who`). Dani has her own list in `Fk.LINES`, said by `talk_dani_work`. `Fk.CHAT_NEED` holds back overheard chats until something has happened.
 - Dev: `--shot=in_ridge-X_Y`, `in_hollow-X_Y`, `in_pass-X_Y`, `in_skerry-X_Y`, `wk_board|work|vow|pin|people|wick|ev0..ev3`; `--flags=a,b,c` sets flags for `in_` and `at_` shots.
 - A drawing loop that steps by a computed height must have a floor on the step (`maxf(1.0, ...)`): the waterfall once stepped by zero and ate all the memory.
+
+## v1.2: the card game, end to end
+- Card state is all in `G.s.cg`: own, new, decks {faction: ids} (no entry = auto), packs {faction or "tide": n}, pack_day/pack_n, guard_day, pw, w, l, f, quick.
+- Sources: villager lists (`Cl._home`, two villagers a faction, split evenly), Marta's packs (`shop_packs`), Quay swaps of kind "cards", a guardian a day (`Cl.guardian_card`, in G.finish_fight), vow stone (`G.vow_card`), card night (G.card_duel.night), and `FEATS`: checked once a second in the world beside `ach_check`, and at the end of each game. A feat is just a test on state that's already kept, so nothing done earlier is lost.
+- Cards stay out of `valley_parts` (the record), on purpose. Packs only ever cost gold; nothing about cards pays more than the old 60g a day per villager.
+- The pointer: `hot` is rebuilt by every _draw, so focus is remembered by name ("hand:2", "slot:[0, 1]", "attack:<null>"), not by index. Move it with `focus_on(key)`.
+- Shortcuts at the table only move the pointer. Keep it that way: a stray X must never attack.

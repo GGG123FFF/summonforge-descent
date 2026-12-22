@@ -1,4 +1,4 @@
-extends Node2D
+extends "res://card_ui.gd"
 # Summonforge at the card table: the web card game's core rules, played against a villager.
 # Rules match the web build: 20 life, energy ramps to 10, 4 lanes a side, units are ready only with Rush,
 # one Attack per turn resolves every ready unit lane by lane, Guard/Flying/Reach/Armor/Shield/Drain/Renew/Kin/Shadowstep.
@@ -7,36 +7,10 @@ extends Node2D
 const LIFE := 20
 const HAND_MAX := 8
 const LANES := 4
-const FACS := ["ember", "grove", "gloom", "dawn", "burrow"]
-const FAC_N := {"ember": "Ember", "grove": "Grove", "gloom": "Gloom", "dawn": "Dawn", "burrow": "Burrowkin"}
-const FAC_TAG := {"ember": "Hit fast. Burn the rest.", "grove": "Outgrow, then outlast.", "gloom": "Drain them dry.", "dawn": "Shield the line. Mend the wounds.", "burrow": "Stronger together."}
-const FAC_COL := {"ember": Color("ec6a3f"), "grove": Color("74bb63"), "gloom": Color("ad86e4"), "dawn": Color("e4ecff"), "burrow": Color("e8b07a")}
-const FAC_ICON := {"ember": "duelist", "grove": "rootwarden", "gloom": "wraith", "dawn": "dawn_paladin", "burrow": "an_fox"}
-const KW_N := {"rush": "Rush", "guard": "Guard", "flying": "Flying", "reach": "Reach", "armor": "Armor", "shield": "Shield", "drain": "Drain", "renew": "Renew", "kin": "Kin", "undertow": "Shadowstep"}
-const KW_T := {"rush": "Can attack the turn it is played.", "guard": "Steps in to block attacks into empty lanes next to it.",
-	"flying": "Flies over the unit across and hits the hero, unless that unit has Flying or Reach.", "reach": "Blocks Flying attackers in its lane.",
-	"armor": "Takes 1 less damage each time it is hit.", "shield": "The first damage it would take is ignored.", "drain": "Damage it deals also heals your hero.",
-	"renew": "At the start of your turn, it heals 2 damage.", "kin": "When played, it gets +1/+1 for each other Burrowkin unit you have.",
-	"undertow": "When it arrives, the enemy unit across from it goes back to its owner's hand."}
-const FELT := Color("0c2627")
-const PANEL := Color("081b1c")
-const LINE := Color("26474a")
-const INK := Color("f0e7d3")
-const MUTED := Color("9bb2ab")
-const BRASS := Color("d8b05a")
-const DANGER := Color("f0625a")
-const HEAL := Color("86d9a2")
-
-var C := {}           # card id -> data
-var DECKS := {}       # faction -> starter card ids (topped up to 30)
-var POOLS := {}       # faction -> rare/epic/legendary card ids (you win these from villagers)
-var POW := {}         # hero powers (pw_*)
 const MAX_SPECIAL := 15
 const POWERS := {"ember": ["pw_kindle", "pw_warcry", "pw_firestarter", "pw_bloodlust", "pw_spray", "pw_bounty", "pw_zap"], "grove": ["pw_overgrowth", "pw_frostbite", "pw_sprout", "pw_deeproots"],
 	"dawn": ["pw_mend", "pw_ward", "pw_rally", "pw_blessing", "pw_reinforce", "pw_overclocked", "pw_tinker"], "gloom": ["pw_siphon", "pw_plague", "pw_raise", "pw_darkpact", "pw_undertow", "pw_insight"],
 	"burrow": ["pw_warren", "pw_pack", "pw_forage", "pw_bond"]}
-const RAR_COL := {"rare": Color("5fb2f5"), "epic": Color("b98af2"), "legendary": Color("f2a63c")}
-const TRIBE_N := {"dragon": "Dragonkin", "samurai": "Samurai", "beast": "Beast", "undead": "Undead"}
 var my_pw := ""
 var p: Array = []     # two players: 0 = you, 1 = the villager
 var turn := 0
@@ -44,7 +18,14 @@ var round_n := 0
 var attacked := false
 var busy := false
 var over := ""        # "", "win", "loss", "draw"
-var msg := ""
+var msg := "":
+	set(v):
+		msg = v
+		if v != "" and not hush and (logl.is_empty() or logl[-1] != v): logl.append(v)
+		if logl.size() > 30: logl = logl.slice(-30)
+var hush := false     # a line for now only: prompts and reminders don't belong in the log
+var logl: Array = []  # what has happened, newest last
+func tip(t: String) -> void: hush = true; msg = t; hush = false
 var mode := "pick"    # pick -> open -> play -> done
 var opp_id := ""
 var opp_name := "The Rival"
@@ -52,13 +33,8 @@ var my_f := "ember"
 var sel := -1         # selected hand index
 var inspect := {}     # {"side": s, "lane": l} or {"hand": i}
 var fast := false     # tests: no waiting
-var rng := RandomNumberGenerator.new()
 var uidc := 0
 var fx: Array = []    # floating texts {pos, text, col, t}
-var t_ms := 0.0
-var focus := 0        # controller focus index into hot
-var hot: Array = []   # [{"r": Rect2, "act": String, "arg": Variant}]
-var mouse_mode := true
 var first := 0
 var test_mode := false
 
@@ -68,8 +44,12 @@ func _ready() -> void:
 	var a := OS.get_cmdline_user_args()
 	test_mode = "--selftest" in a
 	if test_mode:
-		selftest(); get_tree().quit(0); return
+		await selftest(); get_tree().quit(0); return
 	for arg in a:
+		if arg.begins_with("--cardsim"):
+			test_mode = true
+			await cardsim(int(arg.substr(10)) if arg.length() > 10 else 4000, a)
+			get_tree().quit(0); return
 		if arg.begins_with("--powersim"):
 			test_mode = true
 			await powersim(arg.substr(11) if arg.length() > 11 else "", 1000)
@@ -81,13 +61,9 @@ func _ready() -> void:
 	my_f = String(cg.get("f", "ember"))
 	if not my_f in FACS: my_f = "ember"
 	my_pw = String(cg.get("pw", {}).get(my_f, POWERS[my_f][0]))
+	if "--padplay" in a: padplay(); return
 	for s in a:
 		if s.begins_with("--shot"): _shot(s.substr(7) if s.length() > 7 else "board"); return
-
-func _load_data() -> void:
-	var f := FileAccess.open("res://art/cards/cards.json", FileAccess.READ)
-	var d = JSON.parse_string(f.get_as_text())
-	C = d.cards; DECKS = d.decks; POOLS = d.pools; POW = d.powers
 
 func rival_f() -> String:
 	return String(G.CARD_RIVALS.get(opp_id, FACS[(FACS.find(my_f) + 1) % FACS.size()]))
@@ -118,12 +94,7 @@ func mk_player(f: String, specials: Array = [], pw: String = "") -> Dictionary:
 	return {"f": f, "life": LIFE, "energy": 0, "max_e": 0, "deck": build_deck(f, specials), "hand": [], "lanes": [null, null, null, null], "grave": 0, "second": false, "bonus": false, "turns": 0, "decked": false,
 		"pw": (pw if pw != "" else POWERS[f][0]), "pw_used": false, "pact": false, "bty": false}
 
-func owned_specials(f: String) -> Array:
-	var own: Dictionary = G.s.get("cg", {}).get("own", {})
-	var out := []
-	for id in POOLS.get(f, []):
-		if own.has(id): out.append(id)
-	return out
+func owned_specials(f: String) -> Array: return Cl.owned(f)
 
 # a villager brings more of their good cards as you become friends: 4 at first, up to 15
 func rival_specials(f: String) -> Array:
@@ -141,12 +112,12 @@ func start_game(f: String) -> void:
 	my_f = f
 	var rf := rival_f()
 	if not POWERS[f].has(my_pw): my_pw = POWERS[f][0]
-	p = [mk_player(f, owned_specials(f), my_pw), mk_player(rf, rival_specials(rf), rival_pw(rf))]
-	round_n = 0; over = ""; attacked = false; sel = -1; inspect = {}; fx.clear()
+	p = [mk_player(f, Cl.deck_for(f, rng), my_pw), mk_player(rf, rival_specials(rf), rival_pw(rf))]
+	round_n = 0; over = ""; attacked = false; sel = -1; inspect = {}; fx.clear(); logl.clear(); prizes = []; last_prize = ""; reward_msg = ""; ask = ""; end_ask = false; hand_seen = 0
 	first = rng.randi_range(0, 1)
 	p[1 - first].second = true
 	draw_cards(0, 4 if first == 0 else 5); draw_cards(1, 4 if first == 1 else 5)
-	mode = "open"
+	mode = "open"; snd("open")
 	msg = ("You go first." if first == 0 else "%s goes first. You get an extra card and +1 energy on your first turn." % opp_name)
 
 func on_opening(mull: bool) -> void:
@@ -191,22 +162,22 @@ func deal_unit(s: int, l: int, n: int) -> int:
 	var u = p[s].lanes[l]
 	if u == null or n <= 0 or u.hp <= 0: return 0
 	if u.shield:
-		u.shield = false; float_at(slot_c(s, l), "Shield breaks", INK); return 0
+		u.shield = false; float_at(slot_c(s, l), "Shield breaks", INK); snd("rock"); return 0
 	if has(u, "armor"):
 		n -= 1
 		if n <= 0: float_at(slot_c(s, l), "Armor", INK); return 0
-	u.hp -= n; u.hurt = 0.3
+	u.hp -= n; u.hurt = 0.3; snd("hit")
 	float_at(slot_c(s, l), "-%d" % n, DANGER)
 	return n
 
 func deal_hero(s: int, n: int) -> void:
 	if n <= 0: return
-	p[s].life -= n
+	p[s].life -= n; hero_hurt[s] = 0.35; snd("hurt" if s == 0 else "slash", -6.0)
 	float_at(hero_c(s), "-%d" % n, DANGER)
 
 func heal_hero(s: int, n: int) -> void:
 	if n <= 0: return
-	p[s].life += n
+	p[s].life += n; snd("heal", -12.0)
 	float_at(hero_c(s), "+%d" % n, HEAL)
 
 func heal_units(s: int, n: int, skip: int = -1) -> void:
@@ -264,7 +235,7 @@ func atk_of(u, s: int) -> int:
 func freeze(s: int, l: int) -> void:
 	var u = p[s].lanes[l]
 	if u == null or u.hp <= 0: return
-	u.frozen = true; float_at(slot_c(s, l), "Frozen", Color("86d6ff"))
+	u.frozen = true; snd("water", -10.0); float_at(slot_c(s, l), "Frozen", Color("86d6ff"))
 
 func salvage(s: int, n: int) -> void:
 	for i in n:
@@ -284,10 +255,11 @@ func equip(s: int, l: int, gid: String) -> void:
 	float_at(slot_c(s, l), "+%d/+%d" % [int(e.get("a", 0)), int(e.get("h", 0))], BRASS)
 
 # where an attacker in lane l lands
-func find_target(s: int, l: int) -> Dictionary:
-	var o := 1 - s
-	var a = p[s].lanes[l]
-	var across = p[o].lanes[l]
+func find_target(s: int, l: int) -> Dictionary: return find_in(p[s].lanes, p[1 - s].lanes, l)
+
+func find_in(mine: Array, theirs: Array, l: int) -> Dictionary:
+	var a = mine[l]
+	var across = theirs[l]
 	if across != null and across.hp <= 0: across = null
 	if has(a, "flying"):
 		if across != null and (has(across, "flying") or has(across, "reach")): return {"kind": "unit", "lane": l}
@@ -295,9 +267,9 @@ func find_target(s: int, l: int) -> Dictionary:
 	if across != null: return {"kind": "unit", "lane": l}
 	var guards := []
 	for x in [l - 1, l + 1]:
-		if x >= 0 and x < LANES and has(p[o].lanes[x], "guard") and p[o].lanes[x].hp > 0: guards.append(x)
+		if x >= 0 and x < LANES and has(theirs[x], "guard") and theirs[x].hp > 0: guards.append(x)
 	if not guards.is_empty():
-		guards.sort_custom(func(x, y): return p[o].lanes[x].hp > p[o].lanes[y].hp)
+		guards.sort_custom(func(x, y): return theirs[x].hp > theirs[y].hp)
 		return {"kind": "unit", "lane": guards[0], "guard": true}
 	return {"kind": "hero"}
 
@@ -328,7 +300,7 @@ func start_turn(s: int) -> void:
 		if u != null:
 			u.chilled = u.frozen; u.ready = not u.frozen; u.frozen = false; u.hold = false
 	attacked = false
-	if s == 0: round_n += 1
+	if s == 0: round_n += 1; snd("accept", -12.0)
 	pl.turns += 1
 	# whoever goes first skips their first draw
 	if not (pl.turns == 1 and not pl.second): draw_cards(s, 1)
@@ -343,13 +315,21 @@ func check_win() -> bool:
 	msg = {"win": "You win!", "loss": "%s wins." % opp_name, "draw": "A draw."}[over]
 	if not test_mode and opp_id != "":
 		reward_msg = G.card_reward(opp_id, over)
-		if over == "win": reward_msg += "\n" + win_card(String(p[1].f))
+		if over == "win":
+			reward_msg += "\n" + win_card(String(p[1].f))
+			# card night: whoever you beat puts a second card on the table
+			if bool(G.card_duel.get("night", false)) and not Cl.missing(String(p[1].f)).is_empty(): win_card(String(p[1].f)); reward_msg += "\nIt's card night, so there's a second: %s." % C[last_prize].n
+		G.card_duel["night"] = false
+		var due: Array = Cl.feats_due()
+		for id in due: reward_msg += "\nAnd a legendary: %s (%s)." % [C[id].n, Cl.feat_text(id).to_lower()]; prizes.push_front(id)
+		snd({"win": "success", "loss": "over", "draw": "accept"}[over], -4.0)
+		focus_on("again:<null>")
 		G.save()
 	return true
 
 func wt(sec: float) -> void:
 	if fast: return
-	await get_tree().create_timer(sec).timeout
+	await get_tree().create_timer(sec * (0.5 if quick() else 1.0)).timeout
 
 func settle() -> void:
 	for guard in 20:
@@ -360,6 +340,7 @@ func settle() -> void:
 				if u != null and u.hp <= 0: dead.append([s, l, u])
 		if dead.is_empty(): return
 		for d in dead: d[2].dying = 0.5
+		snd("kill", -10.0)
 		await wt(0.5)
 		for d in dead:
 			p[d[0]].lanes[d[1]] = null; p[d[0]].grave += 1
@@ -676,6 +657,7 @@ func do_play(s: int, i: int, tg: Dictionary) -> void:
 	p[s].energy -= int(c.c)
 	p[s].hand.remove_at(i)
 	var who: String = "You" if s == 0 else opp_name
+	snd("dig" if c.t == "unit" else ("hoe" if c.t == "gear" else "magic"), -9.0)
 	if c.t == "unit":
 		var l: int = int(tg.lane)
 		summon(s, l, id)
@@ -686,16 +668,16 @@ func do_play(s: int, i: int, tg: Dictionary) -> void:
 				if x != l and C[p[s].lanes[x].id].f == "burrow": n += 1
 			if n > 0: u.atk += n; u.hp += n; u.maxhp += n; float_at(slot_c(s, l), "Kin +%d/+%d" % [n, n], BRASS)
 		if has(u, "undertow") and p[1 - s].lanes[l] != null: bounce(1 - s, l)
-		msg = "%s summon%s %s" % [who, "" if s == 0 else "s", c.n]
+		hush = s == 1; msg = "%s summon%s %s" % [who, "" if s == 0 else "s", c.n]; hush = false
 		run_fx(s, l, c.get("arrive", []), {})
 	else:
 		p[s].grave += 1
 		if c.t == "gear":
 			equip(int(tg.side), int(tg.lane), id)
-			msg = "%s equip%s %s" % [who, "" if s == 0 else "s", c.n]
+			hush = s == 1; msg = "%s equip%s %s" % [who, "" if s == 0 else "s", c.n]; hush = false
 		else:
 			run_fx(s, -1, c.get("cast", []), tg)
-			msg = "%s cast%s %s" % [who, "" if s == 0 else "s", c.n]
+			hush = s == 1; msg = "%s cast%s %s" % [who, "" if s == 0 else "s", c.n]; hush = false
 	await wt(0.45)
 	await settle()
 	if check_win(): return
@@ -752,7 +734,8 @@ func on_attack() -> void:
 	var done := await combat(0)
 	if done or over != "": return
 	attacked = true; busy = false
-	msg = "Attack done. Play more cards or end your turn."
+	tip("Attack done. Play more cards or end your turn.")
+	focus_on("end:<null>" if not playable_any(0) else "hand:0")
 
 func on_end() -> void:
 	if busy or turn != 0 or mode != "play": return
@@ -778,7 +761,7 @@ func ops_value(s: int, l: int, ops: Array, tg: Dictionary) -> float:
 		match k:
 			"hit", "siphon":
 				var n: int = int(op[1])
-				if tg.get("kind", "") == "hero": v += (20.0 if p[o].life <= n else 0.6 + n * 0.3)
+				if tg.get("kind", "") == "hero": v += (60.0 if p[o].life <= n else 0.6 + n * 0.3 + (1.5 if p[o].life <= 8 else 0.0))
 				elif tu != null: v += (unit_val(tu) * 0.5 + 3.0) if (int(tu.hp) <= n and not tu.shield) else n * 0.3
 				if k == "siphon": v += 0.8
 			"dmg_enemies", "dmg_enemies_across":
@@ -898,9 +881,10 @@ func run_ai() -> void:
 	if not ptg.is_empty():
 		await do_power(1, ptg)
 		if over != "": return
+	var lethal: bool = int(forecast(1).hero) >= int(p[0].life)      # nobody hangs back from the winning blow
 	for l in LANES:
 		var u = p[1].lanes[l]
-		if u != null and u.ready and ai_should_hold(1, l): u.hold = true
+		if u != null and u.ready and not lethal and ai_should_hold(1, l): u.hold = true
 	if attackers(1) > 0:
 		await wt(0.3)
 		var done := await combat(1)
@@ -919,12 +903,16 @@ const BX := 24.0
 const SLOT_W := 196.0
 const SLOT_H := 150.0
 const SLOT_GAP := 10.0
-const ROW_E := 74.0
-const ROW_P := 266.0
-const HAND_Y := 488.0
-const CARD_W := 102.0
-const CARD_H := 190.0
-const INFO := Rect2(872, 74, 388, 400)
+const ROW_E := 70.0
+const ROW_P := 256.0
+const HAND_Y := 480.0
+const INFO := Rect2(872, 70, 388, 334)
+var ask := ""                   # "forfeit": the one question the table ever asks
+var end_ask := false            # you pressed End turn with units still ready
+var slide: Array = []           # hand slots still sliding in: [index, seconds left]
+var hand_seen := 0
+var hero_hurt := [0.0, 0.0]
+var prizes: Array = []          # cards won with this game
 
 func slot_r(s: int, l: int) -> Rect2:
 	return Rect2(BX + l * (SLOT_W + SLOT_GAP), ROW_P if s == 0 else ROW_E, SLOT_W, SLOT_H)
@@ -933,31 +921,81 @@ func slot_c(s: int, l: int) -> Vector2:
 	return slot_r(s, l).get_center() if l >= 0 else hero_c(s)
 
 func hero_r(s: int) -> Rect2:
-	return Rect2(BX, 422 if s == 0 else 14, 4 * SLOT_W + 3 * SLOT_GAP, 52)
+	return Rect2(BX, 412 if s == 0 else 10, 4 * SLOT_W + 3 * SLOT_GAP, 54)
 
 func hero_c(s: int) -> Vector2:
-	return hero_r(s).position + Vector2(90, 26)
+	return hero_r(s).position + Vector2(244, 34)
 
 func hand_r(i: int, n: int) -> Rect2:
-	var w: float = minf(CARD_W + 6.0, (4 * SLOT_W + 3 * SLOT_GAP) / float(maxi(n, 1)))
-	return Rect2(BX + i * w, HAND_Y + (-12.0 if i == sel else 0.0), CARD_W, CARD_H)
+	var step: float = minf(CARD_W + 5.0, (1232.0 - CARD_W) / float(maxi(n - 1, 1)))
+	return Rect2(BX + i * step, HAND_Y + (-10.0 if i == sel else 0.0), CARD_W, CARD_H)
 
 func btn_r(k: String) -> Rect2:
 	match k:
-		"attack": return Rect2(872, 500, 186, 44)
-		"end": return Rect2(1074, 500, 186, 44)
-		"keep": return Rect2(872, 500, 186, 44)
-		"mull": return Rect2(1074, 500, 186, 44)
-		"leave": return Rect2(1130, 20, 130, 36)
-		"again": return Rect2(872, 560, 186, 44)
-		"back": return Rect2(1074, 560, 186, 44)
+		"attack", "keep": return Rect2(872, 412, 190, 54)
+		"end", "mull": return Rect2(1070, 412, 190, 54)
+		"leave": return Rect2(1120, 12, 140, 48)
+		"speed": return Rect2(872, 12, 236, 48)
 	return Rect2()
+
+func quick() -> bool: return bool(G.s.get("cg", {}).get("quick", false))
+func snd(id: String, db: float = -8.0) -> void:
+	if not fast: Sfx.play(id, db)
+
+# ------------------------------------------------------------------ what an attack would do, before you commit to it
+func _soft(u: Dictionary, n: int) -> int:
+	if n <= 0 or u.hp <= 0: return 0
+	if u.shield: u.shield = false; return 0
+	if "armor" in u.kw: n -= 1
+	if n <= 0: return 0
+	u.hp -= n
+	return n
+
+# plays side s's attack out on copies. {"hero": damage to the other hero, "u": {"side:lane": [damage, dies]}}
+# assume = as if every unit that isn't frozen could go (what's coming at you next turn)
+func forecast(s: int, assume: bool = false) -> Dictionary:
+	var o := 1 - s
+	var ln: Array = [[], []]
+	for q in 2:
+		for l in LANES: ln[q].append(null if p[q].lanes[l] == null else p[q].lanes[l].duplicate())
+	var out := {"hero": 0, "u": {}}
+	for l in LANES:
+		var a = ln[s][l]
+		if a == null or a.hp <= 0 or a.atk <= 0 or (a.frozen if assume else (a.hold or not a.ready)): continue
+		var t := find_in(ln[s], ln[o], l)
+		if t.kind == "hero": out.hero += atk_of(a, s); continue
+		var tl: int = int(t.lane)
+		var b = ln[o][tl]
+		var d1 := _soft(b, atk_of(a, s)); var d2 := _soft(a, atk_of(b, o))
+		for e in [[o, tl, d1, b], [s, l, d2, a]]:
+			var k := "%d:%d" % [e[0], e[1]]
+			var was: int = int(out.u[k][0]) if out.u.has(k) else 0
+			out.u[k] = [was + int(e[2]), e[3].hp <= 0]
+		if b.hp <= 0: ln[o][tl] = null
+		if a.hp <= 0: ln[s][l] = null
+	return out
+
+# why a card or a power can't be used just now, in words ("" = it can)
+func why_not(i: int) -> String:
+	if mode != "play" or over != "": return ""
+	if turn != 0: return "Wait for your turn."
+	if i == -2:
+		var pw: Dictionary = POW[p[0].pw]
+		if int(pw.pas) == 1: return "That power is always on. Nothing to press."
+		if p[0].pw_used: return "You've used your power this turn."
+		if int(p[0].energy) < int(pw.c): return "%s needs %d energy. You have %d." % [pw.n, int(pw.c), int(p[0].energy)]
+		return "" if can_power(0) else ("No room: your lanes are full." if String(pw.tg) == "myLane" else "Nothing for %s to aim at." % pw.n)
+	var c: Dictionary = C[p[0].hand[i]]
+	if int(c.c) > int(p[0].energy): return "%s needs %d energy. You have %d." % [c.n, int(c.c), int(p[0].energy)]
+	if not valid_targets(0, p[0].hand[i]).is_empty(): return ""
+	return "Your lanes are full." if c.t == "unit" else ("You need a unit for that." if String(c.tg).begins_with("friendly") else "There's no enemy unit to aim at.")
 
 # ------------------------------------------------------------------ input
 func _process(d: float) -> void:
 	t_ms += d * 1000.0
 	for f in fx: f.t += d
-	fx = fx.filter(func(f): return f.t < 1.1)
+	fx = fx.filter(func(f): return f.t < 1.2)
+	for s in 2: hero_hurt[s] = maxf(0.0, hero_hurt[s] - d)
 	if not p.is_empty():
 		for s in 2:
 			for l in LANES:
@@ -965,6 +1003,14 @@ func _process(d: float) -> void:
 				if u == null: continue
 				u.lunge = maxf(0.0, u.lunge - d); u.hurt = maxf(0.0, u.hurt - d); u.born = maxf(0.0, u.born - d)
 				if u.dying > 0.0: u.dying = maxf(0.001, u.dying - d)
+		var hn: int = p[0].hand.size()
+		if hn > hand_seen:
+			for i in range(hand_seen, hn): slide.append([i, 0.28 + 0.07 * (i - hand_seen)])
+			snd("step", -10.0)
+		hand_seen = hn
+	for e in slide: e[1] -= d
+	slide = slide.filter(func(e): return e[1] > 0.0)
+	if not test_mode and not Tr.busy(): nav_tick(d)
 	queue_redraw()
 
 func _unhandled_input(ev: InputEvent) -> void:
@@ -972,98 +1018,137 @@ func _unhandled_input(ev: InputEvent) -> void:
 	if ev is InputEventMouseMotion:
 		mouse_mode = true
 		for i in hot.size():
-			if hot[i].r.has_point(ev.position): focus = i
+			if hot[i].r.has_point(ev.position): set_focus(i)
 		return
 	if ev is InputEventMouseButton and ev.pressed:
 		mouse_mode = true
 		if ev.button_index == MOUSE_BUTTON_RIGHT: cancel(); return
 		if ev.button_index != MOUSE_BUTTON_LEFT: return
 		for i in range(hot.size() - 1, -1, -1):
-			if hot[i].r.has_point(ev.position): focus = i; activate(hot[i]); return
+			if hot[i].r.has_point(ev.position): set_focus(i); activate(hot[i]); return
 		sel = -1
 		return
-	if ev.is_action_pressed("roll") or (ev is InputEventKey and ev.pressed and ev.keycode == KEY_ESCAPE): cancel(); return
-	if ev.is_action_pressed("interact") or (ev is InputEventKey and ev.pressed and (ev.keycode == KEY_ENTER or ev.keycode == KEY_KP_ENTER)):
+	if not (ev is InputEventKey or ev is InputEventJoypadButton) or not ev.is_pressed() or ev.is_echo(): return
+	if ev.is_action_pressed("roll") or (ev is InputEventKey and ev.keycode == KEY_ESCAPE): cancel(); return
+	if ev.is_action_pressed("interact") or (ev is InputEventKey and ev.keycode in [KEY_ENTER, KEY_KP_ENTER]):
 		mouse_mode = false
-		if focus >= 0 and focus < hot.size(): activate(hot[focus])
+		if not hot_at().is_empty(): activate(hot_at())
 		return
-	for dir in [["left", Vector2.LEFT], ["right", Vector2.RIGHT], ["up", Vector2.UP], ["down", Vector2.DOWN]]:
-		if ev.is_action_pressed(dir[0]):
-			mouse_mode = false; move_focus(dir[1]); return
+	if ask != "": return
+	# shortcuts only ever move the pointer: nothing is played, attacked or ended by a stray press
+	if ev.is_action_pressed("restart"): mouse_mode = false; focus_on("leave:<null>"); return
+	if mode == "play":
+		if ev.is_action_pressed("attack"): mouse_mode = false; focus_on("attack:<null>" if attackers(0) > 0 and not attacked else "end:<null>")
+		elif ev.is_action_pressed("block"): mouse_mode = false; focus_on("power:<null>")
+		elif ev.is_action_pressed("slot_prev") or ev.is_action_pressed("slot_next"):
+			mouse_mode = false
+			var n: int = p[0].hand.size()
+			if n == 0: return
+			var h := hot_at()
+			var i: int = int(h.arg) if String(h.get("act", "")) == "hand" else (0 if ev.is_action_pressed("slot_prev") else -1)
+			focus_on("hand:%d" % posmod(i + (1 if ev.is_action_pressed("slot_next") else -1), n))
+	elif mode == "pick" and (ev.is_action_pressed("slot_prev") or ev.is_action_pressed("slot_next")):
+		mouse_mode = false
+		choose_f(FACS[posmod(FACS.find(my_f) + (1 if ev.is_action_pressed("slot_next") else -1), FACS.size())])
 
-func move_focus(v: Vector2) -> void:
-	if hot.is_empty(): return
-	focus = clampi(focus, 0, hot.size() - 1)
-	var c: Vector2 = hot[focus].r.get_center()
-	var best := -1
-	var bd := INF
-	for i in hot.size():
-		if i == focus: continue
-		var dv: Vector2 = hot[i].r.get_center() - c
-		var along := dv.dot(v)
-		if along <= 4.0: continue
-		var side := absf(dv.dot(Vector2(v.y, v.x)))
-		var dist := along + side * 2.2
-		if dist < bd: bd = dist; best = i
-	if best >= 0: focus = best
+func choose_f(f: String) -> void:
+	my_f = f
+	my_pw = String(Cl.cg().get("pw", {}).get(my_f, POWERS[my_f][0]))
 
 func cancel() -> void:
-	if sel != -1: sel = -1; return
+	if ask != "": ask = ""; return
+	if sel != -1:
+		focus_on("power:<null>" if sel == -2 else "hand:%d" % sel)
+		sel = -1; return
 	if not inspect.is_empty(): inspect = {}; return
-	if mode == "pick" or mode == "done": leave(); return
+	if mode == "pick" or mode == "done": leave()
+
+# where the pointer goes once a card is picked up: the best place for it, so A and A plays it
+func aim() -> void:
+	var ts: Array = power_targets(0) if sel == -2 else valid_targets(0, p[0].hand[sel])
+	if ts.is_empty(): return
+	var id: String = "" if sel == -2 else String(p[0].hand[sel])
+	var best: Dictionary = ts[0]
+	var bv := -INF
+	for tg in ts:
+		var v := 0.0
+		if tg.kind == "lane": v = lane_score(0, id, int(tg.lane)) if id != "" else (2.0 if p[1].lanes[int(tg.lane)] != null else 1.0)
+		elif id != "" and C[id].t == "spell": v = ops_value(0, -1, C[id].get("cast", []), tg)
+		elif tg.kind == "unit": v = unit_val(p[int(tg.side)].lanes[int(tg.lane)])
+		if v > bv: bv = v; best = tg
+	focus_on("hero:%d" % int(best.side) if best.kind == "hero" else "slot:[%d, %d]" % [int(best.side), int(best.lane)])
 
 func activate(h: Dictionary) -> void:
 	var a: String = h.act
+	if a != "end": end_ask = false
 	match a:
 		"pick":
-			if my_f == String(h.arg): start_game(my_f); _save_pick()
-			else:
-				my_f = String(h.arg)
-				my_pw = String(G.s.get("cg", {}).get("pw", {}).get(my_f, POWERS[my_f][0]))
-		"play": start_game(my_f); _save_pick()
-		"cyclepw":
-			var opts: Array = POWERS[my_f]
-			my_pw = opts[(opts.find(my_pw) + 1) % opts.size()]
+			if my_f == String(h.arg): focus_on("play:<null>")
+			else: choose_f(String(h.arg))
+		"play": start_game(my_f); _save_pick(); focus_on("keep:<null>")
+		"setpw": my_pw = String(h.arg); _save_pick()
+		"edit":
+			_save_pick(); G.save()
+			Tr.scene("res://cardbook.tscn")
+		"speed": Cl.cg()["quick"] = not quick()
 		"power":
-			inspect = {"pw": 0}
-			if busy or turn != 0 or mode != "play" or not can_power(0): return
 			if sel == -2: sel = -1; return
+			var w := why_not(-2)
+			if w != "": tip(w); snd("cancel", -12.0); return
+			if busy or turn != 0 or mode != "play" or not can_power(0): return
 			var pts := power_targets(0)
-			if pts.size() == 1 and pts[0].kind == "none": do_power(0, pts[0])
-			else: sel = -2
-		"keep": on_opening(false)
-		"mull": on_opening(true)
-		"leave": leave()
-		"again": mode = "pick"; reward_msg = ""
+			if pts.size() == 1 and pts[0].kind == "none": sel = -1; do_power(0, pts[0])
+			else: sel = -2; aim()
+		"keep": on_opening(false); focus_on("hand:0")
+		"mull": on_opening(true); focus_on("hand:0")
+		"leave":
+			if mode == "play" and over == "": ask = "forfeit"; focus_on("stay:<null>")
+			else: leave()
+		"stay": ask = ""; focus_on("end:<null>")
+		"forfeit": ask = ""; forfeit()
+		"again": start_game(my_f); focus_on("keep:<null>")
+		"deck": mode = "pick"; reward_msg = ""; focus_on("play:<null>")
 		"back": leave()
 		"attack": on_attack()
-		"rpower": inspect = {"pw": 1}
-		"end": on_end()
+		"end":
+			if not busy and turn == 0 and mode == "play" and not attacked and attackers(0) > 0 and not end_ask:
+				end_ask = true; tip("%d of your units can still attack. End turn again to pass." % attackers(0) if attackers(0) > 1 else "One of your units can still attack. End turn again to pass.")
+				return
+			end_ask = false
+			on_end()
 		"hand":
 			var i: int = int(h.arg)
 			inspect = {"hand": i}
 			if busy or turn != 0 or mode != "play": return
 			if sel == i: sel = -1; return
+			var w2 := why_not(i)
+			if w2 != "": sel = -1; tip(w2); snd("cancel", -12.0); return
 			sel = i
-			if playable(0, i):
-				var ts := valid_targets(0, p[0].hand[i])
-				if ts.size() == 1 and ts[0].kind == "none":
-					sel = -1
-					do_play(0, i, ts[0])
+			var ts := valid_targets(0, p[0].hand[i])
+			if ts.size() == 1 and ts[0].kind == "none":
+				sel = -1
+				do_play(0, i, ts[0])
+			else:
+				tip("Choose a lane for %s." % C[p[0].hand[i]].n if ts[0].kind == "lane" else "Choose a target for %s." % C[p[0].hand[i]].n)
+				aim()
 		"slot", "hero":
 			var tg := target_for(h)
 			if sel != -1 and not tg.is_empty() and not busy and turn == 0 and mode == "play":
 				var i2 := sel; sel = -1; inspect = {}
 				if i2 == -2: do_power(0, tg)
-				else: do_play(0, i2, tg)
+				else:
+					focus_on("hand:%d" % clampi(i2, 0, maxi(0, p[0].hand.size() - 2)))
+					do_play(0, i2, tg)
 				return
 			if a == "slot":
 				var s: int = int(h.arg[0]); var l: int = int(h.arg[1])
 				var u = p[s].lanes[l]
 				if u != null:
 					inspect = {"side": s, "lane": l}
-					# tap your own ready unit to hold it back from this Attack
-					if s == 0 and sel < 0 and u.ready and not busy and turn == 0 and not attacked and mode == "play": u.hold = not u.hold
+					# press your own ready unit to hold it back from this Attack
+					if s == 0 and sel == -1 and u.ready and not busy and turn == 0 and not attacked and mode == "play":
+						u.hold = not u.hold
+						tip("%s stays back this turn." % C[u.id].n if u.hold else "%s will attack." % C[u.id].n)
 
 func target_for(h: Dictionary) -> Dictionary:
 	var ts: Array = []
@@ -1077,41 +1162,35 @@ func target_for(h: Dictionary) -> Dictionary:
 		if h.act == "hero" and tg.kind == "hero" and int(tg.side) == int(h.arg): return tg
 	return {}
 
-# a win takes one of the villager's cards: mostly rares, sometimes better, and new to you where possible
+# a win takes a card off the villager's own list, new to you while there are any left
 func win_card(f: String) -> String:
-	var cg: Dictionary = G.s.get("cg", {})
-	if not cg.has("own"): cg["own"] = {}
-	G.s["cg"] = cg
-	var x := rng.randf()
-	var want: String = "rare" if x < 0.70 else ("epic" if x < 0.95 else "legendary")
-	var fresh := []
-	var any_new := []
-	for id in POOLS[f]:
-		if cg.own.has(id): continue
-		any_new.append(id)
-		if String(C[id].r) == want: fresh.append(id)
-	var pick: String = ""
-	if not fresh.is_empty(): pick = fresh[rng.randi_range(0, fresh.size() - 1)]
-	elif not any_new.is_empty(): pick = any_new[rng.randi_range(0, any_new.size() - 1)]
+	var pick: String = Cl.win_from(opp_id, f, rng)
 	if pick == "":
 		G.s.gold = int(G.s.gold) + 25
 		return "You already own every %s card, so they pay 25g instead." % FAC_N[f]
-	cg.own[pick] = 1
-	last_prize = pick
+	last_prize = pick; prizes.append(pick)
 	return "New card for your %s deck: %s (%s)." % [FAC_N[f], C[pick].n, String(C[pick].r)]
 
 var last_prize := ""
 
 func _save_pick() -> void:
-	var cg: Dictionary = G.s.get("cg", {})
+	var cg: Dictionary = Cl.cg()
 	cg["f"] = my_f
-	var pws: Dictionary = cg.get("pw", {})
-	pws[my_f] = my_pw
-	cg["pw"] = pws
-	G.s["cg"] = cg
+	Cl.sub("pw")[my_f] = my_pw
+
+# walking away from a game in play loses it
+func forfeit() -> void:
+	if over != "" or mode != "play": return
+	over = "loss"; mode = "done"; busy = false; sel = -1
+	msg = "You forfeit the game."
+	if not test_mode and opp_id != "":
+		G.card_reward(opp_id, "loss"); G.save()
+	reward_msg = "You left the game to %s. It counts as a loss." % opp_name
+	leave()
 
 func leave() -> void:
-	G.fight_result = {"msg": reward_msg if reward_msg != "" else "You left the table."}
+	if test_mode: return
+	G.fight_result = {"msg": reward_msg.split("\n")[0] if reward_msg != "" else "You left the table."}
 	G.card_duel = {}
 	G.save()
 	Tr.scene("res://world.tscn")
@@ -1120,127 +1199,156 @@ func leave() -> void:
 func _draw() -> void:
 	hot.clear()
 	draw_rect(Rect2(0, 0, 1280, 720), FELT)
-	if mode == "pick": _draw_pick(); _draw_focus(); return
-	_draw_hero(1); _draw_hero(0)
+	if mode == "pick": _draw_pick(); sync_focus(); _draw_focus(); return
+	var fc: Dictionary = {}
+	if mode == "play" and turn == 0 and not busy and not attacked and String(hot_prev) == "attack:<null>" and attackers(0) > 0: fc = forecast(0)
+	_draw_hero(1, fc); _draw_hero(0, fc)
 	for s in 2:
-		for l in LANES: _draw_slot(s, l)
+		for l in LANES: _draw_slot(s, l, fc)
 	_draw_rift()
 	_draw_hand()
 	_draw_info()
 	_draw_buttons()
+	var seen := {}
 	for f in fx:
-		var a: float = clampf(1.3 - f.t, 0.0, 1.0)
-		var pos: Vector2 = f.pos + Vector2(0, -40.0 * f.t)
-		_txt(String(f.text), pos + Vector2(-60, 0), 120, 22, Color(f.col, a), true, HORIZONTAL_ALIGNMENT_CENTER)
-	if show_card != "": _draw_card(show_card, Rect2(872, 74, 168, 312), true)
+		var a: float = clampf(1.4 - f.t * 1.1, 0.0, 1.0)
+		var key := str(f.pos)
+		seen[key] = int(seen.get(key, 0)) + 1
+		var pos: Vector2 = f.pos + Vector2(0, -34.0 * f.t + 26.0 * (int(seen[key]) - 1) - 14.0)
+		for o in [Vector2(2, 2), Vector2(-1, 1)]: _txt(String(f.text), pos + Vector2(-110, 0) + o, 220, 26, Color(0, 0, 0, a * 0.8), true, HORIZONTAL_ALIGNMENT_CENTER)
+		_txt(String(f.text), pos + Vector2(-110, 0), 220, 26, Color(f.col, a), true, HORIZONTAL_ALIGNMENT_CENTER)
+	if show_card != "":
+		draw_rect(INFO, Color(PANEL, 0.7))
+		_draw_card(show_card, Rect2(INFO.position.x + 94, INFO.position.y + 12, 200, 309), true)
+	if mode == "done": hot.clear(); _draw_done()
+	if ask != "": hot.clear(); _draw_ask()
+	sync_focus(); hot_prev = fkey
 	_draw_focus()
+var hot_prev := ""
 
-func _draw_focus() -> void:
-	if mouse_mode or hot.is_empty(): return
-	focus = clampi(focus, 0, hot.size() - 1)
-	draw_rect(hot[focus].r.grow(3), BRASS, false, 3.0)
-
-func _txt(t: String, at: Vector2, w: float, sz: int, col: Color, title: bool = false, al: HorizontalAlignment = HORIZONTAL_ALIGNMENT_LEFT) -> void:
-	var f: Font = Art.f_title if title else Art.f_body
-	if f == null: f = ThemeDB.fallback_font
-	draw_string(f, at + Vector2(0, sz), t, al, w, sz, col)
-
-func _wrap(t: String, at: Vector2, w: float, sz: int, col: Color, max_lines: int = 8) -> float:
-	var f: Font = Art.f_body if Art.f_body != null else ThemeDB.fallback_font
-	var words := t.split(" ")
-	var line := ""
-	var y := at.y
-	var n := 0
-	for wd in words:
-		var tryl := (line + " " + wd).strip_edges()
-		if f.get_string_size(tryl, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x > w and line != "":
-			draw_string(f, Vector2(at.x, y + sz), line, HORIZONTAL_ALIGNMENT_LEFT, w, sz, col)
-			y += sz + 3; n += 1; line = wd
-			if n >= max_lines: return y
-		else: line = tryl
-	if line != "": draw_string(f, Vector2(at.x, y + sz), line, HORIZONTAL_ALIGNMENT_LEFT, w, sz, col); y += sz + 3
-	return y
-
-func _hot(r: Rect2, act: String, arg = null) -> void:
-	hot.append({"r": r, "act": act, "arg": arg})
-
-func _button(k: String, label: String, on: bool, primary: bool = false) -> void:
-	var r := btn_r(k)
-	Art.button(self, r, primary and on)
-	_txt(label, r.position + Vector2(0, 8), r.size.x, 20, (Color("1d1607") if (primary and on) else (INK if on else Color(INK, 0.4))), false, HORIZONTAL_ALIGNMENT_CENTER)
-	if on: _hot(r, k)
+func _button(k: String, label: String, on: bool, primary: bool = false) -> void: _btn(btn_r(k), k, null, label, on, primary, 21)
 
 func _draw_pick() -> void:
-	_txt("Summonforge", Vector2(60, 26), 600, 52, BRASS, true)
-	_txt("A hand of cards with %s. They play %s." % [opp_name, FAC_N[rival_f()]], Vector2(62, 92), 900, 22, INK)
-	_txt("Choose your deck and your hero power.", Vector2(62, 122), 900, 18, MUTED)
+	var cg: Dictionary = G.s.get("cg", {})
+	_txt("Summonforge", Vector2(40, 8), 600, 50, BRASS, true)
+	var sh: String = G.npc_sheet(opp_id) if G.NPCS.has(opp_id) else ""
+	if sh != "":
+		draw_set_transform(Vector2(1196, 118), 0.0, Vector2(2.4, 2.4)); Art.person(self, sh, Vector2.ZERO, Vector2.DOWN, false, t_ms); draw_set_transform(Vector2.ZERO)
+	var rf := rival_f()
+	_txt("A game with %s, who plays %s." % [opp_name, FAC_N[rf]], Vector2(334, 18), 800, 21, INK)
+	var w: int = int(cg.get("w", {}).get(opp_id, 0)); var lo: int = int(cg.get("l", {}).get(opp_id, 0))
+	var left: int = Cl.missing(rf).size()
+	_txt("%s  Beat them and you win %s %s card%s" % ["Won %d, lost %d." % [w, lo] if w + lo > 0 else "Your first game together.", "an" if rf == "ember" else "a", FAC_N[rf], " (%d still to find)." % left if left > 0 else ", though you have them all."], Vector2(334, 46), 800, 17, MUTED)
 	for i in FACS.size():
 		var f: String = FACS[i]
-		var r := Rect2(60 + i * 236, 160, 220, 300)
-		Art.panel(self, r, 0.9, f == my_f)
-		if f == my_f: draw_rect(r.grow(3), FAC_COL[f], false, 3.0)
-		draw_rect(Rect2(r.position + Vector2(10, 10), Vector2(200, 160)), Color(FAC_COL[f], 0.14))
-		_draw_sprite(FAC_ICON[f], Rect2(r.position + Vector2(20, 16), Vector2(180, 150)), false, 0.0, 0)
-		_txt(FAC_N[f], r.position + Vector2(0, 176), 220, 32, FAC_COL[f], true, HORIZONTAL_ALIGNMENT_CENTER)
-		_wrap(FAC_TAG[f], r.position + Vector2(18, 218), 184, 16, INK, 2)
-		_txt("Your cards  %d / %d" % [owned_specials(f).size(), POOLS[f].size()], r.position + Vector2(0, 266), 220, 15, BRASS, false, HORIZONTAL_ALIGNMENT_CENTER)
+		var r := Rect2(40 + i * 242, 88, 232, 232)
+		var on: bool = f == my_f
+		Art.panel(self, r, 0.9, on)
+		draw_rect(Rect2(r.position + Vector2(8, 8), Vector2(216, 128)), Color(FAC_COL[f], 0.2 if on else 0.1))
+		_draw_sprite(FAC_ICON[f], Rect2(r.position + Vector2(26, 12), Vector2(180, 122)), false, 0.0, 0, 1.0 if on else 0.75)
+		if on: draw_rect(r.grow(2), FAC_COL[f], false, 4.0)
+		_txt(FAC_N[f], r.position + Vector2(0, 134), 232, 30, FAC_COL[f], true, HORIZONTAL_ALIGNMENT_CENTER)
+		_fit(FAC_TAG[f], r.position + Vector2(8, 170), 216, 16, INK)
+		_fit("%d of %d cards" % [owned_specials(f).size(), POOLS[f].size()], r.position + Vector2(8, 198), 216, 16, BRASS)
 		_hot(r, "pick", f)
-	# hero power for the chosen deck
+	# every hero power for this deck, side by side
 	if not POWERS[my_f].has(my_pw): my_pw = POWERS[my_f][0]
-	var pw: Dictionary = POW[my_pw]
-	var pr := Rect2(60, 478, 760, 78)
-	Art.panel(self, pr, 0.85, false)
-	_txt("Hero power", pr.position + Vector2(16, 6), 200, 15, MUTED)
-	_txt("%s%s" % [pw.n, ("" if int(pw.pas) == 1 else "   (%d energy)" % int(pw.c))], pr.position + Vector2(16, 24), 360, 22, FAC_COL[my_f], true)
-	_wrap(String(pw.x), pr.position + Vector2(16, 52), 540, 15, INK, 1)
-	var cr := Rect2(pr.end.x - 190, pr.position.y + 18, 174, 42)
-	Art.button(self, cr, false); _txt("Change power", cr.position + Vector2(0, 9), cr.size.x, 19, INK, false, HORIZONTAL_ALIGNMENT_CENTER); _hot(cr, "cyclepw")
-	var plr := Rect2(850, 478, 210, 78)
-	Art.button(self, plr, true); _txt("Play", plr.position + Vector2(0, 20), plr.size.x, 28, Color("1d1607"), true, HORIZONTAL_ALIGNMENT_CENTER); _hot(plr, "play")
-	var lr := Rect2(1080, 478, 160, 78)
-	Art.button(self, lr, false); _txt("Leave", lr.position + Vector2(0, 24), lr.size.x, 20, INK, false, HORIZONTAL_ALIGNMENT_CENTER); _hot(lr, "leave")
-	_wrap("Put units in your four lanes, then Attack. Each unit hits the one across from it, or the hero if the lane is empty. Bring %s from 20 life to 0. Beat a villager and you win one of their cards for your deck." % opp_name, Vector2(62, 580), 1150, 17, MUTED, 3)
+	_txt("Hero power", Vector2(42, 326), 300, 18, MUTED)
+	var opts: Array = POWERS[my_f]
+	var pwd: float = (1202.0 - 8.0 * (opts.size() - 1)) / opts.size()
+	for i in opts.size():
+		var q: Dictionary = POW[opts[i]]
+		var pr := Rect2(40 + i * (pwd + 8.0), 352, pwd, 44)
+		Art.button(self, pr, opts[i] == my_pw)
+		_fit(String(q.n), pr.position + Vector2(5, 8), pwd - 10, 19, DARK if opts[i] == my_pw else INK)
+		_hot(pr, "setpw", opts[i])
+	var look: String = String(hot_at_prev_arg("setpw", my_pw))
+	var pw: Dictionary = POW[look]
+	_wrap("%s: %s" % [("%d energy" % int(pw.c)) if int(pw.pas) == 0 else "Free", String(pw.x)], Vector2(42, 402), 1190, 18, FAC_COL[my_f], 1)
+	# the deck itself
+	var dr := Rect2(40, 436, 860, 190)
+	Art.panel(self, dr, 0.85, false)
+	var rd: Dictionary = Cl.readout(my_f)
+	var auto: bool = Cl.is_auto(my_f)
+	var own: int = owned_specials(my_f).size()
+	_txt("Your %s deck" % FAC_N[my_f], dr.position + Vector2(18, 8), 400, 26, FAC_COL[my_f], true)
+	var line: String = "Thirty starter cards. Win some better ones." if own == 0 else ("Auto: %s, and starters for the rest." % ("all %d of your cards" % own if own <= 15 else "15 of your %d cards, dealt fresh each game" % own) if auto else "Your own list: %d of your cards, and starters for the rest." % int(rd.n))
+	_wrap(line, dr.position + Vector2(18, 44), 470, 17, INK, 2)
+	_wrap(Cl.advice(my_f), dr.position + Vector2(18, 90), 470, 17, MUTED, 2)
+	_txt("%d units, %d spells, %d gear.  Average cost %.1f" % [int(round(rd.unit)), int(round(rd.spell)), int(round(rd.gear)), float(rd.avg)], dr.position + Vector2(18, 150), 470, 16, MUTED)
+	_curve(rd.curve, Rect2(dr.position + Vector2(520, 20), Vector2(316, 150)), FAC_COL[my_f])
+	_btn(Rect2(920, 436, 322, 90), "play", null, "Play", true, true, 32)
+	var np: int = Cl.packs()
+	_btn(Rect2(920, 536, 322, 42), "edit", null, "Card book" + ("  (%d pack%s to open)" % [np, "" if np == 1 else "s"] if np > 0 else ""))
+	_btn(Rect2(920, 584, 157, 42), "speed", null, "Speed: %s" % ("fast" if quick() else "normal"), true, false, 17)
+	_btn(Rect2(1085, 584, 157, 42), "leave", null, "Leave")
+	_wrap("Put units in your four lanes, then Attack. Each one hits whatever is across from it, or the hero if that lane is empty. Take %s from 20 life to 0." % opp_name, Vector2(42, 642), 1190, 17, MUTED, 2)
 
-func _draw_hero(s: int) -> void:
+# the argument of whatever's focused, if it's that kind of button; otherwise what's chosen
+func hot_at_prev_arg(act: String, other): return fkey.substr(act.length() + 1) if fkey.begins_with(act + ":") and POWERS[my_f].has(fkey.substr(act.length() + 1)) else other
+
+func _curve(cv: Array, r: Rect2, col: Color) -> void:
+	var top := 1.0
+	for v in cv: top = maxf(top, float(v))
+	var w: float = r.size.x / 7.0
+	for i in 7:
+		var h: float = (r.size.y - 44.0) * float(cv[i]) / top
+		var x: float = r.position.x + i * w
+		draw_rect(Rect2(x + 4, r.end.y - 22 - h, w - 8, h), Color(col, 0.85))
+		_txt("%d" % int(round(float(cv[i]))), Vector2(x, r.end.y - 42 - h), w, 15, INK, false, HORIZONTAL_ALIGNMENT_CENTER)
+		_txt("7+" if i == 6 else str(i + 1), Vector2(x, r.end.y - 20), w, 16, MUTED, false, HORIZONTAL_ALIGNMENT_CENTER)
+	draw_line(Vector2(r.position.x, r.end.y - 21), Vector2(r.end.x, r.end.y - 21), Color(INK, 0.3), 1.0)
+
+func _aimed(act: String, arg) -> bool: return sel != -1 and not busy and not target_for({"act": act, "arg": arg}).is_empty()
+func _pulse() -> float: return 0.6 + 0.4 * sin(t_ms / 160.0)
+
+func _draw_hero(s: int, fc: Dictionary) -> void:
 	var r := hero_r(s)
 	var pl: Dictionary = p[s]
+	if hero_hurt[s] > 0.0: r.position.x += sin(t_ms * 0.09) * 5.0 * hero_hurt[s] / 0.35
 	Art.panel(self, r, 0.82, false)
-	var name: String = "You" if s == 0 else opp_name
-	_txt(name, r.position + Vector2(14, 4), 260, 18, INK)
-	_txt("%s deck" % FAC_N[pl.f], r.position + Vector2(14, 26), 260, 14, FAC_COL[pl.f])
+	if hero_hurt[s] > 0.0: draw_rect(r, Color(DANGER, 0.45 * hero_hurt[s] / 0.35))
+	_fit("You" if s == 0 else opp_name, r.position + Vector2(14, 4), 196, 20, INK, HORIZONTAL_ALIGNMENT_LEFT)
+	_txt("%s deck" % FAC_N[pl.f], r.position + Vector2(14, 28), 196, 15, FAC_COL[pl.f])
 	var life_col := DANGER if int(pl.life) <= 5 else INK
-	_txt("%d" % int(pl.life), r.position + Vector2(250, 4), 70, 38, life_col, true)
-	_txt("life", r.position + Vector2(306, 22), 60, 14, MUTED)
+	_txt("%d" % maxi(0, int(pl.life)), r.position + Vector2(212, 0), 64, 42, life_col, true, HORIZONTAL_ALIGNMENT_RIGHT)
+	_txt("life", r.position + Vector2(282, 5), 60, 16, MUTED)
+	if s == 1 and not fc.is_empty() and int(fc.hero) > 0:
+		var kills: bool = int(fc.hero) >= int(pl.life)
+		_txt("wins the game" if kills else "-%d" % int(fc.hero), r.position + Vector2(282, 27), 100, 17, HEAL if kills else BRASS)
+	elif s == 0 and turn == 0 and mode == "play":
+		var inc: int = int(forecast(1, true).hero)
+		if inc > 0: _txt("%d incoming" % inc, r.position + Vector2(282, 27), 100, 16, DANGER if inc >= int(pl.life) else MUTED)
 	# energy pips
-	var ex: float = r.position.x + 370
-	_txt("%d/%d" % [int(pl.energy), int(pl.max_e)], Vector2(ex, r.position.y + 6), 60, 20, BRASS)
-	for i in int(pl.max_e):
-		var on := i < int(pl.energy)
-		draw_rect(Rect2(ex + i * 11, r.position.y + 34, 8, 10), BRASS if on else Color(BRASS, 0.22))
-	_txt("Hand %d   Deck %d" % [pl.hand.size(), pl.deck.size()], r.position + Vector2(500, 16), 140, 15, MUTED)
+	var ex: float = r.position.x + 384
+	_txt("%d/%d" % [int(pl.energy), int(pl.max_e)], Vector2(ex, r.position.y + 4), 70, 22, BRASS)
+	_txt("energy", Vector2(ex + 54, r.position.y + 10), 60, 14, MUTED)
+	for i in maxi(int(pl.max_e), int(pl.energy)): draw_rect(Rect2(ex + i * 11, r.position.y + 33, 8, 11), BRASS if i < int(pl.energy) else Color(BRASS, 0.22))
+	_txt("Hand %d" % pl.hand.size(), r.position + Vector2(516, 6), 80, 16, DANGER if s == 0 and pl.hand.size() >= HAND_MAX else MUTED)
+	_txt("Deck %d" % pl.deck.size(), r.position + Vector2(516, 27), 90, 16, DANGER if pl.deck.size() <= 3 else MUTED)
 	var pw: Dictionary = POW[pl.pw]
-	var br := Rect2(r.position.x + 640, r.position.y + 7, 166, 38)
+	var br := Rect2(r.position.x + 594, r.position.y + 6, 212, 42)
 	var on: bool = s == 0 and turn == 0 and not busy and mode == "play" and can_power(0)
-	Art.button(self, br, on and sel == -2)
-	var lab: String = "%s %s" % [pw.n, ("(always on)" if int(pw.pas) == 1 else "(%d)" % int(pw.c))]
+	if s == 1 or (s == 0 and _aimed("hero", 0)): _hot(Rect2(r.position, Vector2(586, r.size.y)), "hero", s)
+	Art.button(self, br, s == 0 and sel == -2)
+	if on and sel != -2: draw_rect(br, BRASS, false, 2.0)
 	var used: bool = pl.pw_used or int(pw.pas) == 1
-	_txt(lab, br.position + Vector2(0, 9), br.size.x, 15, (BRASS if on else (Color(INK, 0.5) if used else INK)), false, HORIZONTAL_ALIGNMENT_CENTER)
-	if s == 0: _hot(br, "power")
-	else: _hot(br, "rpower")
-	if s == 1: _hot(Rect2(r.position, Vector2(630, r.size.y)), "hero", 1)
-	if sel >= 0 and not target_for({"act": "hero", "arg": s}).is_empty():
-		draw_rect(r.grow(2), BRASS, false, 3.0)
+	_fit("%s %s" % [pw.n, ("(always on)" if int(pw.pas) == 1 else ("(used)" if pl.pw_used else "(%d)" % int(pw.c)))], br.position + Vector2(6, 8), br.size.x - 12, 18, DARK if s == 0 and sel == -2 else (BRASS if on else (Color(INK, 0.6) if used else INK)))
+	_hot(br, "power" if s == 0 else "rpower")
+	if _aimed("hero", s): draw_rect(Rect2(r.position, Vector2(586, r.size.y)).grow(1), Color(BRASS, _pulse()), false, 4.0)
 
-func _draw_slot(s: int, l: int) -> void:
+func _draw_slot(s: int, l: int, fc: Dictionary) -> void:
 	var r := slot_r(s, l)
 	var u = p[s].lanes[l]
-	var tgt := sel >= 0 and not target_for({"act": "slot", "arg": [s, l]}).is_empty()
+	var tgt := _aimed("slot", [s, l])
 	draw_rect(r, Color(PANEL, 0.45))
-	draw_rect(r, (BRASS if tgt else Color(INK, 0.14)), false, 2.0 if tgt else 1.0)
+	if tgt: draw_rect(r, Color(BRASS, 0.13 * _pulse()))
+	draw_rect(r, Color(INK, 0.14), false, 1.0)
 	_hot(r, "slot", [s, l])
 	if u == null:
 		var c := r.get_center()
-		draw_colored_polygon(PackedVector2Array([c + Vector2(0, -6), c + Vector2(6, 0), c + Vector2(0, 6), c + Vector2(-6, 0)]), Color(BRASS, 0.35) if tgt else Color(INK, 0.15))
+		draw_colored_polygon(PackedVector2Array([c + Vector2(0, -7), c + Vector2(7, 0), c + Vector2(0, 7), c + Vector2(-7, 0)]), Color(BRASS, 0.8) if tgt else Color(INK, 0.15))
+		if tgt: draw_rect(r.grow(1), Color(BRASS, _pulse()), false, 3.0)
 		return
 	var col: Color = FAC_COL[C[u.id].f]
 	var off := Vector2.ZERO
@@ -1248,204 +1356,185 @@ func _draw_slot(s: int, l: int) -> void:
 		var k: float = sin((1.0 - u.lunge / 0.35) * PI)
 		off = (u.lunge_to - r.get_center()) * 0.35 * k
 	if u.hurt > 0.0: off.x += sin(t_ms * 0.08) * 4.0
+	if u.born > 0.0: off.y += (40.0 if s == 0 else -40.0) * pow(u.born / 0.4, 2.0)
 	var rr := Rect2(r.position + off, r.size)
 	var alpha := 1.0
 	if u.dying > 0.0: alpha = clampf(u.dying / 0.5, 0.0, 1.0)
+	elif u.born > 0.0: alpha = 1.0 - u.born / 0.5
 	draw_rect(rr.grow(-1), Color(col.darkened(0.6), 0.85 * alpha))
-	var ready_glow: bool = s == turn and u.ready and not u.hold and not attacked and mode == "play"
-	draw_rect(rr, Color(BRASS if ready_glow else col.darkened(0.2), alpha), false, 2.0)
-	if inspect.get("side", -1) == s and inspect.get("lane", -1) == l: draw_rect(rr.grow(2), INK, false, 2.0)
-	_txt(String(C[u.id].n), rr.position + Vector2(4, 2), rr.size.x - 8, 14, Color(INK, alpha), false, HORIZONTAL_ALIGNMENT_CENTER)
-	var art_r := Rect2(rr.position + Vector2(8, 20), Vector2(rr.size.x - 16, rr.size.y - 50))
+	var live: bool = mode == "play" and u.dying <= 0.0
+	var ready_glow: bool = live and s == turn and u.ready and not u.hold and not attacked and int(u.atk) > 0
+	draw_rect(rr, Color(BRASS if ready_glow else col.darkened(0.2), alpha), false, 3.0 if ready_glow else 2.0)
+	_fit(String(C[u.id].n), rr.position + Vector2(6, 5), rr.size.x - 12 - (14 if C[u.id].has("r") else 0), 16, Color(INK, alpha))
+	var art_r := Rect2(rr.position + Vector2(8, 26), Vector2(rr.size.x - 16, rr.size.y - 54))
 	var state := 0
 	if u.dying > 0.0: state = 3
 	elif u.hurt > 0.0: state = 2
 	elif u.lunge > 0.0: state = 1
-	_draw_sprite(u.id, art_r, s == 1, float(u.uid) * 0.17, state, alpha * (0.55 if u.hold else 1.0))
-	# keywords
-	var kx: float = rr.position.x + 6
-	for k in u.kw:
-		var kt: String = KW_N.get(k, k)
-		var kw: float = 40.0
-		if Art.f_body != null: kw = Art.f_body.get_string_size(kt, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x + 8.0
-		if kx + kw > rr.end.x - 50: break
-		draw_rect(Rect2(kx, rr.end.y - 46, kw, 15), Color(INK, 0.13))
-		_txt(kt, Vector2(kx + 4, rr.end.y - 47), kw, 11, Color(INK, alpha))
+	_draw_sprite(u.id, art_r, s == 1, float(u.uid) * 0.17, state, alpha * (0.55 if u.hold else 1.0), Color(1.0, 0.55, 0.5) if u.hurt > 0.0 else Color.WHITE)
+	# keywords along the foot, between the two numbers; what doesn't fit is counted
+	var kws: Array = u.kw.filter(func(k): return k != "shield" or u.shield)
+	var kx: float = rr.position.x + 42
+	for i in kws.size():
+		var kt: String = KW_N.get(kws[i], kws[i])
+		var kw: float = text_w(kt, 13) + 8.0
+		if kx + kw > rr.end.x - (42 if i == kws.size() - 1 else 62): _txt("+%d" % (kws.size() - i), Vector2(kx, rr.end.y - 25), 24, 13, Color(BRASS, alpha)); break
+		draw_rect(Rect2(kx, rr.end.y - 24, kw, 18), Color(0, 0, 0, 0.4 * alpha))
+		_txt(kt, Vector2(kx + 4, rr.end.y - 24), kw, 13, Color(INK, alpha))
 		kx += kw + 3
-	# power / health
-	draw_rect(Rect2(rr.position.x + 6, rr.end.y - 26, 30, 22), Color(BRASS, alpha))
-	_txt("%d" % int(u.atk), Vector2(rr.position.x + 6, rr.end.y - 27), 30, 17, Color("1d1607"), false, HORIZONTAL_ALIGNMENT_CENTER)
-	var hurt_col: Color = DANGER if int(u.hp) < int(u.maxhp) else INK
-	draw_rect(Rect2(rr.end.x - 36, rr.end.y - 26, 30, 22), Color(hurt_col, alpha))
-	_txt("%d" % int(u.hp), Vector2(rr.end.x - 36, rr.end.y - 27), 30, 17, (Color.WHITE if int(u.hp) < int(u.maxhp) else PANEL), false, HORIZONTAL_ALIGNMENT_CENTER)
-	if u.shield: draw_rect(rr.grow(-3), Color(INK, 0.6 * alpha), false, 2.0)
-	if C[u.id].has("r"): draw_rect(Rect2(rr.end.x - 12, rr.position.y + 4, 8, 8), RAR_COL[String(C[u.id].r)])
-	var sy: float = rr.position.y + 22
-	for st in [["burn", "Burning", Color("ec6a3f")], ["poison", "Poison", Color("74bb63")]]:
+	_stat(Rect2(rr.position.x + 5, rr.end.y - 28, 34, 24), "%d" % atk_of(u, s), Color(BRASS if int(u.atk) <= int(C[u.id].a) else HEAL, alpha), DARK)
+	var hurt: bool = int(u.hp) < int(u.maxhp)
+	_stat(Rect2(rr.end.x - 39, rr.end.y - 28, 34, 24), "%d" % maxi(0, int(u.hp)), Color(DANGER if hurt else (HEAL if int(u.maxhp) > int(C[u.id].h) else INK), alpha), Color.WHITE if hurt else PANEL)
+	if u.shield: draw_rect(rr.grow(-4), Color(0.75, 0.92, 1.0, 0.75 * alpha), false, 3.0)
+	if C[u.id].has("r"): draw_rect(Rect2(rr.end.x - 14, rr.position.y + 5, 9, 9), Color(RAR_COL[String(C[u.id].r)], alpha))
+	var sy: float = rr.position.y + 28
+	for st in [["burn", "Burning", Color("ec6a3f")], ["poison", "Poisoned", Color("74bb63")]]:
 		if u[st[0]]:
-			draw_rect(Rect2(rr.position.x + 4, sy, 58, 15), Color(st[2], 0.85))
-			_txt(st[1], Vector2(rr.position.x + 4, sy - 1), 58, 11, PANEL, false, HORIZONTAL_ALIGNMENT_CENTER)
-			sy += 17
-	if u.frozen or u.chilled: draw_rect(rr.grow(-1), Color(Color("86d6ff"), 0.22 * alpha))
+			var sw: float = text_w(st[1], 13) + 10
+			draw_rect(Rect2(rr.position.x + 5, sy, sw, 18), Color(st[2], 0.92 * alpha))
+			_txt(st[1], Vector2(rr.position.x + 10, sy), sw, 13, PANEL)
+			sy += 20
+	if u.frozen or u.chilled: draw_rect(rr.grow(-1), Color(0.53, 0.84, 1.0, 0.24 * alpha))
+	if not u.gear.is_empty() and live:
+		for i in mini(3, u.gear.size()): _draw_sprite(String(u.gear[-1 - i]), Rect2(rr.end.x - 30, rr.position.y + 28 + i * 25, 24, 24), false, 0.0, 0, alpha)
 	var chip := ""
-	if u.hold: chip = "HOLD"
-	elif ready_glow: chip = "READY"
-	elif s == turn and not u.ready and mode == "play": chip = "ZZZ"
+	var cc: Color = Color(MUTED, 0.95)
+	if live and s == 0 and turn == 0 and not attacked:
+		if u.hold: chip = "Held back"
+		elif ready_glow:
+			var t := find_target(0, l)
+			chip = "Hits the hero" if t.kind == "hero" else ("Guard blocks" if t.get("guard", false) else "Fights"); cc = BRASS
+		elif u.chilled and not u.ready: chip = "Frozen"; cc = Color("86d6ff")
+		elif not u.ready: chip = "Next turn"
+	elif live and (u.frozen or (u.chilled and not u.ready)): chip = "Frozen"; cc = Color("86d6ff")
 	if chip != "":
-		var cr := Rect2(rr.get_center().x - 26, rr.position.y - 8, 52, 15)
-		draw_rect(cr, BRASS if chip == "READY" else Color(MUTED, 0.9))
-		_txt(chip, cr.position + Vector2(0, -1), 52, 11, PANEL, false, HORIZONTAL_ALIGNMENT_CENTER)
-
-# draws a card's sprite: unit sheets animate (row 0 idle, 1 attack, 2 hit, 3 death); spells and gear are single pictures
-func _draw_sprite(id: String, r: Rect2, flip: bool, phase: float, state: int, alpha: float = 1.0) -> void:
-	var tex: Texture2D = Art.tex("cards/%s.png" % id)
-	if tex == null: return
-	var a: Dictionary = C[id].art
-	if int(a.get("sheet", 0)) != 1:
-		var ts := tex.get_size()
-		var s: float = minf(r.size.x / ts.x, r.size.y / ts.y)
-		var sz := ts * s
-		draw_texture_rect(tex, Rect2(r.get_center() - sz * 0.5, sz), false, Color(1, 1, 1, alpha))
-		return
-	var fw: float = tex.get_width() / 5.0
-	var fh: float = tex.get_height() / 4.0
-	var ar: float = float(a.ar)
-	var bh: float = r.size.y
-	var bw: float = bh * ar
-	if bw > r.size.x * 1.15: bw = r.size.x * 1.15; bh = bw / ar
-	var box := Rect2(r.get_center().x - bw * 0.5, r.end.y - bh, bw, bh)
-	var dw: float = bw * float(a.iw) / 100.0
-	var dh: float = bh * float(a.ih) / 100.0
-	var dx: float = box.position.x + bw * float(a.il) / 100.0
-	var dst := Rect2(dx, box.end.y - dh, dw, dh)
-	var row := 0
-	var col := int(fmod(t_ms / 350.0 + phase * 3.0, 3.0))
-	var fxf: int = int(a.get("fx", 0))
-	var rot := 0.0
-	if state == 1:
-		if fxf & 1: rot = -0.15
-		else: row = 1; col = 2
-	elif state == 2: row = 2; col = 0
-	elif state == 3:
-		if fxf & 2: rot = -1.3 * (1.0 - alpha)
-		else: row = 3; col = int(clampf((1.0 - alpha) * float(a.get("dead", 1)), 0.0, float(a.get("dead", 1)) - 1.0))
-	var src := Rect2(col * fw, row * fh, fw, fh)
-	# drop shadow
-	draw_set_transform(Vector2.ZERO)
-	var sh := Rect2(box.get_center().x - bw * 0.3, box.end.y - 5, bw * 0.6, 8)
-	draw_rect(sh, Color(0, 0, 0, 0.28 * alpha))
-	if flip or rot != 0.0:
-		var pivot := Vector2(dst.get_center().x, dst.end.y)
-		draw_set_transform(pivot, rot, Vector2(-1.0 if flip else 1.0, 1.0))
-		draw_texture_rect_region(tex, Rect2(dst.position - pivot, dst.size), src, Color(1, 1, 1, alpha))
-		draw_set_transform(Vector2.ZERO)
-	else:
-		draw_texture_rect_region(tex, dst, src, Color(1, 1, 1, alpha))
+		var cw: float = text_w(chip, 14) + 14
+		var cr := Rect2(rr.get_center().x - cw * 0.5, rr.position.y - 13, cw, 19)
+		draw_rect(cr, cc); _txt(chip, cr.position + Vector2(7, 0), cw, 14, PANEL)
+	# what the attack would do to it, while the pointer's on Attack
+	var fk := "%d:%d" % [s, l]
+	if not fc.is_empty() and fc.u.has(fk):
+		var e: Array = fc.u[fk]
+		var t2: String = "Falls" if e[1] else ("-%d" % int(e[0]) if int(e[0]) > 0 else "No harm")
+		var tw: float = text_w(t2, 20) + 18
+		var tr := Rect2(rr.get_center().x - tw * 0.5, rr.get_center().y - 14, tw, 28)
+		draw_rect(tr, Color(PANEL, 0.9)); draw_rect(tr, DANGER if e[1] else BRASS, false, 2.0)
+		_txt(t2, tr.position + Vector2(9, 1), tw, 20, DANGER if e[1] else INK)
+	if tgt: draw_rect(rr.grow(1), Color(BRASS, _pulse()), false, 4.0)
 
 func _draw_rift() -> void:
-	var y := 244.0
-	_txt("Round %d" % maxi(round_n, 1), Vector2(BX, y - 6), 120, 20, BRASS, true)
-	draw_line(Vector2(BX + 110, y + 8), Vector2(BX + 220, y + 8), Color(BRASS, 0.5), 1.0)
-	_txt(msg, Vector2(BX + 230, y - 2), 600, 17, INK)
+	var y := 226.0
+	_txt("Round %d" % maxi(round_n, 1), Vector2(BX, y - 3), 120, 22, BRASS, true)
+	_fit(msg, Vector2(BX + 112, y - 1), 700, 18, INK, HORIZONTAL_ALIGNMENT_LEFT)
 
 func _draw_hand() -> void:
 	var h: Array = p[0].hand
+	if h.is_empty() and mode == "play": _txt("Your hand is empty. You draw a card at the start of your turn.", Vector2(BX, 570), 1232, 18, Color(MUTED, 0.8), false, HORIZONTAL_ALIGNMENT_CENTER)
 	for i in h.size():
 		var r := hand_r(i, h.size())
-		var can := turn == 0 and not busy and mode == "play" and playable(0, i)
+		for e in slide: if int(e[0]) == i: r.position += Vector2(160, 40) * pow(clampf(e[1] / 0.3, 0.0, 1.0), 2.0)
+		var can: bool = (turn == 0 and not busy and mode == "play" and playable(0, i)) or mode == "open"
 		_draw_card(String(h[i]), r, can, i == sel)
+		if can and i != sel and mode == "play": draw_rect(r.grow(2), Color(BRASS, 0.55), false, 2.0)
 		_hot(r, "hand", i)
 
-func _draw_card(id: String, r: Rect2, bright: bool, selected: bool = false) -> void:
-	var c: Dictionary = C[id]
-	var col: Color = FAC_COL[c.f]
-	var k: float = r.size.x / CARD_W
-	draw_rect(r, col.darkened(0.72))
-	draw_rect(Rect2(r.position, Vector2(r.size.x, r.size.y * 0.5)), Color(col, 0.16))
-	var edge: Color = RAR_COL[String(c.r)] if c.has("r") else col
-	draw_rect(r, (BRASS if selected else (edge if bright else edge.darkened(0.45))), false, 3.0 if selected or c.has("r") else 2.0)
-	var art_r := Rect2(r.position + Vector2(5, 34 * k), Vector2(r.size.x - 10, r.size.y * 0.38))
-	draw_rect(art_r, Color(0, 0, 0, 0.3))
-	_draw_sprite(id, art_r.grow(-2), false, 0.0, 0, 1.0 if bright else 0.55)
-	draw_circle(r.position + Vector2(13 * k, 13 * k), 11 * k, PANEL)
-	draw_arc(r.position + Vector2(13 * k, 13 * k), 11 * k, 0, TAU, 20, BRASS, 1.5)
-	_txt("%d" % int(c.c), r.position + Vector2(2 * k, 3 * k), 22 * k, int(14 * k), BRASS, false, HORIZONTAL_ALIGNMENT_CENTER)
-	_wrap(String(c.n), r.position + Vector2(27 * k, 2 * k), r.size.x - 30 * k, int(12 * k), (INK if bright else Color(INK, 0.6)), 2)
-	var ty: float = art_r.end.y + 4
-	var txt: String = String(c.x)
-	if c.t == "unit":
-		var kws: Array = []
-		for kk in c.get("kw", []): kws.append(KW_N.get(kk, kk))
-		if not kws.is_empty(): txt = ", ".join(kws) + (". " + txt if txt != "" else "")
-	_wrap(txt, Vector2(r.position.x + 6, ty), r.size.x - 12, int(10 * k), Color(INK, 0.9 if bright else 0.55), 5)
-	if c.t == "unit":
-		draw_rect(Rect2(r.position.x + 5, r.end.y - 22 * k, 24 * k, 18 * k), BRASS)
-		_txt("%d" % int(c.a), Vector2(r.position.x + 5, r.end.y - 23 * k), 24 * k, int(14 * k), Color("1d1607"), false, HORIZONTAL_ALIGNMENT_CENTER)
-		draw_rect(Rect2(r.end.x - 29 * k, r.end.y - 22 * k, 24 * k, 18 * k), INK)
-		_txt("%d" % int(c.h), Vector2(r.end.x - 29 * k, r.end.y - 23 * k), 24 * k, int(14 * k), PANEL, false, HORIZONTAL_ALIGNMENT_CENTER)
-	else:
-		_txt(String(c.t).to_upper(), Vector2(r.position.x, r.end.y - 20 * k), r.size.x, int(10 * k), col, false, HORIZONTAL_ALIGNMENT_CENTER)
-
+# the side panel reads out whatever the pointer is on; with nothing to read, what has happened lately
 func _draw_info() -> void:
 	Art.panel(self, INFO, 0.85, false)
-	var id := ""
-	var u = null
-	if inspect.has("hand") and int(inspect.hand) < p[0].hand.size(): id = p[0].hand[int(inspect.hand)]
-	elif inspect.has("side"):
-		u = p[int(inspect.side)].lanes[int(inspect.lane)]
-		if u != null: id = u.id
-	if mode == "open":
-		_txt("Opening hand", INFO.position + Vector2(16, 12), 340, 28, BRASS, true)
-		_wrap(msg, INFO.position + Vector2(16, 56), 350, 17, INK)
-		_wrap("Keep these cards, or shuffle them back and draw the same number of new ones.", INFO.position + Vector2(16, 120), 350, 16, MUTED)
+	var at := INFO.position + Vector2(16, 10)
+	var w := INFO.size.x - 32
+	var h := {}
+	for x in hot: if hkey(x) == fkey: h = x
+	var act: String = String(h.get("act", ""))
+	if act == "hand" and int(h.arg) < p[0].hand.size():
+		var i: int = int(h.arg)
+		var y := _card_words(String(p[0].hand[i]), at, w, null, INFO.end.y - 30)
+		var wn := why_not(i)
+		if wn != "" and turn == 0 and not busy: _wrap(wn, Vector2(at.x, maxf(y + 2, INFO.end.y - 32)), w, 16, DANGER, 1)
 		return
-	if mode == "done":
-		_txt({"win": "Victory", "loss": "Defeat", "draw": "Draw"}[over], INFO.position + Vector2(16, 12), 340, 44, (BRASS if over == "win" else DANGER), true)
-		var yy := _wrap(reward_msg if reward_msg != "" else msg, INFO.position + Vector2(16, 76), 350, 17, INK)
-		if over == "win" and last_prize != "": _draw_card(last_prize, Rect2(INFO.position.x + 120, yy + 10, 150, 279) if yy < 250 else Rect2(INFO.position.x + 140, yy + 6, 110, 205), true)
+	if act == "slot" and p[int(h.arg[0])].lanes[int(h.arg[1])] != null:
+		var s: int = int(h.arg[0])
+		var u = p[s].lanes[int(h.arg[1])]
+		var y2 := _card_words(u.id, at, w, u, INFO.end.y - 40)
+		var notes: Array = []
+		if not u.gear.is_empty(): notes.append(["Wearing " + ", ".join(u.gear.map(func(g): return String(C[g].n))) + ".", INK])
+		if u.burn: notes.append(["Burning: takes 2 damage when its turn starts.", Color("ec6a3f")])
+		if u.poison: notes.append(["Poisoned: takes 1 damage each time its turn starts.", Color("74bb63")])
+		if u.frozen: notes.append(["Frozen: it will miss its next attack.", Color("86d6ff")])
+		if s == 0 and turn == 0 and not attacked and u.ready and mode == "play": notes.append([("Press again to send it in." if u.hold else "Press to hold it back from this attack."), BRASS])
+		for n in notes: if y2 < INFO.end.y - 22: y2 = _wrap(n[0], Vector2(at.x, y2), w, 15, n[1], 2)
 		return
-	if inspect.has("pw"):
-		var ps: int = int(inspect.pw)
+	if act == "power" or act == "rpower":
+		var ps: int = 0 if act == "power" else 1
 		var pw: Dictionary = POW[p[ps].pw]
-		_txt(String(pw.n), INFO.position + Vector2(16, 10), 350, 26, FAC_COL[p[ps].f], true)
-		_txt("%s hero power%s" % [("Your" if ps == 0 else opp_name + "'s"), ("" if int(pw.pas) == 1 else ", %d energy, once a turn" % int(pw.c))], INFO.position + Vector2(16, 44), 350, 15, MUTED)
-		_wrap(String(pw.x), INFO.position + Vector2(16, 72), 350, 17, INK)
+		_txt(String(pw.n), at, w, 28, FAC_COL[p[ps].f], true)
+		_txt("%s hero power%s" % [("Your" if ps == 0 else opp_name + "'s"), ("" if int(pw.pas) == 1 else ", %d energy, once a turn" % int(pw.c))], at + Vector2(0, 36), w, 16, MUTED)
+		var y3 := _wrap(String(pw.x), at + Vector2(0, 66), w, 18, INK)
+		if ps == 0 and why_not(-2) != "" and int(pw.pas) == 0: _wrap(why_not(-2), Vector2(at.x, y3 + 10), w, 16, DANGER)
 		return
-	if id == "":
-		_txt("How to play", INFO.position + Vector2(16, 12), 340, 26, BRASS, true)
-		var y := _wrap("Pick a card, then a lane or a target. Units can't attack the turn they arrive unless they have Rush.", INFO.position + Vector2(16, 50), 350, 16, INK)
-		y = _wrap("Attack sends every ready unit at once, lane by lane. Tap a ready unit first to hold it back.", Vector2(INFO.position.x + 16, y + 6), 350, 16, INK)
-		y = _wrap("Energy grows by one each turn, up to 10.", Vector2(INFO.position.x + 16, y + 6), 350, 16, INK)
-		_wrap("Controller: d-pad moves, A picks, B cancels.", Vector2(INFO.position.x + 16, y + 10), 350, 15, MUTED)
+	if mode == "open":
+		_txt("Opening hand", at, w, 28, BRASS, true)
+		var y4 := _wrap(msg, at + Vector2(0, 44), w, 18, INK)
+		_wrap("Keep these cards, or put them back once and draw the same number again.", Vector2(at.x, y4 + 10), w, 17, MUTED)
 		return
-	var c: Dictionary = C[id]
-	_txt(String(c.n), INFO.position + Vector2(16, 10), 350, 26, FAC_COL[c.f], true)
-	var sub: String = "%s%s %s, cost %d" % [(String(c.r).capitalize() + " " if c.has("r") else ""), FAC_N[c.f], String(c.t), int(c.c)]
-	if String(c.get("tribe", "")) != "": sub += ", " + TRIBE_N[String(c.tribe)]
-	if u != null: sub = "%s   %d power, %d/%d health" % [FAC_N[c.f], int(u.atk), int(u.hp), int(u.maxhp)]
-	elif c.t == "unit": sub += "   %d/%d" % [int(c.a), int(c.h)]
-	_txt(sub, INFO.position + Vector2(16, 44), 350, 15, MUTED)
-	var y2 := 72.0 + INFO.position.y
-	if String(c.x) != "": y2 = _wrap(String(c.x), Vector2(INFO.position.x + 16, y2), 350, 17, INK) + 6
-	var kws: Array = u.kw if u != null else c.get("kw", [])
-	for k in kws:
-		if KW_T.has(k):
-			_txt(KW_N[k], Vector2(INFO.position.x + 16, y2), 340, 15, BRASS)
-			y2 = _wrap(KW_T[k], Vector2(INFO.position.x + 16, y2 + 18), 350, 14, MUTED) + 4
-	if u != null and u.burn: y2 = _wrap("Burning: takes 2 damage at the start of its next turn.", Vector2(INFO.position.x + 16, y2 + 2), 350, 14, Color("ec6a3f"))
-	if u != null and u.poison: y2 = _wrap("Poisoned: takes 1 damage at the start of each of its turns.", Vector2(INFO.position.x + 16, y2 + 2), 350, 14, Color("74bb63"))
-	if u != null and u.hold: _wrap("Held back from this Attack. Tap it again to send it.", Vector2(INFO.position.x + 16, y2 + 4), 350, 14, BRASS)
+	if round_n <= 1 and act != "hero":
+		_txt("How to play", at, w, 28, BRASS, true)
+		var y := at.y + 40
+		for t in ["Pick a card, then a lane or a target. New units wait a turn before they attack, unless they have Rush.", "Attack sends every ready unit at once, lane by lane. Press a ready unit first to hold it back.", "Energy refills and grows by one each turn, up to 10.",
+			"%s and %s step through your hand. %s jumps to Attack, %s to your power." % [Inp.glyph("slot_prev"), Inp.glyph("slot_next"), Inp.glyph("attack"), Inp.glyph("block")] if Inp.pad_last else "Right-click or Esc puts a card back."]:
+			y = _wrap(t, Vector2(at.x, y), w, 17, INK if y < INFO.position.y + 210 else MUTED) + 7
+		return
+	_txt("So far", at, w, 28, BRASS, true)
+	var ly := INFO.end.y - 26.0
+	for i in range(logl.size() - 1, -1, -1):
+		var ls: Array = lines_of(String(logl[i]), w, 16)
+		if ly - (ls.size() - 1) * 19.0 < INFO.position.y + 46: break
+		for q in range(ls.size() - 1, -1, -1):
+			_txt(ls[q], Vector2(at.x, ly), w, 16, Color(BRASS, 0.9) if String(logl[i]).ends_with("turn.") or String(logl[i]).ends_with("turn") else (INK if i >= logl.size() - 4 else Color(MUTED, 0.95))); ly -= 19.0
+		ly -= 5.0
 
 func _draw_buttons() -> void:
-	_button("leave", "Leave", true)
+	_button("leave", "Leave" if mode != "play" else "Forfeit", true)
+	_btn(btn_r("speed"), "speed", null, "Speed: %s" % ("fast" if quick() else "normal"), true, false, 18)
 	if mode == "open":
 		_button("keep", "Keep hand", true, true); _button("mull", "Redraw", true)
-	elif mode == "done":
-		_button("again", "Play again", true, true); _button("back", "Back to the valley", true)
-	else:
+	elif mode == "play":
 		var my := turn == 0 and not busy
-		_button("attack", "Attack", my and not attacked and attackers(0) > 0, true)
-		_button("end", "End turn", my, attacked or attackers(0) == 0)
+		var n := attackers(0)
+		var can: bool = my and not attacked and n > 0
+		_button("attack", "Attack with %d" % n if can else ("Attacked" if attacked and turn == 0 else "Attack"), can, true)
+		_button("end", "End turn" if turn == 0 else "Their turn", my, not can)
+
+func _draw_done() -> void:
+	draw_rect(Rect2(0, 0, 1280, 720), Color(0.02, 0.06, 0.06, 0.78))
+	var show: Array = prizes.slice(0, 3)
+	var r := Rect2(240, 70, 800, 580)
+	Art.panel(self, r, 0.97, true)
+	_txt({"win": "Victory", "loss": "Defeat", "draw": "A draw"}[over], Vector2(r.position.x, 82), 800, 62, (BRASS if over == "win" else (DANGER if over == "loss" else INK)), true, HORIZONTAL_ALIGNMENT_CENTER)
+	var y := 164.0
+	for part in (reward_msg if reward_msg != "" else msg).split("\n"):
+		for l in lines_of(part, 700, 19): _txt(l, Vector2(290, y), 700, 19, INK, false, HORIZONTAL_ALIGNMENT_CENTER); y += 25
+	if not show.is_empty():
+		var ch: float = minf(300.0, 560.0 - y)
+		var cw: float = ch * CARD_W / CARD_H
+		var x0: float = 640.0 - (cw * show.size() + 20.0 * (show.size() - 1)) * 0.5
+		for i in show.size():
+			var cr := Rect2(x0 + i * (cw + 20.0), y + 12, cw, ch)
+			var g: float = 0.5 + 0.5 * sin(t_ms / 300.0 + i)
+			draw_rect(cr.grow(6), Color(RAR_COL[String(C[show[i]].r)], 0.18 + 0.2 * g))
+			_draw_card(show[i], cr, true)
+	else:
+		_txt("Round %d.  You %d life, %s %d." % [round_n, maxi(0, int(p[0].life)), opp_name, maxi(0, int(p[1].life))], Vector2(290, y + 16), 700, 18, MUTED, false, HORIZONTAL_ALIGNMENT_CENTER)
+		if over == "loss": _wrap("Change your deck or your hero power and try again: there's no limit on games, and a loss costs nothing.", Vector2(400, y + 60), 480, 18, MUTED)
+	for b in [["again", "Play again", 268.0, true], ["deck", "Change deck", 520.0, false], ["back", "Back to the valley", 772.0, false]]: _btn(Rect2(b[2], 588, 240, 48), b[0], null, b[1], true, b[3])
+
+func _draw_ask() -> void:
+	draw_rect(Rect2(0, 0, 1280, 720), Color(0.02, 0.06, 0.06, 0.7))
+	var r := Rect2(390, 250, 500, 200)
+	Art.panel(self, r, 0.98, true)
+	_txt("Forfeit this game?", Vector2(390, 262), 500, 34, BRASS, true, HORIZONTAL_ALIGNMENT_CENTER)
+	_wrap("It counts as a loss to %s. You can play them again whenever you like." % opp_name, Vector2(420, 314), 440, 18, INK)
+	_btn(Rect2(414, 384, 220, 48), "stay", null, "Keep playing", true, true); _btn(Rect2(646, 384, 220, 48), "forfeit", null, "Forfeit")
 
 # ------------------------------------------------------------------ screenshots
 func _shot(name: String) -> void:
@@ -1456,7 +1545,11 @@ func _shot(name: String) -> void:
 	var own := {}
 	for id in POOLS["grove"].slice(0, 30): own[id] = 1
 	G.s["cg"] = {"own": own}
+	choose_f("grove")
+	mouse_mode = false; focus_on("play:<null>")
+	if name == "pick": fast = false; _shot_save("shot_cards_pick"); return
 	start_game("grove")
+	if name == "open": fast = false; focus_on("hand:2"); _shot_save("shot_cards_open"); return
 	on_opening(false)
 	# a few turns of both sides so the board is busy
 	for t in 4:
@@ -1468,12 +1561,57 @@ func _shot(name: String) -> void:
 		attacked = true
 		await run_ai()
 		if over != "": break
-	busy = false; fast = false
-	if name == "pick": mode = "pick"
-	if name == "hand" and p[0].hand.size() > 0: sel = 0; inspect = {"hand": 0}
-	await get_tree().create_timer(0.6).timeout
-	await RenderingServer.frame_post_draw
-	get_viewport().get_texture().get_image().save_png("res://shot_cards_%s.png" % name)
+	busy = false; fast = false; hand_seen = p[0].hand.size()
+	if name in ["attack", "unit", "hit", "rival"]:
+		for e in [[0, 0, "gv_titan"], [0, 1, "griffin"], [0, 3, "gr_satyr1"], [1, 0, "sg_oni"], [1, 2, "lg_mummy"], [1, 3, "hound"]]:
+			p[e[0]].lanes[e[1]] = new_unit(e[2]); p[e[0]].lanes[e[1]].born = 0.0; p[e[0]].lanes[e[1]].ready = true
+		p[1].lanes[2].burn = true; p[1].lanes[2].frozen = true; p[0].lanes[3].hp = 2; attacked = false
+		equip(0, 0, "bow"); equip(0, 0, "oakshield"); fx.clear()
+	match name:
+		"board": focus_on("end:<null>")
+		"hand": focus_on("hand:2")
+		"attack":
+			focus_on("attack:<null>"); hot_prev = "attack:<null>"
+		"aim": p[0].energy = 10; for i in p[0].hand.size(): if C[p[0].hand[i]].t == "gear" or C[p[0].hand[i]].t == "unit": activate({"act": "hand", "arg": i}); break
+		"unit": for l in LANES: if p[0].lanes[l] != null: focus_on("slot:[0, %d]" % l)
+		"rival": show_card = "my_dragon"; msg = "%s plays %s" % [opp_name, C[show_card].n]; focus_on("end:<null>")
+		"hit": deal_unit(1, 1, 3); deal_hero(1, 4); float_at(slot_c(1, 1), "Burning", Color("ec6a3f")); deal_hero(0, 2)
+		"ask": activate({"act": "leave", "arg": null})
+		"done": test_mode = true; p[1].life = 0; prizes = ["fp_bear", "fp_hart"]; over = "win"; mode = "done"; reward_msg = "You beat Brann the Smith at Summonforge.  +60g\nNew card for your Ember deck: %s." % C["fp_bear"].n; focus_on("again:<null>")
+	if name == "hit": await get_tree().create_timer(0.02).timeout
+	_shot_save("shot_cards_%s" % name)
+
+# --padplay: a whole game through real pad events and nothing else, at the speed a person would see (dev only)
+func pad(b: int) -> void:
+	for on in [true, false]:
+		var e := InputEventJoypadButton.new(); e.button_index = b; e.pressed = on
+		Input.parse_input_event(e)
+		await get_tree().process_frame; await get_tree().process_frame
+
+func padplay() -> void:
+	Inp.rb = -1; opp_id = "wren"; opp_name = String(G.NPCS[opp_id].n); rng.randomize()
+	G.s["cg"] = {"quick": true}
+	await get_tree().create_timer(1.0).timeout
+	focus_on("play:<null>"); await frames()
+	await pad(JOY_BUTTON_A); print("PAD opening: ", mode)
+	await pad(JOY_BUTTON_A)
+	var presses := 0; var idle := 0
+	while mode != "done" and presses < 1500 and idle < 600:
+		if busy or turn != 0: idle += 1; await get_tree().create_timer(0.05).timeout; continue
+		idle = 0
+		var i := -1
+		for k in p[0].hand.size(): if playable(0, k): i = k; break
+		var goal: String = "hand:%d" % i if i >= 0 else ""
+		if goal == "": await pad(JOY_BUTTON_X); presses += 1
+		else:
+			for t in 10:
+				if fkey == goal: break
+				await pad(JOY_BUTTON_RIGHT_SHOULDER); presses += 1
+		await pad(JOY_BUTTON_A); presses += 1
+		if sel >= 0: await pad(JOY_BUTTON_A); presses += 1
+	print("PAD finished: %s, %s, round %d, %d presses, waited %d" % [mode, over, round_n, presses, idle])
+	await get_tree().create_timer(0.5).timeout
+	print("PAD end screen: ", hot.map(func(h): return h.act), " pointer on ", fkey)
 	get_tree().quit()
 
 # ------------------------------------------------------------------ balance tool (dev only)
@@ -1534,6 +1672,84 @@ func powersim(only: String, n: int) -> void:
 			elif r == "draw": w += 0
 		print("SIM %s %s %.1f%%   decked-out losses %d" % [f, pw, 100.0 * w / n, decked_losses])
 		decked_losses = 0
+
+# --cardsim=<games> [--simseed=n] [--simout=path]: every faction against every other with random collections and powers.
+# Writes, per card: decks it was in, wins, times drawn, wins when drawn, times played, wins when played, and how often it
+# was still in hand at the end after two or more turns when there was the energy for it.
+func cardsim(n: int, a: PackedStringArray) -> void:
+	fast = true
+	var sd := 1
+	var out := "/tmp/cardsim.json"
+	for x in a:
+		if x.begins_with("--simseed="): sd = int(x.substr(10))
+		if x.begins_with("--simout="): out = x.substr(9)
+	var st := {}
+	var mu := {}
+	var rounds := 0; var firsts := 0; var done := 0; var decked := 0; var long := 0
+	for g in n:
+		rng.seed = sd * 1000003 + g
+		var fs: Array = [FACS[g % 5], FACS[(g / 5) % 5]]
+		p = []
+		for s in 2:
+			var sp: Array = POOLS[fs[s]].duplicate(); _shuffle(sp)
+			p.append(mk_player(fs[s], sp.slice(0, 15 if g % 2 == 0 else 8), POWERS[fs[s]][rng.randi_range(0, POWERS[fs[s]].size() - 1)]))
+		over = ""; round_n = 0; first = (g / 25) % 2
+		p[1 - first].second = true
+		var decks: Array = [{}, {}]
+		var drawn: Array = [{}, {}]
+		var played: Array = [{}, {}]
+		var idle: Array = [{}, {}]
+		for s in 2: for id in p[s].deck: decks[s][id] = true
+		draw_cards(0, 4 if first == 0 else 5); draw_cards(1, 4 if first == 1 else 5)
+		mode = "play"
+		var s2 := first
+		for t in 80:
+			start_turn(s2)
+			await settle()
+			if check_win(): break
+			for id in p[s2].hand: drawn[s2][id] = true
+			for k in 14:
+				var m := best_move(s2)
+				if not m.has("i"): break
+				played[s2][p[s2].hand[int(m.i)]] = true
+				await do_play(s2, int(m.i), m.tg)
+				if over != "": break
+				for id in p[s2].hand: drawn[s2][id] = true
+			if over != "": break
+			for id in p[s2].hand:
+				if int(C[id].c) <= int(p[s2].max_e): idle[s2][id] = int(idle[s2].get(id, 0)) + 1
+			var ptg := ai_power_target(s2)
+			if not ptg.is_empty(): await do_power(s2, ptg)
+			if over != "": break
+			for l in LANES:
+				var u = p[s2].lanes[l]
+				if u != null and u.ready and ai_should_hold(s2, l): u.hold = true
+			await combat(s2)
+			for l in LANES: if p[s2].lanes[l] != null: p[s2].lanes[l].hold = false
+			if over != "" or check_win(): break
+			s2 = 1 - s2
+		if over == "": long += 1; continue
+		done += 1; rounds += round_n
+		if p[0].decked or p[1].decked: decked += 1
+		var w: Array = [1.0 if over == "win" else (0.5 if over == "draw" else 0.0)]
+		w.append(1.0 - float(w[0]))
+		firsts += 1 if w[first] == 1.0 else 0
+		if fs[0] != fs[1]:
+			for s in 2:
+				var mk: String = "%s v %s" % [fs[s], fs[1 - s]]
+				if not mu.has(mk): mu[mk] = [0, 0.0]
+				mu[mk][0] += 1; mu[mk][1] += w[s]
+		for s in 2:
+			for id in decks[s]:
+				if not st.has(id): st[id] = [0, 0.0, 0, 0.0, 0, 0.0, 0]
+				var r: Array = st[id]
+				r[0] += 1; r[1] += w[s]
+				if drawn[s].has(id): r[2] += 1; r[3] += w[s]
+				if played[s].has(id): r[4] += 1; r[5] += w[s]
+				if int(idle[s].get(id, 0)) >= 2 and not played[s].has(id): r[6] += 1
+	var f := FileAccess.open(out, FileAccess.WRITE)
+	f.store_string(JSON.stringify({"cards": st, "match": mu, "games": done, "rounds": rounds, "first": firsts, "decked": decked, "unfinished": long}))
+	print("CARDSIM games %d, mean rounds %.1f, first player wins %.1f%%, decked out %.2f%%, unfinished %d" % [done, float(rounds) / done, 100.0 * firsts / done, 100.0 * decked / done, long])
 
 # ------------------------------------------------------------------ tests
 var passes := 0
@@ -1596,7 +1812,7 @@ func selftest() -> void:
 	a = put(0, 0, "moth"); a.ready = true
 	var rch := put(1, 0, "archer")
 	await combat(0); await settle()
-	check("Reach blocks a flyer", p[1].life == LIFE and rch.hp == 0)
+	check("Reach blocks a flyer", p[1].life == LIFE and rch.hp == int(C.archer.h) - 2)
 	blank()
 	a = put(0, 0, "boar"); a.ready = true
 	var ar := put(1, 0, "fg_dwarf")
@@ -1781,7 +1997,8 @@ func selftest() -> void:
 			if rate < lo: lo = rate; lo_n = pw
 			if rate > hi: hi = rate; hi_n = pw
 	POW.erase("pw_none")
-	check("every hero power wins 50-64%% of mirror games against no power (lowest %s %.0f%%, highest %s %.0f%%)" % [lo_n, lo, hi_n, hi], lo >= 50.0 and hi <= 64.0)
+	# 300 games each is good to about three points; --powersim plays 1000 (v1.2: all 28 land between 53% and 63%)
+	check("every hero power is worth having and none runs away with it (lowest %s %.0f%%, highest %s %.0f%%)" % [lo_n, lo, hi_n, hi], lo >= 49.0 and hi <= 67.0)
 	# turn flow
 	blank()
 	p[0].max_e = 9
@@ -1836,6 +2053,7 @@ func selftest() -> void:
 		longest = maxi(longest, round_n)
 	check("120 AI-vs-AI games with specials and powers all finish (%d won by side 0, %d lost, %d drawn)" % [wins.win, wins.loss, wins.draw], finished == 120)
 	check("no game drags on past 40 rounds (longest %d)" % longest, longest <= 40)
+	await selftest_v12()
 	# rewards
 	var gold0: int = int(G.s.gold)
 	var m1: String = G.card_reward("brann", "win")
@@ -1856,3 +2074,221 @@ func selftest() -> void:
 		if C[id].has("r"): won_in += 1
 	check("cards you win go into your deck (up to 15)", won_in == 15)
 	G.s["cg"] = {"own": {}}
+
+# ---- v1.2: the whole life of a card, from finding it to playing it
+# every button on the screen can be reached with the d-pad, from the first one and from the last
+func reach_all(n: Node) -> bool:
+	for start in [0, n.hot.size() - 1]:
+		var seen := {start: true}
+		var q: Array = [start]
+		while not q.is_empty():
+			var at: int = q.pop_back()
+			for v in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+				n.focus = at; n.fkey = n.hkey(n.hot[at])
+				n.move_focus(v)
+				if not seen.has(n.focus): seen[n.focus] = true; q.append(n.focus)
+		if seen.size() < n.hot.size():
+			for i in n.hot.size(): if not seen.has(i): print("  can't reach %s" % n.hkey(n.hot[i]))
+			return false
+	return true
+
+func frames(n: int = 2) -> void: for i in n: await get_tree().process_frame
+
+func selftest_v12() -> void:
+	var cg0 = G.s.get("cg", {}).duplicate(true)
+	# the cards themselves: words that match what they do, and nobody outclassed
+	var words := true
+	for id in C:
+		for hk in ["arrive", "fall", "cast"]:
+			for op in C[id].get(hk, []):
+				for v in op.slice(1):
+					if (v is float or v is int) and int(v) > 1 and int(v) != 99 and String(C[id].x).find(str(int(v))) < 0 and String(C[id].x).findn({2: "two"}.get(int(v), "?")) < 0: words = false; print("  %s: does %s, says %s" % [C[id].n, str(op), C[id].x])
+			if C[id].has(hk) and hk != "cast" and String(C[id].x).find(hk.capitalize()) < 0: words = false; print("  no %s in the words: %s" % [hk, id])
+	check("every card's words give the numbers it really uses", words)
+	var rk := {"": 0, "rare": 1, "epic": 2, "legendary": 3}
+	var out: Array = []
+	for f in FACS:
+		var us: Array = (DECKS[f] + POOLS[f]).filter(func(id): return C[id].t == "unit")
+		for x in us:
+			for y in us:
+				var a: Dictionary = C[x]; var b: Dictionary = C[y]
+				if x == y or rk[String(b.get("r", ""))] > rk[String(a.get("r", ""))] or b.c > a.c or b.a < a.a or b.h < a.h or not (a.kw as Array).all(func(k): return k in b.kw): continue
+				var ea := str([a.get("arrive"), a.get("fall")])
+				if ea == str([null, null]) or ea == str([b.get("arrive"), b.get("fall")]): out.append("%s by %s" % [a.n, b.n])
+	if not out.is_empty(): print("  outclassed: ", out)
+	check("no unit is outclassed by another of its faction that's as easy to find", out.is_empty())
+	check("every keyword has a name and an explanation", C.values().all(func(c): return c.get("kw", []).all(func(k): return KW_N.has(k) and KW_T.has(k))))
+	check("every card has a strength from 1 to 10", C.keys().all(func(id): return C[id].has("token") or (C[id].has("s") and int(C[id].s) >= 1 and int(C[id].s) <= 10)))
+	# the forecast shown on Attack is what happens
+	var plain: Array = C.keys().filter(func(id): return C[id].t == "unit" and not C[id].has("fall"))
+	var same := 0
+	for g in 300:
+		blank(); rng.seed = 900 + g
+		for s in 2: for l in LANES: if rng.randf() < 0.75:
+			var u := put(s, l, plain[rng.randi_range(0, plain.size() - 1)])
+			u.ready = rng.randf() < 0.8; u.hp = rng.randi_range(1, int(u.hp))
+		p[0].life = 500; p[1].life = 500; p[0].pw = "pw_warcry"; p[1].pw = "pw_warcry"
+		var fc := forecast(0)
+		var alive := {}
+		for s in 2: for l in LANES: if p[s].lanes[l] != null: alive["%d:%d" % [s, l]] = p[s].lanes[l]
+		var dr: int = 0
+		await combat(0)
+		var ok := true
+		for k in alive:
+			var fell: bool = int(alive[k].hp) <= 0
+			if fell != (fc.u.has(k) and bool(fc.u[k][1])): ok = false
+		var lost: int = 500 - int(p[1].life)
+		for k in alive: if String(k).begins_with("1:") and has(alive[k], "drain"): dr = 1
+		if dr == 0 and lost != int(fc.hero): ok = false
+		if ok: same += 1
+	check("the attack forecast matches the real thing, 300 boards out of 300 (%d)" % same, same == 300)
+	# playing with a pad, through the same presses a player makes
+	for sig in [["pick", "pick"], ["open", "open"], ["play", "play"], ["ask", "play"], ["done", "done"]]:
+		G.s["cg"] = {"packs": {"ember": 1}}; opp_id = ""; opp_name = "Brann"
+		start_game("dawn"); mode = "play"; turn = 0
+		if sig[0] == "ask": ask = "forfeit"
+		for l in 3: put(0, l, "boar"); put(1, l + 1, "boar")
+		mode = sig[1]; over = "win" if mode == "done" else ""
+		want = ""; fkey = ""; await frames()
+		check("pad: every button can be reached (%s, %d of them)" % [sig[0], hot.size()], hot.size() >= 2 and reach_all(self))
+	ask = ""; over = ""
+	blank(); mouse_mode = false
+	p[0].hand = ["firebrand", "boar", "inferno"]; p[0].energy = 3; put(1, 2, "boar")
+	await frames(); activate({"act": "hand", "arg": 0}); await frames()
+	check("pad: picking up a card moves the pointer to a target for it", sel == 0 and String(hot_at().act) in ["slot", "hero"] and not target_for(hot_at()).is_empty())
+	cancel(); await frames()
+	check("pad: B puts it back, with the pointer on the card", sel == -1 and hkey(hot_at()) == "hand:0")
+	activate({"act": "hand", "arg": 1}); await frames(); activate(hot_at()); await frames()
+	check("pad: A, then A again, plays a unit", each_unit(0).size() == 1 and p[0].energy == 1 and p[0].hand.size() == 2)
+	activate({"act": "hand", "arg": 1})
+	check("a card you can't play says why", sel == -1 and msg.contains("needs 5 energy"))
+	blank(); p[0].pw = "pw_mend"; p[0].energy = 2; p[0].life = 10
+	activate({"act": "power", "arg": null}); await frames()
+	check("Mend can be aimed at your own hero", sel == -2 and hot.any(func(h): return h.act == "hero" and int(h.arg) == 0 and not target_for(h).is_empty()))
+	activate({"act": "hero", "arg": 0}); await frames()
+	check("and heals it", p[0].life == 12)
+	blank(); var rdy := put(0, 0, "boar"); rdy.ready = true
+	activate({"act": "end", "arg": null})
+	check("End turn asks once if you've an attack in hand", end_ask and turn == 0 and msg.contains("still attack"))
+	activate({"act": "attack", "arg": null}); await frames()
+	check("and forgets about it if you attack after all", not end_ask and p[1].life == LIFE - 3)
+	blank(); opp_id = "brann"; G.s["cg"] = {}
+	activate({"act": "leave", "arg": null})
+	check("Leave mid-game asks before it costs you the game", ask == "forfeit" and over == "")
+	activate({"act": "forfeit", "arg": null})
+	check("a forfeit is a loss, and only one", over == "loss" and mode == "done")
+	opp_id = ""
+	blank(); p[0].pw = "pw_darkpact"; start_turn(0); put(0, 0, "boar"); destroy(0, 0); await settle(); start_turn(1); put(0, 1, "boar"); destroy(0, 1); await settle()
+	check("Dark Pact pays once a round, whoever's turn it is", p[1].life == LIFE - 1)
+	# finding cards
+	var legs: Array = C.keys().filter(func(id): return String(C[id].get("r", "")) == "legendary")
+	check("each of the %d legendaries has a place of its own in the valley" % legs.size(), legs.size() == 50 and legs.all(func(id): return Cl.FEATS.has(id)) and Cl.FEATS.size() == 50)
+	var hints := true
+	for f in FACS: for id in DECKS[f] + POOLS[f]:
+		var h: Array = Cl.hint(id)
+		if h.is_empty() or String(h[0]).length() < 12 or str(h).contains("<null>"): hints = false; print("  no hint: ", id)
+	check("every card says where to find it", hints)
+	var sts := true
+	for id in Cl.FEATS: if String(Cl.FEATS[id][0]) == "story" and not St.STORIES.has(Cl.FEATS[id][1]): sts = false
+	check("and the stories it points to exist", sts)
+	var keep: Dictionary = G.s.duplicate(true)
+	G.s["cg"] = {}; G.s["descent_best"] = 11; G.s["mine_best"] = 0
+	var due: Array = Cl.feats_due()
+	check("clearing floor 10 pays out the cards for floors 5 and 10, once", "em_demon" in due and "dawn_champion" in due and not "lich" in due and Cl.feats_due().is_empty())
+	G.s["cg"] = {}; G.s.gold = 1000
+	check("a pack costs %dg and Marta puts out %d a day" % [Cl.PACK_COST, Cl.PACK_DAY], Cl.pack_buy("grove") == "" and Cl.pack_buy("grove") == "" and Cl.pack_buy("ember").contains("today") and int(G.s.gold) == 1000 - 2 * Cl.PACK_COST and Cl.packs("grove") == 2)
+	var n0: int = Cl.owned_n()
+	var got: Array = Cl.pack_open("grove", rng) + Cl.pack_open("grove", rng)
+	check("two packs hold six cards you didn't have, none legendary", got.size() == 6 and Cl.owned_n() == n0 + 6 and got.all(func(id): return C[id].f == "grove" and C[id].r != "legendary") and Cl.pack_open("grove", rng).is_empty())
+	Cl.pack_add("tide", 200); while not Cl.pack_open("tide", rng).is_empty(): pass
+	check("packs alone find every rare and epic, and then stop", Cl.owned_n() == 438 - 50 and Cl.pack_pool("tide").is_empty() and Cl.pack_buy("ember").contains("every"))
+	G.s["cg"] = {}
+	var w1: Array = []
+	for k in 30: w1.append(Cl.win_from("brann", "ember", rng))
+	check("beating Brann wins from Brann's own list first", w1.filter(func(id): return C[id].r != "legendary").all(func(id): return Cl._home[id] == "brann"))
+	G.s["cg"] = {}
+	check("a guardian drops one card a day", Cl.guardian_card(rng) != "" and Cl.guardian_card(rng) == "")
+	# decks
+	G.s["cg"] = {}
+	for id in POOLS["gloom"]: Cl.give(id)
+	check("auto takes fifteen", Cl.is_auto("gloom") and Cl.deck_for("gloom", rng).size() == 15)
+	var bok := true
+	for f in FACS:
+		for id in POOLS[f]: Cl.give(id)
+		for b in Cl.BUILDS:
+			var d: Array = Cl.build(f, b[0])
+			var uq := {}
+			for id in d: uq[id] = 1
+			if d.size() != 15 or uq.size() != 15 or not d.all(func(id): return C[id].f == f): bok = false
+			Cl.set_deck(f, d)
+			var rd: Dictionary = Cl.readout(f)
+			var sm := 0.0
+			for v in rd.curve: sm += float(v)
+			if absf(sm - 30.0) > 0.01 or absf(float(rd.unit) + float(rd.spell) + float(rd.gear) - 30.0) > 0.01 or Cl.advice(f) == "": bok = false
+	check("quick decks: five kinds for each faction, fifteen cards each, and the read-out adds up to thirty", bok)
+	var dk: Array = Cl.picks("gloom")
+	check("your own list is what goes to the table", Cl.deck_for("gloom", rng) == dk)
+	check("a sixteenth card won't go in", Cl.toggle("gloom", POOLS["gloom"].filter(func(id): return not id in dk)[0]).contains("fifteen") and Cl.picks("gloom").size() == 15)
+	check("taking one out works", Cl.toggle("gloom", dk[0]).contains("out") and Cl.picks("gloom").size() == 14 and not Cl.in_deck("gloom", dk[0]))
+	# a deck somebody has thought about should beat a random one
+	var fast0 := fast; fast = true
+	var won := 0
+	for g in 200:
+		var f: String = FACS[g % 5]
+		rng.seed = 4000 + g
+		var rnd: Array = POOLS[f].duplicate(); _shuffle(rnd)
+		p = [mk_player(f, Cl.build(f, "best"), POWERS[f][0]), mk_player(f, rnd.slice(0, 15), POWERS[f][0])]
+		if await play_out(g % 2) == "win": won += 1
+	fast = fast0
+	check("the Strongest quick deck beats random ones (%d%% of 200)" % (won / 2), won >= 110)
+	# the card book
+	G.s["cg"] = {}
+	for id in POOLS["ember"].slice(0, 40): Cl.give(id)
+	Cl.pack_add("ember", 2)
+	var bk: Node = load("res://cardbook.tscn").instantiate()
+	add_child(bk); await frames(3)
+	check("card book: opens on your faction, twelve to a page", bk.hot.size() > 25 and bk.ids.size() == 119)
+	var pads := true
+	for pg in [0, 4, 9]:
+		bk.page = pg; bk.refresh(); bk.want = ""; await frames()
+		if not reach_all(bk): pads = false
+	check("card book: every button can be reached on every page", pads)
+	var fok := true
+	for sh in bk.SHOWS.size(): for ty in bk.TYPES.size(): for ra in bk.RARS.size():
+		bk.f_show = sh; bk.f_type = ty; bk.f_rar = ra; bk.refresh()
+		if not bk.ids.all(bk.matches): fok = false
+	bk.clear_f(); bk.f_show = 2; bk.refresh()
+	check("card book: the filters agree with themselves; Missing shows the 60 you haven't got", fok and bk.ids.size() == 60)
+	bk.f_tag = "samurai"; bk.refresh()
+	check("card book: filtering by tribe", not bk.ids.is_empty() and bk.ids.all(func(id): return C[id].tribe == "samurai"))
+	bk.clear_f(); bk.f_sort = 1; bk.refresh()
+	check("card book: strongest first", range(1, bk.ids.size()).all(func(i): return Cl.rating(bk.ids[i - 1]) >= Cl.rating(bk.ids[i])))
+	for fx2 in FACS: bk.set_fac(fx2); await frames()
+	bk.open_pack("ember"); await frames(3)
+	check("card book: a pack opens onto its own screen", bk.reveal.size() == 3 and bk.hot.size() == 2 and Cl.packs("ember") == 1)
+	bk.queue_free()
+	G.s = keep; G.s["cg"] = cg0; opp_id = ""
+
+func play_out(who_first: int) -> String:
+	over = ""; round_n = 0; first = who_first; mode = "play"
+	p[1 - first].second = true
+	draw_cards(0, 4 if first == 0 else 5); draw_cards(1, 4 if first == 1 else 5)
+	var s := first
+	for t in 80:
+		start_turn(s); await settle()
+		if check_win(): break
+		for k in 12:
+			var m := best_move(s)
+			if not m.has("i"): break
+			await do_play(s, int(m.i), m.tg)
+			if over != "": break
+		if over != "": break
+		var ptg := ai_power_target(s)
+		if not ptg.is_empty(): await do_power(s, ptg)
+		if over != "": break
+		for l in LANES: if p[s].lanes[l] != null and p[s].lanes[l].ready and ai_should_hold(s, l): p[s].lanes[l].hold = true
+		await combat(s)
+		for l in LANES: if p[s].lanes[l] != null: p[s].lanes[l].hold = false
+		if over != "" or check_win(): break
+		s = 1 - s
+	return over
