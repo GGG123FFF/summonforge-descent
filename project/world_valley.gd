@@ -1073,6 +1073,7 @@ func journal_book_cells() -> Array:
 		var leg: bool = G.is_leg(String(fk))
 		var hint := "Not caught yet."
 		if leg: hint = "A legend. %s has heard of it." % String(G.NPCS[String(St.STORIES[String(G.LEGENDS[fk].story)].who)].n)
+		elif bool(G.FISH[fk].get("tide", false)): hint = "Not caught yet. Only in the still pool of the sea cave, past Tidal Cove." if fk == "crescentfin" else "Not caught yet. Tidal Cove's rock pools, at low water."
 		elif bool(G.FISH[fk].get("pot", false)): hint = "Not caught yet. Crab pots only."
 		elif G.FISH[fk].has("se"):
 			var sn: Array = []

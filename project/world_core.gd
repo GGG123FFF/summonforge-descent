@@ -574,7 +574,7 @@ func dig_up(i: int) -> void:
 	else:
 		var fk: Array = []
 		for k in G.FORAGE:
-			if G.season() in G.FORAGE[k].se: fk.append(k)
+			if G.season() in G.FORAGE[k].se and not bool(G.FORAGE[k].get("beach", false)): fk.append(k)
 		if fk.is_empty(): fk = ["berry"]
 		var f0: String = fk[rng.randi() % fk.size()]
 		G.inv_add("crops", f0); got("+1 %s" % G.FORAGE[f0].n, Color(0.70, 1.0, 0.62)); toast("Dug up some %s." % G.FORAGE[f0].n.to_lower(), 1.6)
@@ -2109,7 +2109,7 @@ const ROOM_MUSIC := {"hm_tolly": ["n_aquatic"], "hm_odo": ["n_aquatic"], "hm_wre
 	"house": ["22"], "market": ["22"], "smith": ["22"], "healer": ["18"], "elder": ["28"], "pass": ["10"], "camp": ["10"],
 	"glade": ["n_peaceful", "n_sunny"], "barn": ["n_goodtime"], "stable": ["n_goodtime"], "guild": ["n_adventure"], "cellar": ["n_quiet"],
 	"museum": ["n_calmvillage"], "harbour": ["n_boat", "n_aquatic"], "isle": ["n_mystical"],
-	"fen": ["n_mystical", "n_quiet"], "thorn": ["n_mystical", "n_peaceful"], "orchard": ["n_peaceful", "n_sunny"],
+	"fen": ["n_mystical", "n_quiet"], "thorn": ["n_mystical", "n_peaceful"], "cove": ["n_aquatic", "n_boat"], "seacave": ["n_mystical"], "orchard": ["n_peaceful", "n_sunny"],
 	"pasture": ["n_sunny", "n_goodtime"], "quarry": ["10", "n_adventure"], "seedhouse": ["n_calmvillage", "n_quiet"], "vault": ["10", "n_adventure"], "observatory": ["n_quiet", "n_calmvillage"]}
 
 func world_music() -> void:
@@ -2663,7 +2663,7 @@ func forage_spawn() -> void:
 	G.s.fday = int(G.s.day)
 	var pool: Array = []
 	for k in G.FORAGE:
-		if k != "berry" and G.season() in G.FORAGE[k].se: pool.append(k)
+		if k != "berry" and G.season() in G.FORAGE[k].se and not bool(G.FORAGE[k].get("beach", false)): pool.append(k)
 	var out: Array = []
 	var r := RandomNumberGenerator.new(); r.seed = int(G.s.day) * 131 + 7
 	var extra_f: int = int(roundf(4.0 * G.pet_power())) if G.pet_perk_is("hamster") else 0
@@ -2767,6 +2767,7 @@ const ROOMS := {
 	"hm_odo": {"n": "Odo's cottage", "fl": "ci_plank", "home": "odo"}, "hm_wick": {"n": "Wick's cottage", "fl": "ci_sbrick", "home": "wick"},
 	"hm_pip": {"n": "Pip's cottage", "fl": "ci_parq", "home": "pip"},
 	"thorn": {"n": "Thornwood", "fl": "ci_plank"},
+	"cove": {"n": "Tidal Cove", "fl": "ci_plank"}, "seacave": {"n": "The sea cave", "fl": "ci_stone"},
 }
 const HARBOUR_DOOR := Vector2(3952, 4406)   # v0.55: the foot of the pier on Lantern Quay, at the end of the Harbour Road
 const MUSEUM_DOOR := Vector2(880, 2720)   # v0.57: across Hall Green from the Elder
@@ -3016,7 +3017,7 @@ func cross_temple_now(into: bool) -> void:
 
 func room_blocked(p: Vector2) -> bool:
 	if room == "pass": return pass_blocked(p)
-	if room == "thorn": return vx_blocked(p)
+	if ZONES.has(room): return vx_blocked(p)
 	if p.x < RM_X0 or p.x > RM_X1 or p.y < RM_Y0 or p.y > RM_Y1: return true
 	if vx_owns(room) and vx_blocked(p): return true
 	if room == "glade" and (G.hs_open() or St.status("spring") == "active") and ((p - (HS_POS + Vector2(0, 8))) / Vector2(58, 40)).length() < 1.0: return true
@@ -3052,7 +3053,7 @@ func enter_room_now(r: String) -> void:
 	if room == "":
 		room_via = {}
 		room_out = door_out(r)
-	elif room == "thorn" and r != "thorn": room_via = {"room": room, "pos": P.pos, "face": -P.face}
+	elif ZONES.has(room) and not ZONES.has(r): room_via = {"room": room, "pos": P.pos, "face": -P.face}
 	room = r
 	P.pos = Vector2(640, 560); P.face = Vector2.UP
 	if r == "glade": G.s.flags["glade_found"] = true
@@ -3086,7 +3087,9 @@ func leave_room_now() -> void:
 
 # ---- doors (v0.60): the one table of where each place lets you out, and which way you face when it does
 # which way the screen wipes going in; anything not here is a plain door and fades
-const ROOM_WIPE := {"glade": "left", "orchard": "left", "fen": "left", "pasture": "up", "harbour": "down", "quarry": "up", "vault": "down", "pass": "up", "thorn": "left"}
+# rooms bigger than a screen, with their own coordinates and camera (world_wood.gd, world_cove.gd)
+const ZONES := ["thorn", "cove"]
+const ROOM_WIPE := {"cove": "right", "seacave": "up", "glade": "left", "orchard": "left", "fen": "left", "pasture": "up", "harbour": "down", "quarry": "up", "vault": "down", "pass": "up", "thorn": "left"}
 
 func door_out(r: String) -> Vector2:
 	match r:
@@ -3298,6 +3301,8 @@ func vx_door_out(_r: String) -> Vector2: return P.pos
 func vx_draw_back() -> void: pass
 func vx_cam(focus: Vector2) -> Vector2: return focus
 func vx_draw_zone(_f: Font) -> void: pass
+func vx_node_sc(_it: String) -> float: return 1.6
+func vx_node_ok(_i: int) -> bool: return true      # is this gather spot out of the water
 func vx_room_ds(_ds: Array) -> void: pass
 func vx_draw_ds(_e: Dictionary, _f: Font, _tms: float) -> void: pass
 # ---- hooks for world_land.gd (the remade valley, v0.51): empty stand-ins here, overridden there
@@ -3357,12 +3362,14 @@ const WILD_NODES := {
 	"fen": [Vector2(380, 330), Vector2(560, 470), Vector2(820, 300), Vector2(930, 470), Vector2(430, 560), Vector2(760, 560)],
 	"orchard": [Vector2(300, 352), Vector2(470, 256), Vector2(620, 462), Vector2(890, 352), Vector2(386, 576), Vector2(884, 576)],
 	"pasture": [Vector2(330, 300), Vector2(520, 250), Vector2(300, 560), Vector2(560, 590), Vector2(980, 300)],
-	"thorn": [Vector2(1290, 640), Vector2(520, 1440), Vector2(300, 700), Vector2(1110, 1420), Vector2(620, 170), Vector2(900, 190)]}
+	"thorn": [Vector2(1290, 640), Vector2(520, 1440), Vector2(300, 700), Vector2(1110, 1420), Vector2(620, 170), Vector2(900, 190)],
+	"cove": [Vector2(240, 430), Vector2(520, 390), Vector2(790, 450), Vector2(1000, 370), Vector2(110, 500), Vector2(560, 780), Vector2(1110, 730), Vector2(1470, 660)]}
 const WILD_SECRETS := {
 	"fen": [Vector2(320, 470), Vector2(1000, 330), Vector2(640, 250)],
 	"orchard": [Vector2(978, 468), Vector2(300, 262), Vector2(466, 506)],
 	"pasture": [Vector2(420, 430), Vector2(1000, 560)],
-	"thorn": [Vector2(1000, 700), Vector2(400, 1390), Vector2(1260, 1440)]}
+	"thorn": [Vector2(1000, 700), Vector2(400, 1390), Vector2(1260, 1440)],
+	"cove": [Vector2(380, 500), Vector2(900, 480), Vector2(640, 320)]}
 
 # the gatherables, and the one spot your companion has decided is interesting today
 func draw_wild_room() -> void:
@@ -3370,11 +3377,11 @@ func draw_wild_room() -> void:
 	if k == "": return
 	var tms := float(Time.get_ticks_msec()) / 1000.0
 	for i in WILD_NODES[k].size():
-		if not G.wnode_ready(k, i): continue
+		if not G.wnode_ready(k, i) or not vx_node_ok(i): continue
 		var np: Vector2 = WILD_NODES[k][i]
 		var it: String = G.wnode_item(k, i)
 		draw_circle(np + Vector2(0, 8), 13, Color(0, 0, 0, 0.18))
-		Art.piece(self, G.forage_node(it), np, 1.6)
+		Art.piece(self, G.forage_node(it), np, vx_node_sc(it))
 		var gl: float = 0.25 + 0.18 * sin(tms * 2.0 + float(i))
 		draw_circle(np + Vector2(0, -4), 15.0, Color(1.0, 0.96, 0.70, gl * 0.22))
 	var scent: int = G.pet_scent(k)
@@ -3396,7 +3403,7 @@ func wild_targets(list: Array) -> void:
 	var k := wild_key()
 	if k == "": return
 	for i in WILD_NODES[k].size():
-		if G.wnode_ready(k, i):
+		if G.wnode_ready(k, i) and vx_node_ok(i):
 			list.append({"id": "w:node:%d" % i, "pos": WILD_NODES[k][i], "r": 56.0, "label": "Gather %s" % G.item_name(G.wnode_item(k, i)).to_lower()})
 	var scent: int = G.pet_scent(k)
 	for i in WILD_SECRETS[k].size():
@@ -4519,7 +4526,7 @@ func draw_room_light() -> void:
 func draw_room(f: Font) -> void:
 	if room == "pass":
 		draw_pass(f); return
-	if room == "thorn":
+	if ZONES.has(room):
 		vx_draw_zone(f); return
 	draw_rect(Rect2(0, 0, 1280, 720), Color("15110e"))
 	var rd: Dictionary = ROOMS[room]
@@ -5140,6 +5147,7 @@ func start_fish(sea: bool = false) -> void:
 	if G.pet_perk_is("parrot"): wait_mod *= 1.0 - 0.35 * G.pet_power()  # a lookout on your shoulder
 	if G.flag_get("tolly_lure"): wait_mod *= G.LURE_BITE  # Tolly's lure, for a full catch log
 	if G.home_today("tolly"): wait_mod *= 0.75
+	if sea and G.flag_get("cave_float"): wait_mod *= 0.9
 	var zone_bonus: float = rod_tier * 0.03  # +0.03 zone width per tier
 	fs = {"sea": sea, "phase": "wait", "t": 0.0, "wait": rng.randf_range(1.5, 4.0) * wait_mod, "need": 1, "got": 0, "cur": 0.0, "zone": 0.5, "zw": 0.24 + 0.015 * G.skill("fish") + G.pstat("zone") + zone_bonus + (0.05 * G.pet_power() if G.pet_perk_is("parrot") else 0.0), "fish": "", "rod_tier": rod_tier}
 	mode = "fish"; Sfx.play("splash")
@@ -5177,9 +5185,9 @@ func fish_press() -> void:
 	match fs.phase:
 		"wait": fish_end("Too early. Nothing was biting.")
 		"bite":
-			var lg: String = "" if bool(fs.get("river", false)) or bool(fs.get("wood", false)) else G.leg_bite(G.water_of(bool(fs.get("sea", false)), bool(fs.get("pond", false))), rng)
+			var lg: String = "" if bool(fs.get("river", false)) or bool(fs.get("wood", false)) or bool(fs.get("tide", false)) else G.leg_bite(G.water_of(bool(fs.get("sea", false)), bool(fs.get("pond", false))), rng)
 			if lg != "": fs.fish = lg
-			else: fs.fish = G.fish_roll_wood(rng) if bool(fs.get("wood", false)) else G.fish_roll_pond(rng) if bool(fs.get("pond", false)) else G.fish_roll(rng, bool(fs.get("sea", false)))
+			else: fs.fish = G.fish_roll_tide(rng, bool(fs.get("cave", false))) if bool(fs.get("tide", false)) else G.fish_roll_wood(rng) if bool(fs.get("wood", false)) else G.fish_roll_pond(rng) if bool(fs.get("pond", false)) else G.fish_roll(rng, bool(fs.get("sea", false)))
 			fs.need = int(G.FISH[fs.fish].rd); fs.got = 0; fs.phase = "reel"; fs.t = 0.0
 			fs.zone = rng.randf_range(0.2, 0.8)
 			if lg != "":
@@ -5980,7 +5988,7 @@ func _process_all(delta: float) -> void:
 
 func cam_for(focus: Vector2) -> Vector2:
 	if room == "pass": return Vector2(640, clampf(focus.y, 360.0, PASS_H - 360.0))
-	if room == "thorn": return vx_cam(focus)
+	if ZONES.has(room): return vx_cam(focus)
 	if room != "": return Vector2(640, 360)
 	var xmax: float = W - 640.0
 	return Vector2(clampf(focus.x, 640.0, xmax), clampf(focus.y, 360.0, H - 360.0))

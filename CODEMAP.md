@@ -13,8 +13,9 @@ Read this first. Find things with `grep -n 'func name' project/*.gd`, then read 
 | scenes.gd | autoload Sc (v0.46): the scene engine. `SCENES` table (trig enter/morning/hour, at, hours, seasons, wx, hearts, flag, chance, once/per, cast, lines, fx) or a `make` function (births, Wick's check-up). `Sc.due(trig, room)`, `Sc.apply(d)`. Played by world_valley.gd `scene_play` (from `vx_tick` and `vx_scene_enter`). State in `G.s.scenes`, births in `G.s.births`. | 230 |
 | world_land.gd | v0.51 "the remade valley": sits between world_core and world_valley and overrides core's `lx_*` hooks (grep `hooks for world_land.gd` in core). Owns the land shape: the Hearth river (`RIVER` control points, `river_d`, `in_water`), waterfall, timber bridge (`BRIDGE`), ford (`FORD`), the farm duck pond, extra lanes (`FARM_LANES`/`VILLAGE_LANES`/`BROOK_LANES` via `lx_roads`), the paved high street (`paved`), Brookside (`BROOKSIDE`, `HILL` + Fenn's observatory `OBS_*`, standing stones `STONES_C`, boathouse, meadow), hand-placed groves and set dressing (`GROVES`, `*_DECO`), the ragged forest edges and farm hedgerow (`build_fringe`), and the Cinder Stair's ground (`lx_cinder`, wandering walls `cin_x0/cin_x1`, `lava_pools`, `MARSH`). | 640 |
 | world_wood.gd | v0.60: friends' homes (`HOME_DOORS`, `HOME_ROOMS`) and Thornwood (`TH_*`). Extends world_valley, overrides the same `vx_*` hooks | 560 |
+| world_cove.gd | v0.61: Tidal Cove (`CV_*`) and the sea cave (`SC_*`). Extends world_wood | 480 |
 | transit.gd | autoload Tr (v0.60): the one screen transition. `Tr.go(swap, kind, at)`, `Tr.scene(path, kind)`, `Tr.busy()`, `Tr.finish()` | 130 |
-| world.gd | test layer ONLY: extends world_wood (which extends world_valley, then world_land, then world_core). `_setup_shot()` presets (--shot=name) and `run_tests()` (--selftest, ~1900 checks in one function; use unique local names). The scene attaches this file. | 2232 |
+| world.gd | test layer ONLY: extends world_cove (then world_wood, world_valley, world_land, world_core). `_setup_shot()` presets (--shot=name) and `run_tests()` (--selftest, ~1900 checks in one function; use unique local names). The scene attaches this file. | 2232 |
 | g.gd | autoload G: save state `G.s`, all data tables (crops, fish, dishes, pets, villagers, heart events, achievements), economy rules | 2761 |
 | combat.gd | combat scene (Descent floors, bosses) + its own --selftest | 2442 |
 | cards.gd | the card table: Summonforge (the web card game) played natively vs a villager. Rules engine (op-list effects, Burn/Poison, tribes, hero powers incl. passives), villager AI (ops_value scoring), board drawing, mouse+pad input, collection (win a villager's card; G.s.cg.own), --selftest (56 checks incl. 120 AI-vs-AI games) and --shot=board/pick/hand. Data+art: art/cards/cards.json + <id>.png, 528 cards. Entry: npc_menu -> world_core card_table(id). Prize/decks: G.CARD_RIVALS, G.CARD_PRIZE, G.card_reward, cards.gd win_card. | 1500 |
@@ -113,7 +114,7 @@ Read this first. Find things with `grep -n 'func name' project/*.gd`, then read 
 ## Test and ship loop
 ```
 GD=/home/claude/tools/Godot_v4.3-stable_linux.x86_64   # from /home/claude/summonforge-descent/project
-timeout 170 $GD --headless --path . res://world.tscn --quit-after 60 -- --selftest   # 1583 PASS / 0 FAIL at v0.60 (prints a BALANCE line: farming year, quarry year, full-play year)
+timeout 170 $GD --headless --path . res://world.tscn --quit-after 60 -- --selftest   # 1618 PASS / 0 FAIL at v0.61 (prints a BALANCE line: farming year, quarry year, full-play year)
 timeout 120 $GD --headless --path . res://combat.tscn --quit-after 60 -- --selftest  # 159/0
 timeout 120 $GD --headless --path . res://hub.tscn --quit-after 30 -- --selftest     # 141/0
 timeout 170 $GD --headless --path . res://cards.tscn --quit-after 20000 -- --selftest # 63/0 (card table, ~3 min incl. balance sims)
@@ -166,3 +167,11 @@ Not ported yet (export skips them): Terrain (tr_*) and Set traps (set_*), the Va
 - Thornwood is room "thorn" with its own coordinates (`TH` 1536 x 1664) and camera (`vx_cam`). Open ground is `TH_AREAS` + `TH_WAYS` (`th_d` = distance outside it); paths are `TH_PATHS`, laid in `zone_dirt` and drawn with the valley's earth tiles while `zone_on`. The ground is baked once per season into `th_vp` by wood_ground.gd. Trees: `th_make_trees`, kept back from walkable ground.
 - Flags: `thorn_open` (brambles), `thorn_cut` (south track), `thorn_chest`, `thorn_p0..3`, `thorn_book`; `s.oak_week`.
 - Dev: `--shot=in_ROOM-X_Y[_e|_n|_w|_a] [--open]`; `--perfzone=thornwood`.
+
+## Tidal Cove (v0.61)
+- Room "cove" (1792 x 1024) is in `ZONES` (world_core) with "thorn": rooms with their own coordinates, `vx_cam`, `vx_blocked` and `vx_draw_zone`. A new zone goes in that list.
+- The tide: `G.tide_out()` 0..1 by the clock (out 6 to 11 and 17 to 22), `tide_low`, `tide_no` (which low water, for daily limits), `tide_text`. The water's edge is `cove_sea(x)`, between `sea_hi` and `sea_lo`; collision, targets, gather spots (`vx_node_ok`) and drawing all read it. `cove_tick` walks you up the beach ahead of it or carries you to `CV_SAFE`.
+- Art: `tools/bake_cove.py` bakes `art/cove_ground.png` (the whole still ground) and `art/cove.png`, and writes the `cv_*` rects into atlas.json. Its `shore_hi` and `POOLS` must match `sea_hi` and `CV_POOLS`.
+- Fish with `"tide": true` are only ever rolled by `G.fish_roll_tide`; forage with `"beach": true` never spawns on the farm, in the Glade or in the stall's wants.
+- State: `s.shells`, `s.rpool`, `s.wreck_week`; flags `cove_seen`, `cove_boat`, `cave_float`, `shell_full`, `wreck_seen`. Discovery letters: `G.place_mail`.
+- Dev: `--shot=in_cove-X_Y --at=9 [--boat]`; `--perfzone=tidal`.

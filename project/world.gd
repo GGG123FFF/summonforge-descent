@@ -1,4 +1,4 @@
-extends "res://world_wood.gd"
+extends "res://world_cove.gd"
 # The overworld's test layer. world_core.gd holds the game itself (data, logic, drawing, HUD); this file
 # extends it with the screenshot presets (--shot=<name>) and the self-test (--selftest).
 # The scene attaches THIS script, so the game runs through here - core calls run_tests()/_setup_shot()
@@ -18,6 +18,9 @@ func _setup_shot() -> void:
 		for nid in G.NPCS: G.s.friend[nid] = 60
 		for tf in ["thorn_open", "thorn_cut", "thorn_chest", "thorn_p0", "thorn_p1", "thorn_p2", "thorn_p3"]:
 			G.s.flags[tf] = "--open" in OS.get_cmdline_user_args() and tf in ["thorn_open", "thorn_cut"]
+		for ua2 in OS.get_cmdline_user_args(): if ua2.begins_with("--at="): G.s.time = float(ua2.substr(5))
+		if "--boat" in OS.get_cmdline_user_args(): G.set_flag("cove_boat")
+		else: G.s.flags["cove_boat"] = false
 		enter_room(rq[0]); P.pos = Vector2(float(xy[0]), float(xy[1])); P.face = Vector2.DOWN
 		return
 	if shot.begins_with("at_"):
@@ -731,7 +734,7 @@ func m_route(a: Vector2, b: Vector2, box: Rect2) -> float:
 
 # ---- dev: --perf walks the camera through every zone and times the script work of each frame
 var perf_only: String = ""
-var perf_zones := [["farm house and yard", Vector2(600, 800)], ["farm fields + paddocks", Vector2(1300, 900)], ["east fields, all planted", Vector2(2200, 1100)], ["south fields + wood", Vector2(2000, 1550)], ["Thornwood, by the oak", Vector2(760, 900)], ["Thornwood, in the trees", Vector2(1130, 1200)], ["village square", Vector2(1240, 2500)],
+var perf_zones := [["farm house and yard", Vector2(600, 800)], ["farm fields + paddocks", Vector2(1300, 900)], ["east fields, all planted", Vector2(2200, 1100)], ["south fields + wood", Vector2(2000, 1550)], ["Tidal Cove, low water", Vector2(900, 620)], ["Tidal Cove, high water", Vector2(900, 460)], ["Thornwood, by the oak", Vector2(760, 900)], ["Thornwood, in the trees", Vector2(1130, 1200)], ["village square", Vector2(1240, 2500)],
 	["Pond Green", Vector2(2150, 2600)], ["Garden Lane", Vector2(1600, 3160)], ["Brookside", Vector2(4122, 2690)], ["Lost Temple", Vector2(3628, 800)], ["Cinder Stair", Vector2(1280, 3880)],
 	["Gate Court + lava lake", Vector2(1280, 4230)], ["Harbour Road", Vector2(3612, 3880)], ["Lantern Quay", Vector2(3952, 4380)],
 	["village square, rain at night", Vector2(1240, 2500)], ["market (room)", Vector2(640, 450)]]
@@ -766,7 +769,9 @@ func _perf_goto(i: int) -> void:
 	if room != "": room = ""
 	G.s.wx = 0; G.s.time = 12.0
 	if String(z[0]).contains("rain"): G.s.wx = 1; G.s.time = 21.0
-	if String(z[0]).begins_with("Thornwood"):
+	if String(z[0]).begins_with("Tidal"):
+		G.s.time = 9.0 if String(z[0]).contains("low") else 14.0; cove_exit = "quay"; enter_room("cove"); P.pos = z[1]
+	elif String(z[0]).begins_with("Thornwood"):
 		th_exit = "farm"; enter_room("thorn"); P.pos = z[1]
 	elif String(z[0]).contains("room"):
 		P.pos = ROOM_DOORS.market; enter_room("market"); P.pos = z[1]
@@ -2553,7 +2558,7 @@ func run_tests() -> void:
 	check("the valley secret is remembered and counted", G.osecret_found(String(G.OSECRETS[osc0].id)) and G.osecrets_found() >= 1)
 	check("it cannot be dug a second time", not bool(G.osecret_dig(osc0).ok))
 	check("today's scent has moved on", G.opet_scent() != osc0)
-	check("the ledger counts wild and valley secrets together", G.secrets_total() == 23 and G.secrets_found() >= 2)
+	check("the ledger counts wild and valley secrets together", G.secrets_total() == 26 and G.secrets_found() >= 2)
 	# digging costs energy, so an exhausted farmer is sent home empty-handed
 	G.s.en = 0.0
 	var tired: Dictionary = G.osecret_dig(G.opet_scent())
@@ -2563,7 +2568,7 @@ func run_tests() -> void:
 	for ose2 in G.OSECRETS: G.set_flag("sec_" + String(ose2.id))
 	for wk2 in G.SECRETS:
 		for wsx in G.SECRETS[wk2]: G.set_flag("sec_" + String(wsx.id))
-	check("with all twenty-three found there is nothing left to smell", G.opet_scent() < 0 and G.pet_scent("fen") < 0 and G.pet_scent("pasture") < 0 and G.secrets_found() == 23)
+	check("with all twenty-six found there is nothing left to smell", G.opet_scent() < 0 and G.pet_scent("fen") < 0 and G.pet_scent("pasture") < 0 and G.secrets_found() == 26)
 
 	# ---- companions: naming, the water bowl, love tiers and what each kind is good at
 	G.fresh(); G.s.gold = 9000; G.s.day = 5; room = ""
@@ -2703,7 +2708,7 @@ func run_tests() -> void:
 	check("a recipe gated on hearts still explains itself", G.dish_why("gratin").contains("hearts") and G.dish_why("gratin").contains("Marta"))
 	check("a recipe with no gate needs no explaining", G.dish_why("stew") == "")
 	# the fish
-	check("the fish table: thirty-five to catch, plus the four legendaries", G.FISH.size() == 39 and G.FISH.keys().filter(func(k): return G.is_leg(String(k))).size() == 4)
+	check("the fish table: forty to catch, plus the four legendaries", G.FISH.size() == 44 and G.FISH.keys().filter(func(k): return G.is_leg(String(k))).size() == 4)
 	var fish_ok := true
 	var by_season := [0, 0, 0, 0]
 	for fk in G.FISH:
@@ -2856,6 +2861,7 @@ func run_tests() -> void:
 	test_travel()
 	test_homes()
 	test_thorn()
+	test_cove()
 
 # ---------------------------------------------------------------- v0.44: beyond the hedge
 func test_valley() -> void:
@@ -3532,7 +3538,7 @@ func test_fish_round() -> void:
 	for k in G.LOG_ORDER: lo[k] = true
 	check("catch log: lists every species exactly once", lo.size() == G.FISH.size() and G.LOG_ORDER.size() == G.FISH.size())
 	check("fish art: roe and aged roe have icons, and the koi sheet loads", Art.atlas.has("f_i_roe") and Art.atlas.has("f_i_aroe") and Art.tex("koi.png") != null)
-	check("fish art: 39 species, the four legendaries among them", G.FISH.size() == 39 and G.is_leg("dawnkoi") and G.is_leg("frostfin") and not G.is_leg("carp"))
+	check("fish art: 44 species, the four legendaries among them", G.FISH.size() == 44 and G.is_leg("dawnkoi") and G.is_leg("frostfin") and not G.is_leg("carp"))
 	# sizes and records
 	var sz_ok := true
 	for k2 in G.FISH:
@@ -3765,6 +3771,9 @@ func more_door_rows() -> Array:
 	rows.append(["Thornwood", "Deer path to the Glade", Vector2.ZERO, "th:glade", "glade", "thorn"])
 	rows.append(["Thornwood", "Hedge gap to the Orchard", Vector2.ZERO, "th:orch", "orchard", "thorn"])
 	rows.append(["Harbour", "Ferry to Lantern Isle", Vector2.ZERO, "hb:ferry", "isle", "harbour"])
+	rows.append(["Lantern Quay", "Beach steps to Tidal Cove", COVE_DOOR + Vector2(-40, 0), "wd:cove", "cove", "", "", "cv:quay"])
+	rows.append(["Brookside", "Boathouse, by boat", BOATHOUSE + Vector2(0, 54), "lx:boathouse", "cove", "", "", "cv:boat"])
+	rows.append(["Tidal Cove", "Sea cave, low water", Vector2.ZERO, "cv:cave", "seacave", "cove", "", "sc:out"])
 	rows.append(["Old Quarry", "Guild vault", Vector2.ZERO, "q:lair", "vault", "quarry", "vault"])
 	return rows
 
@@ -3823,6 +3832,7 @@ func run_locks() -> Array:
 		["Market, at night", ROOM_DOORS.market + Vector2(0, 30), "night"], ["Smithy, at night", ROOM_DOORS.smith + Vector2(0, 30), "night"], ["Healer, at night", ROOM_DOORS.healer + Vector2(0, 30), "night"]]
 	for id in HOME_DOORS: rows.append([G.HOMES[id].n, HOME_DOORS[id] + Vector2(0, 34), ""])
 	rows.append(["Quarry bridge", Vector2.ZERO, "vx:quarry", "pass"]); rows.append(["Ferry", Vector2.ZERO, "hb:ferry", "harbour"])
+	rows.append(["Holed rowing boat", Vector2.ZERO, "cv:boat", "cove"])
 	rows.append(["Grove brambles", Vector2.ZERO, "th:bram", "thorn"])
 	for r in rows:
 		G.fresh(); G.s.intro = true; G.s.day = 2; G.s.time = 23.0 if r[2] == "night" else 12.0; G.s.gold = 0
@@ -3832,6 +3842,7 @@ func run_locks() -> Array:
 		if r.size() > 3:
 			if r[3] == "pass": enter_pass()
 			elif r[3] == "thorn": thorn_go("farm")
+			elif r[3] == "cove": cove_go("quay")
 			else: enter_room(r[3])
 			for c in room_walk(P.pos, 16.0):
 				P.pos = c
@@ -3857,7 +3868,7 @@ func door_state() -> void:
 	G.fresh(); G.s.intro = true; G.s.ch1_done = true; G.s.chapter = 5; G.s.bosses = 4; G.s.descent_best = 20; G.s.day = 2; G.s.time = 12.0; G.s.wx = 0
 	G.s.elems = [true, true, true, true]; G.s.runes = [true, true, true, true]; G.s.gold = 9000; G.s.house = 2
 	for bk in G.FARM_BUILD_ORDER: G.set_flag(G.build_flag(String(bk)))
-	for fl in ["cellar_found", "quarry_open", "ledger_open", "ferry", "c3_done", "obs_done", "vault_done", "hs_done", "seedhouse_open", "ferry_fix", "quarry_bridge", "land_quarry", "thorn_open", "thorn_cut"]: G.set_flag(fl)
+	for fl in ["cellar_found", "quarry_open", "ledger_open", "ferry", "c3_done", "obs_done", "vault_done", "hs_done", "seedhouse_open", "ferry_fix", "quarry_bridge", "land_quarry", "thorn_open", "thorn_cut", "cove_boat"]: G.set_flag(fl)
 	for sid in St.STORIES: St.st()[sid] = {"done": true}
 	G.s["cart_st"] = {}
 	for ck in G.CART_STOPS: G.s.cart_st[ck] = true
@@ -3885,6 +3896,7 @@ func door_check(r: Array) -> Dictionary:
 	var f: Array = []
 	var res := {"area": r[0], "trigger": r[1], "spawn": "", "back": "", "faults": f}
 	mode = "play"; room_via = {}
+	if String(r[4]) in ["cove", "seacave"]: G.s.time = 9.0
 	var exit_id: String = String(r[7]) if r.size() > 7 else ""
 	var stand: Vector2 = r[2]
 	if String(r[5]) != "":
@@ -4239,6 +4251,104 @@ func test_thorn() -> void:
 	room = ""; room_via = {}; th_exit = "farm"
 	P.pos = GLADE_DOOR + Vector2(34, 0); enter_room("glade"); leave_room()
 	check("thornwood: and the farm's own deer path still leads home", room == "" and P.pos.distance_to(GLADE_DOOR) < 60.0)
+
+func test_cove() -> void:
+	G.fresh(); G.s.intro = true; G.s.time = 9.0; G.s.en = 100.0; room = ""; mode = "play"; tut = -1; _build_solids()
+	check("tide: out in the morning and evening, in between and at night", G.tide_out(9.0) == 1.0 and G.tide_out(19.0) == 1.0 and G.tide_out(14.0) == 0.0 and G.tide_out(2.0) == 0.0 and absf(G.tide_out(11.5) - 0.5) < 0.01)
+	var jump := 0.0
+	for m in 24 * 60: jump = maxf(jump, absf(G.tide_out(float(m + 1) / 60.0) - G.tide_out(float(m) / 60.0)))
+	check("tide: it never jumps", jump < 0.02)
+	P.pos = COVE_DOOR + Vector2(-40, 0)
+	check("cove: the beach steps on the quay say how the tide is", String(find_target().get("id", "")) == "wd:cove" and String(find_target().label).contains("low until 11am"))
+	cove_go("quay")
+	check("cove: you come down the steps facing the beach", room == "cove" and not cove_blocked(P.pos) and P.face == Vector2.RIGHT)
+	check("cove: the camera stops at the edges", cam_for(Vector2.ZERO) == Vector2(640, 360) and cam_for(CV) == CV - Vector2(640, 360))
+	var low := {}
+	for c in room_walk(P.pos, 12.0): P.pos = c; low[String(room_target().get("id", ""))] = true
+	check("cove: at low water the pools, wreck, cave, boat, board and all eight gather spots can be walked to", ["cv:pool:0", "cv:pool:1", "cv:pool:2", "cv:pool:3", "cv:wreck", "cv:cave", "cv:boat", "cv:board", "cv:quay", "cv:surf"].all(func(k): return low.has(k)) and range(8).all(func(i): return low.has("w:node:%d" % i)))
+	G.s.time = 14.0; P.pos = CV_IN + Vector2(40, 0)
+	var hi := {}
+	for c in room_walk(P.pos, 12.0): P.pos = c; hi[String(room_target().get("id", ""))] = true
+	check("cove: at high water the sea has the pools, wreck and cave, and leaves you the beach", not hi.has("cv:pool:0") and not hi.has("cv:pool:3") and not hi.has("cv:wreck") and not hi.has("cv:cave") and hi.has("cv:boat") and hi.has("cv:quay") and hi.has("cv:surf") and hi.has("w:node:0") and not hi.has("w:node:6"))
+	check("cove: secrets are buried above the tide line", WILD_SECRETS.cove.all(func(p): return not cove_blocked(p)))
+	# caught out by the tide, everywhere you could be standing
+	G.s.time = 9.0; P.pos = CV_IN + Vector2(40, 0)
+	var spots: Array = room_walk(P.pos, 48.0)
+	var stuck := 0
+	for sp in spots:
+		P.pos = sp; G.s.time = 11.0; mode = "play"
+		for k in 420:
+			G.s.time = minf(12.5, G.s.time + 0.005)
+			cove_tick(0.016)
+		if cove_blocked(P.pos): stuck += 1
+	check("cove: the tide never leaves you standing in the sea (%d places tried)" % spots.size(), spots.size() > 120 and stuck == 0)
+	# rock pools
+	G.s.time = 9.0; G.s.day = 3
+	cove_interact("cv:pool:0"); mode = "play"; fs = {}
+	cove_interact("cv:pool:0"); mode = "play"; fs = {}
+	check("pools: two catches, then quiet", G.pool_left(0) == 0 and G.pool_left(1) == 2)
+	cove_interact("cv:pool:0")
+	check("pools: and a quiet pool doesn't take a cast", fs.is_empty() and mode == "play")
+	G.s.time = 18.0
+	check("pools: the next tide fills it", G.pool_left(0) == 2)
+	var kinds := {}
+	for se in 4:
+		G.s.day = se * G.SEASON_DAYS + 3
+		for i in 200: kinds[G.fish_roll_tide(rng)] = true
+	check("pools: blenny, wrasse, boxfish and pipefish all turn up over a year, the crescentfin never", ["blenny", "wrasse", "boxfish", "pipefish"].all(func(k): return kinds.has(k)) and not kinds.has("crescentfin"))
+	var cv2 := 0
+	for i in 300: if G.fish_roll_tide(rng, true) == "crescentfin": cv2 += 1
+	check("pools: the crescentfin lives in the cave", cv2 > 50 and cv2 < 140)
+	var strays := {}
+	for se in 4:
+		G.s.day = se * G.SEASON_DAYS + 3
+		for i in 400: strays[G.fish_roll(rng, true)] = true; strays[G.fish_roll(rng, false)] = true
+	check("pools: none of them bite anywhere else", not strays.keys().any(func(k): return bool(G.FISH[k].get("tide", false))))
+	# shells
+	G.fresh(); G.s.time = 9.0; G.s.en = 100.0
+	var seen := {}
+	for d in range(1, G.SEASON_DAYS * 4 + 1):
+		G.s.day = d; G.s.en = 100.0
+		for i in 8: G.wnode_pick("cove", i)
+	check("shells: a year on the beach fills the shell book, two a season", G.s.get("shells", {}).size() == 8 and G.flag_get("shell_full"))
+	check("shells: and the cord of shells is worth a health", is_equal_approx(G.home_stat("hp"), 1.0))
+	room = ""; G.s.fday = 0; forage_spawn()
+	check("shells: nothing off the beach grows on the farm", not G.s.get("forage", []).any(func(e): return bool(G.FORAGE[String(e.id)].get("beach", false))) and G.s.forage.size() > 3)
+	check("shells: the Journal has the book", journal_book_cells().any(func(c): return String(c.book).begins_with("The shell book  (8/8)")))
+	G.fresh(); G.s.mail = []
+	for d in 9: G.new_day()
+	check("letters: Wren writes about Thornwood and Odo about the cove, once each", G.s.mail.filter(func(m): return String(m.text).contains("stone arch")).size() == 1 and G.s.mail.filter(func(m): return String(m.text).contains("past the lighthouse")).size() == 1)
+	# the wreck, the boat, the cave
+	G.fresh(); G.s.time = 9.0; G.s.en = 100.0; G.s.day = 3; room = ""; cove_go("quay")
+	cove_interact("cv:wreck"); mode = "play"; dlg = []
+	var c0: int = G.crop_total()
+	cove_interact("cv:wreck"); mode = "play"; dlg = []
+	check("wreck: one find a week", not G.wreck_ready() and G.crop_total() == c0)
+	G.s.day += 7
+	check("wreck: and the sea works another loose", G.wreck_ready())
+	G.s.crops = {"driftwood": 4}
+	cove_interact("cv:boat"); mode = "play"; dlg = []
+	check("boat: four pieces of driftwood won't mend it", not G.flag_get("cove_boat") and int(G.s.crops.driftwood) == 4 and room == "cove")
+	G.s.crops = {"driftwood": 6}
+	cove_interact("cv:boat")
+	check("boat: five will", G.flag_get("cove_boat") and int(G.s.crops.driftwood) == 1)
+	cove_interact("cv:boat")
+	check("boat: and she rows to the old boathouse", room == "" and P.pos.distance_to(BOATHOUSE) < 90.0 and not blocked(P.pos) and String(find_target().get("id", "")) == "lx:boathouse")
+	lx_interact("lx:boathouse")
+	check("boat: and back", room == "cove" and P.pos.distance_to(CV_BOAT) < 100.0 and not cove_blocked(P.pos))
+	cove_interact("cv:cave")
+	check("cave: in over the flats at low water", room == "seacave")
+	cave_interact("sc:chest"); mode = "play"; dlg = []
+	var pc: int = int(G.s.crops.get("pearl", 0))
+	cave_interact("sc:chest"); mode = "play"; dlg = []
+	check("cave: the chest gives its float and pearl once", G.flag_get("cave_float") and pc >= 1 and int(G.s.crops.get("pearl", 0)) == pc)
+	G.s.time = 14.0; G.s.en = 6.0; P.pos = Vector2(640, 580)
+	check("cave: with the tide in, the way out says what it costs", String(room_target().label).contains("15 energy"))
+	cave_interact("sc:out")
+	check("cave: and always lets you out, tired or not, onto dry sand", room == "cove" and not cove_blocked(P.pos) and float(G.s.en) == 0.0)
+	cove_leave("quay")
+	check("cove: up the steps to the quay", room == "" and P.pos.distance_to(COVE_DOOR) < 60.0 and not blocked(P.pos))
+	room = ""
 
 func wm_make(at: Vector2, hp: float, st: String = "roam") -> Dictionary:
 	return {"pos": at, "hp": hp, "mhp": hp, "k": "tf_slime_black", "st": st, "t": 9.0, "face": Vector2.LEFT, "hurt": 0.0, "kb": Vector2.ZERO, "tgt": at}

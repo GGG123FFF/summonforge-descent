@@ -356,6 +356,10 @@ const FISH := {
 	"anglerfish": {"sell": 430, "w": 1.6, "rd": 3, "sea": true, "se": [3]},
 	"prawn": {"sell": 40, "w": 0.0, "rd": 1, "pot": true, "sea": true},
 	"whelk": {"sell": 22, "w": 0.0, "rd": 1, "pot": true, "sea": true},
+	# Tidal Cove's rock pools (v0.61): "tide" keeps them out of every other water. The crescentfin lives only in the sea cave
+	"blenny": {"n": "Rock blenny", "sell": 24, "w": 30.0, "rd": 1, "tide": true}, "wrasse": {"n": "Cuckoo wrasse", "sell": 44, "w": 16.0, "rd": 1, "tide": true, "se": [0, 1]},
+	"boxfish": {"n": "Boxfish", "sell": 62, "w": 11.0, "rd": 2, "tide": true, "se": [1, 2]}, "pipefish": {"n": "Pipefish", "sell": 52, "w": 13.0, "rd": 2, "tide": true, "se": [2, 3]},
+	"crescentfin": {"n": "Crescentfin", "sell": 240, "w": 1.0, "rd": 3, "tide": true},
 	# the four legendaries (v0.49): never rolled. Each is hunted through its own storyline, and the first
 	# one landed is mounted in your house; after that one turns up now and then, worth a record, not money
 	"dawnkoi": {"n": "Dawn koi", "sell": 50, "w": 0.0, "rd": 4, "se": [0], "leg": true},
@@ -601,7 +605,7 @@ func pet_day(news: Array) -> void:
 			s.gold += take
 			news.append("%s left %dg on the doorstep. You decide not to ask." % [p.name, take])
 
-const VERSION := "0.60.0"
+const VERSION := "0.61.0"
 const VERSION_DATE := "22 Dec 2026"
 # mine easter eggs by floor (found in the hidden chambers); EGGS holds what they say and give
 const MINE_EGGS := {2: "duck", 3: "frog", 4: "bell", 5: "ghost", 8: "cat", 9: "bat", 11: "totem", 13: "rock", 17: "bard", 21: "jon", 25: "map", 33: "dev", 42: "answer"}
@@ -967,11 +971,21 @@ func home_stat(stat: String) -> float:
 	if stat == "dbl" and flag_get("thorn_book"): t += 0.05
 	if stat == "max_en" and int(s.get("oak_week", -1)) == week(): t += 15.0
 	if stat == "hp" and home_today("wick"): t += 2.0
+	if stat == "hp" and flag_get("shell_full"): t += 1.0
 	if stat == "dmg" and home_today("brann"): t += 0.05
 	return t
 
 func home_today(id: String) -> bool:
 	return int(s.get("home_day", {}).get(id, -1)) == int(s.day)
+
+# a letter apiece about the two places off the edge of the map, unless you've already found them
+func place_mail() -> void:
+	if not s.has("mail"): return
+	for m in [[4, "thorn_seen", "wren", "If you've an hour, walk out through the stone arch at the bottom corner of your farm. That's Thornwood. I lost some pages of my notebook in there, and I'd be glad of them."],
+		[8, "cove_seen", "odo", "There are steps down to a beach past the lighthouse, at the east end of the quay. Go at low water, %s, or you'll only see the half of it." % LOW_TEXT]]:
+		if int(s.day) < int(m[0]) or flag_get("mail_" + String(m[1])): continue
+		set_flag("mail_" + String(m[1]))
+		if not flag_get(String(m[1])): s.mail.append({"who": String(NPCS[m[2]].n), "text": String(m[3])})
 
 # the letter that says the door is open, once
 func home_mail(id: String) -> void:
@@ -1018,7 +1032,7 @@ func home_daily(id: String) -> String:
 			var fl: Array = []
 			for k in FISH:
 				if bool(FISH[k].get("sea", false)) and fish_ok(k, true): fl.append(item_name(k).to_lower())
-			return "The tide table for today: %s." % ", ".join(PackedStringArray(fl.slice(0, 8)))
+			return "Low water %s. In the bay today: %s." % [LOW_TEXT, ", ".join(PackedStringArray(fl.slice(0, 8)))]
 		"fenn":
 			for i in OSECRETS.size():
 				var o: Dictionary = OSECRETS[(i + int(s.day)) % OSECRETS.size()]
@@ -1029,6 +1043,71 @@ func home_daily(id: String) -> String:
 			if n % 5 == 0: return "The next floor down is %d: %s. Pip has drawn a skull, and underlined it." % [n, BOSSES[clampi(n / 5 - 1, 0, BOSSES.size() - 1)].n]
 			return "Floor %d, says the least burnt map: %s" % [n, ["winding halls, with more than one way round.", "one great hall, with pockets off it worth looking in.", "a string of rooms with narrow doors between them.", "a ring of rooms round a sealed vault. Look for the lever."][(n - 1) % 4]]
 	return ""
+
+# ---- Tidal Cove (v0.61)
+# the tide: 1 is right out, 0 is right in. Out from 6 to 11 and 17 to 22, an hour on the turn either side
+const LOW_TEXT := "6am to 11am, and 5pm to 10pm"
+func tide_out(t: float = -1.0) -> float:
+	var h: float = fposmod(float(s.time) if t < 0.0 else t, 24.0)
+	return maxf(clampf(minf(h - 5.0, 12.0 - h), 0.0, 1.0), clampf(minf(h - 16.0, 23.0 - h), 0.0, 1.0))
+
+func tide_low() -> bool: return tide_out() >= 0.98
+
+# which low water this is, so a rock pool fills up again with each tide
+func tide_no() -> int: return int(s.day) * 2 + (1 if fposmod(float(s.time), 24.0) >= 14.0 else 0)
+
+func tide_text() -> String:
+	var h: float = fposmod(float(s.time), 24.0)
+	if tide_low(): return "low until %s" % ("11am" if h < 14.0 else "10pm")
+	return "low again at %s" % ("6am" if h < 6.0 or h >= 22.0 else "5pm")
+
+const SHELLS := ["cockle", "periwinkle", "scallop", "topshell", "razorshell", "cowrie", "sanddollar", "wentletrap"]
+func shell_mark(id: String) -> void:
+	if not id in SHELLS or s.get("shells", {}).has(id): return
+	if not s.has("shells"): s["shells"] = {}
+	s.shells[id] = int(s.day)
+	msgs.append("Shell book: %s (%d/%d)." % [item_name(id).to_lower(), s.shells.size(), SHELLS.size()])
+	if s.shells.size() >= SHELLS.size() and not flag_get("shell_full"):
+		set_flag("shell_full")
+		msgs.append("The shell book is full. You thread one of each on a cord: +1 health in fights, for good.")
+
+const POOL_N := 2          # catches in one rock pool before it goes quiet until the next tide
+const TIDE_FISH := {"blenny": 30.0, "wrasse": 16.0, "boxfish": 11.0, "pipefish": 13.0, "prawn": 14.0, "whelk": 14.0}
+func pool_left(i: int) -> int:
+	var r: Array = s.get("rpool", {}).get("p%d" % i, [-1, 0])
+	return POOL_N if int(r[0]) != tide_no() else maxi(0, POOL_N - int(r[1]))
+
+func pool_use(i: int) -> void:
+	if not s.has("rpool"): s["rpool"] = {}
+	var left: int = pool_left(i)
+	s.rpool["p%d" % i] = [tide_no(), POOL_N - left + 1]
+
+func fish_roll_tide(rng: RandomNumberGenerator, cave: bool = false) -> String:
+	if cave and rng.randf() < 0.30: return "crescentfin"
+	var tot := 0.0
+	for k in TIDE_FISH: if fish_in(k): tot += float(TIDE_FISH[k])
+	var r := rng.randf() * tot
+	for k in TIDE_FISH:
+		if not fish_in(k): continue
+		r -= float(TIDE_FISH[k])
+		if r <= 0.0: return k
+	return "blenny"
+
+# the wreck gives something up once a week
+func wreck_take() -> Array:
+	s["wreck_week"] = week()
+	var r := RandomNumberGenerator.new(); r.seed = week() * 7717 + 13
+	var it: String = ["geode", "ancient_coin", "glass_orb", "geode", "pearl"][r.randi() % 5]
+	inv_add("crops", it, 1); inv_add("crops", "driftwood", 2)
+	return [it, "%s and 2 driftwood" % item_name(it).to_lower()]
+
+func wreck_ready() -> bool: return int(s.get("wreck_week", -1)) != week()
+
+const BOAT_WOOD := 5
+func boat_mend() -> String:
+	if int(s.crops.get("driftwood", 0)) < BOAT_WOOD: return "She needs %d pieces of driftwood. You have %d." % [BOAT_WOOD, int(s.crops.get("driftwood", 0))]
+	inv_take("crops", "driftwood", BOAT_WOOD); set_flag("cove_boat")
+	return "Patched, caulked and afloat. She'll take you round to the old boathouse in Brookside, and back."
 
 # ---- Thornwood (v0.60)
 const THORN_PAGES := 4
@@ -2169,9 +2248,14 @@ const WILDS := {
 	"fen": {"n": "The Hollow Fen", "nodes": 6, "items": ["reedmace", "bogbean", "marshcap", "fenglass"]},
 	"orchard": {"n": "The Old Orchard", "nodes": 6, "items": ["crabapple", "quince", "orchardmint", "bramblehoney"]},
 	"pasture": {"n": "Thistledown Pasture", "nodes": 5, "items": ["dandelion", "sweetpea", "hazelnut", "winterroot", "berry"]},
+	"cove": {"n": "Tidal Cove", "nodes": 8, "items": ["cockle", "periwinkle", "scallop", "topshell", "razorshell", "cowrie", "sanddollar", "wentletrap", "driftwood", "coconut"]},
 	"thorn": {"n": "Thornwood", "nodes": 6, "items": ["leek", "spiceberry", "mushroom", "hazelnut", "holly", "berry"]}}
 
 const SECRETS := {
+	"cove": [
+		{"id": "cv_bottle", "n": "a corked bottle", "item": "glass_orb", "text": "The paper inside has gone to mush but for three words: 'lamp still lit'. The bottle's stopper is a glass orb."},
+		{"id": "cv_anchor", "n": "a hand anchor", "item": "old_relic", "text": "A little iron anchor, small enough to carry. T.B. is stamped on the shank, the same letters as on the boathouse latch."},
+		{"id": "cv_toy", "n": "a carved gull", "item": "clay_idol", "text": "A gull carved out of driftwood, one wing worn flat from being held. Somebody small lost it, and somebody big came back to look."}],
 	"thorn": [
 		{"id": "th_axe", "n": "the woodcutter's cache", "item": "clay_idol", "text": "An axe head, a whetstone and a clay figure, wrapped in oilcloth and buried under a stump. He meant to come back for it."},
 		{"id": "th_name", "n": "the carved name", "item": "fossil_antler", "text": "Aldric's name is cut into a root, low down, at a child's height. An antler is laid under it like a bookmark."},
@@ -2288,6 +2372,7 @@ func wnode_pick(k: String, i: int) -> String:
 	var it: String = wnode_item(k, i)
 	var n: int = 1 + (1 if randf() < 0.18 + pstat("dbl") else 0)
 	inv_add("crops", it, n)
+	shell_mark(it)
 	if not s.has("wnode"): s["wnode"] = {}
 	s["wnode"]["%s%d" % [k, i]] = int(s.day)
 	xp_add("forage", 5)
@@ -2440,7 +2525,7 @@ func glade_herb_ready(i: int) -> bool:
 func glade_herb_item(i: int) -> String:
 	var opts: Array = []
 	for k in FORAGE:
-		if (FORAGE[k].se as Array).has(season()): opts.append(k)
+		if (FORAGE[k].se as Array).has(season()) and not bool(FORAGE[k].get("beach", false)): opts.append(k)
 	opts.sort()
 	return opts[(int(s.day) + i) % opts.size()] if not opts.is_empty() else "berry"
 
@@ -2706,7 +2791,7 @@ func hw_refresh() -> void:
 	for c in CROP_ORDER:
 		if season() in CROPS[c].se: pool.append(c)
 	for f in FISH:
-		if fish_in(f) and f != "goldfin" and not bool(FISH[f].get("leg", false)): pool.append(f)
+		if fish_in(f) and f != "goldfin" and not bool(FISH[f].get("leg", false)) and not bool(FISH[f].get("tide", false)): pool.append(f)
 	pool.append("ore")
 	var list: Array = []
 	for i in 3:
@@ -2763,7 +2848,7 @@ func fish_treasure(r: RandomNumberGenerator, rod_tier: int) -> String:
 	return item_name(it)
 
 func fish_ok(k: String, sea: bool) -> bool:
-	if bool(FISH[k].get("pot", false)) or bool(FISH[k].get("leg", false)): return false
+	if bool(FISH[k].get("pot", false)) or bool(FISH[k].get("leg", false)) or bool(FISH[k].get("tide", false)): return false
 	if bool(FISH[k].get("sea", false)) != sea: return false
 	if k == "lanternfin" and not flag_get("lantern_lit"): return false
 	return fish_in(k)
@@ -3150,9 +3235,9 @@ func stall_pool() -> Array:
 	for c in CROP_ORDER:
 		if season() in (CROPS[c].se as Array): pool.append(c)
 	for k in FORAGE:
-		if season() in (FORAGE[k].se as Array): pool.append(k)
+		if season() in (FORAGE[k].se as Array) and not bool(FORAGE[k].get("beach", false)): pool.append(k)
 	for k in FISH:
-		if int(FISH[k].get("rd", 1)) <= 2 and fish_in(k): pool.append(k)
+		if not bool(FISH[k].get("tide", false)) and int(FISH[k].get("rd", 1)) <= 2 and fish_in(k): pool.append(k)
 	for k in STALL_PRODUCTS: pool.append(k)
 	for c in CROP_ORDER:
 		if season() in (CROPS[c].se as Array) and int(CROPS[c].sell) >= 30: pool.append("jam_" + c)
@@ -3366,7 +3451,7 @@ func valley_pct() -> float:
 
 # ---------------------------------------------------------------- the catch log, the legendaries and the fish pond (v0.49)
 # a typical length in cm for each species. A catch rolls around it, and Tolly's catch log keeps your biggest.
-const FISH_CM := {"minnow": 7, "carp": 45, "perch": 25, "trout": 40, "pike": 80, "goldfin": 30, "bass": 40, "sunfish": 18,
+const FISH_CM := {"blenny": 12, "wrasse": 30, "boxfish": 20, "pipefish": 28, "crescentfin": 24, "minnow": 7, "carp": 45, "perch": 25, "trout": 40, "pike": 80, "goldfin": 30, "bass": 40, "sunfish": 18,
 	"salmon": 70, "eel": 60, "icefish": 25, "sardine": 18, "herring": 28, "mackerel": 35, "squid": 40, "seabass": 55,
 	"lobster": 35, "tuna": 140, "lanternfin": 45, "crayfish": 10, "crab": 18, "roach": 22, "rudd": 24, "gudgeon": 13,
 	"tench": 45, "grayling": 38, "burbot": 50, "mirrorcarp": 60, "mooneye": 32, "pollack": 55, "gurnard": 35,
@@ -3375,7 +3460,7 @@ const FISH_CM := {"minnow": 7, "carp": 45, "perch": 25, "trout": 40, "pike": 80,
 const LOG_ORDER := ["minnow", "roach", "rudd", "gudgeon", "perch", "carp", "tench", "bass", "sunfish", "trout", "grayling",
 	"salmon", "pike", "eel", "icefish", "burbot", "mirrorcarp", "mooneye", "goldfin",
 	"sardine", "herring", "mackerel", "pollack", "gurnard", "squid", "seabass", "halibut", "tuna", "anglerfish", "lanternfin",
-	"crayfish", "crab", "prawn", "whelk", "lobster", "dawnkoi", "lionmane", "millqueen", "frostfin"]
+	"crayfish", "crab", "prawn", "whelk", "lobster", "blenny", "wrasse", "boxfish", "pipefish", "crescentfin", "dawnkoi", "lionmane", "millqueen", "frostfin"]
 
 # water: "pond" the village pond, "sea" the pier and the isle, "mill" the Thistledown millpond.
 # koi: which swimming sprite shows it (0 orange, 1 dark, 2 silver, 3 red dragon, 4 cyan dragon)
@@ -3859,6 +3944,7 @@ func new_day(slept_well: bool = true) -> void:
 	s.time = 6.5
 	s.wx = roll_weather()
 	var news: Array = []
+	place_mail()
 	var wet_all: bool = int(s.wx) in [1, 2]
 	var dt := dani_tier()
 	# sprinklers
@@ -4204,6 +4290,12 @@ const FORAGE := {
 	"bogbean": {"n": "Bogbean", "sell": 62, "en": 20, "se": [0, 1], "icon": "tf_flower", "node": "g_n_fibre0"},
 	"marshcap": {"n": "Marsh cap", "sell": 78, "en": 24, "se": [2, 3], "icon": "g_m_mushroom", "node": "g_n_mush1"},
 	"fenglass": {"n": "Fen glasswort", "sell": 48, "en": 12, "se": [1, 2], "icon": "g_m_fibre", "node": "g_n_herb"},
+	# Tidal Cove's beach (v0.61): two shells a season, and what the sea throws up. "beach" keeps them off the farm
+	"cockle": {"n": "Cockle shell", "sell": 18, "en": 0, "se": [0], "icon": "cv_cockle", "beach": true}, "periwinkle": {"n": "Periwinkle", "sell": 26, "en": 0, "se": [0], "icon": "cv_periwinkle", "beach": true},
+	"scallop": {"n": "Scallop shell", "sell": 34, "en": 0, "se": [1], "icon": "cv_scallop", "beach": true}, "topshell": {"n": "Painted topshell", "sell": 30, "en": 0, "se": [1], "icon": "cv_topshell", "beach": true},
+	"razorshell": {"n": "Razor shell", "sell": 20, "en": 0, "se": [2], "icon": "cv_razorshell", "beach": true}, "cowrie": {"n": "Cowrie", "sell": 42, "en": 0, "se": [2], "icon": "cv_cowrie", "beach": true},
+	"sanddollar": {"n": "Sand dollar", "sell": 30, "en": 0, "se": [3], "icon": "cv_sanddollar", "beach": true}, "wentletrap": {"n": "Wentletrap", "sell": 48, "en": 0, "se": [3], "icon": "cv_wentletrap", "beach": true},
+	"driftwood": {"n": "Driftwood", "sell": 12, "en": 0, "se": [0, 1, 2, 3], "icon": "cv_drift2", "beach": true}, "coconut": {"n": "Coconut", "sell": 26, "en": 18, "se": [0, 1, 2, 3], "icon": "cv_coconut", "beach": true},
 	# the Old Orchard, gone wild behind the farm
 	"crabapple": {"n": "Crab apple", "sell": 28, "en": 12, "se": [2, 3], "icon": "g_m_berry", "node": "g_n_berry1"},
 	"quince": {"n": "Quince", "sell": 85, "en": 22, "se": [2], "icon": "g_i_turnip", "node": "g_n_fibre2"},

@@ -460,9 +460,9 @@ func _ellipse(c: Vector2, r: Vector2, n: int = 28) -> PackedVector2Array:
 		pts.append(c + Vector2(cos(a) * r.x, sin(a) * r.y) * w)
 	return pts
 
-func draw_pool(c: Vector2, r: Vector2, murky: bool = false) -> void:
+func draw_pool(c: Vector2, r: Vector2, murky: bool = false, mild: bool = false) -> void:
 	var tm := float(Time.get_ticks_msec()) / 1000.0
-	var winter: bool = G.season() == 3
+	var winter: bool = G.season() == 3 and not mild      # sea water doesn't freeze
 	draw_colored_polygon(_ellipse(c, r + Vector2(12, 9)), Color(0.34, 0.29, 0.19))
 	draw_colored_polygon(_ellipse(c, r + Vector2(5, 4)), Color(0.50, 0.44, 0.31))
 	draw_colored_polygon(_ellipse(c, r), Color(0.20, 0.27, 0.18) if murky else Color(0.15, 0.33, 0.40))
@@ -894,11 +894,13 @@ func cinder_floor(r: Rect2, tm: Texture2D, tms: float) -> void:
 
 # ---- the Harbour Road: out of Brookside through a gap in the wall, down the river's east bank to the sea
 const HARBOUR_ROAD := [Vector2(3634, 3476), Vector2(3582, 3700), Vector2(3618, 3880), Vector2(3664, 4060), Vector2(3722, 4210), Vector2(3812, 4310), Vector2(3952, 4360)]
-const QUAY_LAND := Rect2(3532, 4240, 920, 440)       # the shingle shore of Lantern Quay (the sea takes its south)
+const QUAY_LAND := Rect2(3532, 4240, 1040, 440)      # the shingle shore of Lantern Quay (the sea takes its south)
 const PIER := Rect2(3922, 4420, 60, 230)
 const LIGHTHOUSE := Vector2(4292, 4400)                # the Harbour Lantern: a beacon tower on the point
 const QUAY_CRANE := Vector2(4102, 4430)
 const QUAY_NET := Vector2(3752, 4350)
+
+const QUAY_PALMS := [[Vector2(4444, 4338), "cv_coco1"], [Vector2(4520, 4326), "cv_palm1"]]      # v0.61: by the steps to Tidal Cove
 
 func harbour_road_d(p: Vector2) -> float:
 	var best := 1e9
@@ -1026,6 +1028,7 @@ func lx_harbour(vis: Rect2, ds: Array) -> void:
 	# y-sorted pieces
 	if vis.grow(200).has_point(LIGHTHOUSE): ds.append({"y": LIGHTHOUSE.y, "k": "ftree", "nm": "na_tower", "p": LIGHTHOUSE, "sc": 3.6, "mod": Color.WHITE})
 	if vis.grow(160).has_point(QUAY_CRANE): ds.append({"y": QUAY_CRANE.y, "k": "ftree", "nm": "na_crane", "p": QUAY_CRANE, "sc": 2.4, "mod": Color.WHITE})
+	for qp in QUAY_PALMS: if vis.grow(200).has_point(qp[0]): ds.append({"y": Vector2(qp[0]).y, "k": "ftree", "nm": qp[1], "p": Vector2(qp[0]) + Vector2(0, 6), "sc": 1.0, "mod": Color.WHITE})
 	if vis.grow(160).has_point(QUAY_NET): ds.append({"y": QUAY_NET.y, "k": "ftree", "nm": "na_fishnet", "p": QUAY_NET, "sc": 2.2, "mod": Color.WHITE})
 	for cp in [Vector2(4052, 4350), Vector2(4074, 4336), Vector2(3842, 4372)]:
 		if vis.grow(80).has_point(cp): ds.append({"y": cp.y, "k": "ftree", "nm": "pk_pots", "p": cp, "sc": 1.0, "mod": Color.WHITE})
@@ -1037,7 +1040,7 @@ func lx_harbour(vis: Rect2, ds: Array) -> void:
 	if vis.grow(100).has_point(Vector2(3892, 4300)): queue_tag(Rect2(3832, 4240, 170, 22), Vector2(3832, 4256), "Lantern Quay", 170)
 
 func harbour_rounds() -> Array:
-	return [[LIGHTHOUSE + Vector2(0, -8), 34.0], [QUAY_CRANE + Vector2(0, -6), 18.0], [QUAY_NET + Vector2(0, -4), 16.0],
+	return [[Vector2(QUAY_PALMS[0][0]) + Vector2(0, -6), 10.0], [Vector2(QUAY_PALMS[1][0]) + Vector2(0, -6), 10.0], [LIGHTHOUSE + Vector2(0, -8), 34.0], [QUAY_CRANE + Vector2(0, -6), 18.0], [QUAY_NET + Vector2(0, -4), 16.0],
 		[LANDING_FIRE + Vector2(0, -6), 22.0], [DEPTH_BOARD + Vector2(0, -6), 18.0], [CAMP_STASH + Vector2(0, -6), 14.0],
 		[LIFT + Vector2(-86, -62), 10.0], [LIFT + Vector2(86, -62), 10.0], [WARN_SIGNS[0] + Vector2(0, -4), 8.0], [WARN_SIGNS[1] + Vector2(0, -4), 8.0]]
 
