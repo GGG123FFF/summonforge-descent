@@ -19,7 +19,9 @@ Read this first. Find things with `grep -n 'func name' project/*.gd`, then read 
 | world_quay.gd | v1.0: what you do at Lantern Quay (`wq:*` targets): fish market, lighthouse, Odo's boat, dusk sails. Extends world_folk | 140 |
 | world_end.gd | v1.0: the ending (`start_ending`, `finale_choice`, `finale_two`, `credit_lines`) and `stage_all`, which stands the whole village in a ring (also the wedding). Extends world_quay | 170 |
 | transit.gd | autoload Tr (v0.60): the one screen transition. `Tr.go(swap, kind, at)`, `Tr.scene(path, kind)`, `Tr.busy()`, `Tr.finish()` | 130 |
-| world.gd | test layer ONLY: extends world_end (then world_quay, world_folk, world_cove, world_wood, world_valley, world_land, world_core). `_setup_shot()` presets (--shot=name) and `run_tests()` (--selftest, ~1900 checks in one function; use unique local names). The scene attaches this file. | 2232 |
+| world_reach.gd | v1.1: Highland Ridge and Sunken Hollow (zones "ridge", "hollow"; rooms "fallcave", "choir"), their ways in and out, seams, lamps puzzle, sledge and ladder (`glide_go`). Extends world_end | 640 |
+| world_works.gd | v1.1: works board, Long Table, lamp hooks, small days, vow stone, the Skerry, later-story scenes, the pin, "who's where" map page. Extends world_reach | 560 |
+| world.gd | test layer ONLY: extends world_works (then world_reach, world_end, world_quay, world_folk, world_cove, world_wood, world_valley, world_land, world_core). `_setup_shot()` presets (--shot=name) and `run_tests()` (--selftest, ~1900 checks in one function; use unique local names). The scene attaches this file. | 2232 |
 | g.gd | autoload G: save state `G.s`, all data tables (crops, fish, dishes, pets, villagers, heart events, achievements), economy rules | 2761 |
 | combat.gd | combat scene (Descent floors, bosses) + its own --selftest | 2442 |
 | cards.gd | the card table: Summonforge (the web card game) played natively vs a villager. Rules engine (op-list effects, Burn/Poison, tribes, hero powers incl. passives), villager AI (ops_value scoring), board drawing, mouse+pad input, collection (win a villager's card; G.s.cg.own), --selftest (56 checks incl. 120 AI-vs-AI games) and --shot=board/pick/hand. Data+art: art/cards/cards.json + <id>.png, 528 cards. Entry: npc_menu -> world_core card_table(id). Prize/decks: G.CARD_RIVALS, G.CARD_PRIZE, G.card_reward, cards.gd win_card. | 1500 |
@@ -118,7 +120,7 @@ Read this first. Find things with `grep -n 'func name' project/*.gd`, then read 
 ## Test and ship loop
 ```
 GD=/home/claude/tools/Godot_v4.3-stable_linux.x86_64   # from /home/claude/summonforge-descent/project
-timeout 170 $GD --headless --path . res://world.tscn --quit-after 60 -- --selftest   # 1696 PASS / 0 FAIL at v1.0.0 (prints a BALANCE line: farming year, quarry year, full-play year)
+timeout 170 $GD --headless --path . res://world.tscn --quit-after 60 -- --selftest   # 1847 PASS / 0 FAIL at v1.1.0 (prints a BALANCE line: farming year, quarry year, full-play year)
 timeout 120 $GD --headless --path . res://combat.tscn --quit-after 60 -- --selftest  # 159/0
 timeout 120 $GD --headless --path . res://hub.tscn --quit-after 30 -- --selftest     # 142/0
 timeout 170 $GD --headless --path . res://cards.tscn --quit-after 20000 -- --selftest # 63/0 (card table, ~3 min incl. balance sims)
@@ -209,3 +211,16 @@ Not ported yet (export skips them): Terrain (tr_*) and Set traps (set_*), the Va
 
 ## The map (v1.0)
 - `art/map.png` is a miniature of the real overworld. After any change to the land, run `GODOT=<engine> tools/bake_map.sh` from the repo root.
+
+## v1.1: the ridge, the hollow and what comes after
+- Zones: "ridge" 3072 x 1152, "hollow" 2112 x 1408, both in `ZONES`. Ground is baked by `tools/bake_reaches.py <ruined temple/Tiled_files> <glacial Layers> <Reef Content> project/art`; keep `HR_*` / `SH_LAND` in world_reach.gd in step with the shapes there.
+- Gates: `G.ridge_open()` (quarry bridge + Gale circle), `G.hollow_open()` (Tide circle). Earned ways: flags `ridge_line` (goods line, Fenn's hill) and `hollow_stair` (Lost Temple). Leaving anywhere that isn't a plain front door: `reach_to(room, pos, face, wipe, by)`; `reach_by` says which way you came.
+- Fish that belong to one water: `G.OWN_FISH` + `fs.own`; `G.NIGHT_FISH` only from 7pm to 5am. `tide: true` in FISH keeps them out of every other water.
+- Seams: `G.lode_ready/lode_take(id, item)`, three days' rest. Skysilver and lampglass sell for almost nothing on purpose.
+- Valley works: `G.WORKS` (share kinds crops, kcrop, kfish, item, stone, ore, floors, swaps), `work_begin/can/give/ready/finish`; done = flag `work_<id>`. `stat("floors")` counts Descent floors cleared, `stat("swaps")` fish market swaps.
+- Vows: `G.s.vows`, `G.vow_on(v)` (Descent only), `vow_settle(fl)` from `finish_fight`. Marks, never gold.
+- Small days: `G.EVENTS`, day `EV_DAY` of each season; places in `EV_AT`. The two games reuse the fair's timing bar with `fs.ev`.
+- Hooks: `HOOKS` (12) in world_works.gd, flags `hook_<i>`. Pale ones: `G.pale_roll`. The pin: `G.s.pin` + `G.pin_rows()`, drawn by `draw_pin`.
+- Words after the ending: Fk tags `after`, `ending`, `who_me|ashe|dani|all` (from `G.s.finale_who`). Dani has her own list in `Fk.LINES`, said by `talk_dani_work`. `Fk.CHAT_NEED` holds back overheard chats until something has happened.
+- Dev: `--shot=in_ridge-X_Y`, `in_hollow-X_Y`, `in_pass-X_Y`, `in_skerry-X_Y`, `wk_board|work|vow|pin|people|wick|ev0..ev3`; `--flags=a,b,c` sets flags for `in_` and `at_` shots.
+- A drawing loop that steps by a computed height must have a floor on the step (`maxf(1.0, ...)`): the waterfall once stepped by zero and ate all the memory.

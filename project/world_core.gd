@@ -1642,10 +1642,12 @@ func interact(t: Dictionary) -> void:
 			if G.s.bosses >= 4:
 				for li in 4: its2.append({"label": "Expedition: %s (%s)%s" % [G.LANDS[li].n, G.LANDS[li].boss, "  (done)" if G.flag_get("land_" + G.LANDS[li].id) else ""], "id": "land%d" % li})
 			if G.s.descent_best > 0: its2.append({"label": "Repeat floor %d" % G.s.descent_best, "id": "r"})
+			if G.flag_get("vow_seen"): its2.append({"label": "Vows  (%d kept)" % G.vows().size(), "id": "vow"})
 			its2.append({"label": "Not now", "id": "no"})
 			open_menu("The Descent", its2, func(i):
 				if i == "n": go_fight("descent", nxt2)
 				elif i == "r": go_fight("descent", int(G.s.descent_best))
+				elif i == "vow": call_deferred("vow_menu")
 				elif i.begins_with("land"): go_fight("land", int(i.substr(4)))
 				return false)
 	elif id.begins_with("rune"):
@@ -1923,6 +1925,7 @@ func talk_dani_work() -> void:
 		lines = [{"who": "Dani", "text": "I keep to the meadow so I'm not underfoot. Sorry about the rows earlier."}, {"who": "Dani", "text": "If you like, I can work the field for you. I start by watering every planted row each night."}]
 	else:
 		lines = [{"who": "Dani", "text": "I'm your %s. Wage is %dg a day." % [G.DANI_TIERS[t - 1].n.to_lower(), G.DANI_TIERS[t - 1].wage]}]
+	for wd in Fk.talk("dani", "out", 1, rng): lines.push_front({"who": "Dani", "text": String(wd)})
 	if t >= 3:
 		say_lines(lines); return
 	say_lines(lines, func():
@@ -2229,7 +2232,7 @@ const ROOM_MUSIC := {"hm_tolly": ["n_aquatic"], "hm_odo": ["n_aquatic"], "hm_wre
 	"house": ["22"], "market": ["22"], "smith": ["22"], "healer": ["18"], "elder": ["28"], "pass": ["10"], "camp": ["10"],
 	"glade": ["n_peaceful", "n_sunny"], "barn": ["n_goodtime"], "stable": ["n_goodtime"], "guild": ["n_adventure"], "cellar": ["n_quiet"],
 	"museum": ["n_calmvillage"], "harbour": ["n_boat", "n_aquatic"], "isle": ["n_mystical"],
-	"fen": ["n_mystical", "n_quiet"], "thorn": ["n_mystical", "n_peaceful"], "cove": ["n_aquatic", "n_boat"], "seacave": ["n_mystical"], "orchard": ["n_peaceful", "n_sunny"],
+	"fen": ["n_mystical", "n_quiet"], "thorn": ["n_mystical", "n_peaceful"], "cove": ["n_aquatic", "n_boat"], "seacave": ["n_mystical"], "ridge": ["n_quiet", "n_peaceful"], "hollow": ["n_mystical", "n_quiet"], "fallcave": ["n_mystical"], "skerry": ["n_aquatic"], "choir": ["n_mystical"], "orchard": ["n_peaceful", "n_sunny"],
 	"pasture": ["n_sunny", "n_goodtime"], "quarry": ["10", "n_adventure"], "seedhouse": ["n_calmvillage", "n_quiet"], "vault": ["10", "n_adventure"], "observatory": ["n_quiet", "n_calmvillage"]}
 
 func world_music() -> void:
@@ -2887,7 +2890,8 @@ const ROOMS := {
 	"hm_odo": {"n": "Odo's cottage", "fl": "ci_plank", "home": "odo"}, "hm_wick": {"n": "Wick's cottage", "fl": "ci_sbrick", "home": "wick"},
 	"hm_pip": {"n": "Pip's cottage", "fl": "ci_parq", "home": "pip"},
 	"thorn": {"n": "Thornwood", "fl": "ci_plank"},
-	"cove": {"n": "Tidal Cove", "fl": "ci_plank"}, "seacave": {"n": "The sea cave", "fl": "ci_stone"},
+	"ridge": {"n": "Highland Ridge", "fl": "ci_stone"}, "hollow": {"n": "Sunken Hollow", "fl": "ci_stone"}, "fallcave": {"n": "The cave behind the fall", "fl": "ci_stone"}, "choir": {"n": "The Drowned Choir", "fl": "ci_stone"},
+	"cove": {"n": "Tidal Cove", "fl": "ci_plank"}, "seacave": {"n": "The sea cave", "fl": "ci_stone"}, "skerry": {"n": "The Skerry", "fl": "ci_plank"},
 }
 const HARBOUR_DOOR := Vector2(3952, 4406)   # v0.55: the foot of the pier on Lantern Quay, at the end of the Harbour Road
 const MUSEUM_DOOR := Vector2(880, 2720)   # v0.57: across Hall Green from the Elder
@@ -3211,8 +3215,8 @@ func leave_room_now() -> void:
 # ---- doors (v0.60): the one table of where each place lets you out, and which way you face when it does
 # which way the screen wipes going in; anything not here is a plain door and fades
 # rooms bigger than a screen, with their own coordinates and camera (world_wood.gd, world_cove.gd)
-const ZONES := ["thorn", "cove"]
-const ROOM_WIPE := {"cove": "right", "seacave": "up", "glade": "left", "orchard": "left", "fen": "left", "pasture": "up", "harbour": "down", "quarry": "up", "vault": "down", "pass": "up", "thorn": "left"}
+const ZONES := ["thorn", "cove", "ridge", "hollow"]
+const ROOM_WIPE := {"ridge": "up", "hollow": "up", "fallcave": "up", "choir": "up", "cove": "right", "seacave": "up", "glade": "left", "orchard": "left", "fen": "left", "pasture": "up", "harbour": "down", "quarry": "up", "vault": "down", "pass": "up", "thorn": "left"}
 
 func door_out(r: String) -> Vector2:
 	match r:
@@ -3463,17 +3467,24 @@ func vx_world_targets(_list: Array, _pp: Vector2) -> void: pass
 func vx_world_interact(_id: String) -> bool: return false
 func vx_draw_world_doors(_vr: Rect2) -> void: pass
 func vx_pass_targets(_list: Array) -> void: pass
+func vx_draw_pass_ground() -> void: pass
+func vx_pass_clear(_q: Vector2) -> bool: return true      # may a tree or a boulder stand here
 func vx_pass_interact(_id: String) -> bool: return false
 func vx_draw_journal(_o: Vector2, _f: Font) -> void: pass
 func vx_draw_panel(_o: Vector2, _f: Font) -> void: pass
 func vx_journal_input(_dir: String) -> bool: return false
 func vx_pond_catch(_fish: String) -> String: return ""
 func vx_map_labels(_lab: Callable) -> void: pass
+func vx_map_people(_o: Vector2, _mr: Rect2, _sc: float, _f: Font, _lab: Callable) -> void: pass
+func draw_pin(_o: Vector2, _f: Font) -> void: pass
+func pin_menu() -> void: pass
+func vow_menu() -> void: pass
 func vx_away(_i: int) -> bool: return false
 func vx_npc_away(_id: String) -> bool: return false
 func vx_npc_items(_id: String, _its: Array) -> void: pass
 func vx_npc_pick(_id: String, _c: String) -> bool: return false
 func vx_tick(_dt: float) -> void: pass
+func vx_glide(_dt: float) -> void: mode = "play"      # carried along a line: the ridge's ladder and sledge
 func vx_scene_enter(_r: String) -> void: pass
 func vx_draw_trough() -> void: pass
 func vx_world_ds(_ds: Array, _vis: Rect2) -> void: pass
@@ -3498,12 +3509,16 @@ const WILD_NODES := {
 	"orchard": [Vector2(300, 352), Vector2(470, 256), Vector2(620, 462), Vector2(890, 352), Vector2(386, 576), Vector2(884, 576)],
 	"pasture": [Vector2(330, 300), Vector2(520, 250), Vector2(300, 560), Vector2(560, 590), Vector2(980, 300)],
 	"thorn": [Vector2(1290, 640), Vector2(520, 1440), Vector2(300, 700), Vector2(1110, 1420), Vector2(620, 170), Vector2(900, 190)],
+	"ridge": [Vector2(470, 330), Vector2(860, 320), Vector2(1240, 300), Vector2(2260, 320), Vector2(330, 860), Vector2(1000, 1050), Vector2(2150, 830), Vector2(2700, 1040)],
+	"hollow": [Vector2(180, 1050), Vector2(300, 1200), Vector2(980, 1200), Vector2(1140, 1230), Vector2(1880, 900), Vector2(1740, 1060), Vector2(1600, 380), Vector2(1730, 460)],
 	"cove": [Vector2(240, 430), Vector2(520, 390), Vector2(790, 450), Vector2(1000, 370), Vector2(110, 500), Vector2(560, 780), Vector2(1110, 730), Vector2(1470, 660)]}
 const WILD_SECRETS := {
 	"fen": [Vector2(320, 470), Vector2(1000, 330), Vector2(640, 250)],
 	"orchard": [Vector2(978, 468), Vector2(300, 262), Vector2(466, 506)],
 	"pasture": [Vector2(420, 430), Vector2(1000, 560)],
 	"thorn": [Vector2(1000, 700), Vector2(400, 1390), Vector2(1260, 1440)],
+	"ridge": [Vector2(760, 830), Vector2(1880, 340), Vector2(2560, 860)],
+	"hollow": [Vector2(1700, 350), Vector2(1050, 1240), Vector2(1900, 1020)],
 	"cove": [Vector2(380, 500), Vector2(900, 480), Vector2(640, 320)]}
 
 # the gatherables, and the one spot your companion has decided is interesting today
@@ -4732,7 +4747,7 @@ func draw_room(f: Font) -> void:
 				else:
 					draw_circle(P.pos + Vector2(0, 2), 12, Color(0, 0, 0, 0.22))
 					draw_me(P.pos + Vector2(0, 8), tms)
-	draw_room_light()
+	if room != "skerry": draw_room_light()      # out of doors
 
 # ---------------------------------------------------------------- npc menus
 func c2_feast() -> void:
@@ -5339,7 +5354,7 @@ func fish_press() -> void:
 		"bite":
 			var lg: String = "" if bool(fs.get("river", false)) or bool(fs.get("wood", false)) or bool(fs.get("tide", false)) else G.leg_bite(G.water_of(bool(fs.get("sea", false)), bool(fs.get("pond", false))), rng)
 			if lg != "": fs.fish = lg
-			else: fs.fish = G.fish_roll_tide(rng, bool(fs.get("cave", false))) if bool(fs.get("tide", false)) else G.fish_roll_wood(rng) if bool(fs.get("wood", false)) else G.fish_roll_pond(rng) if bool(fs.get("pond", false)) else G.fish_roll(rng, bool(fs.get("sea", false)))
+			else: fs.fish = G.fish_roll_own(rng, String(fs.own)) if fs.has("own") else G.fish_roll_tide(rng, bool(fs.get("cave", false))) if bool(fs.get("tide", false)) else G.fish_roll_wood(rng) if bool(fs.get("wood", false)) else G.fish_roll_pond(rng) if bool(fs.get("pond", false)) else G.fish_roll(rng, bool(fs.get("sea", false)))
 			fs.need = int(G.FISH[fs.fish].rd); fs.got = 0; fs.phase = "reel"; fs.t = 0.0
 			fs.zone = rng.randf_range(0.2, 0.8)
 			if lg != "":
@@ -5364,8 +5379,9 @@ func fish_press() -> void:
 					G.inv_add("crops", nm); G.fish_note(nm); got("+1 %s" % G.item_name(nm), Color(0.62, 0.86, 1.0))
 					G.xp_add("fish", 5 + G.item_sell(nm) / 8)
 					var tre: String = G.fish_treasure(rng, int(fs.get("rod_tier", 0)))
+					var pal: String = G.pale_roll(nm, rng.randf())
 					var pst: String = vx_pond_catch(nm) if bool(fs.get("pond", false)) else ""
-					fish_end("Caught a %s, %dcm! (%dg)%s%s%s" % [G.item_name(nm).to_lower(), cm, G.item_sell(nm), rtag, "  Something came up with it: %s." % tre if tre != "" else "", pst])
+					fish_end("Caught a %s, %dcm! (%dg)%s%s%s" % [G.item_name(nm).to_lower(), cm, G.item_sell(nm), rtag, "  Something came up with it: %s." % tre if tre != "" else "", pst + pal])
 					start_act("catch", "rcatch1", Callable())
 				else:
 					fs.zone = rng.randf_range(0.15, 0.85); toast("Good! Again...", 1.0)
@@ -6136,6 +6152,7 @@ func _process_all(delta: float) -> void:
 			elif Input.is_action_just_pressed("interact") or (Input.is_action_just_pressed("advance") and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)): menu_pick(menu_sel)
 			elif Input.is_action_just_pressed("attack") or Input.is_action_just_pressed("ui_cancel"):
 				mode = "play"
+		"glide": vx_glide(delta)
 		"cs":
 			bars = move_toward(bars, 1.0, delta * 2.0)
 			if cs_i >= 0 and cs_i < cs.size():
@@ -6260,13 +6277,14 @@ func play_tick(dt: float) -> void:
 
 func pause_menu() -> void:
 	open_menu("Day %d  ·  %s  ·  %s" % [G.s.day, clock_s(), G.season_name()], [
-		{"label": "Resume", "id": "r"}, {"label": "Bag", "id": "bag"}, {"label": "Journal", "id": "journal"}, {"label": "Skills", "id": "skills"}, {"label": "Social", "id": "social"}, {"label": "Calendar", "id": "calendar"}, {"label": "Map", "id": "map"}, {"label": "Collections", "id": "coll"}, {"label": "Missions%s" % (("  (%d ready!)" % G.missions_ready()) if G.missions_ready() > 0 else ""), "id": "next"},
+		{"label": "Resume", "id": "r"}, {"label": "Pin something", "id": "pin"}, {"label": "Bag", "id": "bag"}, {"label": "Journal", "id": "journal"}, {"label": "Skills", "id": "skills"}, {"label": "Social", "id": "social"}, {"label": "Calendar", "id": "calendar"}, {"label": "Map", "id": "map"}, {"label": "Collections", "id": "coll"}, {"label": "Missions%s" % (("  (%d ready!)" % G.missions_ready()) if G.missions_ready() > 0 else ""), "id": "next"},
 		{"label": ("Whistle for %s: turn the herd out" % G.dog_name()) if G.dog_herds() and room == "" and area_of(P.pos) == "farm" and not G.s.herd.is_empty() else "", "id": "whistle"},
 		{"label": "Totem: %s" % G.TOTEMS[int(G.s.get("totem", 0))].n, "id": "totem"}, {"label": "Farm editor (B)", "id": "editor"}, {"label": "Build on the farm", "id": "build"}, {"label": "Change look", "id": "look"},
 		{"label": "Game mode: %s" % ("Creative" if bool(G.s.get("creative", false)) else "Survival"), "id": "mode"},
 		{"label": "Options", "id": "opt"}, {"label": "Save and quit to title", "id": "quit"}], func(a):
 		match a:
 			"next": call_deferred("missions_menu")
+			"pin": call_deferred("pin_menu")
 			"whistle":
 				var gm: String = G.graze_send()
 				toast(gm if not gm.begins_with("You drive") else "%s goes round the pens at a run, and the herd streams off towards Thistledown." % G.dog_name(), 3.5)
@@ -6394,6 +6412,7 @@ func panel_tick() -> void:
 	# first and stop, so a trigger never also flips the tab or closes the panel
 	var pgd: int = (1 if Input.is_action_just_pressed("pg_next") else 0) - (1 if Input.is_action_just_pressed("pg_prev") else 0)
 	if Input.is_action_just_pressed("pg_next") or Input.is_action_just_pressed("pg_prev"):
+		if panel_kind == "map": map_sub = 1 - map_sub
 		if panel_kind == "journal": journal_sub = JOURNAL_SUBS[(JOURNAL_SUBS.find(journal_sub) + pgd + JOURNAL_SUBS.size()) % JOURNAL_SUBS.size()]
 		return
 	if panel_kind == "bag":
@@ -6988,7 +7007,7 @@ func draw_calendar(o: Vector2, f: Font) -> void:
 	# fourteen days a season now, so the grid is fourteen across rather than seven
 	var doy: int = G.day_of_year()
 	hs(f, o, Vector2(190, 124), "Year %d   ·   Today: %s %d" % [G.year_of(), G.season_name(), G.day_of_season()], 18, Art.UI_INK, HORIZONTAL_ALIGNMENT_CENTER, 900.0)
-	var cw := 58.0
+	var cw := 56.8
 	var ch := 112.0
 	for se in 4:
 		hs(f, o, Vector2(206, 206 + se * ch), G.SEASONS[se], 15, Art.UI_BRASS)
@@ -7000,13 +7019,14 @@ func draw_calendar(o: Vector2, f: Font) -> void:
 			draw_string(f, r.position + Vector2(5, 17), str(d + 1), HORIZONTAL_ALIGNMENT_LEFT, 40, 14, col)
 			var line := ""
 			if dn % 7 == 0: line = "Fair"
+			if d + 1 == G.EV_DAY: line = String(G.EVENTS[se].short)
 			if d + 1 == G.FEST_DAY: line = String(G.FEST[["plant", "derby", "harvest", "lantern"][se]].n).split(" ")[0]
 			for id in G.BDAYS:
 				if int(G.BDAYS[id]) == dn:
 					line = ("Dani" if id == "dani" else String(G.NPCS[id].n).split(" ")[0]) + "'s"
 					Art.person(self, "npc_dani" if id == "dani" else G.npc_sheet(id), r.position + Vector2(27, 70), Vector2.DOWN, false, 0.0, 1.5)
 			if line != "": draw_multiline_string(f, r.position + Vector2(4, 88), line, HORIZONTAL_ALIGNMENT_LEFT, cw - 10.0, 10, 2, col)
-	hs(f, o, Vector2(190, 614), "Lantern Fair every seventh day   ·   a festival on day %d of each season   ·   birthdays marked" % G.FEST_DAY, 13, Art.UI_MUTED, HORIZONTAL_ALIGNMENT_CENTER, 900.0)
+	hs(f, o, Vector2(190, 614), "Lantern Fair every seventh day   ·   a small day on day %d and a festival on day %d of each season   ·   birthdays marked" % [G.EV_DAY, G.FEST_DAY], 13, Art.UI_MUTED, HORIZONTAL_ALIGNMENT_CENTER, 900.0)
 
 func draw_summary(o: Vector2, f: Font) -> void:
 	var sm: Dictionary = G.s.get("summary", {})
@@ -7038,6 +7058,7 @@ func draw_summary(o: Vector2, f: Font) -> void:
 	hs(f, o, Vector2(540, 634), "A: start the day", 15, Art.UI_BRASS_INK, HORIZONTAL_ALIGNMENT_CENTER, 200.0)
 
 const LQ_LABEL := Vector2(4400, 4270)
+var map_sub := 0      # 0 places, 1 people (LT / RT)
 func draw_map(o: Vector2, f: Font) -> void:
 	# fit the whole valley plus its two legend lines inside the 720px screen: at the old fixed 0.2
 	# the map ran 30px off the bottom and the legend was never visible at all
@@ -7070,6 +7091,7 @@ func draw_map(o: Vector2, f: Font) -> void:
 		pick.position.x = clampf(pick.position.x, mr.position.x + 2.0, mr.end.x - tw - 2.0)
 		draw_rect(pick, Color(0.04, 0.08, 0.07, 0.62))
 		draw_string(f, pick.position + Vector2(2, 12), s, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Art.UI_INK)
+	if map_sub == 1: vx_map_people(o, mr, sc, f, lab); return
 	lab.call(HOUSE_DOOR, "Home", Art.UI_BRASS)
 	lab.call(MINE_DOOR, "Mountain pass", Art.UI_INK)
 	lab.call(GATE, "Descent gate", Color("b890ff") if G.s.ch1_done else Art.UI_MUTED)
@@ -7105,7 +7127,7 @@ func draw_map(o: Vector2, f: Font) -> void:
 		draw_arc(mr.position + gp * sc, pulse, 0, TAU, 16, Art.UI_BRASS, 3.0)
 	var pp: Vector2 = room_out if room != "" else P.pos
 	draw_circle(mr.position + pp * sc, 6, Color.WHITE); draw_circle(mr.position + pp * sc, 4, Color("e0384a"))
-	draw_string(f, Vector2(o.x + 40.0, mr.end.y + 32), "You (red)   Goal (brass ring)   Rune circles glow when awake   Dug-up secret (gold cross)", HORIZONTAL_ALIGNMENT_CENTER, 1200.0, 14, Art.UI_MUTED)
+	draw_string(f, Vector2(o.x + 40.0, mr.end.y + 32), "You (red)   Goal (brass ring)   Rune circles glow when awake   Dug-up secret (gold cross)   LT / RT: who's where", HORIZONTAL_ALIGNMENT_CENTER, 1200.0, 14, Art.UI_MUTED)
 	var sline: String = "Secrets turned over: %d of %d." % [G.secrets_found(), G.secrets_total()]
 	if G.pet_active() < 0: sline += "  A companion would sniff the rest out for you."
 	elif scent >= 0: sline += "  %s keeps pulling toward %s." % [String(G.pets()[G.pet_active()].name), String(G.OSECRETS[scent].where)]
@@ -8313,6 +8335,7 @@ func draw_pass(f: Font) -> void:
 		var si: int = i % ns
 		var q: Vector2 = PASS_PTS[si].lerp(PASS_PTS[si + 1], hash_f(i, 3)) + Vector2(hash_f(i, 8) - 0.5, hash_f(i, 9) - 0.5) * 80.0
 		if absf(q.y - camy) < 380.0 and not pass_blocked(q): draw_rect(Rect2(q, Vector2(3, 2)), Color("8a7450"))
+	vx_draw_pass_ground()
 	# things standing on the rock, y-sorted around the player
 	var behind: Array = []
 	var front: Array = []
@@ -8334,7 +8357,7 @@ func draw_pass(f: Font) -> void:
 			var ok := true
 			for k in ns:
 				if q.distance_to(Geometry2D.get_closest_point_to_segment(q, PASS_PTS[k], PASS_PTS[k + 1])) < PASS_HW + 44.0: ok = false; break
-			if q.distance_to(pass_sp.guild) < 120.0 or q.distance_to(pass_sp.camp) < 100.0: ok = false
+			if q.distance_to(pass_sp.guild) < 120.0 or q.distance_to(pass_sp.camp) < 100.0 or not vx_pass_clear(q): ok = false
 			if not ok: continue
 			var nm: String = "a11_pine" if hv < 0.17 else ("a11_boulder" if hv < 0.26 else ("a11_fern2" if hv < 0.31 else "a11_fern"))
 			(behind if q.y < P.pos.y else front).append([nm, q, 0.9 if nm == "a11_pine" else 1.0])
@@ -8790,6 +8813,7 @@ func draw_hud(o: Vector2, f: Font) -> void:
 		hs(f, o, Vector2(gx + 8, 33), "GOAL", 13, Art.UI_BRASS_INK, HORIZONTAL_ALIGNMENT_CENTER, 56.0)
 		hs(f, o, Vector2(gx + 74, 34), obj, 15, Art.UI_INK, HORIZONTAL_ALIGNMENT_LEFT, tw + 4.0)
 		draw_goal_arrow(o, f)
+	if mode == "play": draw_pin(o, f)
 	if mode == "play" and not target.is_empty():
 		Art.button(self, Rect2(o + PILL.position, PILL.size), true)
 		# the label sits clear of the button glyph, and steps down a size or two before it would run under it

@@ -360,6 +360,10 @@ const FISH := {
 	"blenny": {"n": "Rock blenny", "sell": 24, "w": 30.0, "rd": 1, "tide": true}, "wrasse": {"n": "Cuckoo wrasse", "sell": 44, "w": 16.0, "rd": 1, "tide": true, "se": [0, 1]},
 	"boxfish": {"n": "Boxfish", "sell": 62, "w": 11.0, "rd": 2, "tide": true, "se": [1, 2]}, "pipefish": {"n": "Pipefish", "sell": 52, "w": 13.0, "rd": 2, "tide": true, "se": [2, 3]},
 	"crescentfin": {"n": "Crescentfin", "sell": 240, "w": 1.0, "rd": 3, "tide": true},
+	# Highland Ridge's tarn and Sunken Hollow's still water (v1.1). "tide" again keeps them to their own water (OWN_FISH)
+	"vendace": {"n": "Vendace", "sell": 34, "w": 34.0, "rd": 1, "tide": true}, "char": {"n": "Mountain char", "sell": 48, "w": 18.0, "rd": 2, "tide": true}, "skyfin": {"n": "Skyfin", "sell": 230, "w": 1.0, "rd": 3, "tide": true},
+	"mudloach": {"n": "Mud loach", "sell": 26, "w": 30.0, "rd": 1, "tide": true}, "glasseel": {"n": "Glass eel", "sell": 38, "w": 18.0, "rd": 1, "tide": true},
+	"moonbream": {"n": "Moon bream", "sell": 52, "w": 14.0, "rd": 2, "tide": true}, "lampeye": {"n": "Lampeye", "sell": 236, "w": 1.0, "rd": 3, "tide": true},
 	# the four legendaries (v0.49): never rolled. Each is hunted through its own storyline, and the first
 	# one landed is mounted in your house; after that one turns up now and then, worth a record, not money
 	"dawnkoi": {"n": "Dawn koi", "sell": 50, "w": 0.0, "rd": 4, "se": [0], "leg": true},
@@ -605,7 +609,7 @@ func pet_day(news: Array) -> void:
 			s.gold += take
 			news.append("%s left %dg on the doorstep. You decide not to ask." % [p.name, take])
 
-const VERSION := "1.0.0"
+const VERSION := "1.1.0"
 const VERSION_DATE := "22 Dec 2026"
 # mine easter eggs by floor (found in the hidden chambers); EGGS holds what they say and give
 const MINE_EGGS := {2: "duck", 3: "frog", 4: "bell", 5: "ghost", 8: "cat", 9: "bat", 11: "totem", 13: "rock", 17: "bard", 21: "jon", 25: "map", 33: "dev", 42: "answer"}
@@ -1111,6 +1115,292 @@ func boat_mend() -> String:
 	inv_take("crops", "driftwood", BOAT_WOOD); set_flag("cove_boat")
 	return "Patched, caulked and afloat. She'll take you round to the old boathouse in Brookside, and back."
 
+# ---- Highland Ridge and Sunken Hollow (v1.1)
+# the ridge opens once the quarry bridge is up and the Gale circle's awake, so the wind lets you stand; the hollow
+# once the Tide circle's awake and the water under the fen arch has dropped
+func ridge_open() -> bool: return quarry_open() and bool(s.elems[2])
+func hollow_open() -> bool: return bool(s.ch1_done) and bool(s.elems[1])
+
+# their own fish. A night fish only bites from dusk to dawn; the trophies are rare whatever the hour
+const OWN_FISH := {"ridge": {"vendace": 34.0, "char": 18.0, "trout": 16.0, "salmon": 4.0, "skyfin": 1.6},
+	"hollow": {"mudloach": 30.0, "eel": 16.0, "tench": 14.0, "glasseel": 20.0, "moonbream": 15.0, "lampeye": 1.6}}
+const NIGHT_FISH := ["glasseel", "moonbream", "lampeye"]
+func is_dark() -> bool: return fposmod(float(s.time), 24.0) >= 19.0 or fposmod(float(s.time), 24.0) < 5.0
+
+func own_fish_pool(k: String) -> Dictionary:
+	var w := {}
+	for f in OWN_FISH[k]:
+		if not fish_in(f) or (f in NIGHT_FISH and not is_dark()): continue
+		w[f] = float(OWN_FISH[k][f]) * (2.0 if (f == "skyfin" and int(s.wx) == 3) or (f == "lampeye" and flag_get("work_choir")) else 1.0)
+	return w
+
+func fish_roll_own(rng: RandomNumberGenerator, k: String) -> String:
+	var w: Dictionary = own_fish_pool(k)
+	var tot := 0.0
+	for f in w: tot += float(w[f])
+	var r := rng.randf() * tot
+	for f in w:
+		r -= float(w[f])
+		if r <= 0.0: return f
+	return String(w.keys()[0])
+
+# skysilver and lampglass: seams that take three days to be worth another look. Neither is worth much in gold; they're
+# what the ridge line and the valley works are made of
+const LODE_DAYS := 3
+func lode_ready(id: String) -> bool:
+	return int(s.day) - int(s.get("lodes", {}).get(id, -99)) >= LODE_DAYS
+
+func lode_take(id: String, it: String, n: int = 1) -> bool:
+	if not lode_ready(id): return false
+	if not s.has("lodes"): s["lodes"] = {}
+	s.lodes[id] = int(s.day); inv_add("crops", it, n); stat_add(it, n); xp_add("mine", 8)
+	return true
+
+const LINE_SILVER := 3
+const LINE_STONE := 30
+func line_mend() -> String:
+	if int(s.crops.get("skysilver", 0)) < LINE_SILVER or stone() < LINE_STONE:
+		return "The goods line needs %d skysilver for the cable and %d stone for the footing. You have %d and %d." % [LINE_SILVER, LINE_STONE, int(s.crops.get("skysilver", 0)), stone()]
+	inv_take("crops", "skysilver", LINE_SILVER); stone_take(LINE_STONE); set_flag("ridge_line")
+	return "The wheel turns. The basket goes out over nothing at all, and comes back. It'll take you down to Fenn's hill, and up again."
+
+# ---- the valley works (v1.1): four things put right by everybody at once, each paid for in shares: what you grow, what
+# you catch or swap for it, and floors walked in the Descent. No gold in and none out. A share's kind:
+#   crops   any produce, cheapest first      kcrop / kfish   one each of that many different kinds
+#   item    a particular thing (id)          stone, ore      from what you carry
+#   floors, swaps   counted from the day the work was started
+const WORKS := {
+	"road": {"n": "The Lamp Road", "at": "the road from the farm to the Square", "perk": "A lit road home: +5 energy, for good.",
+		"d": "Lamps and flowers from the farm gate to the Square, so nobody ever has to walk it in the dark.",
+		"shares": [{"k": "crops", "n": 40, "t": "Produce, to feed the crew"}, {"k": "stone", "n": 60, "t": "Stone, for footings"},
+			{"k": "swaps", "n": 3, "t": "Swaps at the fish market, for rope"}, {"k": "floors", "n": 3, "t": "Descent floors, for lamp oil"}],
+		"done": ["They light it at dusk, one after another, from the farm end. It takes four minutes. Nobody says anything until the last one.", "Marta says that's that, then, and everybody walks home the long way."]},
+	"table": {"n": "The Long Table", "at": "the lawn south of the Square", "perk": "Supper at the Long Table once a week, any evening.",
+		"d": "One table, long enough for everybody. Brann's measured it. It's longer than his shop.",
+		"shares": [{"k": "kcrop", "n": 6, "t": "One each of six different crops"}, {"k": "kfish", "n": 6, "t": "One each of six different fish"},
+			{"k": "item", "id": "driftwood", "n": 4, "t": "Driftwood, for the benches"}, {"k": "floors", "n": 5, "t": "Descent floors, for the ironwork"}],
+		"done": ["It takes nine people to carry it and ten to tell them how. It goes down on the grass as if there'd always been a gap there.", "Wick sits at one end and Odo sits at the other, and they wave."]},
+	"beacon": {"n": "The High Beacon", "at": "Highland Ridge", "perk": "The beacon's lit: +1 heart in every fight, for good.",
+		"d": "The old beacon over the Long Fall. It hasn't been lit in fifty years, and it can be seen from everywhere.",
+		"shares": [{"k": "item", "id": "skysilver", "n": 5, "t": "Skysilver, for the basket"}, {"k": "item", "id": "lampglass", "n": 3, "t": "Lampglass, against the wind"},
+			{"k": "crops", "n": 25, "t": "Produce, for the keeper's shelf"}, {"k": "floors", "n": 5, "t": "Descent floors, for a fire that lasts"}],
+		"done": ["Brann strikes it, because his father would have. It catches the first time. The snow goes gold right down to the trees.", "One by one, a long way down, people come out of their doors and look up."]},
+	"choir": {"n": "The Drowned Choir", "at": "Sunken Hollow", "perk": "The Hollow's fish bite sooner after dark, and lampeyes come up twice as often.",
+		"d": "The temple in the Hollow, dried out and swept, with its pools stocked and its lamps glazed.",
+		"shares": [{"k": "item", "id": "lampglass", "n": 5, "t": "Lampglass, for the four lamps"}, {"k": "kfish", "n": 10, "t": "One each of ten fish, for the pools"},
+			{"k": "swaps", "n": 4, "t": "Swaps at the fish market, for brushes"}, {"k": "floors", "n": 8, "t": "Descent floors, for the hinges"}],
+		"done": ["Somebody hums, to see what the room does. The room hums back. After that there's no stopping them.", "You find out that Odo is a bass. You find out that everybody already knew except Odo."]}}
+const WORK_ORDER := ["road", "table", "beacon", "choir"]
+
+func work_open(id: String) -> bool:
+	match id:
+		"road": return int(s.bosses) >= 1
+		"table": return int(s.bosses) >= 2
+		"beacon": return flag_get("ridge_seen")
+		"choir": return flag_get("hollow_dry")
+	return false
+
+func work_hint(id: String) -> String:
+	return {"road": "when the first guardian has fallen", "table": "when the second guardian has fallen", "beacon": "when you've been up on Highland Ridge", "choir": "when the court in Sunken Hollow is dry"}[id]
+
+func work_rec(id: String) -> Dictionary: return s.get("works", {}).get(id, {})
+func work_done(id: String) -> bool: return flag_get("work_" + id)
+func work_begun(id: String) -> bool: return not work_rec(id).is_empty()
+func works_done() -> int: return WORK_ORDER.filter(func(w): return work_done(w)).size()
+
+func work_begin(id: String) -> void:
+	if work_begun(id) or not work_open(id): return
+	if not s.has("works"): s["works"] = {}
+	var g: Array = []
+	for sh in WORKS[id].shares: g.append(0)
+	s.works[id] = {"got": g, "kinds": [], "floors": stat("floors"), "swaps": stat("swaps")}
+	# Brann's put his father's ironwork in already, if you asked him
+	if id == "beacon" and flag_get("rota_done"): s.works[id].got[0] = int(WORKS.beacon.shares[0].n)
+
+func work_have(id: String, i: int) -> int:
+	var sh: Dictionary = WORKS[id].shares[i]
+	if work_done(id): return int(sh.n)
+	var r: Dictionary = work_rec(id)
+	if r.is_empty(): return 0
+	if String(sh.k) in ["floors", "swaps"]: return clampi(stat(String(sh.k)) - int(r[sh.k]), 0, int(sh.n))
+	return mini(int(sh.n), int(r.got[i]))
+
+# the base name of a crop or fish, whatever its quality
+func base_id(it: String) -> String: return it.trim_suffix("_s").trim_suffix("_g")
+
+# what you could put towards a share right now, cheapest first: [[id, count], ...]
+func work_can(id: String, i: int) -> Array:
+	var sh: Dictionary = WORKS[id].shares[i]
+	var left: int = int(sh.n) - work_have(id, i)
+	var out: Array = []
+	if left <= 0 or not work_begun(id): return out
+	match String(sh.k):
+		"stone": if stone() > 0: out.append(["stone", mini(left, stone())])
+		"ore": if int(s.ore) > 0: out.append(["ore", mini(left, int(s.ore))])
+		"item":
+			var n: int = mini(left, crops_of(String(sh.id)))
+			if n > 0: out.append([String(sh.id), n])
+		"crops", "kcrop", "kfish":
+			var ks: Array = s.crops.keys().filter(func(k): return int(s.crops[k]) > 0 and (FISH.has(base_id(k)) and not is_leg(base_id(k)) if String(sh.k) == "kfish" else CROPS.has(base_id(k))))
+			ks.sort_custom(func(a, b): return item_sell(a) < item_sell(b))
+			var used: Array = (work_rec(id).kinds as Array).duplicate()
+			for k in ks:
+				if left <= 0: break
+				if String(sh.k) == "crops":
+					var m: int = mini(left, int(s.crops[k])); out.append([k, m]); left -= m
+				elif not base_id(k) in used: used.append(base_id(k)); out.append([k, 1]); left -= 1
+	return out
+
+func work_give(id: String, i: int) -> int:
+	var tot := 0
+	for e in work_can(id, i):
+		match String(e[0]):
+			"stone": stone_take(int(e[1]))
+			"ore": s.ore = int(s.ore) - int(e[1])
+			_:
+				inv_take("crops", String(e[0]), int(e[1]))
+				if String(WORKS[id].shares[i].k) in ["kcrop", "kfish"]: s.works[id].kinds.append(base_id(String(e[0])))
+		tot += int(e[1])
+	s.works[id].got[i] = int(s.works[id].got[i]) + tot
+	return tot
+
+func work_ready(id: String) -> bool:
+	if work_done(id) or not work_begun(id): return false
+	for i in WORKS[id].shares.size(): if work_have(id, i) < int(WORKS[id].shares[i].n): return false
+	return true
+
+func work_finish(id: String) -> void:
+	set_flag("work_" + id)
+	for n in NPCS: add_friend(n, 6)
+	if id == "road": s.bonus_en = int(s.get("bonus_en", 0)) + 5
+	if works_done() >= WORK_ORDER.size() and not flag_get("works_all"): set_flag("works_all")
+
+# ---- vows (v1.1): taken at the vow stone in Sunken Hollow's choir, kept in the Descent. They make it harder and pay no
+# gold: a guardian beaten under a vow leaves a mark for each one kept, once a day for each guardian
+const VOWS := {"thin": {"n": "The thin vow", "d": "Half your hearts"}, "dry": {"n": "The dry vow", "d": "Nothing to eat on the way down"}, "stone": {"n": "The stone vow", "d": "Foes are half as tough again"},
+	"wind": {"n": "The wind vow", "d": "Foes are quicker on their feet"}, "crowd": {"n": "The crowd vow", "d": "Two more foes on every floor"}}
+const VOW_SWAPS := [["skysilver", 1, 1], ["lampglass", 1, 1], ["geode", 3, 2], ["ember_crystal", 1, 4]]      # what the stone gives back: item, how many, marks
+const VOW_HEART := 8                # marks for the heart it keeps for you, once
+func vows() -> Array: return s.get("vows", [])
+func vow_on(v: String) -> bool: return String(fight.get("mode", "")) == "descent" and v in vows()
+func vow_toggle(v: String) -> void:
+	if not s.has("vows"): s["vows"] = []
+	if v in s.vows: s.vows.erase(v)
+	else: s.vows.append(v)
+
+func vow_settle(fl: int) -> String:
+	if fl % 5 != 0 or vows().is_empty(): return ""
+	s["vows_best"] = maxi(int(s.get("vows_best", 0)), vows().size())
+	if not s.has("vow_deep"): s["vow_deep"] = {}
+	for v in vows(): s.vow_deep[v] = maxi(int(s.vow_deep.get(v, 0)), fl)
+	if int(s.get("vow_day", -1)) != int(s.day): s["vow_day"] = int(s.day); s["vow_fl"] = []
+	if (s.vow_fl as Array).any(func(x): return int(x) == fl): return " Your vows held. (Already marked today.)"
+	s.vow_fl.append(fl)
+	s["vow_marks"] = int(s.get("vow_marks", 0)) + vows().size(); stat_add("vow_marks", vows().size())
+	return " Your vows held: +%d mark%s for the vow stone." % [vows().size(), "" if vows().size() == 1 else "s"]
+
+func vow_buy(i: int) -> String:
+	var w: Array = VOW_SWAPS[i]
+	if int(s.get("vow_marks", 0)) < int(w[2]): return "The stone stays a stone. It wants %d mark%s." % [int(w[2]), "" if int(w[2]) == 1 else "s"]
+	s.vow_marks = int(s.vow_marks) - int(w[2]); inv_add("crops", String(w[0]), int(w[1]))
+	return "It's warm for a moment, and there's something in the hollow where your hand was. +%d %s." % [int(w[1]), item_name(String(w[0])).to_lower()]
+
+func vow_heart() -> String:
+	if flag_get("vow_heart"): return "You've had that off it already."
+	if int(s.get("vow_marks", 0)) < VOW_HEART: return "It wants %d marks for that." % VOW_HEART
+	s.vow_marks = int(s.vow_marks) - VOW_HEART; set_flag("vow_heart")
+	return "Something in your chest sits up a bit straighter. (+1 heart in fights, for good.)"
+
+# ---- the small days (v1.1): one more day in each season, on day 4, out where the season's best looked at
+const EV_DAY := 4
+const EVENTS := [
+	{"id": "sunrise", "n": "First Light", "short": "Dawn", "room": "ridge", "h": [6.0, 11.0], "where": "Highland Ridge, by the beacon", "who": ["ashe", "wick", "fenn"], "act": "Watch it come up"},
+	{"id": "firefly", "n": "Firefly Night", "short": "Flies", "room": "hollow", "h": [19.0, 23.5], "where": "Sunken Hollow, after dark", "who": ["bree", "wren", "tolly"], "act": "Catch five without a net"},
+	{"id": "supper", "n": "Harvest Supper", "short": "Supper", "room": "", "h": [16.0, 21.0], "where": "the lawn south of the Square", "who": ["marta", "brann", "ashe", "wick"], "act": "Bring something to the table"},
+	{"id": "sledge", "n": "The Sledge Race", "short": "Sledge", "room": "ridge", "h": [9.0, 16.0], "where": "Highland Ridge, at the top of the run", "who": ["pip", "bree", "brann"], "act": "Race"}]
+func ev_today() -> Dictionary:
+	if day_of_season() != EV_DAY: return {}
+	var e: Dictionary = EVENTS[season()]
+	if (String(e.room) == "ridge" and not ridge_open()) or (String(e.room) == "hollow" and not hollow_open()): return {}
+	return e
+
+func ev_now() -> Dictionary:
+	var e := ev_today()
+	return {} if e.is_empty() or float(s.time) < float(e.h[0]) or float(s.time) >= float(e.h[1]) else e
+
+func ev_done() -> bool: return int(s.get("ev_day", -1)) == int(s.day)
+func ev_finish(e: Dictionary, score: int) -> String:
+	s["ev_day"] = int(s.day); stat_add("small_days")
+	for w in e.who: add_friend(w, 8)
+	var out := ""
+	match String(e.id):
+		"sunrise": inv_add("crops", "snowbell", 3); s.en = float(max_en()); out = "+3 snowbells, and you feel as if you'd slept for a week."
+		"firefly":
+			var n: int = 1 if score < 3 else (2 if score < 5 else 3)
+			inv_add("crops", "lampglass", n); out = "%d out of 5. You let them all go again. +%d lampglass, from Wren." % [score, n]
+		"supper": s.en = float(max_en()); inv_add("crops", "dish_tart", 2); out = "Full energy, and Marta sends you home with two tarts."
+		"sledge":
+			var m: int = 1 if score < 3 else (2 if score < 5 else 3)
+			inv_add("crops", "skysilver", m); out = "%s +%d skysilver." % ["Last, but upright." if score < 3 else ("Second! The dog came first." if score < 5 else "First, by a hat."), m]
+	var first: bool = not flag_get("ev_" + String(e.id))
+	set_flag("ev_" + String(e.id))
+	if first and EVENTS.all(func(x): return flag_get("ev_" + String(x.id))): s.bonus_en = int(s.get("bonus_en", 0)) + 5; out += " That's all four of the year's small days. (+5 energy, for good.)"
+	return out
+
+# ---- lamp hooks (v1.1): twelve old hooks where somebody used to hang a light. Hang one on each
+const HOOK_N := 12
+func hooks_lit() -> int:
+	var n := 0
+	for i in HOOK_N: if flag_get("hook_%d" % i): n += 1
+	return n
+
+func hook_light(i: int) -> String:
+	if flag_get("hook_%d" % i): return "It's still burning."
+	set_flag("hook_%d" % i); stat_add("hooks")
+	if hooks_lit() >= HOOK_N:
+		s.bonus_en = int(s.get("bonus_en", 0)) + 5; add_friend("ashe", 20)
+		return "That's the last of the twelve. From up on the ridge you could follow them, one to the next, all the way home. (+5 energy, for good.)"
+	return "You hang a lamp on it. (%d of %d)" % [hooks_lit(), HOOK_N]
+
+# ---- pale ones (v1.1): now and then a fish or a flower comes up white. Worth no more than the others. You just know
+const PALE := 0.025
+func pale_roll(id: String, r: float) -> String:
+	if r >= PALE: return ""
+	if not s.has("pale"): s["pale"] = {}
+	var first: bool = not s.pale.has(id)
+	s.pale[id] = int(s.pale.get(id, 0)) + 1
+	return "  It's a pale one!%s" % ("" if not first else "  (%d kind%s found)" % [s.pale.size(), "" if s.pale.size() == 1 else "s"])
+
+# ---- the pin (v1.1): one thing to keep an eye on, under the goal. {"k": "work" | "story" | "dish" | "swap", "id"}
+func pin_rows() -> Dictionary:
+	var p: Dictionary = s.get("pin", {})
+	if p.is_empty(): return {}
+	var id: String = String(p.id)
+	var rows: Array = []
+	match String(p.k):
+		"work":
+			if work_done(id) or not work_begun(id): return {}
+			for i in WORKS[id].shares.size(): rows.append([String(WORKS[id].shares[i].t).split(",")[0], work_have(id, i), int(WORKS[id].shares[i].n)])
+			return {"n": WORKS[id].n, "rows": rows}
+		"story":
+			if St.status(id) != "active": return {}
+			var sg: Dictionary = St.stage(id)
+			if String(sg.do) == "bring":
+				if int(sg.get("gold", 0)) > 0: rows.append(["Gold", int(s.gold), int(sg.gold)])
+				if int(sg.get("ore", 0)) > 0: rows.append(["Ore", int(s.ore), int(sg.ore)])
+				if int(sg.get("stone", 0)) > 0: rows.append(["Stone", stone(), int(sg.stone)])
+				for it in sg.get("items", {}): rows.append([item_name(String(it)), crops_of(String(it)), int(sg.items[it])])
+			elif String(sg.do) == "count": rows.append(["So far", St.count_of(id), int(sg.goal)])
+			return {"n": St.STORIES[id].n, "rows": rows, "t": String(sg.t)}
+		"dish":
+			if not DISHES.has(id): return {}
+			for it in DISHES[id].need: rows.append([item_name(String(it)), crops_of(String(it)), int(DISHES[id].need[it])])
+			return {"n": DISHES[id].n, "rows": rows}
+		"swap":
+			var w: Array = QUAY_SWAPS[int(id)]
+			return {"n": "Swap: %s" % swap_text(int(id)), "rows": [[item_name(String(w[0])), crops_of(String(w[0])), int(w[1])]], "t": "On the board today." if int(id) in quay_swaps() else "Not on the fish market's board today."}
+	return {}
+
 # ---- Thornwood (v0.60)
 const THORN_PAGES := 4
 func thorn_page(i: int) -> int:
@@ -1136,7 +1426,7 @@ func dmg_mult() -> float:
 	return 1.0 + 0.05 * int(s.forge)
 
 func max_hp() -> int:
-	return 12 + int(s.plate) + skill("combat") / 3 + int(pstat("hp"))
+	return 12 + int(s.plate) + skill("combat") / 3 + int(pstat("hp")) + (1 if flag_get("work_beacon") else 0) + (1 if flag_get("vow_heart") else 0)
 
 # Adds to what you carry. Crops and seeds go into the backpack's slots: what fits is added, what doesn't
 # goes on the spill list (dropped at your feet by the world) and the overflow count is returned.
@@ -1936,6 +2226,11 @@ const ACHIEVEMENTS := [
 	{"id": "a_d2", "n": "Deep Delver", "d": "Reach floor 25 of the Old Mine.", "kind": "mine", "goal": 25},
 	{"id": "a_ci", "n": "Circle Keeper", "d": "Wake all four elemental circles.", "kind": "circles", "goal": 4},
 	{"id": "a_bo", "n": "Guardian Breaker", "d": "Defeat 4 guardians.", "kind": "bosses", "goal": 4},
+	{"id": "a_ri", "n": "Above the Snow", "d": "Set foot on Highland Ridge.", "kind": "flag", "key": "ridge_seen", "goal": 1},
+	{"id": "a_ho", "n": "Under the Fen", "d": "Drain the court in Sunken Hollow.", "kind": "flag", "key": "hollow_dry", "goal": 1},
+	{"id": "a_wk", "n": "Put Right", "d": "Finish all four valley works.", "kind": "flag", "key": "works_all", "goal": 1},
+	{"id": "a_hk", "n": "All the Way Home", "d": "Hang a lamp on all twelve old hooks.", "kind": "stat", "key": "hooks", "goal": 12},
+	{"id": "a_vw", "n": "Nothing Up My Sleeve", "d": "Earn ten marks from the vow stone.", "kind": "stat", "key": "vow_marks", "goal": 10},
 	{"id": "a_ch", "n": "The Last Calling", "d": "Finish the story.", "kind": "flag", "key": "ending", "goal": 1},
 	{"id": "a_ar", "n": "Arena Champion", "d": "Hold all ten waves of the Summonforge Arena.", "kind": "arena", "goal": 10},
 	{"id": "a_he", "n": "Best Friends", "d": "Reach 10 hearts with any villager.", "kind": "hearts", "goal": 10},
@@ -2252,9 +2547,19 @@ const WILDS := {
 	"orchard": {"n": "The Old Orchard", "nodes": 6, "items": ["crabapple", "quince", "orchardmint", "bramblehoney"]},
 	"pasture": {"n": "Thistledown Pasture", "nodes": 5, "items": ["dandelion", "sweetpea", "hazelnut", "winterroot", "berry"]},
 	"cove": {"n": "Tidal Cove", "nodes": 8, "items": ["cockle", "periwinkle", "scallop", "topshell", "razorshell", "cowrie", "sanddollar", "wentletrap", "driftwood", "coconut"]},
+	"ridge": {"n": "Highland Ridge", "nodes": 8, "items": ["snowbell", "cloudberry", "frostmoss", "skyfeather"]},
+	"hollow": {"n": "Sunken Hollow", "nodes": 8, "items": ["moonlily", "lanterncap", "watercress", "votive"]},
 	"thorn": {"n": "Thornwood", "nodes": 6, "items": ["leek", "spiceberry", "mushroom", "hazelnut", "holly", "berry"]}}
 
 const SECRETS := {
+	"ridge": [
+		{"id": "hr_boot", "n": "the climber's boot", "item": "fossil_antler", "text": "One boot, laced, with a bit of antler tucked down inside it for luck. There's no other boot. You decide he hopped."},
+		{"id": "hr_tin", "n": "the summit tin", "item": "ancient_coin", "text": "A biscuit tin of names on scraps of paper, every one with a date. The oldest says only 'windy'. The coin was holding them down."},
+		{"id": "hr_wick", "n": "the beacon keeper's box", "item": "amber_shard", "text": "Spare wicks, a tinderbox and a rota. The last name on the rota has been crossed out and written in again four times. Nobody came to relieve them."}],
+	"hollow": [
+		{"id": "sh_key", "n": "the verger's key", "item": "old_relic", "text": "A key as long as your hand, for a door that isn't there any more. Somebody locked up on the last night. Somebody thought they'd be back."},
+		{"id": "sh_dolls", "n": "the row of dolls", "item": "clay_idol", "text": "Five little clay people, set in a line facing the water. The smallest is wearing a scrap of real cloth."},
+		{"id": "sh_bell", "n": "the hand bell", "item": "glass_orb", "text": "A hand bell with the clapper wrapped in wool, so it wouldn't ring. You leave the wool on."}],
 	"cove": [
 		{"id": "cv_bottle", "n": "a corked bottle", "item": "glass_orb", "text": "The paper inside has gone to mush but for three words: 'lamp still lit'. The bottle's stopper is a glass orb."},
 		{"id": "cv_anchor", "n": "a hand anchor", "item": "old_relic", "text": "A little iron anchor, small enough to carry. T.B. is stamped on the shank, the same letters as on the boathouse latch."},
@@ -2380,7 +2685,7 @@ func wnode_pick(k: String, i: int) -> String:
 	s["wnode"]["%s%d" % [k, i]] = int(s.day)
 	xp_add("forage", 5)
 	stat_add("wild_picked", n)
-	return "Gathered %d %s." % [n, item_name(it).to_lower()]
+	return "Gathered %d %s.%s" % [n, item_name(it).to_lower(), pale_roll(it, randf())]
 
 func secret_found(id: String) -> bool:
 	return flag_get("sec_" + id)
@@ -3443,9 +3748,10 @@ func valley_parts() -> Array:
 		{"n": "Fenn's catalogue", "have": nrel + secrets_found() + stars_seen(), "of": RELIC_ORDER.size() + secrets_total() + CONSTELLATIONS.size(), "w": 8.0},
 		{"n": "Bree's stud book", "have": stud_count(), "of": stud_total(), "w": 8.0},
 		{"n": "Tolly's catch log", "have": fish_caught(), "of": FISH.size(), "w": 8.0},
-		{"n": "Hearts", "have": hh, "of": hn, "w": 20.0},
-		{"n": "Skills", "have": sk, "of": SKILLS.size() * 10, "w": 15.0},
+		{"n": "Hearts", "have": hh, "of": hn, "w": 17.0},
+		{"n": "Skills", "have": sk, "of": SKILLS.size() * 10, "w": 13.0},
 		{"n": "Storylines", "have": stn, "of": St.ORDER.size(), "w": 10.0},
+		{"n": "Valley works", "have": works_done(), "of": WORK_ORDER.size(), "w": 5.0},
 		{"n": "The Descent's guardians", "have": mini(8, int(s.get("bosses", 0))), "of": 8, "w": 15.0}]
 
 func valley_pct() -> float:
@@ -3455,7 +3761,7 @@ func valley_pct() -> float:
 
 # ---------------------------------------------------------------- the catch log, the legendaries and the fish pond (v0.49)
 # a typical length in cm for each species. A catch rolls around it, and Tolly's catch log keeps your biggest.
-const FISH_CM := {"blenny": 12, "wrasse": 30, "boxfish": 20, "pipefish": 28, "crescentfin": 24, "minnow": 7, "carp": 45, "perch": 25, "trout": 40, "pike": 80, "goldfin": 30, "bass": 40, "sunfish": 18,
+const FISH_CM := {"vendace": 22, "char": 42, "skyfin": 34, "mudloach": 16, "glasseel": 48, "moonbream": 30, "lampeye": 26, "blenny": 12, "wrasse": 30, "boxfish": 20, "pipefish": 28, "crescentfin": 24, "minnow": 7, "carp": 45, "perch": 25, "trout": 40, "pike": 80, "goldfin": 30, "bass": 40, "sunfish": 18,
 	"salmon": 70, "eel": 60, "icefish": 25, "sardine": 18, "herring": 28, "mackerel": 35, "squid": 40, "seabass": 55,
 	"lobster": 35, "tuna": 140, "lanternfin": 45, "crayfish": 10, "crab": 18, "roach": 22, "rudd": 24, "gudgeon": 13,
 	"tench": 45, "grayling": 38, "burbot": 50, "mirrorcarp": 60, "mooneye": 32, "pollack": 55, "gurnard": 35,
@@ -3464,7 +3770,7 @@ const FISH_CM := {"blenny": 12, "wrasse": 30, "boxfish": 20, "pipefish": 28, "cr
 const LOG_ORDER := ["minnow", "roach", "rudd", "gudgeon", "perch", "carp", "tench", "bass", "sunfish", "trout", "grayling",
 	"salmon", "pike", "eel", "icefish", "burbot", "mirrorcarp", "mooneye", "goldfin",
 	"sardine", "herring", "mackerel", "pollack", "gurnard", "squid", "seabass", "halibut", "tuna", "anglerfish", "lanternfin",
-	"crayfish", "crab", "prawn", "whelk", "lobster", "blenny", "wrasse", "boxfish", "pipefish", "crescentfin", "dawnkoi", "lionmane", "millqueen", "frostfin"]
+	"crayfish", "crab", "prawn", "whelk", "lobster", "blenny", "wrasse", "boxfish", "pipefish", "crescentfin", "vendace", "char", "skyfin", "mudloach", "glasseel", "moonbream", "lampeye", "dawnkoi", "lionmane", "millqueen", "frostfin"]
 
 # water: "pond" the village pond, "sea" the pier and the isle, "mill" the Thistledown millpond.
 # koi: which swimming sprite shows it (0 orange, 1 dark, 2 silver, 3 red dragon, 4 cyan dragon)
@@ -4048,6 +4354,7 @@ func new_day(slept_well: bool = true) -> void:
 	var sf: int = silo_dawn_feed()
 	if sf > 0: news.append("The silo filled the troughs at dawn: %d animal%s fed." % [sf, "" if sf == 1 else "s"])
 	pet_day(news)
+	if not ev_today().is_empty(): news.append("%s today: %s." % [ev_today().n, ev_today().where])
 	if fest_key() != "": news.append("Today is the %s! Find the stall on the village plaza." % FEST[fest_key()].n)
 	St.day_tick(news)
 	s.talked = {}; s.gifted = {}; s.gave = {}
@@ -4235,6 +4542,8 @@ func finish_fight(won: bool, kills: int, ore: int) -> String:
 		elif mode == "descent":
 			var first: bool = fl > int(s.descent_best)
 			s.descent_best = max(int(s.descent_best), fl)
+			stat_add("floors")
+			var vow_t: String = vow_settle(fl)
 			# v0.59: what you pick up down there is paid out too (v0.58 showed it and then dropped it)
 			var g2 := int((15 + fl * 8) * gm) + int(fight.get("gold", 0))
 			s.gold += g2; s.ore += ore
@@ -4245,6 +4554,7 @@ func finish_fight(won: bool, kills: int, ore: int) -> String:
 			if fl % 5 == 0 and first:
 				s.bosses = mini(8, max(int(s.bosses), fl / 5))
 				out += " A guardian has fallen. The lift stops at floor %d now." % (fl + 1)
+			out += vow_t
 		elif mode == "arena":
 			var g3: int = int(fight.get("gold", 0)) + 150
 			s.gold += g3
@@ -4300,6 +4610,12 @@ const FORAGE := {
 	"razorshell": {"n": "Razor shell", "sell": 20, "en": 0, "se": [2], "icon": "cv_razorshell", "beach": true}, "cowrie": {"n": "Cowrie", "sell": 42, "en": 0, "se": [2], "icon": "cv_cowrie", "beach": true},
 	"sanddollar": {"n": "Sand dollar", "sell": 30, "en": 0, "se": [3], "icon": "cv_sanddollar", "beach": true}, "wentletrap": {"n": "Wentletrap", "sell": 48, "en": 0, "se": [3], "icon": "cv_wentletrap", "beach": true},
 	"driftwood": {"n": "Driftwood", "sell": 12, "en": 0, "se": [0, 1, 2, 3], "icon": "cv_drift2", "beach": true}, "coconut": {"n": "Coconut", "sell": 26, "en": 18, "se": [0, 1, 2, 3], "icon": "cv_coconut", "beach": true},
+	# Highland Ridge and Sunken Hollow (v1.1): "beach" again, so they only grow where they grow
+	"snowbell": {"n": "Snowbell", "sell": 28, "en": 8, "se": [0, 3], "icon": "hr_snowbell", "beach": true}, "cloudberry": {"n": "Cloudberries", "sell": 30, "en": 20, "se": [1, 2], "icon": "hr_cloudberry", "beach": true},
+	"frostmoss": {"n": "Frost moss", "sell": 18, "en": 6, "se": [0, 1, 2, 3], "icon": "hr_frostmoss", "beach": true}, "skyfeather": {"n": "Eagle feather", "sell": 24, "en": 0, "se": [0, 1, 2, 3], "icon": "hr_feather", "beach": true},
+	"moonlily": {"n": "Moon lily", "sell": 32, "en": 8, "se": [0, 1], "icon": "sh_moonlily", "beach": true}, "lanterncap": {"n": "Lantern cap", "sell": 34, "en": 18, "se": [2, 3], "icon": "sh_glowcap", "beach": true},
+	"watercress": {"n": "Watercress", "sell": 16, "en": 14, "se": [0, 1, 2, 3], "icon": "sh_cress", "beach": true}, "votive": {"n": "Votive coin", "sell": 22, "en": 0, "se": [0, 1, 2, 3], "icon": "sh_votive", "beach": true},
+	"skysilver": {"n": "Skysilver", "sell": 12, "en": 0, "se": [], "icon": "hr_skysilver", "beach": true}, "lampglass": {"n": "Lampglass", "sell": 12, "en": 0, "se": [], "icon": "sh_lampglass", "beach": true},
 	# the Old Orchard, gone wild behind the farm
 	"crabapple": {"n": "Crab apple", "sell": 28, "en": 12, "se": [2, 3], "icon": "g_m_berry", "node": "g_n_berry1"},
 	"quince": {"n": "Quince", "sell": 85, "en": 22, "se": [2], "icon": "g_i_turnip", "node": "g_n_fibre2"},

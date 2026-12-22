@@ -675,7 +675,7 @@ const TEMPLE_TREES := [[Vector2(3128, 384), "cl_oak3", 0.8], [Vector2(4348, 600)
 const TEMPLE_DECO := [
 	[Vector2(3028, 762), "a11_fern", 1.2], [Vector2(3108, 944), "a11_fern2", 1.2], [Vector2(3808, 762), "a11_fern", 1.1], [Vector2(4148, 944), "a11_fern2", 1.2],
 	[Vector2(3488, 424), "g_n_fibre2", 1.3], [Vector2(3688, 1184), "g_n_fibre2", 1.4], [Vector2(4308, 1120), "g_n_fibre2", 1.2],
-	[Vector2(3488, 604), "dp_bones", 1.4, Color(0.78, 0.68, 0.82)], [Vector2(3758, 604), "dp_bones", 1.2, Color(0.78, 0.68, 0.82)], [Vector2(3588, 1004), "dp_bones", 1.3, Color(0.78, 0.68, 0.82)],
+	[Vector2(3488, 604), "dp_bones", 1.4, Color(0.78, 0.68, 0.82)], [Vector2(3758, 604), "dp_bones", 1.2, Color(0.78, 0.68, 0.82)], 
 ]
 const VILLAGE_DECO := [
 	# v0.58: Tolly's shack: the hut, his drying net, crates and barrels, a bench and a bed of flowers on the picnic lawn
@@ -1206,10 +1206,14 @@ func lift_menu() -> void:
 			{"who": "", "text": "It opens when the floor 5 guardian falls: %s. After that it stops below every guardian you beat." % G.BOSSES[0].n}]); return
 	var its: Array = []
 	stops.reverse()
-	for fl in stops: its.append({"label": "Floor %d   ·   %s" % [fl, G.realm(int(fl)).n], "id": "f%d" % fl})
+	var last: int = int(G.s.get("lift_last", 0))      # where you got off last time is the first thing offered
+	if last in stops and last != int(stops[0]): stops.erase(last); stops.push_front(last)
+	for fl in stops: its.append({"label": "Floor %d   ·   %s%s" % [fl, G.realm(int(fl)).n, "   (last time)" if int(fl) == last else ""], "id": "f%d" % fl})
+	if G.flag_get("vow_seen"): its.append({"label": "Vows  (%d kept)" % G.vows().size(), "id": "vow"})
 	its.append({"label": "Not now", "id": "no"})
 	open_menu("The lift", its, func(i):
-		if String(i).begins_with("f"): Sfx.play("open"); go_fight("descent", int(String(i).substr(1)))
+		if String(i).begins_with("f"): Sfx.play("open"); G.s["lift_last"] = int(String(i).substr(1)); go_fight("descent", int(String(i).substr(1)))
+		elif i == "vow": call_deferred("vow_menu")
 		return false)
 
 func depth_board() -> void:

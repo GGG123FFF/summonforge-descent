@@ -26,6 +26,7 @@ func chat_pick() -> int:
 	var bd := 1e9
 	for i in Fk.CHATS.size():
 		var w: Array = Fk.CHATS[i][0]
+		if Fk.CHAT_NEED.has(i) and not Fk.holds(String(Fk.CHAT_NEED[i]), String(w[0]), "out"): continue
 		if not chat_ready(w[0], w[1]): continue
 		var d: float = P.pos.distance_to((Vector2(npcs[w[0]].pos) + Vector2(npcs[w[1]].pos)) * 0.5)
 		var last: int = int(seen.get(str(i), -99))

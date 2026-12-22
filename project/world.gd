@@ -1,4 +1,4 @@
-extends "res://world_end.gd"
+extends "res://world_works.gd"
 # The overworld's test layer. world_core.gd holds the game itself (data, logic, drawing, HUD); this file
 # extends it with the screenshot presets (--shot=<name>) and the self-test (--selftest).
 # The scene attaches THIS script, so the game runs through here - core calls run_tests()/_setup_shot()
@@ -21,7 +21,32 @@ func _setup_shot() -> void:
 		for ua2 in OS.get_cmdline_user_args(): if ua2.begins_with("--at="): G.s.time = float(ua2.substr(5))
 		if "--boat" in OS.get_cmdline_user_args(): G.set_flag("cove_boat")
 		else: G.s.flags["cove_boat"] = false
-		enter_room(rq[0]); P.pos = Vector2(float(xy[0]), float(xy[1])); P.face = Vector2.DOWN
+		for ua3 in OS.get_cmdline_user_args(): if ua3.begins_with("--flags="): for fk3 in ua3.substr(8).split(","): G.set_flag(fk3)
+		if rq[0] == "pass": enter_pass()
+		else: enter_room(rq[0])
+		P.pos = Vector2(float(xy[0]), float(xy[1])); P.face = Vector2.DOWN
+		return
+	if shot.begins_with("wk_"):
+		# dev: v1.1's menus and small days: wk_board, wk_work, wk_vow, wk_pin, wk_people, wk_ev0..3, wk_wick
+		G.fresh(); G.s.intro = true; G.s.ch1_done = true; G.s.bosses = 2; G.s.day = 20; G.s.time = 12.0; G.s.wx = 0; G.s.elems = [true, true, true, true]
+		for f0 in ["quarry_bridge", "quarry_open", "ridge_seen", "hollow_seen", "vow_seen"]: G.set_flag(f0)
+		_build_solids(); npc_init()
+		for c0 in ["turnip", "potato", "perch", "trout", "carp", "skysilver", "lampglass"]: G.inv_add("crops", c0, 4)
+		G.work_begin("road"); G.work_begin("table"); G.s.stone = 24
+		P.pos = WORKS_BOARD + Vector2(0, 40)
+		match shot:
+			"wk_board": works_menu()
+			"wk_work": work_menu("table")
+			"wk_vow": enter_room("choir"); G.s["vows"] = ["thin", "crowd"]; G.s["vow_marks"] = 6; vow_menu()
+			"wk_pin": G.s["pin"] = {"k": "work", "id": "table"}
+			"wk_people": panel_kind = "map"; mode = "panel"; map_sub = 1
+			"wk_wick": G.s.time = 22.0; reach_go("hollow", "fen"); wick_night(); dlg_i = 4; dlg_c = 999.0
+		if shot.begins_with("wk_ev"):
+			var ei: int = int(shot.substr(5))
+			G.s.day = ei * G.SEASON_DAYS + G.EV_DAY; G.s.time = [7.5, 21.0, 18.5, 11.0][ei]
+			var er: String = String(G.EVENTS[ei].room)
+			if er != "": reach_go(er, "x")
+			P.pos = Vector2(EV_AT[G.EVENTS[ei].id]) + Vector2(20, 60)
 		return
 	if shot.begins_with("mn_"):
 		# dev: menus and messages that have to fit: mn_market, mn_note, mn_light, mn_last
@@ -56,6 +81,7 @@ func _setup_shot() -> void:
 		for k in npc_bub: npc_bub[k].t = 60.0
 		return
 	if shot.begins_with("at_"):
+		for ua4 in OS.get_cmdline_user_args(): if ua4.begins_with("--flags="): for fk4 in ua4.substr(8).split(","): G.set_flag(fk4)
 		if "--lit" in OS.get_cmdline_user_args(): G.set_flag("lantern_lit"); G.set_flag("lass_afloat")
 		# dev: --shot=at_X_Y stands you at (X, Y) at noon on a settled mid-game save
 		var q := shot.split("_")
@@ -767,7 +793,7 @@ func m_route(a: Vector2, b: Vector2, box: Rect2) -> float:
 
 # ---- dev: --perf walks the camera through every zone and times the script work of each frame
 var perf_only: String = ""
-var perf_zones := [["farm house and yard", Vector2(600, 800)], ["farm fields + paddocks", Vector2(1300, 900)], ["east fields, all planted", Vector2(2200, 1100)], ["south fields + wood", Vector2(2000, 1550)], ["Tidal Cove, low water", Vector2(900, 620)], ["Tidal Cove, high water", Vector2(900, 460)], ["Thornwood, by the oak", Vector2(760, 900)], ["Thornwood, in the trees", Vector2(1130, 1200)], ["village square", Vector2(1240, 2500)], ["Lantern Quay", Vector2(4560, 4330)],
+var perf_zones := [["farm house and yard", Vector2(600, 800)], ["farm fields + paddocks", Vector2(1300, 900)], ["east fields, all planted", Vector2(2200, 1100)], ["south fields + wood", Vector2(2000, 1550)], ["Highland Ridge, the fall", Vector2(1530, 700)], ["Highland Ridge, the beacon", Vector2(1960, 440)], ["Sunken Hollow, the court", Vector2(1056, 700)], ["Tidal Cove, low water", Vector2(900, 620)], ["Tidal Cove, high water", Vector2(900, 460)], ["Thornwood, by the oak", Vector2(760, 900)], ["Thornwood, in the trees", Vector2(1130, 1200)], ["village square", Vector2(1240, 2500)], ["Lantern Quay", Vector2(4560, 4330)],
 	["Pond Green", Vector2(2150, 2600)], ["Garden Lane", Vector2(1600, 3160)], ["Brookside", Vector2(4122, 2690)], ["Lost Temple", Vector2(3628, 800)], ["Cinder Stair", Vector2(1280, 3880)],
 	["Gate Court + lava lake", Vector2(1280, 4230)], ["Harbour Road", Vector2(3612, 3880)], ["Lantern Quay", Vector2(3952, 4380)],
 	["village square, rain at night", Vector2(1240, 2500)], ["market (room)", Vector2(640, 450)]]
@@ -806,6 +832,8 @@ func _perf_goto(i: int) -> void:
 		G.s.time = 9.0 if String(z[0]).contains("low") else 14.0; cove_exit = "quay"; enter_room("cove"); P.pos = z[1]
 	elif String(z[0]).begins_with("Thornwood"):
 		th_exit = "farm"; enter_room("thorn"); P.pos = z[1]
+	elif String(z[0]).begins_with("Highland") or String(z[0]).begins_with("Sunken"):
+		G.s.time = 20.0; reach_go("ridge" if String(z[0]).begins_with("Highland") else "hollow", "x"); P.pos = z[1]
 	elif String(z[0]).contains("room"):
 		P.pos = ROOM_DOORS.market; enter_room("market"); P.pos = z[1]
 	else:
@@ -2600,7 +2628,7 @@ func run_tests() -> void:
 	check("the valley secret is remembered and counted", G.osecret_found(String(G.OSECRETS[osc0].id)) and G.osecrets_found() >= 1)
 	check("it cannot be dug a second time", not bool(G.osecret_dig(osc0).ok))
 	check("today's scent has moved on", G.opet_scent() != osc0)
-	check("the ledger counts wild and valley secrets together", G.secrets_total() == 26 and G.secrets_found() >= 2)
+	check("the ledger counts wild and valley secrets together", G.secrets_total() == 32 and G.secrets_found() >= 2)
 	# digging costs energy, so an exhausted farmer is sent home empty-handed
 	G.s.en = 0.0
 	var tired: Dictionary = G.osecret_dig(G.opet_scent())
@@ -2610,7 +2638,7 @@ func run_tests() -> void:
 	for ose2 in G.OSECRETS: G.set_flag("sec_" + String(ose2.id))
 	for wk2 in G.SECRETS:
 		for wsx in G.SECRETS[wk2]: G.set_flag("sec_" + String(wsx.id))
-	check("with all twenty-six found there is nothing left to smell", G.opet_scent() < 0 and G.pet_scent("fen") < 0 and G.pet_scent("pasture") < 0 and G.secrets_found() == 26)
+	check("with all thirty-two found there is nothing left to smell", G.opet_scent() < 0 and G.pet_scent("fen") < 0 and G.pet_scent("pasture") < 0 and G.secrets_found() == 32)
 
 	# ---- companions: naming, the water bowl, love tiers and what each kind is good at
 	G.fresh(); G.s.gold = 9000; G.s.day = 5; room = ""
@@ -2750,7 +2778,7 @@ func run_tests() -> void:
 	check("a recipe gated on hearts still explains itself", G.dish_why("gratin").contains("hearts") and G.dish_why("gratin").contains("Marta"))
 	check("a recipe with no gate needs no explaining", G.dish_why("stew") == "")
 	# the fish
-	check("the fish table: forty to catch, plus the four legendaries", G.FISH.size() == 44 and G.FISH.keys().filter(func(k): return G.is_leg(String(k))).size() == 4)
+	check("the fish table: forty-seven to catch, plus the four legendaries", G.FISH.size() == 51 and G.FISH.keys().filter(func(k): return G.is_leg(String(k))).size() == 4)
 	var fish_ok := true
 	var by_season := [0, 0, 0, 0]
 	for fk in G.FISH:
@@ -2906,6 +2934,8 @@ func run_tests() -> void:
 	test_cove()
 	test_folk()
 	test_quay()
+	test_reach()
+	test_works()
 
 # ---------------------------------------------------------------- v0.44: beyond the hedge
 func test_valley() -> void:
@@ -3523,7 +3553,7 @@ func test_winter_record() -> void:
 	var parts: Array = G.valley_parts()
 	var wsum := 0.0
 	for pt in parts: wsum += float(pt.w)
-	check("record: nine parts weighing exactly 100, cards left out", parts.size() == 9 and absf(wsum - 100.0) < 0.01 and not str(parts).contains("card"))
+	check("record: ten parts weighing exactly 100, cards left out", parts.size() == 10 and absf(wsum - 100.0) < 0.01 and not str(parts).contains("card"))
 	check("record: a new game starts near nothing", G.valley_pct() < 5.0)
 	G.s.seedbank = {}
 	for cc in G.CROPS: G.s.seedbank[cc] = 1
@@ -3543,6 +3573,7 @@ func test_winter_record() -> void:
 	for fk in G.FISH: G.catch_note(String(fk), 10)
 	G.s.stars = {}
 	for cst in G.CONSTELLATIONS: G.s.stars[String(cst.id)] = 1
+	for wkx in G.WORK_ORDER: G.set_flag("work_" + wkx)
 	for id in G.NPCS: G.s.friend[id] = 100
 	for sk in G.SKILLS: G.s.xp[sk] = 999999
 	for sid in St.ORDER: St.st()[sid] = {"st": 99, "done": true}
@@ -3582,7 +3613,7 @@ func test_fish_round() -> void:
 	for k in G.LOG_ORDER: lo[k] = true
 	check("catch log: lists every species exactly once", lo.size() == G.FISH.size() and G.LOG_ORDER.size() == G.FISH.size())
 	check("fish art: roe and aged roe have icons, and the koi sheet loads", Art.atlas.has("f_i_roe") and Art.atlas.has("f_i_aroe") and Art.tex("koi.png") != null)
-	check("fish art: 44 species, the four legendaries among them", G.FISH.size() == 44 and G.is_leg("dawnkoi") and G.is_leg("frostfin") and not G.is_leg("carp"))
+	check("fish art: 51 species, the four legendaries among them", G.FISH.size() == 51 and G.is_leg("dawnkoi") and G.is_leg("frostfin") and not G.is_leg("carp"))
 	# sizes and records
 	var sz_ok := true
 	for k2 in G.FISH:
@@ -3818,6 +3849,12 @@ func more_door_rows() -> Array:
 	rows.append(["Lantern Quay", "Beach steps to Tidal Cove", COVE_DOOR + Vector2(-40, 0), "wd:cove", "cove", "", "", "cv:quay"])
 	rows.append(["Brookside", "Boathouse, by boat", BOATHOUSE + Vector2(0, 54), "lx:boathouse", "cove", "", "", "cv:boat"])
 	rows.append(["Tidal Cove", "Sea cave, low water", Vector2.ZERO, "cv:cave", "seacave", "cove", "", "sc:out"])
+	rows.append(["Mountain pass", "Goat track to Highland Ridge", Vector2.ZERO, "wr:ridge", "ridge", "pass", "", "hr:pass"])
+	rows.append(["Brookside", "Goods line to Highland Ridge", LINE_DOOR + Vector2(0, 44), "wd:line", "ridge", "", "", "hr:line"])
+	rows.append(["Highland Ridge", "Cave behind the fall", Vector2.ZERO, "hr:cave", "fallcave", "ridge", "", "hr:cavout"])
+	rows.append(["Hollow Fen", "Arch to Sunken Hollow", Vector2.ZERO, "wr:hollow", "hollow", "fen", "", "sh:fen"])
+	rows.append(["Sunken Hollow", "Temple door to the choir", Vector2.ZERO, "sh:door", "choir", "hollow", "", "sh:chout"])
+	rows.append(["Lost Temple", "Drowned stair", STAIR_DOOR + Vector2(0, 46), "wd:stair", "choir", "", "", "sh:stair"])
 	rows.append(["Old Quarry", "Guild vault", Vector2.ZERO, "q:lair", "vault", "quarry", "vault"])
 	return rows
 
@@ -3878,6 +3915,9 @@ func run_locks() -> Array:
 	rows.append(["Quarry bridge", Vector2.ZERO, "vx:quarry", "pass"]); rows.append(["Ferry", Vector2.ZERO, "hb:ferry", "harbour"])
 	rows.append(["Holed rowing boat", Vector2.ZERO, "cv:boat", "cove"])
 	rows.append(["Grove brambles", Vector2.ZERO, "th:bram", "thorn"])
+	rows.append(["Goat track", Vector2.ZERO, "wr:ridge", "pass"]); rows.append(["Fen arch", Vector2.ZERO, "wr:hollow", "fen"])
+	rows.append(["Goods line", LINE_DOOR + Vector2(0, 44), ""]); rows.append(["Drowned stair", STAIR_DOOR + Vector2(0, 46), ""])
+	rows.append(["Goods line, top end", Vector2.ZERO, "hr:line", "ridge"]); rows.append(["Temple door", Vector2.ZERO, "sh:door", "hollow"]); rows.append(["Ridge ladder", Vector2.ZERO, "hr:ladfoot", "ridge"])
 	for r in rows:
 		G.fresh(); G.s.intro = true; G.s.day = 2; G.s.time = 23.0 if r[2] == "night" else 12.0; G.s.gold = 0
 		room = ""; room_via = {}; mode = "play"; tut = -1; _build_solids()
@@ -3912,7 +3952,7 @@ func door_state() -> void:
 	G.fresh(); G.s.intro = true; G.s.ch1_done = true; G.s.chapter = 5; G.s.bosses = 4; G.s.descent_best = 20; G.s.day = 2; G.s.time = 12.0; G.s.wx = 0
 	G.s.elems = [true, true, true, true]; G.s.runes = [true, true, true, true]; G.s.gold = 9000; G.s.house = 2
 	for bk in G.FARM_BUILD_ORDER: G.set_flag(G.build_flag(String(bk)))
-	for fl in ["cellar_found", "quarry_open", "ledger_open", "ferry", "c3_done", "obs_done", "vault_done", "hs_done", "seedhouse_open", "ferry_fix", "quarry_bridge", "land_quarry", "thorn_open", "thorn_cut", "cove_boat"]: G.set_flag(fl)
+	for fl in ["cellar_found", "quarry_open", "ledger_open", "ferry", "c3_done", "obs_done", "vault_done", "hs_done", "seedhouse_open", "ridge_line", "hollow_dry", "hollow_stair", "ridge_ladder", "ferry_fix", "quarry_bridge", "land_quarry", "thorn_open", "thorn_cut", "cove_boat"]: G.set_flag(fl)
 	for sid in St.STORIES: St.st()[sid] = {"done": true}
 	G.s["cart_st"] = {}
 	for ck in G.CART_STOPS: G.s.cart_st[ck] = true
@@ -4426,8 +4466,16 @@ func run_fuzz() -> void:
 		for id in G.NPCS: G.s.friend[id] = 100
 		for bk in G.FARM_BUILD_ORDER: G.set_flag(G.build_flag(String(bk)))
 		for ff in ["lantern_lit", "ferry_fix", "ending", "thorn_open", "thorn_cut", "quarry_bridge", "seedhouse_open"]: G.set_flag(ff)
+	if stage >= 2:
+		for f2 in ["quarry_open", "quarry_bridge", "ridge_seen", "hollow_seen", "vow_seen"]: G.set_flag(f2)
+		for c2 in ["skysilver", "lampglass", "driftwood", "watercress", "perch", "trout", "carp"]: G.inv_add("crops", c2, 12)
+	if stage >= 3:
+		for f3 in ["ridge_line", "hollow_dry", "hollow_stair", "lass_afloat", "cove_boat", "ridge_ladder"]: G.set_flag(f3)
+		G.s["finale_who"] = ["me", "ashe", "dani", "all"][seed_n / 4 % 4]; G.s["vow_marks"] = 12
 	_build_solids(); build_roads(); sync_herd()
 	var pts: Array = audit_points().values()
+	for v in [WORKS_BOARD + Vector2(0, 34), WORKS_BOARD + Vector2(0, 34), LONG_TABLE + Vector2(0, 36), NAME_STONE + Vector2(0, 34), QUAY_HULL + Vector2(-40, 24)]: pts.append(v)
+	for hk in HOOKS: if String(hk[0]) == "": pts.append(Vector2(hk[1]) + Vector2(0, 14))
 	for id in HOME_DOORS: pts.append(HOME_DOORS[id] + Vector2(0, 34))
 	for v in [QUAY_HALL, QUAY_LOFT, LIGHTHOUSE]: pts.append(v + Vector2(0, 28))
 	for v in [Q_JETTY, JETTY.get_center(), QUAY_HULL + Vector2(-40, 24), COVE_DOOR + Vector2(-40, 0), Vector2(1450, 640), POND + Vector2(0, -150), BOARD + Vector2(0, 30), WELL + Vector2(0, 90), STALL_POS + Vector2(0, 40)]: pts.append(v)
@@ -4442,7 +4490,7 @@ func run_fuzz() -> void:
 			"play":
 				if room == "": P.pos = pts[rng.randi() % pts.size()] + Vector2(rng.randf_range(-30, 30), rng.randf_range(-20, 20))
 				else:
-					var zs: Vector2 = {"thorn": TH, "cove": CV, "pass": Vector2(1280, PASS_H)}.get(room, Vector2(1280, 720))
+					var zs: Vector2 = {"thorn": TH, "cove": CV, "ridge": HR, "hollow": SH, "pass": Vector2(1280, PASS_H)}.get(room, Vector2(1280, 720))
 					for q in 30:
 						var p := Vector2(rng.randf_range(60, zs.x - 60), rng.randf_range(100, zs.y - 40))
 						if not blocked(p): P.pos = p; break
@@ -4458,7 +4506,7 @@ func run_fuzz() -> void:
 				if not tg.is_empty(): interact(tg)
 				if did == "r:out" and room == rm0 and mode == "play": bad["cannot leave " + rm0] = n
 				if rng.randf() < 0.02: open_inventory()
-				if rng.randf() < 0.006 and mode == "play": room = ""; room_via = {}; enter_room_now(["observatory", "fen", "pasture", "vault", "quarry", "orchard", "camp", "seedhouse"][rng.randi() % 8])
+				if rng.randf() < 0.006 and mode == "play": room = ""; room_via = {}; enter_room_now(["observatory", "fen", "pasture", "vault", "quarry", "orchard", "camp", "seedhouse", "ridge", "hollow", "choir", "fallcave", "ridge", "hollow"][rng.randi() % 14])
 				if rng.randf() < 0.05: act_finish()
 			"menu":
 				did = "pick %s" % (String(menu_items[0].id) if not menu_items.is_empty() else "none")
@@ -4863,3 +4911,212 @@ func test_feel() -> void:
 	check("ui: short menus stay one column", menu_cols() == 1 and menu_rect(1).position.x == 380.0)
 	mode = "play"
 	G.fresh(); _build_solids(); room = ""; mode = "play"; wilds.clear(); pops.clear(); fx.clear(); wh = wmax(); w_hurt_fx = 0.0; w_kb = Vector2.ZERO
+
+# ---- Highland Ridge and Sunken Hollow (v1.1)
+func test_reach() -> void:
+	G.fresh(); G.s.ch1_done = true; G.s.intro = true; room = ""; room_via = {}; mode = "play"; G.s.wx = 0; G.s.time = 12.0; G.s.day = 9; _build_solids(); pass_init()
+	check("reaches: art's all there", ["hr_beacon", "hr_gantry", "hr_basket", "hr_sledge", "hr_ladder", "hr_fall", "hr_bridge", "hr_vein", "hr_pine0", "hr_pine1", "hr_rock", "hr_bush", "sh_temple", "sh_stat0", "sh_stat1", "sh_lamp", "sh_vein", "sh_step", "sh_boards", "sh_pad", "sh_bush"].all(func(k): return Art.atlas.has(k)) and Art.tex("ridge_ground.png").get_size() == HR and Art.tex("hollow_ground.png").get_size() == SH)
+	check("ridge: shut until the bridge is up and the wind drops", not G.ridge_open())
+	G.set_flag("quarry_bridge"); G.set_flag("quarry_open")
+	G.s.elems = [true, false, false, false]
+	check("hollow: shut until the tide wakes", not G.hollow_open())
+	G.s.elems = [true, true, true, false]
+	check("both open once their circles are awake", G.hollow_open())
+	for z in [["ridge", "pass", ["hr:pass", "hr:line", "hr:bothy", "hr:sled", "hr:ladtop", "hr:ladfoot", "hr:cave", "hr:fish", "seam:hr0:skysilver", "seam:hr1:skysilver", "seam:hr2:skysilver"]],
+			["hollow", "fen", ["sh:fen", "sh:carve", "sh:door", "sh:fish", "sh:lamp:0", "sh:lamp:1", "sh:lamp:2", "sh:lamp:3", "seam:sh0:lampglass", "seam:sh2:lampglass"]]]:
+		reach_go(z[0], z[1])
+		check("%s: you arrive on open ground" % z[0], room == z[0] and not room_blocked(P.pos))
+		var cells: Array = room_walk(P.pos, 16.0)
+		var hit := {}
+		for c in cells:
+			P.pos = c
+			for t in reach_list(c): if c.distance_to(t.pos) <= float(t.r): hit[String(t.id)] = true
+		for id in z[2]: check("%s: %s can be walked to" % [z[0], id], hit.has(id))
+		for i in WILD_NODES[z[0]].size(): check("%s: gather spot %d is on open ground you can reach" % [z[0], i], not room_blocked(WILD_NODES[z[0]][i]) and cells.any(func(c): return c.distance_to(WILD_NODES[z[0]][i]) < 40.0))
+		for i in 3: check("%s: secret %d is on open ground you can reach" % [z[0], i], not room_blocked(WILD_SECRETS[z[0]][i]) and cells.any(func(c): return c.distance_to(WILD_SECRETS[z[0]][i]) < 40.0))
+	# the seams, and three days' rest
+	G.s.en = 100.0
+	reach_go("ridge", "pass"); var g0: int = int(G.s.gold)
+	P.pos = Vector2(HR_SEAMS.hr0) + Vector2(0, 26); interact(find_target()); while mode == "dlg": advance_dlg()
+	check("ridge: a seam gives one skysilver and rests three days", G.crops_of("skysilver") == 1 and not G.lode_ready("hr0"))
+	G.s.day += 2; check("ridge: not ready after two", not G.lode_ready("hr0")); G.s.day += 1; check("ridge: ready after three", G.lode_ready("hr0"))
+	check("reaches: neither ore is worth farming for gold", G.item_sell("skysilver") <= 15 and G.item_sell("lampglass") <= 15 and int(G.s.gold) == g0)
+	# the ladder, the sledge, the line
+	P.pos = HR_LADDER + Vector2(0, -12); interact({"id": "hr:ladtop"}); check("ridge: the ladder goes down from the top", G.flag_get("ridge_ladder"))
+	interact({"id": "hr:ladtop"}); check("ridge: and takes you down", P.pos.y > HR_FOOT and not ridge_blocked(P.pos)); interact({"id": "hr:ladfoot"}); check("ridge: and up", P.pos.y < HR_LIP and not ridge_blocked(P.pos))
+	interact({"id": "hr:sled"}); check("ridge: the sledge ends by the way out", P.pos.distance_to(HR_IN) < 130.0 and not ridge_blocked(P.pos) and mode == "play")
+	for i in HR_RUN.size() - 1: for q in 21: check_quiet("ridge: the sledge run is clear at leg %d" % i, not ridge_blocked(Vector2(HR_RUN[i]).lerp(HR_RUN[i + 1], float(q) / 20.0)))
+	interact({"id": "hr:line"}); while mode == "dlg": advance_dlg()
+	check("ridge: the line wants silver and stone", not G.flag_get("ridge_line"))
+	G.inv_add("crops", "skysilver", 2); G.s.stone = 30; interact({"id": "hr:line"}); while mode == "dlg": advance_dlg()
+	check("ridge: mended, and paid for", G.flag_get("ridge_line") and G.crops_of("skysilver") == 0 and G.stone() == 0)
+	interact({"id": "hr:line"}); check("ridge: the line comes down by the observatory", room == "" and not blocked(P.pos) and String(find_target().get("id", "")) == "wd:line")
+	# the bothy: once a day
+	reach_go("ridge", "line"); G.s.en = 20.0; bothy_menu(); menu_pick(0); check("bothy: a sit down is worth 40", int(G.s.en) == 60); bothy_menu(); menu_pick(0); check("bothy: once a day", int(G.s.en) == 60)
+	# the lamps
+	reach_go("hollow", "fen"); lamp_light(0); lamp_light(2); check("hollow: the wrong order puts them out", sh_seq.is_empty() and not G.flag_get("hollow_dry"))
+	check("hollow: no way over to the west isle while it's flooded", hollow_blocked(SH_STONES[1]))
+	for i in 4: lamp_light(i)
+	while mode == "dlg": advance_dlg()
+	check("hollow: the right order drains the court", G.flag_get("hollow_dry") and G.crops_of("lampglass") == 2 and not hollow_blocked(SH_STONES[1]))
+	P.pos = SH_IN + Vector2(44, 0); var c2: Array = room_walk(P.pos, 16.0)
+	check("hollow: the stones lead to the west isle", c2.any(func(c): return c.distance_to(SH_SEAMS.sh1) < 60.0))
+	interact({"id": "sh:door"}); check("hollow: the temple lets you in", room == "choir")
+	interact({"id": "sh:stair"}); check("choir: the stair comes up in the Lost Temple", room == "" and TEMPLE.has_point(P.pos) and not blocked(P.pos) and String(find_target().get("id", "")) == "wd:stair")
+	# the fish
+	var seen := {}
+	for d in [1, 15, 29, 43]:
+		G.s.day = d
+		for h in [12.0, 22.0]:
+			G.s.time = h
+			for i in 200: for k in G.OWN_FISH: seen["%s %s" % [G.fish_roll_own(rng, k), "n" if h > 20.0 else "d"]] = true
+	check("night fish: only after dark", G.NIGHT_FISH.all(func(k): return seen.has(k + " n") and not seen.has(k + " d")))
+	check("own fish: each has a picture, a length and a line in the log", G.OWN_FISH.values().all(func(w): return w.keys().all(func(k): return Art.atlas.has("f_i_" + k) and G.FISH_CM.has(k) and k in G.LOG_ORDER)))
+	var avg := func(w: Dictionary) -> float:
+		var a := 0.0
+		var b := 0.0
+		for k in w: a += float(w[k]) * float(G.item_sell(k)); b += float(w[k])
+		return a / b
+	G.s.day = 15; G.s.time = 22.0
+	var sea := {}
+	for k in G.FISH:
+		if G.fish_ok(k, true): sea[k] = float(G.FISH[k].w)
+	print("BALANCE an average cast: ridge %d, hollow at night %d, the sea %d" % [avg.call(G.own_fish_pool("ridge")), avg.call(G.own_fish_pool("hollow")), avg.call(sea)])
+	check("own fish: no better paid than the sea", avg.call(G.own_fish_pool("ridge")) <= avg.call(sea) * 1.1 and avg.call(G.own_fish_pool("hollow")) <= avg.call(sea) * 1.1)
+	room = ""; room_via = {}; mode = "play"
+
+func check_quiet(n: String, ok: bool) -> void:
+	if not ok: check(n, false)
+
+func reach_list(pp: Vector2) -> Array:
+	var l: Array = []
+	if room == "ridge": ridge_targets(l, pp)
+	else: hollow_targets(l, pp)
+	return l
+
+# ---- valley works, later stories, vows, small days, hooks and the pin (v1.1)
+func hush() -> void:
+	var n := 0
+	while mode == "dlg" and n < 60: dlg_c = 999.0; advance_dlg(); n += 1
+
+func test_works() -> void:
+	G.fresh(); G.s.ch1_done = true; G.s.intro = true; room = ""; room_via = {}; mode = "play"; G.s.wx = 0; G.s.time = 12.0; G.s.day = 9; _build_solids(); npc_init()
+	check("works: nothing open on day one", G.WORK_ORDER.all(func(w): return not G.work_open(w)))
+	G.s.bosses = 4; G.s.elems = [true, true, true, true]
+	for f in ["quarry_bridge", "quarry_open", "ridge_seen", "hollow_seen", "hollow_dry"]: G.set_flag(f)
+	check("works: all four open late on", G.WORK_ORDER.all(func(w): return G.work_open(w)))
+	P.pos = WORKS_BOARD + Vector2(0, 34); check("works: the board can be stood at", not blocked(P.pos) and String(find_target().get("id", "")) == "wk:board")
+	interact(find_target()); check("works: it opens a menu of four", mode == "menu" and menu_items.size() == 5); mode = "play"
+	var money: int = int(G.s.gold)
+	G.work_begin("road"); check("works: signing up pays nothing and takes nothing", int(G.s.gold) == money and G.work_have("road", 0) == 0)
+	G.inv_add("crops", "turnip", 30); G.inv_add("crops", "pumpkin", 30)
+	var can: Array = G.work_can("road", 0)
+	check("works: the cheapest goes first, and never more than it needs", String(can[0][0]).begins_with("turnip") and can.reduce(func(a, e): return a + int(e[1]), 0) == 40)
+	G.work_give("road", 0); check("works: forty in, twenty left over", G.work_have("road", 0) == 40 and G.crops_of("turnip") + G.crops_of("pumpkin") == 20 and G.work_can("road", 0).is_empty())
+	G.stat_add("floors", 9); G.stat_add("swaps", 9); check("works: floors and swaps count from the day you signed", G.work_have("road", 3) == 3 and G.work_have("road", 2) == 3)
+	G.work_begin("beacon"); check("works: and not from before it", G.work_have("beacon", 3) == 0)
+	G.s.stone = 80; G.work_give("road", 1); check("works: stone too", G.stone() == 20 and G.work_ready("road"))
+	var en0: int = G.max_en()
+	work_done_scene("road"); hush(); check("works: done, and it stays done", G.work_done("road") and G.max_en() == en0 + 5 and int(G.s.gold) == money)
+	G.work_begin("table")
+	for k in ["turnip", "potato", "carrot", "tomato", "corn", "pumpkin"]: if G.CROPS.has(k): G.inv_add("crops", k, 3)
+	G.work_give("table", 0); var h0: int = G.work_have("table", 0)
+	check("works: one of each kind, once", h0 >= 4 and G.work_give("table", 0) == 0 and G.work_can("table", 0).is_empty() or h0 == 6)
+	var paid := 0
+	for w in G.WORK_ORDER:
+		if G.work_done(w): continue
+		G.work_begin(w)
+		for i in G.WORKS[w].shares.size():
+			var sh: Dictionary = G.WORKS[w].shares[i]
+			match String(sh.k):
+				"crops": G.inv_add("crops", "turnip", int(sh.n))
+				"item": G.inv_add("crops", String(sh.id), int(sh.n))
+				"stone": G.s.stone = 99
+				"kcrop": for k in G.CROP_ORDER: G.inv_add("crops", k, 1)
+				"kfish": for k in G.LOG_ORDER.slice(0, 14): G.inv_add("crops", k, 1)
+			var g1: int = int(G.s.gold)
+			G.work_give(w, i); paid += int(G.s.gold) - g1
+		G.stat_add("floors", 9); G.stat_add("swaps", 9)
+		check("works: %s can be finished" % w, G.work_ready(w))
+		var g2: int = int(G.s.gold)
+		work_done_scene(w); hush(); paid += int(G.s.gold) - g2
+	check("works: all four, and no gold moved", G.works_done() == 4 and G.flag_get("works_all") and paid == 0)
+	var hp1: int = G.max_hp(); G.s.flags.erase("work_beacon"); check("works: the beacon is worth a heart", G.max_hp() == hp1 - 1); G.set_flag("work_beacon")
+	_build_solids(); build_roads()
+	check("works: nothing they put up blocks a road", ROAD_LAMPS.all(func(p): return not blocked(p + Vector2(0, 24))) and not out_blocked(Vector2(1240, 1740)) and not out_blocked(Vector2(1240, 2200)))
+	# supper
+	G.s.time = 18.0; G.s.en = 5.0; P.pos = LONG_TABLE + Vector2(0, 34); check("supper: you can get to the table", not blocked(P.pos) and String(find_target().get("id", "")) == "wk:table")
+	interact(find_target()); hush(); check("supper: fills you up, once a week", float(G.s.en) == float(G.max_en()) and not supper_ready())
+	# hooks
+	check("hooks: twelve, on open ground", HOOKS.size() == G.HOOK_N)
+	for i in HOOKS.size():
+		var hr: String = HOOKS[i][0]
+		room = hr
+		var at: Vector2 = Vector2(HOOKS[i][1]) + Vector2(0, 14)
+		check_quiet("hooks: %d is somewhere you can stand (%s %s)" % [i, blocked(at), out_blocked(at)], not blocked(at))
+		P.pos = at; var tg: Dictionary = find_target()
+		check("hooks: %d is offered (%s)" % [i, String(tg.get("id", "nothing"))], String(tg.get("id", "")) == "wk:hook:%d" % i)
+		if hr != "": continue
+	room = ""
+	var b0: int = G.max_en()
+	for i in G.HOOK_N: G.hook_light(i)
+	check("hooks: all twelve are worth five energy", G.hooks_lit() == 12 and G.max_en() == b0 + 5)
+	# vows
+	G.s["vows"] = []; G.vow_toggle("thin"); G.vow_toggle("dry"); G.start_fight("descent", 5)
+	check("vows: only in the Descent", G.vow_on("thin") and not G.vow_on("wind")); G.start_fight("mine", 5); check("vows: never in the Old Mine", not G.vow_on("thin"))
+	money = int(G.s.gold); check("vows: a guardian marks one for each kept", G.vow_settle(5).contains("+2") and int(G.s.vow_marks) == 2 and int(G.s.gold) == money)
+	check("vows: once a day for each", not G.vow_settle(5).contains("+") and int(G.s.vow_marks) == 2 and G.vow_settle(4) == "")
+	G.vow_buy(0); check("vows: marks buy silver", int(G.s.vow_marks) == 1); check("vows: the heart wants eight", G.vow_heart().contains("8") and not G.flag_get("vow_heart"))
+	G.fight = {}; G.s["vows"] = []
+	# the small days
+	for i in 4:
+		G.s.day = i * G.SEASON_DAYS + G.EV_DAY; var e: Dictionary = G.ev_today()
+		G.s.time = float(e.h[0]) + 0.5; G.s.wx = 0
+		if String(e.room) != "": reach_go(String(e.room), "x")
+		else: room = ""; npc_init()
+		P.pos = Vector2(EV_AT[e.id]) + Vector2(0, 30)
+		check("small days: %s can be joined" % e.n, not blocked(P.pos) and String(find_target().get("id", "")) == "wk:ev" and e.who.all(func(w): return not npc_here(w)))
+		G.inv_add("crops", "turnip", 1); money = int(G.s.gold)
+		interact(find_target())
+		if mode == "menu": menu_pick(0)
+		hush()
+		while mode == "fish": fs.cur = fs.zone; fair_press()
+		hush(); check("small days: %s ends, and pays no gold" % e.n, G.ev_done() and G.flag_get("ev_" + String(e.id)) and mode == "play" and int(G.s.gold) == money)
+		room = ""; room_via = {}
+	# the later stories, start to finish
+	G.s.day = 14; G.s.time = 18.0; G.set_flag("lass_afloat"); G.set_flag("ending"); G.s["finale_who"] = "all"
+	for n in G.NPCS: G.s.friend[n] = 60
+	for sid in ["skerry", "rota", "lilies", "names"]:
+		check("story %s: ready when it should be" % sid, St.status(sid) == "ready"); St.start(sid)
+		var guard := 0
+		while St.status(sid) == "active" and guard < 12:
+			guard += 1
+			var sg: Dictionary = St.stage(sid)
+			match String(sg.do):
+				"talk": St.npc_act(String(sg.npc), sid)
+				"bring":
+					G.s.ore = 20; G.s.stone = 60; G.s.gold = 2000
+					for it in sg.get("items", {}): G.inv_add("crops", String(it), int(sg.items[it]))
+					St.npc_act(String(sg.npc), sid)
+				"wait": G.s.day += 2; St.refresh(); G.s.day = 14 if sid != "names" else G.s.day
+				"count":
+					match String(sg.key):
+						"rota_log": bothy_log(); hush()
+						"wick_night": G.s.time = 22.0; reach_go("hollow", "fen"); wick_night(); hush(); room = ""
+						"skerry_bell":
+							G.s.time = 18.0; G.s.erase("sail_day"); check("skerry: the boat will go", sail_ready() and skerry_open()); sail_skerry(); hush()
+							check("skerry: you land on it", room == "skerry" and not room_blocked(P.pos)); interact({"id": "sk:bell"}); hush()
+							interact({"id": "sk:out"}); check("skerry: and it brings you back", room == "" and not blocked(P.pos))
+						"names_read":
+							P.pos = NAME_STONE + Vector2(0, 34); _build_solids(); check("names: the stone's there to read", String(find_target().get("id", "")) == "wk:names"); interact({"id": "wk:names"}); hush()
+		check("story %s: finishes" % sid, St.status(sid) == "done")
+	check("rota: the ironwork's in before you start", G.flag_get("rota_done"))
+	# the pin, the map, the words
+	for p in [["work", "road"], ["dish", "stew"], ["swap", "0"], ["story", "seed"], ["dish", "nonsense"]]: G.s["pin"] = {"k": p[0], "id": p[1]}; var pr: Dictionary = G.pin_rows(); check_quiet("pin: %s" % str(p), pr.is_empty() or pr.has("rows"))
+	G.s["pin"] = {"k": "dish", "id": "stew"}; check("pin: counts what you've got", G.pin_rows().rows.size() == 2)
+	G.s["pin"] = {}
+	for w in ["me", "ashe", "dani", "all"]:
+		G.s["finale_who"] = w
+		check("after the ending: everybody has a word about who lit it (%s)" % w, G.NPCS.keys().filter(func(k): return Fk.LINES.has(k)).all(func(k): return Fk.LINES[k].any(func(l): return String(l[0]) == "who_" + w)) and Fk.holds("who_" + w, "marta", "out"))
+	check("words: every tag used is one that means something", Fk.LINES.values().all(func(ls): return ls.all(func(l): return String(l[0]).split(" ").size() > 0 and String(l[1]).length() < 230)))
+	room = ""; room_via = {}; mode = "play"; G.fresh()

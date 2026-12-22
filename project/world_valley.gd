@@ -1073,14 +1073,14 @@ func journal_book_cells() -> Array:
 		var leg: bool = G.is_leg(String(fk))
 		var hint := "Not caught yet."
 		if leg: hint = "A legend. %s has heard of it." % String(G.NPCS[String(St.STORIES[String(G.LEGENDS[fk].story)].who)].n)
-		elif bool(G.FISH[fk].get("tide", false)): hint = "Not caught yet. Only in the still pool of the sea cave, past Tidal Cove." if fk == "crescentfin" else "Not caught yet. Tidal Cove's rock pools, at low water."
+		elif bool(G.FISH[fk].get("tide", false)): hint = "Not caught yet. Only in the still pool of the sea cave, past Tidal Cove." if fk == "crescentfin" else "Not caught yet. The tarn on Highland Ridge%s." % (", mostly when it's snowing" if fk == "skyfin" else "") if G.OWN_FISH.ridge.has(fk) else "Not caught yet. Sunken Hollow%s." % (", after dark" if fk in G.NIGHT_FISH else "") if G.OWN_FISH.hollow.has(fk) else "Not caught yet. Tidal Cove's rock pools, at low water."
 		elif bool(G.FISH[fk].get("pot", false)): hint = "Not caught yet. Crab pots only."
 		elif G.FISH[fk].has("se"):
 			var sn: Array = []
 			for si in G.FISH[fk].se: sn.append(String(G.SEASONS[int(si)]).to_lower())
 			hint = "Not caught yet. In season: %s." % ", ".join(sn)
 		logc.append({"n": G.item_name(String(fk)) if cgot else "???", "c": int(cr.get("n", 0)) if cgot else -1, "icon": "f_i_" + String(fk), "dim": not cgot,
-			"lines": (["Caught %d. Biggest: %dcm." % [int(cr.n), int(cr.best)], "Sells for %dg." % G.item_sell(String(fk)) if not leg else ("Mounted at home." if G.flag_get("trophy_" + String(fk)) else "")] if cgot else [hint])})
+			"lines": (["Caught %d. Biggest: %dcm." % [int(cr.n), int(cr.best)], ("Sells for %dg.%s" % [G.item_sell(String(fk)), "   A pale one, too." if G.s.get("pale", {}).has(String(fk)) else ""]) if not leg else ("Mounted at home." if G.flag_get("trophy_" + String(fk)) else "")] if cgot else [hint])})
 	books.append({"head": "Tolly's catch log  (%d/%d)" % [G.fish_caught(), G.FISH.size()], "cells": logc})
 	var herb: Array = []
 	for st in G.HERB_SETS:
@@ -1195,6 +1195,11 @@ func draw_journal_valley(o: Vector2, f: Font) -> void:
 		lines.append("The market stall: %s is minding it today and wants %s." % [String(G.NPCS[G.stall_keeper()].n).split(" ")[0], ", ".join(wn2)])
 	else: lines.append("The market stall: open 8am to 5pm, minded by a different villager each day.")
 	if gather_line() != "": lines.append(gather_line())
+	var ev: Dictionary = G.EVENTS[G.season()]
+	if G.day_of_season() <= G.EV_DAY and not G.ev_done() and (String(ev.room) == "" or (G.ridge_open() if String(ev.room) == "ridge" else G.hollow_open())): lines.append("%s: %s, %s." % [ev.n, "TODAY" if G.day_of_season() == G.EV_DAY else "day %d" % G.EV_DAY, ev.where])
+	var wl: Array = G.WORK_ORDER.filter(func(w): return G.work_begun(w) and not G.work_done(w)).map(func(w): return G.WORKS[w].n)
+	if not wl.is_empty(): lines.append("On the works board: %s." % ", ".join(PackedStringArray(wl)))
+	lines.append("Lamp hooks: %d of %d.   Pale ones: %d kinds." % [G.hooks_lit(), G.HOOK_N, G.s.get("pale", {}).size()])
 	lines.append("Secrets turned over: %d of %d." % [G.secrets_found(), G.secrets_total()])
 	# the season's happenings, in the right-hand column
 	hs(f, o, Vector2(630, 172), "This season", 18, Art.UI_BRASS)

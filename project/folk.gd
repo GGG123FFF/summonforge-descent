@@ -7,11 +7,12 @@ extends Node
 #   NEWS     tags that mean "something has happened": said once, before anything else
 #   CHATS    what two villagers say to each other when you're near enough to overhear
 #   GATHER   the week's gatherings, by day of the week
-# Tags: spring summer autumn winter | rain storm snow clear | morning evening | h2 h4 h6 h8 (hearts, at least)
-#       work home out gather | and the NEWS tags
+# Tags: spring summer autumn winter | rain storm snow clear | morning evening night | h2 h4 h6 h8 (hearts, at least)
+#       work home out gather | after (the last lamp has been lit) | fest (a festival day) | and the NEWS tags
 
 const SE := ["spring", "summer", "autumn", "winter"]
-const NEWS := ["beaten", "thorn", "cove", "boat", "lamp", "shells", "obs", "vault", "book", "wed", "pet", "bigfarm", "deep10", "deep20"]
+const NEWS := ["beaten", "thorn", "cove", "boat", "lamp", "shells", "obs", "vault", "book", "wed", "pet", "bigfarm", "deep10", "deep20",
+	"ending", "who_me", "who_ashe", "who_dani", "who_all", "ridge", "hollow", "line", "beacon", "works", "skerry", "vow"]
 
 func holds(tag: String, id: String, where: String) -> bool:
 	match tag:
@@ -39,9 +40,42 @@ func holds(tag: String, id: String, where: String) -> bool:
 		"bigfarm": return G.s.plots.size() >= 80
 		"deep10": return int(G.s.descent_best) >= 10
 		"deep20": return int(G.s.descent_best) >= 20
+		"ending", "after": return G.flag_get("ending")
+		"who_me", "who_ashe", "who_dani", "who_all": return G.flag_get("ending") and String(G.s.get("finale_who", "")) == tag.substr(4)
+		"ridge": return G.flag_get("ridge_seen")
+		"hollow": return G.flag_get("hollow_seen")
+		"line": return G.flag_get("ridge_line")
+		"beacon": return G.flag_get("work_beacon")
+		"works": return G.works_done() >= 1
+		"skerry": return G.flag_get("skerry_seen")
+		"vow": return int(G.s.get("vows_best", 0)) >= 1
+		"fest": return G.fest_key() != ""
+		"night": return G.is_dark()
 	return false
 
 const LINES := {
+	# Dani lives on the farm, not in NPCS: talk_dani_work says one of these before she gets down to business
+	"dani": [
+		["", "Your hat's on backwards. It's been on backwards since breakfast."],
+		["", "I had a word with the scarecrow. He's agreed to stand up straight."],
+		["", "There's tea in the pot. It's been in the pot a while. You can stand a spoon in it."],
+		["", "I counted the turnips, and then I had to count them again, because the first number was silly."],
+		["spring", "Smell that? That's a hundred things all deciding at once."],
+		["summer", "I've put a jug of water under the hedge. That's yours. The other one's the hedge's."],
+		["autumn", "Leaves in the gutter, leaves in the well, leaves in my boots. I'm not complaining. I'm listing."],
+		["winter", "You go in and get warm. I'll be two minutes. ...I'll be ten minutes."],
+		["rain", "It's watering itself today. Go and do something daft."],
+		["evening", "I like it when the lamps come on in the village. It looks like somebody's threading beads."],
+		["ending", "I slept with the window open. I haven't done that since we got here. I didn't know I wasn't doing it until I did."],
+		["who_me", "I'm so proud of you I could be sick. Now pick up that bucket."],
+		["who_ashe", "That was a kind thing you did for Ashe. You didn't make anything of it, either. I noticed. I notice most things."],
+		["who_dani", "You could have asked anybody. You asked me. I've been going round all morning picking things up and putting them down again."],
+		["who_all", "All of us at once. It shouldn't have worked. That's exactly why it worked."],
+		["after", "They all walked right past here, going home. One of them shut the gate after her. I thought, well, she was brought up properly."],
+		["ridge", "You smell of snow. In that coat. You'll tell me when you're going up there again and I'll find you a proper scarf."],
+		["hollow", "There's pond in your ears. I don't want to know. I do want to know. Tell me at supper."],
+		["beacon", "You can see it from the back step. I took my tea out and just stood there till it went cold."],
+		["works", "You've gone and got the whole valley mending things. You used to leave a tap dripping for a month."]],
 	"marta": [
 		["", "Fenn tried to buy my old scales for the museum. I'm still using them, I said. He said that's what makes them interesting."],
 		["", "There's a loose board by the flour. Step over it. I've been meaning to get it fixed for nine years."],
@@ -79,7 +113,21 @@ const LINES := {
 		["bigfarm", "I walked up past your place. All those rows! I told the next three customers I knew you."],
 		["cove", "You've been down to the cove, there's sand on my floor. Best floor I've had in weeks, leave it."],
 		["wed", "Married! I've had a cake tin put by since the first time you two stood at my counter not buying anything."],
-		["deep20", "Twenty floors. I looked at that number a while. Come back for number twenty-one's sake, that's all I ask."]],
+		["deep20", "Twenty floors. I looked at that number a while. Come back for number twenty-one's sake, that's all I ask."],
+		# v1.1
+		["ending", "I've been up since four, and not one person's asked me for candles. Do you know how long it's been since nobody wanted candles?"],
+		["who_me", "I saw your hand when you did it. Steady as a shelf. I'd have dropped it."],
+		["who_ashe", "You gave it to him to do. I've sold that man lamp oil for thirty years and I never saw him look like that. I went and stood in the back for a bit."],
+		["who_dani", "She lit it like she was lighting a stove. I thought, yes. That's how it should be done."],
+		["who_all", "Everybody had a hand on it. I'd one hand on Wick and the other on the pie."],
+		["after", "People stop in and don't buy anything now. They just stop in. I've put a second chair out."],
+		["after evening", "The window lamp's still lit. I know we don't need it. I like it."],
+		["ridge", "You've been up on the ridge? I went once, to prove something to somebody. I've forgotten what, and who."],
+		["hollow", "Under the fen? With the door open? You'll want a towel. Take a towel."],
+		["works", "I walked past it this morning and it was just there, finished, as if it always had been. That's how you know it's right."],
+		["after winter", "First winter I can remember when nobody's looked at the hill before they've looked at the weather."],
+		["fest", "Nobody's to buy anything sensible today. That's an order from a shopkeeper."],
+		["storm h4", "Shop's shut to everyone but you. Sit there. Hold this. It's a cat."]],
 	"brann": [
 		["", "Good hinge is one you never think about."],
 		["", "Pip says I should put a sign up. There's an anvil. It's loud. That's the sign."],
@@ -114,7 +162,21 @@ const LINES := {
 		["vault", "Went and looked at the vault door. Whoever hung that knew what they were about. I took my hat off."],
 		["deep10", "Ten floors on a blade I touched. I've told the anvil."],
 		["bigfarm", "That's a lot of hoeing. Bring the hoe in. I can hear it from here."],
-		["pet", "Your animal came in the forge, looked at everything, and left. Good manners."]],
+		["pet", "Your animal came in the forge, looked at everything, and left. Good manners."],
+		# v1.1
+		["ending", "Slept through. First time in years. Missed the milk."],
+		["who_me", "Good clean strike, that. One go."],
+		["who_ashe", "My father used to carry his bag for him. He'd have liked to see that."],
+		["who_dani", "She's got a smith's wrist, your Dani. I told her. She said she knew."],
+		["who_all", "I held it. You all held me. Heavy, that. Good heavy."],
+		["after", "Had one of them stop by the forge that night, on his way up. Big fellow, crown. Looked at my hinges. Nodded."],
+		["after", "Making a gate that opens both ways. Never saw the point before."],
+		["ridge", "See the beacon? My dad did the ironwork. Basket on top's his. It's never held a fire in my time."],
+		["line", "You mended the goods line with skysilver. Show me the splice. ...That'll hold. I'd have done it neater. It'll hold."],
+		["beacon", "I can see it from the forge door. I've moved the anvil round so I can see it from the anvil."],
+		["hollow", "There's a bell in the drowned place, is there? Is it cracked? Down the left side? ...No reason."],
+		["vow", "You went down there with one hand tied behind your back on purpose? Come here. Let me look at that armour."],
+		["fest", "I made the skittles. They're iron. We've lost a few people's shins."]],
 	"wick": [
 		["", "If you're going to fall off something, do it before noon. I've more bandages before noon."],
 		["", "I labelled everything on that shelf last winter. Then I dropped the shelf."],
@@ -149,7 +211,20 @@ const LINES := {
 		["thorn", "You've been in Thornwood. There's a green in there I can't mix. I've tried for years."],
 		["lamp", "I can see the harbour light from my window. I've stopped drawing the curtains."],
 		["wed", "I cried at your wedding. Medically it was hay fever. Write that down."],
-		["deep20", "I've made you something for the lower floors. It tastes terrible. That's how you know I worried."]],
+		["deep20", "I've made you something for the lower floors. It tastes terrible. That's how you know I worried."],
+		# v1.1
+		["ending", "Nobody's had the dream. I've asked everyone. I kept a list of who had it, and I've just been crossing people off."],
+		["who_me", "You didn't look scared. I was watching. It's sort of my job. You looked like somebody putting a kettle on."],
+		["who_ashe", "His pulse was a hundred and thirty. I had hold of his wrist. He told me to stop counting and look, so I did."],
+		["who_dani", "She squeezed my shoulder going past. I think I was supposed to be the one doing that."],
+		["who_all", "I had Marta on one side and the dog on the other, and I thought, if this goes wrong at least I'm between them."],
+		["after", "I've run out of things to be worried about and it's making me quite nervous."],
+		["after h4", "I'm drawing again. Not that. Just mushrooms. They're much better at holding still."],
+		["ridge", "Snowbells! From the actual ridge? They only open when it's cold enough to hurt. I've always felt we'd get on."],
+		["hollow", "There are lantern caps in the Hollow. They glow to be found. I've read about them. I've never been brave enough to go and be the one who finds them."],
+		["beacon", "I saw it from my window and thought it was a star, and then I thought, no, that's somebody."],
+		["vow", "Please tell me that's not your blood. Please tell me it isn't anybody's."],
+		["night", "You're up late. So am I. I won't tell if you don't."]],
 	"tolly": [
 		["", "I'm not fishing, I'm sitting near a fish."],
 		["", "There's a pike in there older than Pip. We nod."],
@@ -184,7 +259,20 @@ const LINES := {
 		["boat", "You mended that old boat? T.B., it says on her. That's me. That's my boat. ...She looked good, going by."],
 		["shells", "Heard you've filled the shell book. I had seven, for thirty years. Never could find a wentletrap."],
 		["lamp", "Lamp's lit. I sat on the pier till it got light and never put a line in."],
-		["deep10", "You went through the Cellars, then. Did it smell of salt? It should've. I'd worry if it didn't."]],
+		["deep10", "You went through the Cellars, then. Did it smell of salt? It should've. I'd worry if it didn't."],
+		# v1.1
+		["ending", "I went out on the pier, after. You could see the bottom. All the way out, you could see the bottom."],
+		["who_me", "You did it same as you'd let a fish go. Both hands, then nothing. That's the way."],
+		["who_ashe", "He's been holding his breath since I was a lad, that one. You could hear him let go of it."],
+		["who_dani", "I said to Odo, that's how you light a thing. No fuss. Like you live there."],
+		["who_all", "I'd a hand on Odo's sleeve. He'd a hand on mine. I'm not making anything of it. I'm only telling you."],
+		["after", "Veyra's crew went by me that night, on the quay. One of 'em tipped his hat at the boat. She's a good boat."],
+		["after evening", "I leave the lamp on the bow now. You never know who wants to come in."],
+		["ridge", "There's char in that tarn. My mother used to say they were trout that had taken holy orders."],
+		["hollow", "Fish that only bite in the dark. I respect that. I'm not at my best before dusk either."],
+		["skerry", "So now you've heard her ring. Nine years I told people I'd forgotten the sound of that bell."],
+		["beacon", "You can get a line on it from the water. Beacon over the lighthouse, and you're dead on for home. Nobody's been able to do that since before me."],
+		["snow", "I don't mind snow. It's only sea that's got lost."]],
 	"ashe": [
 		["", "I count the lamps from the top step. I've never needed to go down and check, but I do."],
 		["", "People ask an elder for advice and then tell you what they've already decided. I find it saves time."],
@@ -220,7 +308,20 @@ const LINES := {
 		["obs", "Fenn's got the old dome open? My husband proposed to me under that. He was looking the wrong way through it."],
 		["vault", "The guild vault, standing again. I remember when it was only a cupboard with ambitions."],
 		["thorn", "You've met the oak, then. I told it my troubles when I was nine. It's kept every one."],
-		["wed", "I've married forty couples on that Square and I only cried at the one. I'll not say which. It was yours."]],
+		["wed", "I've married forty couples on that Square and I only cried at the one. I'll not say which. It was yours."],
+		# v1.1
+		["ending", "Well. I've got to find something else to feel guilty about. I've started with the state of my gutters."],
+		["who_me", "I had a speech ready, you know, in case you asked me to do it. I'm so glad you didn't ask me to do it."],
+		["who_ashe", "You put my hand on it. I've been trying to think what to say to you about that for days. I haven't got there. Have a biscuit."],
+		["who_dani", "I'd have chosen her as well. I'd never have thought of it, but I'd have chosen her."],
+		["who_all", "All of us. I kept thinking somebody would be left out, and I kept counting, and nobody was."],
+		["after", "The circles don't hum any more. I miss it. You can miss a thing you were glad to see the back of."],
+		["after h6", "I've been telling the children what happened. I used to leave out the part where I rang it. I don't now. They're very decent about it."],
+		["ridge", "I carried coal up to that beacon when I was nine. Two buckets. I'd like to say I did it for the village, but there was a girl."],
+		["hollow", "So it's open. That's where they taught us to call. Nobody ever taught us to stop. I've thought about that."],
+		["beacon", "I'd forgotten what it does to the clouds. Come and stand here. There. Pink underneath, like the inside of a shell."],
+		["vow", "The vow stone. We used to dare each other. I once swore to go a week without talking. It was the longest afternoon of my life."],
+		["works", "There used to be a word for this, everybody turning out to mend a thing that wasn't theirs. I think the word was just 'Tuesday'."]],
 	"fenn": [
 		["", "I've put a label on the door that says 'door'. It's for completeness."],
 		["", "Do you know, there are four kinds of old nail? You don't look as pleased as I'd hoped."],
@@ -254,7 +355,20 @@ const LINES := {
 		["obs", "I was at the great telescope till four. I've a crick in my neck, and I'd not swap it for a crown."],
 		["cove", "There are carvings in the sea cave? How many boats? No, don't tell me. ...How many boats?"],
 		["shells", "Eight of eight shells. I've never finished a set in my life. May I just stand near it?"],
-		["vault", "Pip let me catalogue the vault. He timed me. I asked for longer."]],
+		["vault", "Pip let me catalogue the vault. He timed me. I asked for longer."],
+		# v1.1
+		["ending", "I had a case built for it. The card. Glass, brass corners, a little light. It's the best thing I've got, and it's empty, and I'm never putting anything in it."],
+		["who_me", "I noted down the time and I noted down the weather and then I found I'd put my pencil down."],
+		["who_ashe", "I've interviewed him nine times about that night. He never once mentioned his hands. I'd have written down his hands."],
+		["who_dani", "For the record she said 'right'. That was all. I've underlined it."],
+		["who_all", "I've a list of everybody who was touching the card. It's the first list I've ever made where I'm on it."],
+		["after", "People have started bringing me things and telling me who they belonged to. It's ruined the catalogue. It's wonderful."],
+		["ridge", "You've been in the bothy! Did you read the log? Don't read the log. There's an entry about the tarn that lacks context."],
+		["line", "You mended the line! I've been up twice already. I was sick once. It's a marvellous view, both ways."],
+		["hollow", "A choir! It's a choir, not a crypt, I've been saying so for years, to a man in a different valley who won't answer my letters."],
+		["beacon", "I had to recalibrate the telescope. There's a new star, and it's forty yards up a hill, and Brann's father made it."],
+		["skerry", "A bell off the Marrow Lass? Is it dated? No. You're right. Leave it where it is. ...Is it dated, though?"],
+		["rain", "I like the rain. It's the sound of absolutely nobody visiting a museum. Come in, come in."]],
 	"bree": [
 		["", "The pony's worked out the latch. I've put a better latch on. She's looking at it."],
 		["", "You can always tell a good dog. They look at you like you're the good dog."],
@@ -288,7 +402,20 @@ const LINES := {
 		["pet", "How's that companion of yours? No, sit. Tell me all of it. What does it do with its ears?"],
 		["bigfarm", "All that land, and you still do the rounds yourself. They notice, you know."],
 		["cove", "Take them down to the cove at low water. Dogs lose their minds. It's wonderful."],
-		["wed", "Best wedding I've been to. The goat only ate the one bouquet."]],
+		["wed", "Best wedding I've been to. The goat only ate the one bouquet."],
+		# v1.1
+		["ending", "Every animal I've got slept through, and then they all got up at once and looked east. Even the ducks. You've never seen a duck look thoughtful."],
+		["who_me", "You were ever so calm. I was holding on to the goat. The goat was calm as well."],
+		["who_ashe", "I cried. I'm not embarrassed. I cry at foals."],
+		["who_dani", "Dani told me she nearly dropped it. She told me not to tell you. I've told you."],
+		["who_all", "The dog had her nose on it too. Nobody mentions the dog. I'm mentioning the dog."],
+		["after", "That woman with the seed in her fist, she stopped by the paddock. She'd a really good look at the turnips and she said 'plant them closer'. So I have."],
+		["ridge", "Goats! There are wild goats! What are they like? Are they rude? I bet they're so rude."],
+		["hollow", "Are there newts? You went to an ancient drowned temple and you didn't check for newts?"],
+		["line", "I put a hen in the basket. Only halfway! She loved it. She's insufferable now."],
+		["works", "Everyone's been so nice about it I've started mending things that aren't broken."],
+		["after spring", "Eleven lambs. No bad ones. My dad used to say you'd get a spring like that once, and you'd know."],
+		["fest", "I've entered the goat in everything. She doesn't know. It'd go to her head."]],
 	"odo": [
 		["", "I write down every boat. Some days I write down 'no boats'. It's still a full page."],
 		["", "There's a gull I call Regret. Always about, and wants my lunch."],
@@ -322,7 +449,20 @@ const LINES := {
 		["lamp", "I go up at dusk and check it. It's always lit. I go up anyway."],
 		["cove", "You've been to the cove. Did you look at the cave wall? Aye. Well. Somebody had to write it down."],
 		["boat", "That's Tolly's old boat you've floated. He'll go quiet about it. Let him."],
-		["deep10", "Ten floors down's further than I've ever been from the sky. Bring some of it back with you."]],
+		["deep10", "Ten floors down's further than I've ever been from the sky. Bring some of it back with you."],
+		# v1.1
+		["ending", "Lit the lantern that night, same as always. Stood there. Realised I wasn't doing it so they'd see. I just like it lit."],
+		["who_me", "I'd have taken it off you if your hand shook. It didn't shake."],
+		["who_ashe", "He looked at me, after. We're the two that let a light go out, him and me. He didn't say it. He gave me his chair."],
+		["who_dani", "She's steady. You want somebody steady on a rope. You've got one."],
+		["who_all", "Never been part of a crew that size. Went all right."],
+		["after", "No boats lost. I say it every night, still. I used to say it like a man touching wood."],
+		["ridge", "High Beacon, aye. When that was lit you could bring a ship in with your eyes shut. When it wasn't, we only had me."],
+		["beacon", "Two lights. I've waited all my life to be able to say 'keep the lighthouse under the beacon'. I said it to a gull this morning."],
+		["skerry", "He took you out to the Skerry. He's never taken me. No, that's right. That's as it should be. ...What did he say?"],
+		["hollow", "All water's joined up, you know. You pour it out in the hills and I'm mopping it up in a week."],
+		["works", "I don't hold with fuss. But I went and had a look at it, and then I went back and had another one."],
+		["storm", "Everything's tied down. I went round twice. Then I went round once more for you."]],
 	"wren": [
 		["", "They've been in the lavender again. You can taste it if you know, and now you know."],
 		["", "I was only stung the once this week, and I'd have stung me too."],
@@ -356,7 +496,20 @@ const LINES := {
 		["thorn", "You've been into my wood! Did it say anything? It does, if you're slow."],
 		["book", "My pages. All four. I'd made up my mind the oak had read them. I'm so glad it was you instead."],
 		["cove", "Sea holly at the cove, up by the cliff. It makes a honey that tastes like being away."],
-		["bigfarm", "My girls have been at your fields. I can taste your farm in this week's frame. It's good."]],
+		["bigfarm", "My girls have been at your fields. I can taste your farm in this week's frame. It's good."],
+		# v1.1
+		["ending", "They've swarmed. In the dark. They went up over the roof in one long ribbon, and then they came home. I've never seen it before and I don't think I'll see it again."],
+		["who_me", "You smelled of woodsmoke and thunder for two days. They kept landing on your coat."],
+		["who_ashe", "I left a jar on his step, after. He left the jar back, washed, with a pebble in it. That's the longest talk we've ever had."],
+		["who_dani", "She came to see the hives the next morning. She didn't say much either. It was lovely."],
+		["who_all", "I don't like crowds. I didn't notice it was one."],
+		["after", "The honey's different this year. It doesn't taste of anything new. It's just stopped tasting of something."],
+		["ridge", "There's heather on the ridge, under the snow. If the wind's right they'll go all that way for it, and come home drunk."],
+		["hollow", "Moon lilies. They open at night, and the moths do the work. It's the same as mine, only everybody's whispering."],
+		["beacon", "Moths, now, up there. Hundreds. I went and asked them to be sensible."],
+		["works", "I brought the flowers. Nobody asked me. Nobody said anything. They just moved up so there'd be room."],
+		["night", "Shh. They're asleep. You can hear it if you put your ear just there."],
+		["after autumn", "I've stopped telling them the bad news first. There hasn't been any."]],
 	"pip": [
 		["", "The board's got forty pins in it and I know where I was for every one."],
 		["", "Rule one's come back. There isn't a rule two. People keep asking."],
@@ -390,7 +543,20 @@ const LINES := {
 		["deep10", "Ten floors. I've had to rule a new column."],
 		["deep20", "Twenty! I went and told the dog, and she stood up. She doesn't stand up for anybody."],
 		["vault", "I sleep in the vault some nights. Don't look like that. It's the first time anything of ours has had a proper door."],
-		["wed", "The guild's gift is under the bed. It's a rope. It's a very good rope."]]}
+		["wed", "The guild's gift is under the bed. It's a rope. It's a very good rope."],
+		# v1.1
+		["ending", "I've closed the ledger. The missing one. I ruled a line under it, and then I went and got a new pen, because it deserved a better line than that."],
+		["who_me", "I had money on you doing it yourself. I had money on all four, mind. It's how I stay calm."],
+		["who_ashe", "The old man, eh? I took my hat off. I've had that hat on since the spring before last."],
+		["who_dani", "I've told her there's a place at the guild if she wants it. She asked what it paid. I've withdrawn the offer. We can't afford her."],
+		["who_all", "Nobody went in alone and nobody came out alone. That's the whole of the guild handbook. That's all it says."],
+		["after", "Contracts are different now. Last week someone asked us to go down and see if it was nice."],
+		["ridge", "Skysilver. We'd a lad came back with a lump of that once. Wouldn't sell it, wouldn't say where. Just kept taking it out and looking at it."],
+		["hollow", "The vow stone's real? I've got a whole shelf of guild rules that start 'no member shall touch the vow stone', and I thought it was a joke."],
+		["vow", "You went down under a vow and you came back. I've added a column. It's a very small column. It's just you."],
+		["line", "Can the dog go in the basket? She's asking. I'm not asking. She's asking."],
+		["works", "I'd have sent the guild round to help, but I counted, and they were all there already."],
+		["fest", "I'm judging. I can be bribed. I'm telling everyone, so it's fair."]]}
 
 # ---- greetings called across the street, over and above GREET: [weather or time tag, text]
 const HAILS := {
@@ -417,8 +583,8 @@ const CHATS := [
 	[["brann", "wren"], [1, "They like the forge smoke. Calms them."], [0, "Calms me."]],
 	[["brann", "tolly"], [0, "Hooks are ready."], [1, "How many?"], [0, "How many do you lose?"], [1, "...Better do double."]],
 	[["wick", "pip"], [0, "How many this week?"], [1, "Three. All walking."], [0, "I'll take that. I'll take three walking."]],
-	[["wick", "tolly"], [0, "How's the chest?"], [1, "Still on the front of me."], [0, "Tolly."], [1, "It's better, lass. Honest."]],
-	[["wick", "ashe"], [0, "I found another drawing of his."], [1, "Bring it round. I'll tell you what he was looking at."]],
+	[["wick", "tolly"], [0, "How's the chest?"], [1, "Still on the front of me."], [0, "Tolly."], [1, "It's better, lad. Honest."]],
+	[["wick", "ashe"], [0, "I found another of my old drawings."], [1, "Bring it round. I'll tell you what you were looking at."]],
 	[["wick", "bree"], [0, "Is that a bite?"], [1, "It's a kiss with teeth in."], [0, "Sit. Down."]],
 	[["tolly", "odo"], [0, "Big one off the point last night."], [1, "How big?"], [0, "Depends who's asking."], [1, "The harbour master."], [0, "Very small, then."]],
 	[["tolly", "odo"], [1, "You could come out in the boat."], [0, "Aye. I could."], [1, "I'm not saying today."], [0, "I know you're not."]],
@@ -432,7 +598,19 @@ const CHATS := [
 	[["bree", "wren"], [0, "Swap you. One goat, one hive."], [1, "Which goat?"], [0, "...Never mind."]],
 	[["bree", "pip"], [0, "Your dog's fat."], [1, "She's retired."], [0, "She's four."]],
 	[["odo", "wren"], [0, "One of yours came right out to the pier."], [1, "She'd have been lost."], [0, "Sat on my hand a while. I walked her back."]],
-	[["odo", "marta"], [1, "Two loaves. You live alone."], [0, "Gulls."], [1, "You tell everyone not to feed them!"], [0, "I tell everyone else."]]]
+	[["odo", "marta"], [1, "Two loaves. You live alone."], [0, "Gulls."], [1, "You tell everyone not to feed them!"], [0, "I tell everyone else."]],
+	# v1.1 (see CHAT_NEED)
+	[["tolly", "odo"], [0, "Fancy a run out to the Skerry?"], [1, "You've never asked me that."], [0, "I'm asking."], [1, "...I'll get my hat."]],
+	[["ashe", "marta"], [1, "You've not been in for lamp oil."], [0, "I've not been sitting up."], [1, "Good."], [0, "I might get some anyway."]],
+	[["brann", "ashe"], [1, "Your father'd be proud of that basket."], [0, "It's his basket."], [1, "I know whose basket it is."]],
+	[["fenn", "wick"], [0, "Would you like to come up in the goods line?"], [1, "Is it safe?"], [0, "It's very educational."], [1, "That isn't what I asked."]],
+	[["bree", "odo"], [0, "Can hens get seasick?"], [1, "Why?"], [0, "No reason."]],
+	[["pip", "ashe"], [0, "What do I do with an empty column?"], [1, "Leave it empty."], [0, "It looks odd."], [1, "It looks marvellous."]],
+	[["wren", "wick"], [1, "Do the moon lilies really only open at night?"], [0, "They open when nobody's looking."], [1, "I know the feeling."]],
+	[["marta", "pip"], [0, "You carried one plank."], [1, "I supervised."], [0, "You ate four sandwiches."], [1, "It was a long plank."]]]
+
+# which overheard exchanges wait for something to have happened: index in CHATS -> tag
+const CHAT_NEED := {26: "after", 27: "after", 28: "beacon", 29: "ridge", 30: "line", 31: "after", 32: "hollow", 33: "works"}
 
 # ---- the week, by day % 7. 0 is the Lantern Fair, 3 is Marta's day off. Shop doors stay open: see the honesty box
 const GATHER := {
@@ -446,7 +624,7 @@ const TALES := [
 	["The first lamp", "Before there was a village there was a lamp. Somebody hung it on a branch so they could find their way back to a good place to sleep.", "Somebody else saw it. That's all a village is, Ashe says. A lamp, and somebody else seeing it."],
 	["The king who counted", "There was a king under the hill who counted everything he owned. He never got to the end, because he always counted himself, and he was never quite sure.", "\"That's Aldric,\" says Tolly. \"That's nobody,\" says Ashe. \"But yes.\""],
 	["The woman who sold the wind", "She sold it in knots. One knot for a breeze, two for a gale, and the third she told you never to undo.", "\"What happened when they undid it?\" says Bree. \"They always ask that,\" says Ashe. \"Nobody ever asks what she charged.\""],
-	["The oak's bargain", "A girl asked an oak to keep a secret. The oak said it would, if she'd come back every year and tell it another.", "She's very old now, and it knows everything. Ashe doesn't look at anyone while she tells this one."],
+	["The oak's bargain", "A girl asked an oak to keep a secret. The oak said it would, if she'd come back every year and tell it another.", "She's very old now, and it knows everything. Ashe doesn't look at anyone while he tells this one."],
 	["The bell in the river", "They lost the bell crossing the ford, the year of the flood. On a still night you can hear it, if you don't mind that it's frogs.", "Fenn asks which year. Nobody will tell him."],
 	["The two smiths", "Two smiths had one forge and hadn't spoken in nine years. One made a lock, and the other, without a word, made the key.", "\"And then they spoke?\" says Marta. \"No,\" says Ashe. \"But the door opened.\""],
 	["The dog who went down", "The first one into the Descent wasn't a hero. It was a dog, after a rabbit. She was gone three days and came back with a card in her mouth.", "\"What was the card?\" Ashe smiles. \"She wouldn't give it up. Good girl.\""],

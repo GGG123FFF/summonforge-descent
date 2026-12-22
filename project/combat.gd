@@ -185,7 +185,9 @@ func _reset() -> void:
 		if G.totem_ready(): G.s.totem_day = int(G.s.day)
 		else: G.fight["toff"] = true
 	if fmode != "":
-		P.maxhp = G.max_hp() + (3 if tot() == 1 else 0); P.hp = P.maxhp
+		P.maxhp = G.max_hp() + (3 if tot() == 1 else 0)
+		if G.vow_on("thin"): P.maxhp = maxi(3, int(P.maxhp) / 2)
+		P.hp = P.maxhp
 		elem = int(G.s.elem_sel)
 		if not G.s.elems[elem]: elem = first_elem()
 		if fmode == "land": say("%s" % G.LANDS[ffloor].n, 2.0)
@@ -244,6 +246,7 @@ func fight_plan() -> Array:
 		else: plan.append("grunt")
 	if mod == "swarm": plan.append("grunt"); plan.append("grunt")
 	if mod == "quiet" and plan.size() > 2: plan.pop_back()
+	if G.vow_on("crowd"): plan.append("grunt"); plan.append("archer")
 	if fmode == "mine" and plan.size() > 14:
 		plan.resize(14)
 	return plan
@@ -919,6 +922,7 @@ func food_heal(k: String) -> int:
 func try_eat() -> bool:
 	var k := food_in_hand()
 	if k == "": return false
+	if G.vow_on("dry"): say("You vowed you wouldn't. Your stomach has views on that.", 1.6); return true
 	if eat_cd > 0.0: return true
 	if P.hp >= P.maxhp:
 		say("You're not hurt. Save the %s." % G.item_name(k).to_lower(), 1.4); return true
@@ -1258,6 +1262,8 @@ func spawn(t: String, at: Variant = null) -> Dictionary:
 		pos = rand_floor(P.pos, d.r) if gen_on else Vector2(rng.randf_range(ARENA.position.x + 40, ARENA.end.x - 40), rng.randf_range(ARENA.position.y + 40, ARENA.end.y - 40))
 	var e := {"type": t, "pos": pos, "hp": d.hp, "maxhp": d.hp, "r": d.r, "st": "chase", "t": 0.0, "cd": rng.randf_range(0.6, 1.6),
 		"kb": Vector2.ZERO, "face": Vector2.LEFT, "hurt": 0.0, "dodged": false, "el": d.el, "burn": 0.0, "slow": 0.0, "strafe": 1.0 if rng.randf() < 0.5 else -1.0, "doze": t != "boss" and fmode != "" and rng.randf() < 0.3, "sa": rng.randf() * TAU, "rt": false, "fast": 1.0}
+	if G.vow_on("stone"): e.hp *= 1.5; e.maxhp = e.hp
+	if G.vow_on("wind"): e.fast *= 1.25
 	enemies.append(e)
 	return e
 
@@ -2482,6 +2488,7 @@ func draw_hud() -> void:
 			sub = "Ore %d   ·   Gold %d   ·   Chests %d" % [ore_got, int(G.fight.get("gold", 0)), run_chests]
 		elif deep: sub += "   ·   %dg   ·   %d ore" % [int(G.fight.get("gold", 0)), ore_got]
 		if mod != "": sub += "   ·   " + G.MODS[mod].split(":")[0]
+		if fmode == "descent" and not G.vows().is_empty(): sub += "   ·   %d vow%s" % [G.vows().size(), "" if G.vows().size() == 1 else "s"]
 	var tw: float = maxf(f.get_string_size(tx, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x, f.get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x) + 36.0
 	Art.panel(self, Rect2(1268 - tw, 10, tw, 56), 0.86, false)
 	draw_string(f, Vector2(1268 - tw, 34), tx, HORIZONTAL_ALIGNMENT_CENTER, tw, 18, Art.UI_INK)
@@ -2984,6 +2991,18 @@ func run_tests() -> void:
 	fmode = "mine"; deep = false; ore_got = 0
 	open_chest({"pos": P.pos, "open": false, "gold": true, "secret": false})
 	check("the Old Mine has no daily ore cap", ore_got >= 3)
+	# vows (v1.1)
+	G.s["vows"] = []; G.start_fight("descent", 3); _reset()
+	var hp_a: float = float(P.maxhp)
+	seed(7); rng.seed = 7; mod = ""; var pl_a: int = fight_plan().size()
+	G.s["vows"] = ["thin", "dry", "stone", "wind", "crowd"]
+	rng.seed = 7; check("vows: the crowd vow brings two more", fight_plan().size() == pl_a + 2)
+	var ea: Dictionary = spawn("grunt"); G.s["vows"] = []; var eb: Dictionary = spawn("grunt")
+	check("vows: stone is half as tough again, wind is quicker", absf(float(ea.hp) - float(eb.hp) * 1.5) < 0.01 and float(ea.fast) >= float(eb.fast) * 1.1)
+	G.s["vows"] = ["thin", "dry"]; G.start_fight("descent", 3); _reset()
+	check("vows: thin halves your hearts", float(P.maxhp) == maxf(3.0, floorf(hp_a / 2.0)) and float(P.hp) == float(P.maxhp))
+	G.start_fight("mine", 3); _reset(); check("vows: the Old Mine doesn't care", float(P.maxhp) == hp_a)
+	G.s["vows"] = []
 	# auto-descend
 	G.start_fight("descent", 2); _reset()
 	for e in enemies: e.hp = 0.0
