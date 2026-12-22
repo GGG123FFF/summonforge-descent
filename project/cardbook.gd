@@ -207,7 +207,7 @@ func close_reveal() -> void:
 # ------------------------------------------------------------------ drawing
 func _draw() -> void:
 	hot.clear()
-	draw_rect(Rect2(0, 0, 1280, 720), FELT)
+	_backdrop(fac, 0.24)
 	_txt("Card book", Vector2(24, 4), 260, 42, BRASS, true)
 	var tot: String = "%d of %d cards" % [Cl.owned_n(), Cl.total_n()]
 	_txt(tot, Vector2(214, 18), 160, 18, MUTED)
@@ -338,12 +338,11 @@ func _draw_reveal() -> void:
 			# face down, turning
 			var sq: float = 1.0 - k * 2.0
 			var br := Rect2(r.get_center().x - r.size.x * 0.5 * sq, r.position.y, r.size.x * sq, r.size.y)
-			draw_rect(br, Color("16393b")); draw_rect(br, BRASS, false, 4.0)
-			if sq > 0.6: draw_colored_polygon(PackedVector2Array([br.get_center() + Vector2(0, -44), br.get_center() + Vector2(30 * sq, 0), br.get_center() + Vector2(0, 44), br.get_center() + Vector2(-30 * sq, 0)]), Color(BRASS, 0.7))
+			draw_texture_rect(soft("cards/back.png"), br, false)
 		else:
 			if not e.has("snd"): e["snd"] = 1; Sfx.play("levelup" if String(C[e.id].r) != "rare" else "coin", -6.0)
 			var g: float = 0.5 + 0.5 * sin(t_ms / 260.0 + i)
-			draw_rect(r.grow(8), Color(RAR_COL[String(C[e.id].r)], 0.15 + 0.2 * g))
+			_glow(r.grow(62), Color(RAR_COL[String(C[e.id].r)], 0.35 + 0.35 * g))
 			_draw_card(e.id, r, true)
 			_txt("%s %s" % [Cl.RAR_N[String(C[e.id].r)], FAC_N[String(C[e.id].f)]], Vector2(r.position.x, 530), 250, 20, RAR_COL[String(C[e.id].r)], false, HORIZONTAL_ALIGNMENT_CENTER)
 	var more: int = Cl.packs(reveal_n)

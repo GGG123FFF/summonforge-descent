@@ -25,7 +25,7 @@ Read this first. Find things with `grep -n 'func name' project/*.gd`, then read 
 | g.gd | autoload G: save state `G.s`, all data tables (crops, fish, dishes, pets, villagers, heart events, achievements), economy rules | 2761 |
 | combat.gd | combat scene (Descent floors, bosses) + its own --selftest | 2442 |
 | cardlib.gd | v1.2, autoload "Cl": card data, what you own (G.s.cg), where each card comes from (`_home` lists per villager, `FEATS` for the 50 legendaries, `hint`), packs, guardian/vow cards, tags, strength, decks (`deck_for`, `toggle`, `build` quick decks, `readout`, `advice`). | 330 |
-| card_ui.gd | v1.2, base for the two card scenes: colours, words, `_draw_card` / `_draw_sprite` / `_card_words`, and the `hot` list with focus kept by name (`hkey`, `focus_on`, `sync_focus`, `move_focus`, `nav_tick`). | 330 |
+| card_ui.gd | v1.2, base for the two card scenes: colours, words, `_draw_card` (framed since v1.3: `cards/frame_<faction>.png`) / `_draw_sprite` / `_card_words`, `soft()` (a mipmapped copy for paintings, frames and gear), `_cover`, `_backdrop(faction, dim)` (`cards/bg_<faction>.png`), `_glow`, and the `hot` list with focus kept by name (`hkey`, `focus_on`, `sync_focus`, `move_focus`, `nav_tick`). | 330 |
 | cards.gd | the card table: Summonforge played natively against a villager. Rules (op lists in `run_op`), villager AI (`ops_value`), `forecast` (what an attack will do), `why_not`, `aim` (pointer to the best target), forfeit, end screen, drawing. Entry: npc_menu -> world_core `card_table(id, night)`. Dev: `--shot=pick/open/board/hand/attack/aim/unit/hit/ask/done/rival`, `--powersim`, `--cardsim=<games> --simseed= --simout=` (per-card win rates), `--padplay` (a whole game through real pad events). | 1950 |
 | cardbook.gd | v1.2, the card book: grid, filters, sorts, missing-card hints, deck building, pack opening. Entry: world_core `card_book(pack)` or the table's Card book button (then it goes back there). `--shot=book/miss/leg/burrow/pack/packs`. | 330 |
 | hub.gd | title screen, options, in-game updater (stage_dir/copy_tree/write_helper/updtest) + its own --selftest | 659 |
@@ -123,10 +123,10 @@ Read this first. Find things with `grep -n 'func name' project/*.gd`, then read 
 ## Test and ship loop
 ```
 GD=/home/claude/tools/Godot_v4.3-stable_linux.x86_64   # from /home/claude/summonforge-descent/project
-timeout 170 $GD --headless --path . res://world.tscn --quit-after 60 -- --selftest   # 1856 PASS / 0 FAIL at v1.2.0 (prints a BALANCE line: farming year, quarry year, full-play year)
+timeout 170 $GD --headless --path . res://world.tscn --quit-after 60 -- --selftest   # 1856 PASS / 0 FAIL at v1.3.0 (prints a BALANCE line: farming year, quarry year, full-play year)
 timeout 120 $GD --headless --path . res://combat.tscn --quit-after 60 -- --selftest  # 159/0
 timeout 120 $GD --headless --path . res://hub.tscn --quit-after 30 -- --selftest     # 142/0
-timeout 170 $GD --headless --path . res://cards.tscn --quit-after 20000 -- --selftest # 105/0 at v1.2.0 (card table, book, decks, sources; ~1 min)
+timeout 170 $GD --headless --path . res://cards.tscn --quit-after 20000 -- --selftest # 112/0 at v1.3.0 (card table, book, decks, sources, pictures; ~1 min)
 ```
 Count with `grep -c '^PASS'` / `'^FAIL'`. Screenshot: `xvfb-run -a -s "-screen 0 1280x720x24" $GD --rendering-driver opengl3 --path . res://world.tscn -- --shot=<name>`. Delete shot_*.png and .godot before zipping.
 
@@ -146,7 +146,8 @@ Whenever the web Summonforge artifact changes (cards, art, rules), mirror it int
    - Descent: `--powersim` (1000 mirror games per hero power; all 28 were 53-63% at v1.2) and `--cardsim=20000 --simseed=1 --simout=/tmp/a.json` (about 2.5 min; run two at once).
    - Web: `node tools/cardart/web_sim.js 86400 <index.html>` plays the web build's own engine and rival in about a minute, Valley, Sets and Terrain included.
    - `tools/cardart/strength.py a.json b.json` turns the first into strength.json (1-10 per card), used by both deck builders.
-6. Hands off the live page by hand: edit a script. `rebalance.py` (v81 -> card numbers) then `web_v82.py` (screens) made v82. Next time start from the LIVE page and write a new pair; these two are the record of what changed.
+6. Hands off the live page by hand: edit a script. `rebalance.py` (v81 -> card numbers) then `web_v82.py` (screens) made v82; `web_v83.py` (art, names, screens) made v83 from it. Next time start from the LIVE page and write a new pair; these two are the record of what changed.
+8. Pictures (v1.3 / web v83): `tools/cardart/scenes.py` + `scene_list.py` paint every spell, terrain and trap (one short function per card: a backdrop, creatures from the card sheets, effects); `units_v83.py` builds unit sheets from single characters; `paint_v83.py` does the full-art fixes; `backdrops.py` the wide table backdrops. They write to /home/claude/art_out, which `web_v83.py` and `export_cards.py` both read, so the two versions can't drift. The packs come from Jon's uploads (sources in project/credits.txt).
 7. `export_cards.py --data` writes cards.json only and leaves the pictures alone. The starter cards' effects are hand-written in its FX table: change them there too.
 Not ported yet (export skips them): Terrain (tr_*) and Set traps (set_*), the Valley faction, hero portraits, packs/crafting/quests.
 

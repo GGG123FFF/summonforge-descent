@@ -214,6 +214,17 @@ for k in cards:
         im.thumbnail((256, 256), Image.LANCZOS)
     im.save(OUT + k + '.png', optimize=True)
 
+# v83's own pictures (scenes, new unit sheets, repainted full-art cards), the frames, the table backdrops and the card back
+V83 = '/home/claude/art_out/'
+for d in ('scenes', 'units', 'paint'):
+    for p in glob.glob(V83 + d + '/*.png'):
+        k = os.path.basename(p)[:-4]
+        if k in cards: Image.open(p).save(OUT + k + '.png')
+for p in glob.glob(V83 + 'frames/*.png'): Image.open(p).save(OUT + 'frame_' + os.path.basename(p))
+for p in glob.glob(V83 + 'bg/*.png'):
+    if 'valley' not in p: Image.open(p).save(OUT + 'bg_' + os.path.basename(p))
+if os.path.exists(V83 + 'back.png'): Image.open(V83 + 'back.png').save(OUT + 'back.png')
+
 # hero powers (the web build's pw_ cards, minus the Valley ones)
 POW = {}
 for l in lines:

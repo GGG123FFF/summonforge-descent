@@ -164,7 +164,7 @@ func _draw_sprite(id: String, r: Rect2, flip: bool, phase: float, state: int, al
 		var ts := tex.get_size()
 		var s: float = minf(r.size.x / ts.x, r.size.y / ts.y)
 		var sz := ts * s
-		draw_texture_rect(tex, Rect2(r.get_center() - sz * 0.5, sz), false, mc)
+		draw_texture_rect(soft("cards/%s.png" % id), Rect2(r.get_center() - sz * 0.5, sz), false, mc)
 		return
 	var fw: float = tex.get_width() / 5.0
 	var fh: float = tex.get_height() / 4.0
@@ -200,50 +200,112 @@ func _draw_sprite(id: String, r: Rect2, flip: bool, phase: float, state: int, al
 	else:
 		draw_texture_rect_region(tex, dst, src, mc)
 
-# a whole card. `bright` = you can play it / you own it; `text` false leaves room for a bigger picture
+# big smooth pictures (paintings, frames, gear) drawn smaller than they are: filtered, so they don't turn to grit
+static var _soft_tex := {}
+func soft(file: String) -> Texture2D:
+	if not _soft_tex.has(file):
+		var img := Image.load_from_file("res://art/" + file)
+		var ct: CanvasTexture = null
+		if img != null:
+			img.generate_mipmaps()
+			ct = CanvasTexture.new()
+			ct.diffuse_texture = ImageTexture.create_from_image(img)
+			ct.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		_soft_tex[file] = ct
+	return _soft_tex[file]
+
+# a picture filling a box, trimmed evenly to its shape
+func _cover(tex: Texture2D, r: Rect2, mc: Color = Color.WHITE, up: float = 0.5) -> void:
+	if tex == null: return
+	var ts := tex.get_size()
+	var k: float = minf(ts.x / r.size.x, ts.y / r.size.y)
+	var sz := r.size * k
+	draw_texture_rect_region(tex, r, Rect2(Vector2((ts.x - sz.x) * 0.5, (ts.y - sz.y) * up), sz), mc)
+
+# where a faction lives, behind the table and the book. `dim` 0 is black
+func _backdrop(f: String, dim: float = 0.34) -> void:
+	draw_rect(Rect2(0, 0, 1280, 720), FELT)
+	_cover(Art.tex("cards/bg_%s.png" % f), Rect2(0, 0, 1280, 720), Color(dim, dim * 1.04, dim * 1.06))
+
+static var _glow_tex: GradientTexture2D = null
+func _glow(r: Rect2, col: Color) -> void:
+	if _glow_tex == null:
+		var g := Gradient.new()
+		g.set_color(0, Color(1, 1, 1, 1)); g.set_color(1, Color(1, 1, 1, 0))
+		_glow_tex = GradientTexture2D.new()
+		_glow_tex.gradient = g; _glow_tex.width = 64; _glow_tex.height = 64
+		_glow_tex.fill = GradientTexture2D.FILL_RADIAL; _glow_tex.fill_from = Vector2(0.5, 0.55); _glow_tex.fill_to = Vector2(1.0, 0.55)
+	draw_texture_rect(_glow_tex, r, false, col)
+
+func is_picture(id: String) -> bool: return int(C[id].art.get("spell", 0)) == 1 or int(C[id].art.get("paint", 0)) == 1
+
+# a whole card, in its faction's frame (the separate game's frames). `bright` = you can play it / you own it; `text` false
+# is the card book's small size, where the side panel has the full words
 func _draw_card(id: String, r: Rect2, bright: bool, selected: bool = false, text: bool = true, veil: bool = false) -> void:
 	var c: Dictionary = C[id]
 	var col: Color = FAC_COL[c.f]
-	var k: float = r.size.x / CARD_W
-	draw_rect(Rect2(r.position + Vector2(3, 4), r.size), Color(0, 0, 0, 0.35))
-	draw_rect(r, col.darkened(0.74))
-	draw_rect(Rect2(r.position, Vector2(r.size.x, r.size.y * 0.55)), Color(col, 0.14))
-	var edge: Color = RAR_COL[String(c.r)] if c.has("r") else col
-	var nz: int = maxi(13, int(16 * k))
-	var top: float = 38.0 * k if text else 36.0 * k
-	var art_h: float = r.size.y * (0.38 if text else 0.52)
-	var art_r := Rect2(r.position + Vector2(5, top), Vector2(r.size.x - 10, art_h))
-	draw_rect(art_r, Color(0, 0, 0, 0.32))
-	_draw_sprite(id, art_r.grow(-2), false, 0.0, 0, 0.5 if veil else (1.0 if bright else 0.6), Color(0.12, 0.16, 0.18) if veil else Color.WHITE)
-	draw_rect(r, (BRASS if selected else (edge if bright else edge.darkened(0.45))), false, 4.0 if selected else (3.0 if c.has("r") else 2.0))
-	var cc := r.position + Vector2(17, 18) * k
-	draw_circle(cc, 14.0 * k, PANEL)
-	draw_arc(cc, 14.0 * k, 0, TAU, 22, BRASS if bright else Color(BRASS, 0.5), 2.0)
-	_txt("%d" % int(c.c), cc + Vector2(-14 * k, -13.0 * k), 28 * k, int(19 * k), BRASS, false, HORIZONTAL_ALIGNMENT_CENTER)
-	var nw: float = r.size.x - 40 * k
+	var w: float = r.size.x
+	var h: float = r.size.y
+	var k: float = w / CARD_W
+	var lit: float = 0.34 if veil else (1.0 if bright else 0.52)
+	var tint := Color(lit, lit, lit)
+	draw_rect(Rect2(r.position + Vector2(5, 7) * k, r.size - Vector2(4, 4) * k), Color(0, 0, 0, 0.35))
+	draw_rect(Rect2(r.position + Vector2(w * 0.035, h * 0.03), Vector2(w * 0.93, h * 0.94)), col.darkened(0.86))
+	# the picture
+	var win := Rect2(r.position + Vector2(w * 0.074, h * 0.182), Vector2(w * 0.852, h * 0.506))
+	if is_picture(id): _cover(soft("cards/%s.png" % id), win, Color(0.1, 0.14, 0.16) if veil else tint, 0.35)
+	else:
+		draw_rect(win, col.darkened(0.8) * tint)
+		_glow(win.grow(6 * k), Color(col, 0.5 * lit))
+		if int(c.art.get("sheet", 0)) == 1: _draw_sprite(id, Rect2(win.position + Vector2(5, 7) * k, win.size - Vector2(10, 11) * k), false, 0.0, 0, 1.0 if veil else lit, Color(0.12, 0.16, 0.18) if veil else Color.WHITE)
+		else:
+			var pic := soft("cards/%s.png" % id)
+			if pic != null:
+				var room := win.grow(-9 * k)
+				var sz := pic.get_size() * minf(room.size.x / pic.get_width(), room.size.y / pic.get_height())
+				draw_texture_rect(pic, Rect2(room.get_center() - sz * 0.5, sz), false, Color(0.12, 0.16, 0.18) if veil else tint)
+	draw_texture_rect(soft("cards/frame_%s.png" % c.f), r, false, tint)
+	# what it costs, over the frame's badge
+	var cc := r.position + Vector2(w * 0.158, h * 0.119)
+	draw_circle(cc, 15.5 * k, Color(PANEL, 0.94))
+	draw_arc(cc, 15.5 * k, 0, TAU, 28, BRASS if bright else Color(BRASS, 0.5), 2.0)
+	_txt("%d" % int(c.c), cc + Vector2(-15 * k, -14.5 * k), 30 * k, int(21 * k), BRASS if bright else Color(BRASS, 0.7), false, HORIZONTAL_ALIGNMENT_CENTER)
+	# its name, one or two lines in the title bar
+	var nw: float = w * 0.575
+	var nz: int = maxi(12, int(15 * k))
 	var nl: Array = lines_of(String(c.n), nw, nz)
-	while nl.size() > 2 and nz > 11: nz -= 1; nl = lines_of(String(c.n), nw, nz)
-	var ny: float = r.position.y + (3.0 if nl.size() > 1 else 9.0) * k
-	for l in nl.slice(0, 2): draw_string(font_b(), Vector2(r.position.x + 35 * k, ny + nz), l, HORIZONTAL_ALIGNMENT_LEFT, nw, nz, INK if bright else Color(INK, 0.65)); ny += nz + 0.0
+	while nz > 10 and (nl.size() > 2 or nl.any(func(l): return text_w(l, nz) > nw)): nz -= 1; nl = lines_of(String(c.n), nw, nz)
+	var ny: float = r.position.y + h * 0.107 - nz * 0.5 * nl.size()
+	for l in nl.slice(0, 2): draw_string(font_b(), Vector2(r.position.x + w * 0.305, ny + nz * 0.86), l, HORIZONTAL_ALIGNMENT_CENTER, nw, nz, INK if bright else Color(INK, 0.65)); ny += nz
+	# its rules
 	var kws: Array = c.get("kw", []).map(func(kk): return KW_N.get(kk, kk))
-	var ty: float = art_r.end.y + 4
-	var foot: float = r.end.y - 27 * k
-	if text:
-		var txt: String = String(c.x)
-		if not kws.is_empty(): txt = ", ".join(kws) + (". " + txt if txt != "" else "")
-		var tz: int = maxi(12, int(14 * k))
-		while tz > 11 and lines_of(txt, r.size.x - 14, tz).size() * (tz + 2) > foot - ty: tz -= 1
-		for l in lines_of(txt, r.size.x - 14, tz): draw_string(font_b(), Vector2(r.position.x + 7, ty + tz), l, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 12, tz, Color(INK, 0.95 if bright else 0.6)); ty += tz + 2
-	elif kws.is_empty() and String(c.x) != "":
-		# no room for it all: the first two lines, and the side panel has the rest
-		var xl: Array = lines_of(String(c.x), r.size.x - 12, 13)
-		for i in mini(2, xl.size()): draw_string(font_b(), Vector2(r.position.x + 6, ty + 10 + i * 14), xl[i] + ("..." if i == 1 and xl.size() > 2 else ""), HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 12, 13, Color(INK, 0.85 if bright else 0.5))
-	elif not kws.is_empty(): _fit(", ".join(kws), Vector2(r.position.x + 5, ty - 2), r.size.x - 10, 14, Color(INK, 0.9 if bright else 0.55))
+	var txt: String = String(c.x)
+	if not kws.is_empty(): txt = ", ".join(kws) + (". " + txt if txt != "" else "")
+	var foot: float = r.position.y + h * 0.878
+	if txt != "":
+		var box := Rect2(r.position + Vector2(w * 0.085, h * 0.702), Vector2(w * 0.83, h * 0.17))
+		draw_rect(box, Color(0.02, 0.05, 0.06, 0.66))
+		var tz: int = maxi(12, int((14 if text else 15) * k))
+		var tl: Array = lines_of(txt, box.size.x - 6, tz)
+		while tz > 11 and tl.size() * (tz + 1) > box.size.y: tz -= 1; tl = lines_of(txt, box.size.x - 6, tz)
+		var fit: int = maxi(1, int((box.size.y + 1) / (tz + 1)))
+		if tl.size() > fit: tl = tl.slice(0, fit); tl[fit - 1] = String(tl[fit - 1]).trim_suffix(".").trim_suffix(",") + "..."
+		var ty: float = box.get_center().y - tl.size() * (tz + 1) * 0.5
+		for l in tl: draw_string(font_b(), Vector2(box.position.x + 3, ty + tz * 0.88), l, HORIZONTAL_ALIGNMENT_CENTER, box.size.x - 6, tz, Color(INK, 0.97 if bright else 0.62)); ty += tz + 1
 	if c.t == "unit":
-		_stat(Rect2(r.position.x + 6, foot, 32 * k, 23 * k), "%d" % int(c.a), BRASS, DARK)
-		_stat(Rect2(r.end.x - 6 - 32 * k, foot, 32 * k, 23 * k), "%d" % int(c.h), INK, PANEL)
-		if String(c.get("tribe", "")) != "" and k > 0.95: _fit(TRIBE_N[String(c.tribe)], Vector2(r.position.x + 38 * k, foot + 2), r.size.x - 76 * k, int(13 * k), Color(MUTED, 0.95 if bright else 0.6))
-	else: _txt(String(c.t).capitalize(), Vector2(r.position.x, foot + 1), r.size.x, int(15 * k), col, false, HORIZONTAL_ALIGNMENT_CENTER)
+		_stat(Rect2(r.position.x + w * 0.055, foot, w * 0.23, h * 0.1), "%d" % int(c.a), BRASS if bright else BRASS.darkened(0.35), DARK)
+		_stat(Rect2(r.end.x - w * 0.285, foot, w * 0.23, h * 0.1), "%d" % int(c.h), INK if bright else INK.darkened(0.35), PANEL)
+	else:
+		var tn: String = String(c.t).capitalize()
+		var tw: float = text_w(tn, int(14 * k)) + 12 * k
+		draw_rect(Rect2(r.position.x + (w - tw) * 0.5, foot + h * 0.012, tw, 18 * k), Color(PANEL, 0.88))
+		_txt(tn, Vector2(r.position.x, foot + h * 0.012 - 1), w, int(14 * k), col, false, HORIZONTAL_ALIGNMENT_CENTER)
+	if c.has("r"):
+		var gc := r.position + Vector2(w * 0.925, h * 0.075)
+		for g in [[8.5, DARK], [6.5, RAR_COL[String(c.r)]], [2.5, Color(1, 1, 1, 0.75)]]:
+			var q: float = g[0] * k
+			draw_colored_polygon(PackedVector2Array([gc + Vector2(0, -q), gc + Vector2(q, 0), gc + Vector2(0, q), gc + Vector2(-q, 0)]), Color(g[1], g[1].a * (1.0 if bright else 0.6)))
+	if selected: draw_rect(r.grow(1), BRASS, false, 4.0)
 
 func _stat(r: Rect2, t: String, bg: Color, ink: Color) -> void:
 	draw_rect(r, bg)

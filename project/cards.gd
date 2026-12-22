@@ -676,6 +676,7 @@ func do_play(s: int, i: int, tg: Dictionary) -> void:
 			equip(int(tg.side), int(tg.lane), id)
 			hush = s == 1; msg = "%s equip%s %s" % [who, "" if s == 0 else "s", c.n]; hush = false
 		else:
+			splash = {"id": id, "t": 0.42 if quick() else 0.65, "d": 0.42 if quick() else 0.65}
 			run_fx(s, -1, c.get("cast", []), tg)
 			hush = s == 1; msg = "%s cast%s %s" % [who, "" if s == 0 else "s", c.n]; hush = false
 	await wt(0.45)
@@ -992,6 +993,9 @@ func why_not(i: int) -> String:
 
 # ------------------------------------------------------------------ input
 func _process(d: float) -> void:
+	if not splash.is_empty():
+		splash.t -= d
+		if splash.t <= 0.0: splash = {}
 	t_ms += d * 1000.0
 	for f in fx: f.t += d
 	fx = fx.filter(func(f): return f.t < 1.2)
@@ -1198,7 +1202,7 @@ func leave() -> void:
 # ------------------------------------------------------------------ drawing
 func _draw() -> void:
 	hot.clear()
-	draw_rect(Rect2(0, 0, 1280, 720), FELT)
+	_backdrop(my_f if mode == "pick" or p.size() < 2 else String(p[1].f), 0.26 if mode == "pick" else 0.42)
 	if mode == "pick": _draw_pick(); sync_focus(); _draw_focus(); return
 	var fc: Dictionary = {}
 	if mode == "play" and turn == 0 and not busy and not attacked and String(hot_prev) == "attack:<null>" and attackers(0) > 0: fc = forecast(0)
@@ -1209,6 +1213,7 @@ func _draw() -> void:
 	_draw_hand()
 	_draw_info()
 	_draw_buttons()
+	_draw_splash()
 	var seen := {}
 	for f in fx:
 		var a: float = clampf(1.4 - f.t * 1.1, 0.0, 1.0)
@@ -1225,6 +1230,21 @@ func _draw() -> void:
 	sync_focus(); hot_prev = fkey
 	_draw_focus()
 var hot_prev := ""
+
+# a spell's picture, large, for a moment as it's cast
+var splash := {}
+func _draw_splash() -> void:
+	if splash.is_empty(): return
+	var a: float = clampf(splash.t / 0.3, 0.0, 1.0)
+	var grow: float = 1.0 - pow(1.0 - clampf((splash.d - splash.t) / 0.16, 0.0, 1.0), 2.0)
+	var sz := Vector2(252, 280) * (0.72 + 0.28 * grow + 0.05 * (1.0 - a))
+	var r := Rect2(Vector2(BX + 2 * SLOT_W + 1.5 * SLOT_GAP, 238) - sz * 0.5, sz)
+	var col: Color = FAC_COL[C[splash.id].f]
+	_glow(r.grow(90), Color(col, 0.55 * a))
+	_cover(soft("cards/%s.png" % splash.id), r, Color(1, 1, 1, a))
+	draw_rect(Rect2(r.position.x, r.end.y - 36, r.size.x, 36), Color(PANEL, 0.82 * a))
+	_txt(String(C[splash.id].n), Vector2(r.position.x, r.end.y - 34), r.size.x, 23, Color(BRASS, a), true, HORIZONTAL_ALIGNMENT_CENTER)
+	draw_rect(r, Color(col, a), false, 3.0)
 
 func _button(k: String, label: String, on: bool, primary: bool = false) -> void: _btn(btn_r(k), k, null, label, on, primary, 21)
 
@@ -1244,7 +1264,9 @@ func _draw_pick() -> void:
 		var r := Rect2(40 + i * 242, 88, 232, 232)
 		var on: bool = f == my_f
 		Art.panel(self, r, 0.9, on)
-		draw_rect(Rect2(r.position + Vector2(8, 8), Vector2(216, 128)), Color(FAC_COL[f], 0.2 if on else 0.1))
+		var pic := Rect2(r.position + Vector2(8, 8), Vector2(216, 128))
+		_cover(Art.tex("cards/bg_%s.png" % f), pic, Color.WHITE if on else Color(0.62, 0.64, 0.66), 0.7)
+		draw_rect(Rect2(pic.position + Vector2(0, 88), Vector2(216, 40)), Color(0, 0, 0, 0.3))
 		_draw_sprite(FAC_ICON[f], Rect2(r.position + Vector2(26, 12), Vector2(180, 122)), false, 0.0, 0, 1.0 if on else 0.75)
 		if on: draw_rect(r.grow(2), FAC_COL[f], false, 4.0)
 		_txt(FAC_N[f], r.position + Vector2(0, 134), 232, 30, FAC_COL[f], true, HORIZONTAL_ALIGNMENT_CENTER)
@@ -1341,9 +1363,9 @@ func _draw_slot(s: int, l: int, fc: Dictionary) -> void:
 	var r := slot_r(s, l)
 	var u = p[s].lanes[l]
 	var tgt := _aimed("slot", [s, l])
-	draw_rect(r, Color(PANEL, 0.45))
+	draw_rect(r, Color(PANEL, 0.62))
 	if tgt: draw_rect(r, Color(BRASS, 0.13 * _pulse()))
-	draw_rect(r, Color(INK, 0.14), false, 1.0)
+	draw_rect(r, Color(INK, 0.2), false, 1.0)
 	_hot(r, "slot", [s, l])
 	if u == null:
 		var c := r.get_center()
@@ -1361,7 +1383,13 @@ func _draw_slot(s: int, l: int, fc: Dictionary) -> void:
 	var alpha := 1.0
 	if u.dying > 0.0: alpha = clampf(u.dying / 0.5, 0.0, 1.0)
 	elif u.born > 0.0: alpha = 1.0 - u.born / 0.5
-	draw_rect(rr.grow(-1), Color(col.darkened(0.6), 0.85 * alpha))
+	draw_rect(rr.grow(-1), Color(col.darkened(0.82), 0.94 * alpha))
+	var painted: bool = is_picture(u.id)
+	if painted:
+		var pc: float = 0.5 if u.hold else 1.0
+		_cover(soft("cards/%s.png" % u.id), rr.grow(-1), Color(pc, pc * (0.6 if u.hurt > 0.0 else 1.0), pc * (0.55 if u.hurt > 0.0 else 1.0), alpha), 0.22)
+		draw_rect(Rect2(rr.position, Vector2(rr.size.x, 26)), Color(0.02, 0.05, 0.06, 0.6 * alpha)); draw_rect(Rect2(rr.position.x, rr.end.y - 32, rr.size.x, 32), Color(0.02, 0.05, 0.06, 0.5 * alpha))
+	else: _glow(rr.grow(-1), Color(col, 0.5 * alpha))
 	var live: bool = mode == "play" and u.dying <= 0.0
 	var ready_glow: bool = live and s == turn and u.ready and not u.hold and not attacked and int(u.atk) > 0
 	draw_rect(rr, Color(BRASS if ready_glow else col.darkened(0.2), alpha), false, 3.0 if ready_glow else 2.0)
@@ -1371,7 +1399,7 @@ func _draw_slot(s: int, l: int, fc: Dictionary) -> void:
 	if u.dying > 0.0: state = 3
 	elif u.hurt > 0.0: state = 2
 	elif u.lunge > 0.0: state = 1
-	_draw_sprite(u.id, art_r, s == 1, float(u.uid) * 0.17, state, alpha * (0.55 if u.hold else 1.0), Color(1.0, 0.55, 0.5) if u.hurt > 0.0 else Color.WHITE)
+	if not painted: _draw_sprite(u.id, art_r, s == 1, float(u.uid) * 0.17, state, alpha * (0.55 if u.hold else 1.0), Color(1.0, 0.55, 0.5) if u.hurt > 0.0 else Color.WHITE)
 	# keywords along the foot, between the two numbers; what doesn't fit is counted
 	var kws: Array = u.kw.filter(func(k): return k != "shield" or u.shield)
 	var kx: float = rr.position.x + 42
@@ -1521,7 +1549,7 @@ func _draw_done() -> void:
 		for i in show.size():
 			var cr := Rect2(x0 + i * (cw + 20.0), y + 12, cw, ch)
 			var g: float = 0.5 + 0.5 * sin(t_ms / 300.0 + i)
-			draw_rect(cr.grow(6), Color(RAR_COL[String(C[show[i]].r)], 0.18 + 0.2 * g))
+			_glow(cr.grow(44), Color(RAR_COL[String(C[show[i]].r)], 0.35 + 0.35 * g))
 			_draw_card(show[i], cr, true)
 	else:
 		_txt("Round %d.  You %d life, %s %d." % [round_n, maxi(0, int(p[0].life)), opp_name, maxi(0, int(p[1].life))], Vector2(290, y + 16), 700, 18, MUTED, false, HORIZONTAL_ALIGNMENT_CENTER)
@@ -2054,6 +2082,7 @@ func selftest() -> void:
 	check("120 AI-vs-AI games with specials and powers all finish (%d won by side 0, %d lost, %d drawn)" % [wins.win, wins.loss, wins.draw], finished == 120)
 	check("no game drags on past 40 rounds (longest %d)" % longest, longest <= 40)
 	await selftest_v12()
+	await selftest_art()
 	# rewards
 	var gold0: int = int(G.s.gold)
 	var m1: String = G.card_reward("brann", "win")
@@ -2093,6 +2122,47 @@ func reach_all(n: Node) -> bool:
 	return true
 
 func frames(n: int = 2) -> void: for i in n: await get_tree().process_frame
+
+# every card has a picture of its own, and the frames, backdrops and card back are there
+func selftest_art() -> void:
+	var gone: Array = []
+	var seen := {}
+	var twins: Array = []
+	var tall := true
+	for id in C:
+		var tex: Texture2D = Art.tex("cards/%s.png" % id)
+		if tex == null: gone.append(id); continue
+		var img: Image = tex.get_image()
+		var hx: int = hash(img.get_data())
+		if seen.has(hx): twins.append([id, seen[hx]])
+		seen[hx] = id
+		var a: Dictionary = C[id].art
+		if int(a.get("sheet", 0)) == 1 and (img.get_width() % 5 != 0 or img.get_height() % 4 != 0 or float(a.get("ar", 0)) <= 0.0): tall = false; print("  odd sheet: ", id)
+	check("all %d cards have a picture" % C.size(), gone.is_empty())
+	if not twins.is_empty(): print("  same picture: ", twins)
+	check("no two cards share a picture", twins.is_empty())
+	check("the unit sheets cut into five by four", tall)
+	var kit: Array = ["back"]
+	for f in FACS: kit += ["frame_" + f, "bg_" + f]
+	check("the frames, table backdrops and card back load", kit.all(func(k): return soft("cards/%s.png" % k) != null))
+	# a cast spell shows its picture for a moment, then gets out of the way
+	blank(); mode = "play"; turn = 0
+	p[0].hand = ["sacredtext"]; p[0].energy = 9
+	await do_play(0, 0, {"kind": "none"})
+	var shown: bool = String(splash.get("id", "")) == "sacredtext"
+	for i in 12: _process(0.1)
+	check("a spell's picture appears as it's cast and clears itself", shown and splash.is_empty())
+	# names fit their title bars, at both sizes a card is drawn
+	var long: Array = []
+	for id in C:
+		for w in [CARD_W, 134.0]:
+			var nz: int = maxi(12, int(15 * w / CARD_W)); var nw: float = w * 0.575
+			while nz > 10 and (lines_of(String(C[id].n), nw, nz).size() > 2 or lines_of(String(C[id].n), nw, nz).any(func(l): return text_w(l, nz) > nw)): nz -= 1
+			if lines_of(String(C[id].n), nw, nz).size() > 2: long.append(C[id].n)
+	if not long.is_empty(): print("  too long: ", long)
+	check("every name fits its title bar", long.is_empty())
+	# off-theme cards stay out
+	check("no beach, boxing or sci-fi names", C.values().all(func(c): return not ["Jet Ski", "Volleyball", "Lifeguard", "Biotech", "Surfer", "King Jab", "Sheriff", "Texas"].any(func(b): return String(c.n).contains(b))))
 
 func selftest_v12() -> void:
 	var cg0 = G.s.get("cg", {}).duplicate(true)
