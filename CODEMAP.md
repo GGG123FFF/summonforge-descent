@@ -145,3 +145,6 @@ Not ported yet (export skips them): Terrain (tr_*) and Set traps (set_*), the Va
 - Pay: `G.finish_fight` descent branch pays `fight.gold`, `fight.items` and ore. Chest ore in the Descent goes through `vein_ore` (12 a day).
 - Auto-descend: `Save.auto_descend()`, combat.gd `auto_on`, `ad_t`, `ad_tick`, `go_down`. Pause rows: `pause_opts()` (id based).
 - Dev: `--shot=at_X_Y --lift` shows the lift running.
+
+## Lava (v0.59.1)
+- Baked by `tools/bake_lava.py` (numpy, Pillow) into `art/lava_lake.png`, `art/lava_streams.png` and `art/lava.json`; drawn by `draw_lava` in world_land.gd. `lava_solid()` and `lava_pools()` read the collision points from the json. To move a stream, edit `STREAMS` and re-bake.

@@ -891,8 +891,7 @@ func _build_solids() -> void:
 		rounds.append([pr.at + Vector2(0, -6), 14.0])
 	for tp in TEMPLE_PROPS: rounds.append([tp.at + Vector2(0, -6), 16.0])   # the columns are solid, so you never end up standing inside one
 	for bz in BRAZIERS: rounds.append([bz, 14.0])
-	for ln in LAVA:
-		for pp in ln: rounds.append([pp, 16.0])
+	rounds.append_array(lava_solid())
 	rounds.append_array(lx_rounds())
 
 # v0.56 grew the farm 29 tiles east and 17 south: a point on the v0.55 map, where that ground is now
@@ -2945,9 +2944,6 @@ const CINDER_FEN := [Vector2(1240, 3724), Vector2(1080, 3748), Vector2(946, 3750
 # v0.59: a paved apron from the road to the front of the lift
 const CINDER_LIFT := [Vector2(1300, 3800), Vector2(1400, 3884), Vector2(1500, 3890)]
 const CINDER_LANDINGS := [[Vector2(1280, 3716), 118.0], [Vector2(1280, 3970), 84.0], [Vector2(1280, 4152), 150.0]]
-# lava keeps to the ravine's sides, well off the road, and the last two runs spill over the lip into the lake
-const LAVA := [[Vector2(790, 3900), Vector2(860, 3970), Vector2(826, 4070)], [Vector2(1786, 3860), Vector2(1716, 3930), Vector2(1756, 4016)],
-	[Vector2(1640, 4060), Vector2(1700, 4160), Vector2(1660, 4270)], [Vector2(840, 4210), Vector2(800, 4270)]]
 # v0.59: matched pairs only, so the eye runs down the road to the gate: skull signs at the stair head (landing_ds),
 # the four braziers, and two winged guardians at the gate itself
 const CINDER_PROPS := [
@@ -2967,75 +2963,6 @@ func cinder_road_d(p: Vector2) -> float:
 	for ld in CINDER_LANDINGS:
 		best = minf(best, maxf(0.0, p.distance_to(ld[0]) - float(ld[1]) + 40.0))
 	return best
-
-func draw_cinder(vis: Rect2) -> void:
-	var r: Rect2 = Rect2(0, CINDER_Y0, W, H - CINDER_Y0).intersection(vis.grow(40))
-	if r.size.y <= 0.0: return
-	var tm: Texture2D = Art.tex("cl_mine.png")
-	var tms := float(Time.get_ticks_msec())
-	for ty in range(int(floor(r.position.y / 32.0)), int(ceil(r.end.y / 32.0))):
-		for tx in range(int(floor(r.position.x / 32.0)), int(ceil(r.end.x / 32.0))):
-			var at := Vector2(float(tx) * 32.0, float(ty) * 32.0)
-			var c := at + Vector2(16, 16)
-			var hv := hash_f(tx + 7, ty + 3)
-			var wall: bool = c.x < CIN_X0 or c.x > CIN_X1 or c.y > 4640.0
-			if wall:
-				if tm != null: draw_texture_rect_region(tm, Rect2(at, Vector2(32, 32)), Rect2(224 + 32 * (int(hv * 977.0) % 4), 352 + 32 * (int(hash_f(ty, tx) * 977.0) % 3), 32, 32), Color(0.62, 0.5, 0.48))
-				continue
-			# scorched ash ground, with a worn stone stair road whose edges crumble into it
-			var rd := cinder_road_d(c)
-			_tile_tint("sd%d" % (int(hv * 10.0) % 4), at, Color(0.46, 0.4, 0.4))
-			if rd < 46.0:
-				Art.piece_tl(self, "cl_cobble", at, Vector2(32, 32), Color(0.78, 0.68, 0.64))
-			elif rd < 70.0:
-				Art.piece_tl(self, "cl_cobble", at, Vector2(32, 32), Color(0.7, 0.6, 0.56, clampf((70.0 - rd) / 24.0, 0.0, 1.0) * 0.8))
-				if hv < 0.35: Art.piece(self, "pb%d" % (int(hv * 10.0) % 2), c + Vector2(hv * 20.0 - 6.0, 10), 1.0, Color(0.7, 0.62, 0.58))
-			elif hv > 0.93: Art.piece(self, "fs%d" % (int(hv * 100.0) % 4), c + Vector2(0, 12), 0.7, Color(0.62, 0.55, 0.52))
-	# stone stair ledges across the road on the steep parts
-	for i in CINDER_ROAD.size() - 1:
-		var a: Vector2 = CINDER_ROAD[i]; var b: Vector2 = CINDER_ROAD[i + 1]
-		var n := int(a.distance_to(b) / 44.0)
-		var dir := (b - a).normalized(); var nr := dir.orthogonal()
-		if absf(dir.y) < 0.75: continue      # steps only where the road drops steeply
-		for k in range(1, n):
-			var q: Vector2 = a.lerp(b, float(k) / float(n))
-			if not vis.grow(60).has_point(q): continue
-			draw_line(q + Vector2(-40, 0), q + Vector2(40, 0), Color(0.2, 0.15, 0.14, 0.8), 4.0)
-			draw_line(q + Vector2(-40, -3), q + Vector2(40, -3), Color(0.85, 0.76, 0.7, 0.55), 2.0)
-	# cliff lip along the ravine edges and the gate cliff
-	for ey in range(int(floor(r.position.y / 32.0)), int(ceil(minf(r.end.y, 4640.0) / 32.0))):
-		for ex in [CIN_X0 - 16.0, CIN_X1 + 16.0]:
-			draw_rect(Rect2(ex - 3.0, float(ey) * 32.0, 6.0, 32.0), Color(0.15, 0.1, 0.09, 0.6))
-	draw_rect(Rect2(CIN_X0, 4636, CIN_X1 - CIN_X0, 6), Color(0.15, 0.1, 0.09, 0.7))
-	# lava fissures: glowing cracks with a slow pulse
-	for ln in LAVA:
-		var pts: Array = ln
-		if not vis.grow(120).has_point(pts[0]): continue
-		var pulse := 0.75 + 0.25 * sin(tms / 420.0 + pts[0].x)
-		for i in pts.size() - 1:
-			draw_line(pts[i], pts[i + 1], Color(0.35, 0.08, 0.02, 0.9), 14.0)
-			draw_line(pts[i], pts[i + 1], Color(1.0, 0.42 * pulse, 0.08, 0.95), 7.0)
-			draw_line(pts[i], pts[i + 1], Color(1.0, 0.85, 0.35, pulse), 2.5)
-		for pp in pts: draw_circle(pp, 26.0, Color(1.0, 0.4, 0.1, 0.08 * pulse))
-	# braziers
-	for bz in BRAZIERS:
-		if not vis.grow(80).has_point(bz): continue
-		Art.piece(self, "sw_pil", bz + Vector2(0, 8), 2.0)
-		var fl := sin(tms / 90.0 + bz.x) * 2.0
-		var bi2: int = BRAZIERS.find(bz)
-		if G.braz_lit(bi2):
-			var ec: Color = G.EL_COL[bi2]
-			draw_circle(bz + Vector2(0, -60), 38.0, Color(ec.r, ec.g, ec.b, 0.16))
-			draw_circle(bz + Vector2(0, -50 + fl * 0.3), 10.0, ec)
-			draw_circle(bz + Vector2(0, -55 + fl), 6.0, ec.lightened(0.5))
-		else:
-			draw_circle(bz + Vector2(0, -48), 5.0, Color(0.35, 0.18, 0.12))
-	# embers drift up out of the ravine
-	for i in 26:
-		var ph := fposmod(tms / 4200.0 + float(i) * 0.137, 1.0)
-		var ex := CIN_X0 + fposmod(float(i) * 173.0 + sin(ph * 6.0 + float(i)) * 30.0, CIN_X1 - CIN_X0)
-		var ey := 4620.0 - ph * 1100.0
-		if vis.has_point(Vector2(ex, ey)): draw_circle(Vector2(ex, ey), 2.0, Color(1.0, 0.6, 0.2, 0.8 * (1.0 - ph)))
 
 func area_of(p: Vector2) -> String:
 	if p.y >= BAND_Y0: return "village"
@@ -3255,7 +3182,8 @@ func vx_room_ds(_ds: Array) -> void: pass
 func vx_draw_ds(_e: Dictionary, _f: Font, _tms: float) -> void: pass
 # ---- hooks for world_land.gd (the remade valley, v0.51): empty stand-ins here, overridden there
 func lx_ground(_vis: Rect2) -> void: pass
-func lx_cinder(vis: Rect2) -> void: draw_cinder(vis)
+func lx_cinder(_vis: Rect2) -> void: pass
+func lava_solid() -> Array: return []
 func forest_hole(_p: Vector2) -> bool: return false
 func lx_harbour(_vis: Rect2, _ds: Array) -> void: pass
 func lx_after_world() -> void: pass

@@ -774,10 +774,42 @@ func cin_x0(y: float) -> float:
 func cin_x1(y: float) -> float:
 	return CIN_X1 - 14.0 - 74.0 * _vn(y / 210.0, 19)
 
+# v0.59.1: baked, animated lava (tools/bake_lava.py): four streams out of the ravine walls and the lake under the court.
+# lava.json holds where each stream goes, its frames, and a solid point every 18 px along it
+var lava_d: Dictionary = {}
+func lava_data() -> Dictionary:
+	if lava_d.is_empty(): lava_d = JSON.parse_string(FileAccess.get_file_as_string("res://art/lava.json"))
+	return lava_d
+
+func lava_solid() -> Array:
+	var out: Array = []
+	for st in lava_data().streams:
+		for q in st.solid:
+			if float(q[1]) < CIN_END: out.append([Vector2(float(q[0]), float(q[1])), 13.0])
+	return out
+
 func lava_pools() -> Array:
 	var out: Array = []
-	for ln in LAVA: out.append([ln[ln.size() - 1], Vector2(36, 18)])
+	for st in lava_data().streams:
+		if not (st.pool as Array).is_empty(): out.append([Vector2(float(st.pool[0]), float(st.pool[1])), Vector2(float(st.pool[2]), float(st.pool[3]))])
 	return out
+
+func draw_lava(vis: Rect2) -> void:
+	var d: Dictionary = lava_data()
+	var fr: int = int(float(Time.get_ticks_msec()) / 125.0) % int(d.n)
+	var lw: float = float(d.lake.w); var lh: float = float(d.lake.h)
+	var at := Vector2(CIN_X0 - 16.0, CIN_END - 8.0)
+	var lt: Texture2D = Art.tex("lava_lake.png")
+	if lt != null and vis.intersects(Rect2(at, Vector2(lw, lh) * 2.0)):
+		var lf: int = fr / 2   # the lake moves at half the streams' pace
+		var cols: int = int(d.lake.cols)
+		cv.draw_texture_rect_region(lt, Rect2(at, Vector2(lw, lh) * 2.0), Rect2(float(lf % cols) * lw, float(lf / cols) * lh, lw, lh))
+	var tx: Texture2D = Art.tex("lava_streams.png")
+	if tx == null: return
+	for st in d.streams:
+		var w: float = float(st.w); var h: float = float(st.h)
+		var r := Rect2(float(st.at[0]), float(st.at[1]), w * 2.0, h * 2.0)
+		if vis.intersects(r): cv.draw_texture_rect_region(tx, r, Rect2(float(fr) * w, float(st.y), w, h))
 
 func lx_cinder(vis: Rect2) -> void:
 	var r: Rect2 = Rect2(0, CINDER_Y0, W, H - CINDER_Y0).intersection(vis.grow(40))
@@ -787,39 +819,14 @@ func lx_cinder(vis: Rect2) -> void:
 	if gs():
 		cinder_floor(r, tm, tms)
 		cinder_steps(vis)
-		cinder_lip_still(vis)
 	if chunk_pass: return
-	cinder_lip(vis)
+	draw_lava(vis)
 	draw_lift_shaft(vis)
 	# the dark of the ruins doorway, behind its arch
 	if vis.grow(80).has_point(RUINS_POS): cv.draw_rect(Rect2(RUINS_POS.x - 26.0, RUINS_POS.y - 74.0, 52, 72), Color(0.06, 0.04, 0.05))
 	# the marsh at the fen's mouth
 	for mp in MARSH:
 		if vis.grow(80).has_point(mp[0]): draw_pool(mp[0], mp[1], true)
-	# lava: crusted channels with molten cores that pulse and flow, ending in pools
-	var pulse := 0.75 + 0.25 * sin(tms / 420.0)
-	for ln in LAVA:
-		var pts: Array = ln
-		if not vis.grow(160).has_point(pts[0]) and not vis.grow(160).has_point(pts[pts.size() - 1]): continue
-		var pa := PackedVector2Array(pts)
-		for pp in pts: cv.draw_circle(pp, 40.0, Color(1.0, 0.4, 0.1, 0.06 * pulse))
-		cv.draw_polyline(pa, Color(0.20, 0.07, 0.04), 22.0, true)
-		cv.draw_polyline(pa, Color(0.55, 0.12, 0.03), 15.0, true)
-		cv.draw_polyline(pa, Color(1.0, 0.45 * pulse, 0.08), 9.0, true)
-		cv.draw_polyline(pa, Color(1.0, 0.86, 0.4, pulse), 3.0, true)
-		# bright clots riding the current
-		for k in 3:
-			var ph: float = fposmod(tms / 2600.0 + float(k) / 3.0 + pts[0].x * 0.001, 1.0)
-			var seg: int = mini(int(ph * float(pts.size() - 1)), pts.size() - 2)
-			var lt: float = ph * float(pts.size() - 1) - float(seg)
-			cv.draw_circle(Vector2(pts[seg]).lerp(pts[seg + 1], lt), 3.5, Color(1.0, 0.95, 0.6, 0.9))
-	for lp in lava_pools():
-		if not vis.grow(100).has_point(lp[0]): continue
-		var c0: Vector2 = lp[0]; var rr: Vector2 = lp[1]
-		cv.draw_colored_polygon(_ellipse(c0, rr + Vector2(10, 7)), Color(0.20, 0.07, 0.04))
-		cv.draw_colored_polygon(_ellipse(c0, rr), Color(0.85, 0.25 * pulse + 0.1, 0.05))
-		cv.draw_colored_polygon(_ellipse(c0 + Vector2(-4, -2), rr * 0.55), Color(1.0, 0.7, 0.25, 0.9))
-		cv.draw_circle(c0, rr.x * 1.6, Color(1.0, 0.45, 0.1, 0.08 * pulse))
 	# braziers
 	for bz in BRAZIERS:
 		if not vis.grow(80).has_point(bz): continue
@@ -864,7 +871,8 @@ func cinder_floor(r: Rect2, tm: Texture2D, tms: float) -> void:
 			var hv := hash_f(tx + 7, ty + 3)
 			if (c.x < wl - 16.0 or c.x > wr + 16.0) and forest_hole(c): continue   # the Harbour Road and the quay have their own ground
 			if c.y > CIN_END + 10.0 and c.y < 4660.0 and c.x >= wl - 16.0 and c.x <= wr + 16.0:
-				cinder_lake_tile(at, c, hv, tms); continue
+				if tm != null: cv.draw_texture_rect_region(tm, Rect2(at, Vector2(32, 32)), Rect2(224 + 32 * (int(hv * 977.0) % 4), 352 + 32 * (int(hash_f(ty, tx) * 977.0) % 2), 32, 32), Color(0.40, 0.33, 0.38))
+				continue   # rock round the lake; the lake itself is a sprite (draw_lava)
 			if c.x < wl - 16.0 or c.x > wr + 16.0 or c.y > 4660.0:
 				if tm != null: cv.draw_texture_rect_region(tm, Rect2(at, Vector2(32, 32)), Rect2(224 + 32 * (int(hv * 977.0) % 4), 352 + 32 * (int(hash_f(ty, tx) * 977.0) % 2), 32, 32), Color(0.46, 0.40, 0.46))
 				continue
@@ -872,76 +880,15 @@ func cinder_floor(r: Rect2, tm: Texture2D, tms: float) -> void:
 			var rd := cinder_road_d(c)
 			var dn: float = clampf((c.y - 3640.0) / 620.0, 0.0, 1.0)
 			var wd: float = clampf(0.80 + minf(c.x - wl, wr - c.x) / 900.0, 0.80, 1.0)
-			var gc: Color = Color(0.50, 0.50, 0.66).lerp(Color(0.27, 0.25, 0.36), dn) * (wd * (0.96 + hv * 0.06))
+			var gc: Color = Color(0.50, 0.50, 0.66).lerp(Color(0.22, 0.20, 0.30), dn) * (wd * (0.96 + hv * 0.06))
 			_tile_tint("sd%d" % (int(hv * 10.0) % 4), at, Color(gc, 1.0))
-			var rc: Color = Color(0.80, 0.72, 0.72).lerp(Color(0.52, 0.44, 0.50), dn)
+			var rc: Color = Color(0.80, 0.72, 0.72).lerp(Color(0.43, 0.36, 0.42), dn)
 			if rd < 46.0:
 				Art.piece_tl(cv, "cl_cobble", at, Vector2(32, 32), rc)
 			elif rd < 70.0:
 				Art.piece_tl(cv, "cl_cobble", at, Vector2(32, 32), Color(rc.r * 0.9, rc.g * 0.9, rc.b * 0.9, clampf((70.0 - rd) / 24.0, 0.0, 1.0) * 0.8))
 				if hv < 0.2: Art.piece(cv, "e2_rock%d" % (1 + int(hv * 100.0) % 3), c + Vector2(hv * 20.0 - 6.0, 12), 0.55, Color(0.62, 0.55, 0.52))
 			elif hv > 0.975: Art.piece(cv, "e2_rock%d" % (1 + int(hv * 1000.0) % 3), c + Vector2(0, 12), 0.6, Color(0.55, 0.48, 0.46))
-
-# the lava lake below the Gate Court: crusted plates drifting on a molten sea, brighter towards the gate
-func cinder_lake_tile(at: Vector2, c: Vector2, hv: float, _tms: float) -> void:
-	# black crust plates; the glowing seams between them are drawn over the top in cinder_lip
-	var depth: float = clampf((c.y - CIN_END) / 340.0, 0.0, 1.0)
-	var m: float = vnoise(c.x / 60.0, c.y / 60.0)
-	_tile_tint("sd%d" % (int(hv * 10.0) % 4), at, Color(0.24, 0.13, 0.1).lerp(Color(0.13, 0.07, 0.07), depth).lerp(Color(0.32, 0.12, 0.07), clampf(m - 0.5, 0.0, 0.3)))
-
-# the broken lip where the court ends and the ravine drops into the lake
-var _seam_runs: Array = []
-var _seam_frame := 0
-# the broken stone edge itself never moves (drawn into the ground chunks)
-func cinder_lip_still(vis: Rect2) -> void:
-	if vis.end.y < CIN_END - 60.0 or vis.position.y > CIN_END + 80.0: return
-	var wl: float = cin_x0(CIN_END); var wr: float = cin_x1(CIN_END)
-	var x: float = floorf(maxf(vis.position.x, CIN_X0) / 24.0) * 24.0
-	while x < minf(vis.end.x, CIN_X1):
-		if x >= wl - 20.0 and x <= wr + 20.0:
-			var hv: float = hash_f(int(x / 24.0), 333)
-			var lip: float = CIN_END + 2.0 + hv * 6.0
-			cv.draw_rect(Rect2(x, lip - 6.0, 24, 12), Color(0.18, 0.12, 0.1))
-			cv.draw_rect(Rect2(x, lip - 6.0, 24, 3), Color(0.5, 0.42, 0.38))
-			cv.draw_rect(Rect2(x, lip + 6.0, 24, 18), Color(0.1, 0.05, 0.04, 0.6))
-			if hv > 0.7: Art.piece(cv, "e2_rock%d" % (1 + int(hv * 100.0) % 3), Vector2(x + 12.0, lip + 2.0), 0.7, Color(0.5, 0.42, 0.4))
-		x += 24.0
-
-func cinder_lip(vis: Rect2) -> void:
-	if vis.end.y < CIN_END - 60.0 or vis.position.y > CIN_END + 80.0 + 360.0: return
-	# the lake's seams: molten cracks wandering between the crust plates, slowly creeping
-	var tm2 := float(Time.get_ticks_msec())
-	var lk := Rect2(CIN_X0, CIN_END + 14.0, CIN_X1 - CIN_X0, 4660.0 - CIN_END - 14.0).intersection(vis.grow(40))
-	if lk.size.x > 0.0 and lk.size.y > 0.0:
-		var pl2: float = 0.8 + 0.2 * sin(tm2 / 600.0)
-		# the seams creep a few pixels a second: their shapes are worked out every sixth frame, not every frame
-		# (worked out across the whole lake, so walking about does not force it every frame)
-		if Engine.get_process_frames() - _seam_frame >= 6 or _seam_frame == 0:
-			_seam_frame = Engine.get_process_frames()
-			var lkw := Rect2(CIN_X0, CIN_END + 14.0, CIN_X1 - CIN_X0, 4660.0 - CIN_END - 14.0)
-			_seam_runs = []
-			for k in 9:
-				var by: float = CIN_END + 34.0 + float(k) * 38.0
-				# broken into lengths where the crust has split, and kept inside the ravine walls
-				var runs: Array = []
-				var seam := PackedVector2Array()
-				var sx: float = lkw.position.x
-				while sx <= lkw.end.x + 24.0:
-					var on: bool = vnoise(sx / 90.0 + float(k) * 3.1, float(k) * 1.3 + tm2 / 20000.0) > 0.47 and sx > cin_x0(by) + 10.0 and sx < cin_x1(by) - 10.0
-					if on: seam.append(Vector2(sx, by + 14.0 * sin(sx * 0.021 + float(k) * 1.7 + tm2 / 4000.0) + 7.0 * sin(sx * 0.067 + float(k) * 2.3)))
-					elif seam.size() > 1: runs.append(seam); seam = PackedVector2Array()
-					else: seam = PackedVector2Array()
-					sx += 16.0
-				if seam.size() > 1: runs.append(seam)
-				_seam_runs.append_array(runs)
-		for sm in _seam_runs:
-			draw_polyline(sm, Color(0.45, 0.08, 0.03, 0.9), 8.0, true)
-			draw_polyline(sm, Color(0.95, 0.38 * pl2, 0.06), 3.5, true)
-			draw_polyline(sm, Color(1.0, 0.85, 0.45, 0.8 * pl2), 1.2, true)
-		draw_rect(Rect2(lk.position.x, CIN_END + 8.0, lk.size.x, 40.0), Color(1.0, 0.4, 0.1, 0.12 * pl2))
-	# heat haze off the lake
-	var tms := float(Time.get_ticks_msec())
-	draw_rect(Rect2(CIN_X0, CIN_END - 40.0, CIN_X1 - CIN_X0, 40.0), Color(1.0, 0.45, 0.1, 0.05 + 0.03 * sin(tms / 700.0)))
 
 # ---- the Harbour Road: out of Brookside through a gap in the wall, down the river's east bank to the sea
 const HARBOUR_ROAD := [Vector2(3634, 3476), Vector2(3582, 3700), Vector2(3618, 3880), Vector2(3664, 4060), Vector2(3722, 4210), Vector2(3812, 4310), Vector2(3952, 4360)]
@@ -1141,7 +1088,7 @@ func draw_lift_shaft(vis: Rect2) -> void:
 func cinder_dark() -> void:
 	var vr := Rect2(cam.position - Vector2(640, 360), Vector2(1280, 720))
 	if vr.end.y < 3820.0 or room != "": return
-	var c0 := Color(0.03, 0.02, 0.07, 0.0); var c1 := Color(0.03, 0.02, 0.07, 0.40)
+	var c0 := Color(0.03, 0.02, 0.07, 0.0); var c1 := Color(0.03, 0.02, 0.07, 0.24)
 	draw_polygon(PackedVector2Array([Vector2(CIN_X0 - 200, 3820), Vector2(CIN_X1 + 200, 3820), Vector2(CIN_X1 + 200, CIN_END), Vector2(CIN_X0 - 200, CIN_END)]), PackedColorArray([c0, c0, c1, c1]))
 	if G.s.ch1_done:
 		var pu: float = 0.5 + 0.5 * sin(float(Time.get_ticks_msec()) / 800.0)

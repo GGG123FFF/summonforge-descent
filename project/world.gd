@@ -3778,6 +3778,11 @@ func test_land() -> void:
 	check("Cinder Stair: one straight road, the gate in line with the town's south gate", CINDER_ROAD.size() == 2 and is_equal_approx(CINDER_ROAD[0].x, GATE.x) and GATE.y - CINDER_Y0 <= 640.0)
 	check("Cinder Stair: below the Gate Court is the lava lake, not ground", blocked(Vector2(1280, CIN_END + 60.0)) and blocked(Vector2(1000, 4480)))
 	check("Gate Court: the Forge Ruins door's prompt stays clear of the gate's and the braziers'", RUINS_POS.distance_to(GATE) >= 240.0 and BRAZIERS.all(func(bz): return (bz + Vector2(0, 36)).distance_to(GATE) >= 160.0 and (bz + Vector2(0, 36)).distance_to(RUINS_POS) >= 150.0))
+	# v0.59.1: baked lava
+	var lvd: Dictionary = lava_data()
+	check("lava: the streams and the lake have their sheets", lvd.streams.size() == 4 and Art.tex("lava_lake.png") != null and Art.tex("lava_streams.png") != null)
+	check("lava: you can't step onto a stream anywhere along it", lava_solid().size() > 20 and lava_solid().all(func(q): return blocked(q[0])))
+	check("lava: every stream keeps well off the road", lava_solid().all(func(q): return cinder_road_d(q[0]) > 90.0))
 	# v0.59: the lift
 	var lbest: int = int(G.s.descent_best); var lch: bool = G.s.ch1_done
 	G.s.ch1_done = true; G.s.descent_best = 4
