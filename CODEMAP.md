@@ -126,8 +126,8 @@ Read this first. Find things with `grep -n 'func name' project/*.gd`, then read 
 ```
 GD=/home/claude/tools/Godot_v4.3-stable_linux.x86_64   # from /home/claude/summonforge-descent/project
 timeout 170 $GD --headless --path . res://world.tscn --quit-after 60 -- --selftest   # 1961 PASS / 0 FAIL at v1.5.0 (prints a BALANCE line: farming year, quarry year, full-play year)
-timeout 120 $GD --headless --path . res://combat.tscn --quit-after 60 -- --selftest  # 159/0
-timeout 120 $GD --headless --path . res://hub.tscn --quit-after 30 -- --selftest     # 142/0
+timeout 120 $GD --headless --path . res://combat.tscn --quit-after 60 -- --selftest  # 184/0 at v1.5.0
+timeout 120 $GD --headless --path . res://hub.tscn --quit-after 30 -- --selftest     # 148/0 at v1.5.0
 timeout 170 $GD --headless --path . res://cards.tscn --quit-after 20000 -- --selftest # 169/0 at v1.5.0 (card table, book, decks, sources, pictures; ~1 min)
 ```
 Count with `grep -c '^PASS'` / `'^FAIL'`. Screenshot: `xvfb-run -a -s "-screen 0 1280x720x24" $GD --rendering-driver opengl3 --path . res://world.tscn -- --shot=<name>`. Delete shot_*.png and .godot before zipping.
