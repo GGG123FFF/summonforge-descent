@@ -129,7 +129,7 @@ func _ready() -> void:
 			frames = 10
 			return
 	for ar in OS.get_cmdline_user_args():
-		# v0.58 dev: --deepshot=N[_clear|_map] shows Descent floor N: the room beside the start with its sacks and pots,
+		# v0.58 dev: --deepshot=N[_clear|_map] shows Descent floor N (_swing: mid-blow, scrolled down): the room beside the start with its sacks and pots,
 		# or (_clear) the floor cleared with the stairs lit and the arrow, or (_map) the whole layout as layout.png
 		if ar.begins_with("--deepshot="):
 			var dv: PackedStringArray = ar.substr(11).split("_")
@@ -158,6 +158,11 @@ func _ready() -> void:
 				for e in enemies: e.hp = 0.0
 				enemies.clear(); next_wave()
 				P.pos = (groom[1] as Rect2).get_center()
+			if dv.size() > 1 and dv[1] == "swing":      # low on the floor, scrolled down, halfway through a blow
+				var low: Rect2 = groom[0]
+				for gr2 in groom: if (gr2 as Rect2).get_center().y > low.get_center().y: low = gr2
+				P.pos = low.get_center(); seen.fill(0); seen_t = Vector2i(-99, -99); mine_reveal()
+				enemies.clear(); P.face = Vector2.RIGHT; P.swing_t = 99.0; P.swing_a = 0.0; P.swing_step = 1; P["swing_k"] = "sword"
 			cam_o = cam_target()
 			frames = 10
 			return
@@ -2001,7 +2006,7 @@ func _draw() -> void:
 		off = Vector2(rng.randf_range(-1, 1), rng.randf_range(-1, 1)) * shake * 24.0
 	draw_set_transform(off - cam_o)
 	Art.base_xf = Transform2D(0.0, off - cam_o)
-	draw_rect(Rect2(cam_o - Vector2(40, 40), Vector2(1360, 800)), Color("1b2a1e") if fmode != "mine" else Color("070810"))
+	draw_rect(Rect2(cam_o - Vector2(40, 40), Vector2(1360, 800)), Color("1b2a1e") if not cave() else Color("030308"))
 	var ground := Color("3f6b3a")
 	if fmode == "mine": ground = Color("5a5248")
 	elif fmode == "descent": ground = G.realm(ffloor).ground
@@ -2089,7 +2094,7 @@ func _draw() -> void:
 	while y < ARENA.end.y:
 		draw_line(Vector2(ARENA.position.x, y), Vector2(ARENA.end.x, y), Color(0, 0, 0, 0.06))
 		y += 40
-	draw_rect(ARENA, Color("2a1c10"), false, 6.0)
+	if not cave(): draw_rect(ARENA, Color("2a1c10"), false, 6.0)
 	for r in rocks:
 		if r.hp > 0.0:
 			draw_circle(r.pos + Vector2(0, 14), 24, Color(0, 0, 0, 0.25))
@@ -2839,6 +2844,8 @@ func run_tests() -> void:
 	# ---- world-driven fights (mine, Descent, guardians)
 	G.fresh(); G.s.elems = [true, false, false, false]
 	G.start_fight("descent", 5); _reset()
+	var axf: String = FileAccess.get_file_as_string("res://art.gd")
+	if axf != "": check("nothing in art.gd resets the canvas past the caller's scroll (the fog slid when you swung)", not axf.contains("draw_set_transform(") and axf.contains("draw_set_transform_matrix(base_xf)"))
 	check("floor 5 is a guardian fight (Aldric, Stone)", enemies.size() == 1 and enemies[0].type == "boss" and enemies[0].el == 3)
 	check("only unlocked elements can be picked", elem == 0 and not elem_ok(1) and elem_ok(0))
 	cycle_elem()

@@ -1,5 +1,7 @@
 extends Node
-# the draw transform the caller is using (combat scrolls its world with draw_set_transform); flipped sprites compose with it
+# the draw transform the caller is using (combat scrolls its world). Anything here that turns or
+# squashes the canvas MUST build on base_xf and put base_xf back: resetting to zero throws the scroll away, and everything
+# drawn after it (the fog above all) lands in the wrong place
 var base_xf := Transform2D.IDENTITY
 # Real art helper (autoload "Art"): atlas pieces, and composited character sheets, all loaded at runtime from res://art.
 var tex_cache := {}
@@ -182,9 +184,9 @@ func hand_weapon(ci: CanvasItem, k: String, hand: Vector2, ang: float, back: flo
 	var a: Dictionary = atlas.get("wi_" + k, {})
 	if a.is_empty(): return
 	var sz := Vector2(a.r[2], a.r[3]) * sc
-	ci.draw_set_transform(hand + Vector2.from_angle(ang) * back, ang + PI * 0.25, Vector2.ONE)
+	ci.draw_set_transform_matrix(base_xf * Transform2D(ang + PI * 0.25, hand + Vector2.from_angle(ang) * back))
 	ci.draw_texture_rect_region(tex(a.f), Rect2(Vector2(-5.0 * sc, -sz.y + 5.0 * sc), sz), Rect2(a.r[0], a.r[1], a.r[2], a.r[3]), mod)
-	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	ci.draw_set_transform_matrix(base_xf)
 
 # a whole blow: `u` runs 0 to 1 through it; `wind` 0 to 1 is the hammer (or a held charge) coming up behind you first
 func blow(ci: CanvasItem, k: String, at: Vector2, ang: float, u: float, dirn: float = 1.0, wide: float = 1.1, wind: float = -1.0) -> void:
@@ -678,11 +680,11 @@ func pack_cell(ci: CanvasItem, f: Font, r: Rect2, e: Dictionary, on: bool, key_n
 		if ic.size() > 2 and bool(ic[2]):
 			# a cooked dish shown by its main ingredient sits on a plate, so it never reads as the raw crop
 			var pc: Vector2 = r.position + r.size * 0.5 + Vector2(0, isz * 0.28)
-			ci.draw_set_transform(pc, 0.0, Vector2(1.0, 0.42))
+			ci.draw_set_transform_matrix(base_xf * Transform2D(0.0, Vector2(1.0, 0.42), 0.0, pc))
 			ci.draw_circle(Vector2.ZERO, isz * 0.52, Color(0.93, 0.92, 0.88, mod.a))
 			ci.draw_arc(Vector2.ZERO, isz * 0.52, 0.0, TAU, 24, Color(0.55, 0.5, 0.45, mod.a), 2.0)
 			ci.draw_circle(Vector2.ZERO, isz * 0.34, Color(0.85, 0.83, 0.78, mod.a))
-			ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			ci.draw_set_transform_matrix(base_xf)
 			var dz: float = isz * 0.8
 			piece_tl(ci, String(ic[0]), r.position + (r.size - Vector2(dz, dz)) * 0.5 - Vector2(0, 5), Vector2(dz, dz), mod)
 		else:
