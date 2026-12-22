@@ -261,7 +261,7 @@ func vx_world_ds(ds: Array, vis: Rect2) -> void:
 		ds.append({"y": fpond_at().y - 399.0, "k": "vx", "w": "fpond"})
 	if not sight.is_empty() and room == "": ds.append({"y": POND.y - 399.0, "k": "vx", "w": "sight"})
 	if vis.grow(120).has_point(STALL_POS):
-		if G.stall_open(): ds.append({"y": STALL_POS.y + 4.0, "k": "npc_at", "id": G.stall_keeper(), "p": STALL_POS + Vector2(-84, 4)})
+		if G.stall_open() and not G.staging: ds.append({"y": STALL_POS.y + 4.0, "k": "npc_at", "id": G.stall_keeper(), "p": STALL_POS + Vector2(-84, 4)})
 		ds.append({"y": STALL_POS.y, "k": "ftree", "nm": "f_stall", "p": STALL_POS, "sc": 2.0, "mod": Color.WHITE if G.stall_open() else Color(0.75, 0.72, 0.68)})
 	if G.basket_count() > 0 and vis.grow(80).has_point(DOG_BASKET): ds.append({"y": DOG_BASKET.y, "k": "ftree", "nm": "a13_basket", "p": DOG_BASKET + Vector2(0, 2), "sc": 1.1, "mod": Color.WHITE})
 	if vis.grow(80).has_point(PADDOCK_TROUGH): ds.append({"y": PADDOCK_TROUGH.y, "k": "vxtrough"})

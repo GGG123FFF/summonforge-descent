@@ -24,7 +24,7 @@ const CV_BOARD := Vector2(176, 316)
 const CV_PALMS := [[Vector2(120, 268), "cv_coco1", 1.0], [Vector2(312, 246), "cv_palm1", 0.95], [Vector2(420, 282), "cv_coco0", 1.05], [Vector2(716, 256), "cv_palm0", 1.0],
 	[Vector2(880, 288), "cv_coco1", 0.95], [Vector2(1086, 262), "cv_palm1", 1.05]]
 const CV_BUSH := [[Vector2(48, 214), "cv_bush0"], [Vector2(222, 206), "cv_bush1"], [Vector2(560, 212), "cv_bush0"], [Vector2(640, 204), "cv_bush2"], [Vector2(990, 210), "cv_bush1"]]
-const COVE_DOOR := Vector2(4540, 4396)       # the east end of Lantern Quay
+const COVE_DOOR := Vector2(5330, 4396)       # the east end of Lantern Quay
 var cove_exit := "quay"
 var cv_turn := -1.0                          # the tide a moment ago, to say when it turns
 

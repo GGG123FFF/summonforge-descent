@@ -605,7 +605,7 @@ func pet_day(news: Array) -> void:
 			s.gold += take
 			news.append("%s left %dg on the doorstep. You decide not to ask." % [p.name, take])
 
-const VERSION := "0.62.0"
+const VERSION := "1.0.0"
 const VERSION_DATE := "22 Dec 2026"
 # mine easter eggs by floor (found in the hidden chambers); EGGS holds what they say and give
 const MINE_EGGS := {2: "duck", 3: "frog", 4: "bell", 5: "ghost", 8: "cat", 9: "bat", 11: "totem", 13: "rock", 17: "bard", 21: "jon", 25: "map", 33: "dev", 42: "answer"}
@@ -764,6 +764,8 @@ const TALK := {
 var s := {}
 var fight := {}
 var fight_result := {}
+var staging := false         # the whole village is standing together (the wedding, the ending)
+var finale_fire := false     # the fire by the well, while the ending plays (world_end.gd)
 var ret := {}            # where the hero was standing when a fight or a card game began (v0.60): room, pos, face, out, via
 
 func _ready() -> void:
@@ -1934,7 +1936,7 @@ const ACHIEVEMENTS := [
 	{"id": "a_d2", "n": "Deep Delver", "d": "Reach floor 25 of the Old Mine.", "kind": "mine", "goal": 25},
 	{"id": "a_ci", "n": "Circle Keeper", "d": "Wake all four elemental circles.", "kind": "circles", "goal": 4},
 	{"id": "a_bo", "n": "Guardian Breaker", "d": "Defeat 4 guardians.", "kind": "bosses", "goal": 4},
-	{"id": "a_ch", "n": "The Last Calling", "d": "Finish the story.", "kind": "chapter", "goal": 5},
+	{"id": "a_ch", "n": "The Last Calling", "d": "Finish the story.", "kind": "flag", "key": "ending", "goal": 1},
 	{"id": "a_ar", "n": "Arena Champion", "d": "Hold all ten waves of the Summonforge Arena.", "kind": "arena", "goal": 10},
 	{"id": "a_he", "n": "Best Friends", "d": "Reach 10 hearts with any villager.", "kind": "hearts", "goal": 10},
 	{"id": "a_go", "n": "Well Off", "d": "Hold 5,000 gold at once.", "kind": "gold", "goal": 5000},
@@ -1950,6 +1952,7 @@ func ach_prog(a: Dictionary) -> Array:
 		"circles": cur = s.elems.count(true)
 		"bosses": cur = int(s.get("bosses", 0))
 		"chapter": cur = int(s.get("chapter", 1))
+		"flag": cur = 1 if flag_get(String(a.key)) else 0
 		"arena": cur = int(s.get("arena_best", 0))
 		"gold": cur = int(s.get("gold", 0))
 		"day": cur = int(s.get("day", 1))
@@ -2661,7 +2664,8 @@ const CART_STOPS := {
 	"village": {"n": "Lanternrest plaza", "pos": Vector2(940, 2560)},
 	"pass": {"n": "Mountain pass", "pos": Vector2(1336, 466)},
 	"temple": {"n": "Temple gate", "pos": Vector2(1760, 900)},
-	"landing": {"n": "Delvers' Landing", "pos": Vector2(1690, 3724)}}
+	"landing": {"n": "Delvers' Landing", "pos": Vector2(1690, 3724)},
+	"quay": {"n": "Lantern Quay", "pos": Vector2(4700, 4170)}}
 const CART_COST_STONE := 30
 const CART_COST_GOLD := 120
 
@@ -4513,3 +4517,61 @@ func set_flag(k: String) -> void:
 
 func flag_get(k: String) -> bool:
 	return s.flags.get(k, false)
+
+# ---------------------------------------------------------------- Lantern Quay (v0.63): the fish market, the light, Odo's boat
+# The market swaps fish for things the farm uses and never pays gold, so it can't move the year's money. Three
+# swaps a day, each good once: [give, how many, get kind, get, how many]
+const QUAY_SWAPS := [["sardine", 3, "feed", "feed", 6], ["herring", 3, "seeds", "fert_quality", 2], ["mackerel", 2, "seeds", "fert_basic", 3], ["squid", 2, "seeds", "fert_deluxe", 1],
+	["whelk", 3, "crops", "driftwood", 2], ["crab", 1, "seeds", "fert_retain", 1], ["prawn", 2, "stone", "stone", 8], ["pollack", 2, "seeds", "*", 3], ["gurnard", 2, "seeds", "*", 5],
+	["seabass", 1, "seeds", "fert_deluxe", 1], ["blenny", 2, "feed", "feed", 8], ["wrasse", 2, "seeds", "*", 4], ["sardine", 2, "crops", "driftwood", 1], ["herring", 2, "stone", "stone", 5]]
+
+func quay_swaps() -> Array:
+	var ok: Array = []
+	for i in QUAY_SWAPS.size():
+		var f: Dictionary = FISH[QUAY_SWAPS[i][0]]
+		if not f.has("se") or season() in (f.se as Array): ok.append(i)
+	var out: Array = []
+	var seen := {}
+	var k: int = int(s.day) * 5
+	while out.size() < 3 and seen.size() < ok.size():
+		var i: int = ok[k % ok.size()]
+		if not seen.has(i) and not out.any(func(j): return QUAY_SWAPS[j][0] == QUAY_SWAPS[i][0]): out.append(i)
+		seen[i] = true; k += 1
+	return out
+
+func quay_seed() -> String:
+	var cs: Array = CROP_ORDER.filter(func(c): return season() in (CROPS[c].se as Array))
+	return String(cs[int(s.day) % cs.size()]) if not cs.is_empty() else "turnip"
+
+func swap_text(i: int) -> String:
+	var w: Array = QUAY_SWAPS[i]
+	var got: String = String(w[3])
+	if got == "*": got = "%s seeds" % item_name(quay_seed()).to_lower()
+	elif FERTILIZERS.has(got): got = String(FERTILIZERS[got].n).to_lower()
+	elif got == "feed": got = "animal feed"
+	else: got = item_name(got).to_lower() if got != "stone" else "stone"
+	return "%d %s for %d %s" % [int(w[1]), item_name(String(w[0])).to_lower(), int(w[4]), got]
+
+func swap_done(i: int) -> bool: return int(s.get("swap_day", {}).get(str(i), -1)) == int(s.day)
+
+func swap_do(i: int) -> String:
+	var w: Array = QUAY_SWAPS[i]
+	if swap_done(i): return "That one's gone for today."
+	if crops_of(String(w[0])) < int(w[1]): return "You need %d %s. You have %d." % [int(w[1]), item_name(String(w[0])).to_lower(), crops_of(String(w[0]))]
+	take_any(String(w[0]), int(w[1]))
+	match String(w[2]):
+		"feed": s.feed = int(s.feed) + int(w[4])
+		"stone": stone_add(int(w[4]))
+		_: inv_add(String(w[2]), quay_seed() if String(w[3]) == "*" else String(w[3]), int(w[4]))
+	if not s.has("swap_day"): s["swap_day"] = {}
+	s.swap_day[str(i)] = int(s.day)
+	stat_add("swaps")
+	return "Swapped: %s." % swap_text(i)
+
+# tomorrow's weather as it will really be: the roll depends only on the day
+func wx_ahead() -> int:
+	var today: int = int(s.day)
+	s.day = today + 1
+	var w: int = roll_weather()
+	s.day = today
+	return w

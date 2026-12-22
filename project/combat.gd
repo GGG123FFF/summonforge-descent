@@ -1324,7 +1324,7 @@ func hurt_enemy(e: Dictionary, dmg: float, kb: float, from: Vector2, dot: bool =
 	if e.hp <= 0.0:
 		kills += 1; G.stat_add("kills", 1)
 		if e.get("guardian", false) and fmode == "mine":
-			mine_gold(300 + ffloor * 15); ore_got += 5; G.s.guardians = int(G.s.get("guardians", 0)) + 1
+			mine_gold(300 + ffloor * 15); ore_got += 5; G.stat_add("guardians")
 			say("Guardian down. +%dg, +5 ore. The way down opens." % (300 + ffloor * 15), 3.5)
 		burst(e.pos, TYPES[e.type].col, 14); hit_stop(0.07); Sfx.play("kill", -3.0)
 		fx.append({"k": "ring", "pos": e.pos, "r": e.r * 2.6, "t": 0.0, "max": 0.35, "col": Color(1, 1, 1, 0.9)})
@@ -2828,7 +2828,7 @@ func run_tests() -> void:
 	check("the stairs stay sealed while the guardian lives", ffloor == fl10 and boss_alive())
 	for e9 in enemies:
 		if e9.type == "boss": hurt_enemy(e9, 999.0, 0.0, P.pos)
-	check("killing the guardian pays and opens the stairs", not boss_alive() and int(G.fight.get("gold", 0)) >= 450 and int(G.s.guardians) >= 1)
+	check("killing the guardian pays and opens the stairs", not boss_alive() and int(G.fight.get("gold", 0)) >= 450 and int(G.stat("guardians")) >= 1)
 	P.pos = stairs; mine_interact()
 	check("then you can go down", ffloor == fl10 + 1)
 	G.start_fight("mine", 4); _reset()

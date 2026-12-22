@@ -16,8 +16,10 @@ Read this first. Find things with `grep -n 'func name' project/*.gd`, then read 
 | world_cove.gd | v0.61: Tidal Cove (`CV_*`) and the sea cave (`SC_*`). Extends world_wood | 480 |
 | folk.gd | autoload Fk (v0.62): every word the villagers say day to day (`LINES`, `HAILS`, `CHATS`, `TALES`) and the week's gatherings (`GATHER`) | 520 |
 | world_folk.gd | v0.62: overheard chats (`chat_tick`) and gatherings (`gather_*`). Extends world_cove | 170 |
+| world_quay.gd | v1.0: what you do at Lantern Quay (`wq:*` targets): fish market, lighthouse, Odo's boat, dusk sails. Extends world_folk | 140 |
+| world_end.gd | v1.0: the ending (`start_ending`, `finale_choice`, `finale_two`, `credit_lines`) and `stage_all`, which stands the whole village in a ring (also the wedding). Extends world_quay | 170 |
 | transit.gd | autoload Tr (v0.60): the one screen transition. `Tr.go(swap, kind, at)`, `Tr.scene(path, kind)`, `Tr.busy()`, `Tr.finish()` | 130 |
-| world.gd | test layer ONLY: extends world_folk (then world_cove, world_wood, world_valley, world_land, world_core). `_setup_shot()` presets (--shot=name) and `run_tests()` (--selftest, ~1900 checks in one function; use unique local names). The scene attaches this file. | 2232 |
+| world.gd | test layer ONLY: extends world_end (then world_quay, world_folk, world_cove, world_wood, world_valley, world_land, world_core). `_setup_shot()` presets (--shot=name) and `run_tests()` (--selftest, ~1900 checks in one function; use unique local names). The scene attaches this file. | 2232 |
 | g.gd | autoload G: save state `G.s`, all data tables (crops, fish, dishes, pets, villagers, heart events, achievements), economy rules | 2761 |
 | combat.gd | combat scene (Descent floors, bosses) + its own --selftest | 2442 |
 | cards.gd | the card table: Summonforge (the web card game) played natively vs a villager. Rules engine (op-list effects, Burn/Poison, tribes, hero powers incl. passives), villager AI (ops_value scoring), board drawing, mouse+pad input, collection (win a villager's card; G.s.cg.own), --selftest (56 checks incl. 120 AI-vs-AI games) and --shot=board/pick/hand. Data+art: art/cards/cards.json + <id>.png, 528 cards. Entry: npc_menu -> world_core card_table(id). Prize/decks: G.CARD_RIVALS, G.CARD_PRIZE, G.card_reward, cards.gd win_card. | 1500 |
@@ -116,9 +118,9 @@ Read this first. Find things with `grep -n 'func name' project/*.gd`, then read 
 ## Test and ship loop
 ```
 GD=/home/claude/tools/Godot_v4.3-stable_linux.x86_64   # from /home/claude/summonforge-descent/project
-timeout 170 $GD --headless --path . res://world.tscn --quit-after 60 -- --selftest   # 1653 PASS / 0 FAIL at v0.62 (prints a BALANCE line: farming year, quarry year, full-play year)
+timeout 170 $GD --headless --path . res://world.tscn --quit-after 60 -- --selftest   # 1696 PASS / 0 FAIL at v1.0.0 (prints a BALANCE line: farming year, quarry year, full-play year)
 timeout 120 $GD --headless --path . res://combat.tscn --quit-after 60 -- --selftest  # 159/0
-timeout 120 $GD --headless --path . res://hub.tscn --quit-after 30 -- --selftest     # 141/0
+timeout 120 $GD --headless --path . res://hub.tscn --quit-after 30 -- --selftest     # 142/0
 timeout 170 $GD --headless --path . res://cards.tscn --quit-after 20000 -- --selftest # 63/0 (card table, ~3 min incl. balance sims)
 ```
 Count with `grep -c '^PASS'` / `'^FAIL'`. Screenshot: `xvfb-run -a -s "-screen 0 1280x720x24" $GD --rendering-driver opengl3 --path . res://world.tscn -- --shot=<name>`. Delete shot_*.png and .godot before zipping.
@@ -188,3 +190,22 @@ Not ported yet (export skips them): Terrain (tr_*) and Set traps (set_*), the Va
 - Sheets: `tools/bake_dani.py` builds Dani on the villagers' body from `hl_F100`; `tools/bake_folk.py` gives Fenn, Bree, Odo, Wren and Pip their own hats. Dani's old large art is kept in `tools/art_src/`.
 - In tests, `enter_room` puts everyone where the clock says; call `npc_init()` after setting the time by hand.
 - Dev: `--shot=fk_DAY_HHMM_X_Y`. The selftest prints `BALANCE village` (how many are out of doors, a whole week walked).
+
+## Lantern Quay (v1.0)
+- The land is in world_land.gd ("the Harbour Road"): `QUAY_LAND`, `PROM` (paved, whole tiles), `quay_wall_blocks` / `quay_steps`, `PIER`, `JETTY`, `QUAY_*`. `harbour_walk(p)` is the one rule for where you can stand. `harbour_floor` lays the valley's own turf and earth, so seasons work there.
+- `forest_hole` keeps trees off the quay; `forest_floor_hole` stops the forest floor further back, so the join is hidden under trunks.
+- Art: `tools/bake_quay.py` (sand, lighthouse, boat, crane, nets, pots, wall).
+- `G.QUAY_SWAPS`: fish for farm goods, never gold. Keep it that way: the selftest checks nothing swapped for sells for more.
+- Odo's boat is storyline `seat` in stories.gd; its last step is `seat_scene`. Flag `lass_afloat`.
+
+## The ending (v1.0)
+- `chapter_check` moves to chapter 6 when the fourth guardian falls. `finale_ready()` holds until flag `ending`. It starts by the well after 18:00, or from Ashe's menu.
+- Cutscene step "roll" is the credits: `{"t": "roll", "d": secs, "lines": [...], "path": [points to pan over]}`. Skipping any cutscene still calls `cs_on_done`.
+- Shots: `--shot=end_0`, `end_2`, `end_9` (credits), `end_w` (wedding); `mn_market`, `mn_note`, `mn_light`, `mn_last`.
+
+## Finding bugs (v1.0)
+- `world.tscn -- --fuzz --seed=N --steps=N` walks up to everything in every place, picks at random from every menu, saves and reloads, and prints `FUZZ BAD` lines and script errors. About 9,000 steps in 15 s. seed % 4 picks how far on the save is. Run a few seeds before every release.
+- `unstick()` runs after every `travel()` and every morning: nobody arrives inside furniture.
+
+## The map (v1.0)
+- `art/map.png` is a miniature of the real overworld. After any change to the land, run `GODOT=<engine> tools/bake_map.sh` from the repo root.

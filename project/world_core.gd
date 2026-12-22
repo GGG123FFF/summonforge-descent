@@ -309,12 +309,6 @@ func held_named() -> void:
 	pop(P.pos + Vector2(0, -62), nm, Art.UI_INK, 15)
 	if not pops.is_empty(): pops[pops.size() - 1]["tool"] = true
 
-func seed_named() -> void:
-	held_named()
-
-func tool_named() -> void:
-	held_named()
-
 # which hotbar tool slot an action belongs to, so Auto lights up the tool it chose
 const ACT_TOOL := {"hoe": "hoe", "water": "can", "harvest": "sickle", "sickle": "sickle", "chop": "axe", "axe": "axe", "break": "pick", "pickaxe": "pick", "dig": "shovel", "swish": "net", "catch": "rod", "rod_cast": "rod"}
 var qb_flash_t := 0.0
@@ -761,6 +755,8 @@ func _ready() -> void:
 		call("run_measure")   # dev: zone sizes and walk times, world.gd
 		get_tree().quit(0)
 		return
+	if "--fuzz" in a:
+		call_deferred("run_fuzz"); return
 	if "--doors" in a:
 		for dr in call("run_doors"): print("DOOR|%s|%s|%s|%s|%s" % [dr.area, dr.trigger, dr.spawn, dr.back, "ok" if dr.faults.is_empty() else "; ".join(PackedStringArray(dr.faults))])
 		for lr in call("run_locks"): print("LOCK|%s|%s|%s|%s" % [lr.place, lr.label, lr.says, "ok" if lr.faults.is_empty() else "; ".join(PackedStringArray(lr.faults))])
@@ -796,8 +792,7 @@ func _ready() -> void:
 		var m: String = G.fight_result.get("msg", "")
 		G.fight_result = {}
 		toast(m, 5.0)
-		if not chapter_check() and G.s.bosses >= 4 and not G.flag_get("ending"):
-			start_ending()
+		chapter_check()      # the finale itself is somewhere to go (world_end.gd), not an ambush at a loading screen
 
 var road_cells := {}
 var lane_cells := {}
@@ -1033,7 +1028,7 @@ func npc_short(id: String) -> String:
 
 const PLACE := {"plaza": "at the plaza", "board": "by the notice board", "wellS": "by the well", "wellW": "by the well", "wellE": "by the well", "pond": "at Pond Green",
 	"hg": "on Hall Green", "elA": "on the west street", "bank": "on the river bank", "bridge": "at the bridge", "gdn": "on Garden Lane", "meadow": "over the river in Brookside",
-	"shack": "at the shack", "h_tolly": "at the shack"}
+	"qmid": "along the quay", "qend": "by the boat at Lantern Quay", "shack": "at the shack", "h_tolly": "at the shack"}
 
 func npc_whereabouts(id: String) -> String:
 	var at := npc_at(id)
@@ -1048,7 +1043,7 @@ const AT_WORK := {"marta": "in the market", "brann": "at the smithy", "wick": "a
 
 # when they're next due at work, in hours; -1 if not today
 func npc_due(id: String) -> float:
-	var t: float = float(G.s.time)
+	var t: float = float(G.s.time) if npc_at(id) != "stall" else 17.0
 	while t < 21.0:
 		if npc_goal_at(id, t) == String(WORK.get(id, "")): return t
 		t += 0.25
@@ -1062,7 +1057,8 @@ const NODES := {"gate": Vector2(1180, 2065), "plaza": Vector2(1180, 2350), "door
 	# v0.62: front doors, the museum, and the walks out to the river, Brookside and the harbour
 	"h_fenn": Vector2(471, 2098), "h_marta": Vector2(1890, 2098), "h_bree": Vector2(2424, 2098), "h_wren": Vector2(404, 3148), "h_brann": Vector2(844, 3148), "h_odo": Vector2(1751, 3148),
 	"h_wick": Vector2(2132, 3148), "h_pip": Vector2(2630, 3148), "h_tolly": Vector2(2560, 2876), "door_f": Vector2(880, 2754), "gdn": Vector2(640, 3172),
-	"bank": Vector2(3340, 2660), "bridge": Vector2(3402, 2515), "lane": Vector2(3856, 2608), "meadow": Vector2(4061, 2700), "hr": Vector2(3776, 3360), "door_o": Vector2(3584, 3552)}
+	"bank": Vector2(3340, 2660), "bridge": Vector2(3402, 2515), "lane": Vector2(3856, 2608), "meadow": Vector2(4061, 2700), "hr": Vector2(3776, 3360), "hr1": Vector2(3634, 3476), "hr2": Vector2(3582, 3700), "hr3": Vector2(3618, 3880), "hr4": Vector2(3680, 4060),
+	"hr5": Vector2(3790, 4270), "door_o": Vector2(3952, 4392), "qpier": Vector2(3952, 4290), "qmid": Vector2(4400, 4276), "qjet": Vector2(4656, 4290), "qend": Vector2(4656, 4380)}
 # the spine (gate - plaza - square - south), Trade Row, the Square, the west street to Hall Green, the east high street
 # past the Healer to the bridge, North Lane, Garden Lane, and the path round Pond Green. Each of these is a drawn road
 const EDGES := [["gate", "nC"], ["nC", "plaza"], ["plaza", "door_m"], ["plaza", "door_s"], ["plaza", "board"], ["board", "wellW"],
@@ -1072,7 +1068,7 @@ const EDGES := [["gate", "nC"], ["nC", "plaza"], ["plaza", "door_m"], ["plaza", 
 # ways they walk that aren't roads of their own (along a lane to a front door, over the bridge)
 const WALKS := [["nW", "h_fenn"], ["h_fenn", "nC"], ["nC", "h_marta"], ["h_marta", "h_bree"], ["h_bree", "nE"], ["gW", "h_wren"], ["h_wren", "gdn"], ["gdn", "h_brann"], ["h_brann", "sC"],
 	["sC", "h_odo"], ["h_odo", "h_wick"], ["h_wick", "h_pip"], ["h_pip", "gE"], ["shack", "h_tolly"], ["hg", "door_f"], ["elA", "door_f"], ["eB", "bridge"], ["bridge", "lane"], ["lane", "meadow"],
-	["eB", "bank"], ["lane", "hr"], ["hr", "door_o"]]
+	["eB", "bank"], ["lane", "hr"], ["hr", "hr1"], ["hr1", "hr2"], ["hr2", "hr3"], ["hr3", "hr4"], ["hr4", "hr5"], ["hr5", "qpier"], ["qpier", "door_o"], ["qpier", "qmid"], ["qmid", "qjet"], ["qjet", "qend"]]
 # where each of them works: at the end of the walk there, they're indoors. Bree, Wren and Pip work out past the gate
 const WORK := {"marta": "door_m", "brann": "door_s", "wick": "door_h", "ashe": "door_e", "fenn": "door_f", "bree": "gate", "wren": "gate", "pip": "gate", "odo": "door_o"}
 const ROUTINE := {
@@ -1080,11 +1076,11 @@ const ROUTINE := {
 	"brann": [[6.6, "door_s"], [12.0, "board"], [14.0, "door_s"], [17.0, "wellE"], [19.2, "pond"], [20.6, "h_brann"]],
 	"wick": [[6.8, "door_h"], [10.0, "wellS"], [11.4, "hg"], [13.0, "door_h"], [15.5, "gdn"], [17.0, "plaza"], [20.4, "h_wick"]],
 	"tolly": [[6.3, "shack"], [9.5, "pond"], [12.5, "bank"], [15.0, "wellE"], [18.0, "pond"], [20.8, "h_tolly"]],   # v0.58: mornings at his shack
-	"ashe": [[6.5, "door_e"], [9.0, "plaza"], [13.0, "wellW"], [16.0, "board"], [18.5, "wellS"], [20.5, "door_e"]],
+	"ashe": [[6.5, "door_e"], [8.0, "plaza"], [13.0, "wellW"], [16.0, "board"], [18.5, "wellS"], [20.5, "door_e"]],
 	"fenn": [[6.9, "door_f"], [10.5, "hg"], [11.7, "door_f"], [14.2, "elA"], [15.4, "door_f"], [17.5, "wellE"], [19.2, "elA"], [20.4, "h_fenn"]],
 	"bree": [[6.4, "gate"], [12.4, "plaza"], [14.0, "gate"], [17.4, "pond"], [19.3, "wellS"], [20.5, "h_bree"]],
 	"wren": [[6.7, "gate"], [9.6, "gdn"], [11.6, "gate"], [16.4, "wellW"], [18.5, "hg"], [20.3, "h_wren"]],
-	"odo": [[6.2, "door_o"], [8.0, "bridge"], [9.4, "door_o"], [13.6, "bridge"], [15.2, "door_o"], [17.2, "pond"], [19.3, "wellS"], [20.5, "h_odo"]],
+	"odo": [[6.2, "door_o"], [7.8, "qmid"], [10.0, "door_o"], [13.6, "qend"], [15.2, "door_o"], [17.0, "pond"], [19.3, "wellS"], [20.5, "h_odo"]],
 	"pip": [[6.6, "gate"], [14.4, "board"], [15.8, "gate"], [18.0, "board"], [19.3, "plaza"], [20.7, "h_pip"]],
 }
 var npcs := {}
@@ -1123,14 +1119,6 @@ func npc_activity(id: String) -> String:
 	if String(npcs[id].get("mate", "")) != "": return "chat"
 	return ""
 
-func nearest_node(p: Vector2) -> String:
-	var best := ""
-	var bd := 1e9
-	for k in NODES:
-		var d: float = p.distance_to(NODES[k])
-		if d < bd: bd = d; best = k
-	return best
-
 # the shortest way along the roads, as node names
 func node_names(a: String, b: String) -> Array:
 	var dist := {a: 0.0}
@@ -1153,8 +1141,6 @@ func node_names(a: String, b: String) -> Array:
 	var c: String = b
 	while c != "" and prev.has(c): out.push_front(c); c = prev[c]
 	return out
-
-func node_route(a: String, b: String) -> Array: return node_names(a, b).map(func(k): return NODES[k])
 
 # the spot a villager stands on at a node: a circle of places, their own if it's free, so nobody stands in anybody
 func npc_stand(id: String, node: String) -> Vector2:
@@ -1865,6 +1851,7 @@ func wake_up() -> void:
 	forage_spawn()
 	# wake up in bed, like a real morning
 	room = "house"; room_out = HOUSE_DOOR + Vector2(0, 40); P.pos = Vector2(400, 420); P.face = Vector2.DOWN
+	unstick()
 	fade = 1.0; fade_to = 0.0
 	G.s.summary["ripe"] = ripe
 	if G.wedding_due():
@@ -2248,7 +2235,7 @@ const ROOM_MUSIC := {"hm_tolly": ["n_aquatic"], "hm_odo": ["n_aquatic"], "hm_wre
 func world_music() -> void:
 	if room != "":
 		Mus.set_zone("room_" + room, ROOM_MUSIC.get(room, ["22"]))
-		Sfx.ambience("wave" if (room == "harbour" or room == "isle") else "")
+		Sfx.ambience("wave" if room in ["harbour", "isle", "cove"] else "")
 		return
 	if flying: Mus.set_zone("fly", ["14"])
 	elif area_of(P.pos) == "temple": Mus.set_zone("temple", ["28"])
@@ -2258,7 +2245,7 @@ func world_music() -> void:
 	elif float(G.s.time) >= 20.5 or float(G.s.time) < 5.5: Mus.set_zone("night", ["n_quiet"])
 	else: Mus.set_zone("farm", ["04", "02"])
 	var wx: int = int(G.s.wx)
-	Sfx.ambience("storm" if wx == 2 else ("rain" if wx == 1 else ""))
+	Sfx.ambience("storm" if wx == 2 else ("rain" if wx == 1 else ("wave" if P.pos.x > HB_X0 and P.pos.y > 4100.0 else "")))
 
 # A shipped game looks after the player's progress: closing the window saves first, and
 # alt-tabbing away (or the Deck's Steam button) pauses instead of letting the clock run.
@@ -3037,6 +3024,7 @@ func pass_target(pp: Vector2) -> Dictionary:
 	var best := {}
 	var bd := 1e9
 	var list: Array = []
+	if pass_sp.is_empty() or not pass_sp.has("ore"): pass_init()
 	for oi in 3:
 		list.append({"id": "pore:%d" % oi, "pos": pass_sp.ore[oi], "r": 70.0, "label": "Mine the ore vein" if int(G.s.pv[oi]) != int(G.s.day) else "Ore vein (picked clean today)"})
 	list.append({"id": "pshrine", "pos": pass_sp.shrine, "r": 80.0, "label": "Rest at the wayside shrine"})
@@ -3254,11 +3242,21 @@ var tr_step := Vector2.ZERO
 func hero_screen() -> Vector2:
 	return P.pos - cam.position + Vector2(640, 344) if cam != null else Vector2(640, 360)
 
+# wherever you've just been put, you can walk away from it: a sofa where the bed lets you out, a villager on the
+# doorstep. The nearest clear spot, or where you were if there's nothing near
+func unstick() -> void:
+	if not blocked(P.pos): return
+	for r in range(1, 14):
+		for k in 16:
+			var p: Vector2 = P.pos + Vector2.from_angle(float(k) * TAU / 16.0) * float(r) * 14.0
+			if not blocked(p): P.pos = p; return
+
 func travel(swap: Callable, kind: String = "fade", step: bool = true) -> void:
 	var from: Vector2 = P.pos
 	var land := func():
 		P.pos = from; tr_step = Vector2.ZERO      # the step was only for show: the swap sees where you really stood
 		swap.call()
+		unstick()
 		P.moving = false; w_kb = Vector2.ZERO; w_buf = 0.0; w_roll = 0.0; w_stop = 0.0; w_block = false
 		charge_tool = ""; charge_time = 0.0
 		target = {}
@@ -3446,6 +3444,7 @@ func lx_ground(_vis: Rect2) -> void: pass
 func lx_cinder(_vis: Rect2) -> void: pass
 func lava_solid() -> Array: return []
 func forest_hole(_p: Vector2) -> bool: return false
+func forest_floor_hole(_p: Vector2) -> bool: return false
 func lx_harbour(_vis: Rect2, _ds: Array) -> void: pass
 func lx_after_world() -> void: pass
 func lx_ds(_ds: Array, _vis: Rect2) -> void: pass
@@ -4431,14 +4430,6 @@ func bundle_slots(bid: String) -> void:
 		else: call_deferred("bundle_slots", bid)
 		return false)
 
-func draw_harbour_gate() -> void:
-	if not Rect2(cam.position - Vector2(760, 440), Vector2(1520, 880)).has_point(HARBOUR_DOOR): return
-	Art.piece(self, "a11_arch", HARBOUR_DOOR + Vector2(0, -6), 1.6)
-	var lp: Vector2 = HARBOUR_DOOR + Vector2(70, 10)
-	draw_rect(Rect2(lp + Vector2(-3, -44), Vector2(6, 44)), Color("3a2a1c"))
-	draw_rect(Rect2(lp + Vector2(-9, -58), Vector2(18, 16)), Color("1c140c"))
-	draw_rect(Rect2(lp + Vector2(-6, -55), Vector2(12, 10)), Color("ffd060") if G.flag_get("lantern_lit") else Color("4a4038"))
-
 func draw_cart_stops() -> void:
 	for k in G.CART_STOPS:
 		var cp: Vector2 = G.CART_STOPS[k].pos
@@ -5394,10 +5385,15 @@ func fish_tick(dt: float) -> void:
 	elif mode == "fish" and (Input.is_action_just_pressed("attack") or Input.is_action_just_pressed("ui_cancel")):
 		fish_end("You reel in the line.")
 
+func finale_ready() -> bool: return int(G.s.bosses) >= 4 and int(G.s.chapter) >= 6 and not G.flag_get("ending")
+
 func objective() -> String:
 	if not G.s.intro: return ""
 	if not G.s.ch1_done: return "Find the Ember circle in the wilds east of the farm, and listen to it."
 	var b: int = G.s.bosses
+	if int(G.s.chapter) >= 3 and int(G.s.chapter) <= 5 and not G.s.elems[int(G.s.chapter) - 2]:
+		return "The %s circle is waking in the Lost Temple, east of the farm. Go and stand in it." % G.EL_NAME[int(G.s.chapter) - 2]
+	if finale_ready(): return "Come home to the lamps. Everyone will be by the well in Lanternrest after dark."
 	if b >= 4: return "Every guardian has fallen. Farm, mine, make friends, or go deeper."
 	return "Descent: floor %d next. %s waits on floor %d. Farm, mine and talk to villagers on the way." % [int(G.s.descent_best) + 1, G.BOSSES[b].n, 5 * (b + 1)]
 
@@ -5443,6 +5439,7 @@ func menu_pick(i: int) -> void:
 		mode = "menu"
 
 # ---------------------------------------------------------------- cutscenes
+var roll: Array = []      # credits on their way up the screen (a "roll" step)
 func run_cs(steps: Array) -> void:
 	cs = steps; cs_i = -1; mode = "cs"; cam_over = true; cam_pos = P.pos
 	cs_next()
@@ -5463,6 +5460,7 @@ func cs_next() -> void:
 		"pan": pan_from = cam_pos; pan_to = s.to
 		"flash": flash_t = s.d
 		"title": title_s = s.text
+		"roll": roll = s.lines
 		"call": s.f.call()
 		"say": dlg = [{"who": s.who, "text": s.text}]; dlg_i = 0; dlg_c = 0.0
 
@@ -5478,6 +5476,13 @@ func cs_tick(dt: float) -> void:
 		"flash": if cs_t >= s.d: cs_next()
 		"title": if cs_t >= s.d: title_s = ""; cs_next()
 		"call": cs_next()
+		"roll":
+			# the credits: hold Interact to hurry them along
+			if Input.is_action_pressed("interact") or Input.is_action_pressed("advance"): cs_t += dt * 3.0
+			if s.has("path"):
+				var pf: float = clampf(cs_t / s.d, 0.0, 0.9999) * float(s.path.size() - 1)
+				cam_pos = Vector2(s.path[int(pf)]).lerp(s.path[int(pf) + 1], pf - floorf(pf))
+			if cs_t >= s.d: roll = []; cs_next()
 		"say":
 			dlg_c += dt * 40.0
 			if shot == "intro" and cs_t > 1.5: cs_next()
@@ -5487,7 +5492,10 @@ func cs_tick(dt: float) -> void:
 				if int(dlg_c) < full: dlg_c = float(full)
 				else: cs_next()
 	if Input.is_action_just_pressed("restart"):
-		mode = "play"; cam_over = false; cs = []; title_s = ""; dlg = []
+		# skipping a cutscene still finishes what it was leading to
+		mode = "play"; cam_over = false; cs = []; title_s = ""; dlg = []; roll = []
+		if cs_on_done.is_valid():
+			var skip_cb := cs_on_done; cs_on_done = Callable(); skip_cb.call(); return
 		if tut_offer: tut_offer = false; call_deferred("tutorial_offer")
 
 var tut_offer := false
@@ -5712,23 +5720,17 @@ func chapter_check() -> bool:
 		G.s.gold += int(ch.gold)
 		G.s.chapter = ci + 1
 		did = true
-	if int(G.s.bosses) >= 4 and int(G.s.chapter) == 5: G.s.chapter = 6
+	if int(G.s.bosses) >= 4 and int(G.s.chapter) == 5:
+		G.s.chapter = 6; did = true
+		steps.append_array([{"t": "title", "text": "Chapter 5: The Last Calling", "d": 3.0},
+			{"t": "say", "who": "", "text": "Vazgul lets go of the hammer. The Forge goes on glowing for a while, the way a stove does after supper, and then it doesn't."},
+			{"t": "say", "who": "Elder Ashe (far off)", "text": "That's all four of them home. Now you. Come back to the lamps. We'll be by the well after dark, every one of us."}])
 	if did:
 		G.save()
-		if int(G.s.bosses) >= 4 and not G.flag_get("ending"):
-			steps.append({"t": "say", "who": "Elder Ashe", "text": "All four guardians are at peace. Come home to the lamps, and I will tell you what is left."})
 		run_cs(steps)
 	return did
 
-func start_ending() -> void:
-	G.set_flag("ending")
-	run_cs([
-		{"t": "title", "text": "Chapter 5: The Last Calling", "d": 3.0},
-		{"t": "flash", "d": 1.0},
-		{"t": "say", "who": "Elder Ashe", "text": G.TALK["ashe"][4][0]},
-		{"t": "say", "who": "Elder Ashe", "text": G.TALK["ashe"][4][1]},
-		{"t": "title", "text": "Chapter 5 complete|The Descent is quiet. The lamps are lit.", "d": 5.0},
-	])
+func start_ending() -> void: pass      # world_end.gd
 
 # ---------------------------------------------------------------- rune puzzle
 func start_puzzle(i: int) -> void:
@@ -6297,7 +6299,11 @@ func options_menu() -> void:
 			"cred":
 				var cl: Array = []
 				for ln in FileAccess.get_file_as_string("res://credits.txt").split("\n"):
-					if ln.strip_edges() != "": cl.append({"label": ln, "id": "x"})
+					var cur := ""
+					for w in ln.split(" ", false):
+						if cur.length() + w.length() > 62: cl.append({"label": cur, "id": "x"}); cur = ""
+						cur += ("" if cur == "" else " ") + w
+					if cur != "": cl.append({"label": cur, "id": "x"})
 				call_deferred("paged_menu", "Credits", func(): return cl, func(_c): pass)
 			"full":
 				Save.toggle_fullscreen()
@@ -7031,6 +7037,7 @@ func draw_summary(o: Vector2, f: Font) -> void:
 	Art.tag(self, Rect2(o + Vector2(540, 614), Vector2(200, 28)))
 	hs(f, o, Vector2(540, 634), "A: start the day", 15, Art.UI_BRASS_INK, HORIZONTAL_ALIGNMENT_CENTER, 200.0)
 
+const LQ_LABEL := Vector2(4400, 4270)
 func draw_map(o: Vector2, f: Font) -> void:
 	# fit the whole valley plus its two legend lines inside the 720px screen: at the old fixed 0.2
 	# the map ran 30px off the bottom and the legend was never visible at all
@@ -7038,22 +7045,18 @@ func draw_map(o: Vector2, f: Font) -> void:
 	var sc: float = minf(1140.0 / float(W), 518.0 / float(H))
 	var mr := Rect2(o + Vector2(640.0 - W * sc * 0.5, 100), Vector2(W * sc, H * sc))
 	Art.panel(self, mr.grow(14), 0.97)
-	var z := func(rr: Rect2, c: Color): draw_rect(Rect2(mr.position + rr.position * sc, rr.size * sc), c)
-	z.call(Rect2(0, 0, W, H), Color("4f7c38"))
-	z.call(Rect2(0, 0, W, 300), Color("6a655e"))
-	z.call(Rect2(2728, 340, 760, 860), Color("3e6a30"))
-	z.call(Rect2(3198, 1804, 1828, 1279), Color("3e6a30"))
-	z.call(Rect2(300, 1844, 2952, 1736), Color("8a7c64"))
-	z.call(Rect2(1132, 1168, 96, 684), Color("b09a6a"))
-	z.call(Rect2(PL, Vector2(PCOLS * PS, PROWS * PS)), Color("6a4a2a"))
-	for pr in PENS: z.call(pr, Color("9a7a4a"))
-	draw_circle(mr.position + POND * sc, 110 * sc, Color("2f6a9a"))
+	# the valley itself, in miniature (tools/bake_map.sh), a shade down so the names stand out, and white in winter
+	var mt := Art.tex("map.png")
+	if mt != null: draw_texture_rect(mt, mr, false, Color(0.80, 0.80, 0.80))
+	if G.season() == 3: draw_rect(mr, Color(0.88, 0.93, 1.0, 0.34))
+	elif G.season() == 2: draw_rect(mr, Color(0.9, 0.5, 0.1, 0.12))
+	draw_rect(mr, Color(0, 0, 0, 0.6), false, 2.0)
 	# labels dodge each other: each tries above its dot, then below, right and left, and takes the first
 	# spot that is clear of every label already placed (Help Wanted used to print straight over Smithy)
 	var placed: Array = []
 	var lab := func(p: Vector2, s: String, c: Color):
 		var dp: Vector2 = mr.position + p * sc
-		draw_circle(dp, 4, c)
+		draw_circle(dp, 5, Color(0, 0, 0, 0.7)); draw_circle(dp, 4, c)
 		var tw: float = f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 4.0
 		var cands: Array = [Vector2(-tw * 0.5, -22), Vector2(-tw * 0.5, 6), Vector2(8, -8), Vector2(-tw - 8.0, -8), Vector2(-tw * 0.5, -36), Vector2(-tw * 0.5, 20)]
 		var pick: Rect2 = Rect2(dp + Vector2(cands[0]), Vector2(tw, 15))
@@ -7064,6 +7067,8 @@ func draw_map(o: Vector2, f: Font) -> void:
 				if Rect2(q).intersects(rr): clear = false; break
 			if clear: pick = rr; break
 		placed.append(pick)
+		pick.position.x = clampf(pick.position.x, mr.position.x + 2.0, mr.end.x - tw - 2.0)
+		draw_rect(pick, Color(0.04, 0.08, 0.07, 0.62))
 		draw_string(f, pick.position + Vector2(2, 12), s, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Art.UI_INK)
 	lab.call(HOUSE_DOOR, "Home", Art.UI_BRASS)
 	lab.call(MINE_DOOR, "Mountain pass", Art.UI_INK)
@@ -7076,8 +7081,10 @@ func draw_map(o: Vector2, f: Font) -> void:
 	lab.call(ORCHARD_DOOR, "Old Orchard", Color("8ad06a"))
 	if G.wild_open("fen"): lab.call(FEN_DOOR, "Hollow Fen", Color("6ab0a0"))
 	lab.call(GLADE_DOOR, "Greenwood Glade", Color("8ad06a"))
-	lab.call(HARBOUR_DOOR, "Harbour", Color("6ab0d0"))
+	lab.call(LQ_LABEL, "Lantern Quay", Color("6ab0d0"))
 	lab.call(MUSEUM_DOOR, "Curator's Hall", Art.UI_INK)
+	lab.call(Vector2(3640, 790), "Lost Temple", Color("c0a0e0"))
+	lab.call(Vector2(4060, 2690), "Brookside", Color("8ad06a"))
 	vx_map_labels(lab)
 	# secrets: a dug one is marked for good, today's scent pulses so you know where to take the dog
 	var scent: int = G.opet_scent()
@@ -7117,20 +7124,6 @@ func look_menu() -> void:
 		G.save()
 		look_menu()
 		return true)
-
-func bag_text() -> String:
-	var t := "Gold %d.  Ore %d.  Seeds: " % [G.s.gold, G.s.ore]
-	for c in G.CROP_ORDER: t += "%s %d, " % [c, int(G.s.seeds.get(c, 0))]
-	t += " Crops: "
-	var any := false
-	for c in G.s.crops:
-		if int(G.s.crops[c]) > 0: t += "%s %d, " % [c, G.s.crops[c]]; any = true
-	if not any: t += "none, "
-	t += " Elements awake: "
-	var e := ""
-	for i in 4:
-		if G.s.elems[i]: e += G.EL_NAME[i] + " "
-	return t + (e if e != "" else "none yet") + ".  Best floors: mine %d, Descent %d." % [G.s.mine_best, G.s.descent_best]
 
 # ---------------------------------------------------------------- drawing
 func _draw() -> void:
@@ -7263,6 +7256,7 @@ func draw_weather(o: Vector2) -> void:
 		return
 	# rain: slanted streaks, heavier and faster in a storm
 	var heavy: bool = wx == 2
+	draw_rect(Rect2(o, Vector2(1280, 720)), Color(0.10, 0.15, 0.30, 0.30 if heavy else 0.16))      # and the light goes out of the day
 	var n: int = 340 if heavy else 200
 	var spd: float = 1500.0 if heavy else 1050.0
 	var slant: float = 0.30 if heavy else 0.20
@@ -7474,7 +7468,7 @@ func draw_terrain(vis: Rect2) -> void:
 			# can never make it read as white, so the cover is drawn on top, thinner where the
 			# ground is high and the wind scours it
 			if G.season() == 3 and not dirt:
-				var sn: float = 0.52 + vnoise(float(tx) / 6.0 + 5.0, float(ty) / 6.0 + 9.0) * 0.34
+				var sn: float = 0.72 + vnoise(float(tx) / 6.0 + 5.0, float(ty) / 6.0 + 9.0) * 0.20
 				cv.draw_rect(Rect2(float(tx) * 32.0, float(ty) * 32.0, 32, 32), Color(0.93, 0.96, 1.0, sn))
 			if dirt and cp.y >= 300: dirt_edges(cell, Vector2(tx * 32.0, ty * 32.0), hv2)
 
@@ -7909,7 +7903,7 @@ func draw_forest_floor(r: Rect2, cr: Rect2, hedge_top: bool, hedge_bot: bool, la
 		for ftx in range(int(floor(cr.position.x / 32.0)), int(ceil(cr.end.x / 32.0))):
 			var fh: float = hash_f(ftx + 51, fty + 17)
 			var fat := Vector2(float(ftx) * 32.0, float(fty) * 32.0)
-			if fat.y < 300.0 or forest_hole(fat + Vector2(16, 16)): continue
+			if fat.y < 300.0 or forest_floor_hole(fat + Vector2(16, 16)): continue
 			var fe: float = minf(fat.y + 16.0 - r.position.y, r.end.y - fat.y - 16.0)
 			fe = minf(fe, minf(fat.x + 16.0 - r.position.x, r.end.x - fat.x - 16.0)) if r.size.x < 400.0 else fe
 			var fk: float = clampf((fe - 40.0) / 80.0, 0.0, 1.0)
@@ -8392,14 +8386,6 @@ func draw_pass(f: Font) -> void:
 	Art.tag(self, Rect2(540, ty0 + 20.0, 200, 26))
 	draw_string(f, Vector2(540, ty0 + 39.0), "The Mountain Pass", HORIZONTAL_ALIGNMENT_CENTER, 200, 14, Art.UI_BRASS_INK)
 
-func draw_building(r: Rect2, wall: Color, roof: Color, label: String, f: Font) -> void:
-	draw_rect(Rect2(r.position + Vector2(6, 8), r.size), Color(0, 0, 0, 0.2))
-	draw_rect(r, wall)
-	draw_rect(Rect2(r.position, Vector2(r.size.x, 44)), roof)
-	draw_rect(Rect2(r.position + Vector2(r.size.x * 0.5 - 18, r.size.y - 54), Vector2(36, 54)), Color("3a2418"))
-	for k in 2: draw_rect(Rect2(r.position + Vector2(26 + k * (r.size.x - 86), 70), Vector2(34, 30)), Color("9ac8e0"))
-	draw_string(f, r.position + Vector2(0, -8), label, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 16, Color(1, 1, 1, 0.9))
-
 const FOUNTAINS := [Vector2(700, 2860)]   # v0.57: the middle of Hall Green
 func draw_fountain(at: Vector2) -> void:
 	var fr := int(float(Time.get_ticks_msec()) / 160.0) % 4
@@ -8491,16 +8477,6 @@ func draw_tree(p: Vector2) -> void:
 	var gust: float = 1.0 + float(int(G.s.get("wx", 0)) == 2) * 2.6 + float(int(G.s.get("wx", 0)) == 1) * 0.9
 	var sw: float = sin(float(Time.get_ticks_msec()) / 1100.0 + h * 6.3) * 1.5 * gust
 	Art.piece(self, nm, p + Vector2(sw, 18), 1.0)
-
-func draw_person(p: Vector2, body: Color, skin: Color, face: Vector2, walk: float, f: Font, label: String, ribbon: bool = false) -> void:
-	var bob := sin(walk) * 2.0
-	draw_circle(p + Vector2(0, 14), 13, Color(0, 0, 0, 0.25))
-	draw_rect(Rect2(p + Vector2(-9, -12 + bob), Vector2(18, 24)), body)
-	draw_circle(p + Vector2(0, -20 + bob), 9, skin)
-	draw_circle(p + Vector2(face.x * 3.0 - 2.5, -20 + bob + face.y * 2.0), 1.6, Color(0.1, 0.1, 0.1))
-	draw_circle(p + Vector2(face.x * 3.0 + 2.5, -20 + bob + face.y * 2.0), 1.6, Color(0.1, 0.1, 0.1))
-	if ribbon: draw_rect(Rect2(p + Vector2(-9, -30 + bob), Vector2(18, 5)), Color("ff7ab0"))
-	if label != "": draw_string(f, p + Vector2(-60, -38), label, HORIZONTAL_ALIGNMENT_CENTER, 120, 12, Color(1, 1, 1, 0.85))
 
 # Hoed earth, drawn per plot so every square reads on its own (the old tiled texture ran together
 # into one flat plank wall, and you could not tell a watered plot from a dry one at a glance).
@@ -8747,6 +8723,7 @@ func objective_pos() -> Vector2:
 	if not G.s.ch1_done: g = CIRCLES[0]
 	elif int(G.s.chapter) >= 3 and int(G.s.chapter) <= 5 and not G.s.elems[int(G.s.chapter) - 2]: g = CIRCLES[int(G.s.chapter) - 2]
 	elif int(G.s.bosses) < 4: g = GATE
+	elif finale_ready(): g = NODES["wellS"]
 	if g.x >= 0.0 and room == "" and area_of(g) != area_of(P.pos):
 		var pa: String = area_of(P.pos)
 		var ga: String = area_of(g)
@@ -8802,21 +8779,8 @@ func draw_hud(o: Vector2, f: Font) -> void:
 				Art.tag(self, Rect2(o + Vector2(228, 13), Vector2(64, 20)))
 				hs(f, o, Vector2(228, 27), "CREATIVE", 10, Art.UI_BRASS_INK, HORIZONTAL_ALIGNMENT_CENTER, 64.0)
 	if mode == "play": draw_quickbar(o, f)
-	var wxi: int = int(G.s.wx)
-	if wxi != 0:
-		var tm: float = float(Time.get_ticks_msec()) / 1000.0
-		for i in (80 if wxi != 3 else 50):
-			var rx: float = fposmod(float(i) * 97.3 + (tm * 40.0 if wxi == 3 else tm * 120.0) * 0.3, 1280.0)
-			var ry: float = fposmod(float(i) * 53.7 + tm * (90.0 if wxi == 3 else 520.0), 720.0)
-			if wxi == 3: draw_circle(o + Vector2(rx, ry), 2.0, Color(1, 1, 1, 0.8))
-			else: draw_line(o + Vector2(rx, ry), o + Vector2(rx - 4, ry + 14), Color(0.7, 0.8, 1.0, 0.55), 1.5)
-		if wxi == 1 or wxi == 2:
-			draw_rect(Rect2(o, Vector2(1280, 720)), Color(0.1, 0.15, 0.3, 0.12 if wxi == 1 else 0.25))
-			for si in 14:
-				var sp: float = fposmod(tm * 1.6 + float(si) * 0.37, 1.0)
-				var sxy := Vector2(fposmod(float(si) * 211.7 + floorf(tm * 1.6 + float(si) * 0.37) * 133.0, 1280.0), 120.0 + fposmod(float(si) * 97.1 + floorf(tm * 1.6 + float(si) * 0.37) * 71.0, 560.0))
-				draw_arc(o + sxy, 2.0 + sp * 6.0, 0.0, TAU, 12, Color(0.8, 0.9, 1.0, 0.5 * (1.0 - sp)), 1.0)
-		if wxi == 2: draw_lightning(o, tm)
+	# the rain itself is draw_weather's (an old second layer of it here used to fall over the menus, and indoors)
+	if int(G.s.wx) == 2 and room == "" and not soak: draw_lightning(o, float(Time.get_ticks_msec()) / 1000.0)
 	var obj := objective()
 	if obj != "" and mode == "play":
 		var tw: float = minf(f.get_string_size(obj, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x, 760.0)
@@ -8857,7 +8821,9 @@ func draw_hud(o: Vector2, f: Font) -> void:
 		draw_rect(Rect2(o, Vector2(1280, 720)), Color(0, 0, 0, 0.45))
 		var mpr: Rect2 = menu_panel()
 		Art.panel(self, Rect2(o + mpr.position, mpr.size), 0.97)
-		hs(f, o, Vector2(mpr.position.x, 170), menu_title, 20, Art.UI_BRASS, HORIZONTAL_ALIGNMENT_CENTER, mpr.size.x)
+		var mts: int = 20
+		while mts > 13 and f.get_string_size(menu_title, HORIZONTAL_ALIGNMENT_LEFT, -1, mts).x > mpr.size.x - 36.0: mts -= 1
+		hs(f, o, Vector2(mpr.position.x, 170), menu_title, mts, Art.UI_BRASS, HORIZONTAL_ALIGNMENT_CENTER, mpr.size.x)
 		for i in menu_items.size():
 			var mp: float = menu_pitch()
 			var mr: Rect2 = menu_rect(i)
@@ -8878,6 +8844,15 @@ func draw_hud(o: Vector2, f: Font) -> void:
 		draw_rect(Rect2(o, Vector2(1280, 720)), Color(0, 0, 0, 0.6 * a))
 		hs(f, o, Vector2(0, 340), parts[0], 52, Color(1, 0.9, 0.6, a), HORIZONTAL_ALIGNMENT_CENTER, 1280.0)
 		if parts.size() > 1: hs(f, o, Vector2(0, 390), parts[1], 24, Color(1, 1, 1, a), HORIZONTAL_ALIGNMENT_CENTER, 1280.0)
+	if not roll.is_empty() and mode == "cs":
+		draw_rect(Rect2(o, Vector2(1280, 720)), Color(0.02, 0.03, 0.05, 0.5 * clampf(cs_t, 0.0, 1.0)))
+		var ry: float = 700.0 - cs_t * 44.0
+		for ln in roll:
+			var big: bool = String(ln).begins_with("#")
+			if ry > 40.0 and ry < 700.0:
+				var ea: float = clampf(minf((ry - 60.0) / 70.0, (690.0 - ry) / 70.0), 0.0, 1.0)
+				hs(f, o, Vector2(140, ry), String(ln).trim_prefix("# "), 34 if big else 20, Color(1.0, 0.9, 0.6, ea) if big else Color(1, 1, 1, ea), HORIZONTAL_ALIGNMENT_CENTER, 1000.0)
+			ry += 54.0 if big else 32.0
 	if flash_t > 0.0:
 		draw_rect(Rect2(o, Vector2(1280, 720)), Color(1, 1, 1, clampf(flash_t, 0.0, 1.0)))
 	if fade > 0.0:

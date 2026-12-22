@@ -209,6 +209,7 @@ func lx_roads() -> void:
 	for ln in FARM_LANES: lane_line(ln, 30.0)
 	for ln in VILLAGE_LANES: lane_line(ln, 32.0)
 	for ln in BROOK_LANES: lane_line(ln, 30.0)
+	lane_line(HARBOUR_ROAD, 44.0); lane_line([Vector2(3800, 4270), Vector2(3700, 4290)], 34.0); lane_line([Vector2(5200, 4290), Vector2(5330, 4330), Vector2(5330, 4380)], 30.0)
 	# the village's high street is paved: gate to the square, round the well and on south to the town gate
 	paved.clear()
 	var main := [["gate", "nC"], ["nC", "plaza"], ["plaza", "board"], ["board", "wellW"], ["wellW", "wellS"], ["wellS", "wellE"], ["wellS", "south"], ["sC", "south"]]
@@ -232,6 +233,8 @@ func lx_roads() -> void:
 	for sx in range(int(SQUARE.position.x / 32.0), int(SQUARE.end.x / 32.0)):
 		for sy in range(int(SQUARE.position.y / 32.0), int(SQUARE.end.y / 32.0)):
 			paved[Vector2i(sx, sy)] = true
+	for px in range(int(PROM.position.x / 32.0), int(PROM.end.x / 32.0)):
+		for py in range(int(PROM.position.y / 32.0), int(PROM.end.y / 32.0)): paved[Vector2i(px, py)] = true
 	for cell in paved.keys():
 		if not road_cells.has(cell) and not lane_cells.has(cell): road_cells[cell] = true
 	build_fringe()
@@ -871,7 +874,7 @@ func cinder_floor(r: Rect2, tm: Texture2D, tms: float) -> void:
 			var at := Vector2(float(tx) * 32.0, float(ty) * 32.0)
 			var c := at + Vector2(16, 16)
 			var hv := hash_f(tx + 7, ty + 3)
-			if (c.x < wl - 16.0 or c.x > wr + 16.0) and forest_hole(c): continue   # the Harbour Road and the quay have their own ground
+			if (c.x < wl - 16.0 or c.x > wr + 16.0) and forest_floor_hole(c): continue   # the Harbour Road and the quay have their own ground
 			if c.y > CIN_END + 10.0 and c.y < 4660.0 and c.x >= wl - 16.0 and c.x <= wr + 16.0:
 				if tm != null: cv.draw_texture_rect_region(tm, Rect2(at, Vector2(32, 32)), Rect2(224 + 32 * (int(hv * 977.0) % 4), 352 + 32 * (int(hash_f(ty, tx) * 977.0) % 2), 32, 32), Color(0.40, 0.33, 0.38))
 				continue   # rock round the lake; the lake itself is a sprite (draw_lava)
@@ -893,14 +896,27 @@ func cinder_floor(r: Rect2, tm: Texture2D, tms: float) -> void:
 			elif hv > 0.975: Art.piece(cv, "e2_rock%d" % (1 + int(hv * 1000.0) % 3), c + Vector2(0, 12), 0.6, Color(0.55, 0.48, 0.46))
 
 # ---- the Harbour Road: out of Brookside through a gap in the wall, down the river's east bank to the sea
-const HARBOUR_ROAD := [Vector2(3634, 3476), Vector2(3582, 3700), Vector2(3618, 3880), Vector2(3664, 4060), Vector2(3722, 4210), Vector2(3812, 4310), Vector2(3952, 4360)]
-const QUAY_LAND := Rect2(3532, 4240, 1040, 440)      # the shingle shore of Lantern Quay (the sea takes its south)
+# v0.63: Lantern Quay at full size: a green, a paved quay with a stone wall, a beach under it, two piers and a
+# lighthouse at the far end. Art: tools/bake_quay.py
+const HARBOUR_ROAD := [Vector2(3634, 3476), Vector2(3582, 3700), Vector2(3618, 3880), Vector2(3680, 4060), Vector2(3744, 4180), Vector2(3790, 4270)]
+const QUAY_LAND := Rect2(3532, 3960, 1852, 720)     # everything south of the wood (the sea takes its south)
+const PROM := Rect2(3712, 4224, 1504, 96)            # the paved quay: whole tiles
+const SAND_AT := Vector2(3488, 4312)                 # where quay_sand.png lies
 const PIER := Rect2(3922, 4420, 60, 230)
-const LIGHTHOUSE := Vector2(4292, 4400)                # the Harbour Lantern: a beacon tower on the point
-const QUAY_CRANE := Vector2(4102, 4430)
-const QUAY_NET := Vector2(3752, 4350)
-
-const QUAY_PALMS := [[Vector2(4444, 4338), "cv_coco1"], [Vector2(4520, 4326), "cv_palm1"]]      # v0.61: by the steps to Tidal Cove
+const JETTY := Rect2(4628, 4436, 48, 170)
+const LIGHTHOUSE := Vector2(5096, 4222)
+const QUAY_CRANE := Vector2(4076, 4400)
+const QUAY_NETS := [Vector2(4366, 4392), Vector2(4950, 4396)]
+const QUAY_HALL := Vector2(4040, 4204)               # the fish market
+const QUAY_LOFT := Vector2(4470, 4204)               # Odo's net loft
+const QUAY_HULL := Vector2(4760, 4420)               # where his boat stands until she floats
+const QUAY_PALMS := [[Vector2(5250, 4350), "cv_coco1"], [Vector2(5356, 4336), "cv_palm1"], [Vector2(5164, 4386), "cv_palm0"]]
+const QUAY_TREES := [[Vector2(3860, 4098), "cl_oak1", 0.8], [Vector2(4262, 4110), "cl_oak3", 0.85], [Vector2(4660, 4092), "a11_birch", 1.0], [Vector2(4890, 4116), "cl_oak4", 0.8], [Vector2(5236, 4120), "a11_birch", 1.0]]
+# [name, at, scale, solid radius]
+const QUAY_DECO := [["cl_bench", Vector2(4250, 4238), 1.0, 0.0], ["cl_bench", Vector2(4760, 4238), 1.0, 0.0], ["qy_pots", Vector2(4170, 4372), 0.8, 14.0], ["qy_pots", Vector2(4584, 4380), 0.8, 14.0],
+	["cr_barrels", Vector2(4180, 4210), 0.9, 16.0], ["cr_crate", Vector2(3898, 4212), 0.9, 16.0], ["pk_sacks", Vector2(4348, 4210), 1.0, 0.0], ["cr_barrels", Vector2(4590, 4212), 0.9, 16.0],
+	["qy_bollard", Vector2(3902, 4452), 0.8, 0.0], ["qy_bollard", Vector2(4002, 4452), 0.8, 0.0], ["qy_bollard", Vector2(4612, 4460), 0.8, 0.0], ["qy_bollard", Vector2(4692, 4460), 0.8, 0.0]]
+const QUAY_LAMPS := [Vector2(3850, 4242), Vector2(4300, 4242), Vector2(4660, 4242), Vector2(4960, 4242), Vector2(5180, 4242)]
 
 func harbour_road_d(p: Vector2) -> float:
 	var best := 1e9
@@ -910,20 +926,21 @@ func harbour_road_d(p: Vector2) -> float:
 		best = minf(best, p.distance_to(a + (b - a) * t))
 	return best
 
-# where the shingle ends and the sea begins, wandering along the shore
-# where the shingle starts at the top of the shore: ragged, not a ruler line
+# where the wood gives way to the green above the quay: ragged, not a ruler line
 func quay_top(x: float) -> float:
-	return 4280.0 + 18.0 * sin(x * 0.013) + 10.0 * sin(x * 0.031 + 2.0)
+	return 4052.0 + 20.0 * sin(x * 0.011) + 12.0 * sin(x * 0.029 + 2.0)
 
 func on_shore(p: Vector2) -> bool:
-	return QUAY_LAND.has_point(p) and p.y > quay_top(p.x)
+	return QUAY_LAND.has_point(p) and p.y > quay_top(p.x) and (p.x > 3700.0 or p.y > 4180.0 or harbour_road_d(p) < 60.0)
 
+# where the sand ends and the sea begins, wandering along the shore
 func sea_y(x: float) -> float:
 	return 4476.0 + 22.0 * sin(x * 0.006) + 12.0 * sin(x * 0.019 + 1.0)
 
 func harbour_walk(p: Vector2) -> bool:
+	if quay_wall_blocks(p): return false
 	if harbour_road_d(p) < 44.0: return true
-	if PIER.has_point(p): return true
+	if PIER.has_point(p) or JETTY.has_point(p): return true
 	if on_shore(p) and p.y < sea_y(p.x) - 10.0: return true
 	return false
 
@@ -938,49 +955,70 @@ func forest_hole(p: Vector2) -> bool:
 	var h := false
 	if harbour_road_d(p) < 96.0: h = true
 	elif p.y > 3570.0 and absf(p.x - 3512.0) < 220.0 and river_d(p) < 34.0: h = true
-	elif QUAY_LAND.has_point(p) and p.y > quay_top(p.x) - 40.0: h = true
+	elif QUAY_LAND.has_point(p) and p.y > quay_top(p.x) - 40.0 and p.x < 5440.0: h = true
 	else: h = p.y > sea_y(p.x) - 30.0
 	_hole_cache[key] = h
 	return h
 
-# what ground a 32px cell of the harbour gets, worked out once: 0 none (forest or water), 1 grass verge,
-# 2 road, 3 road edge, 4 shingle, 5 road over shingle
+# the forest's floor stops further back than its trees do, so the join is always under the front row of trunks
+func forest_floor_hole(p: Vector2) -> bool:
+	return forest_hole(p) or (p.x > 3640.0 and forest_hole(p + Vector2(0, 80)))
+
+# the still ground: the valley's own turf and earth, so the road reads as the same road, then the paving, the sand
+# and the quay wall between them
 var _hg_cache := {}
-func harbour_ground(cell: Vector2i, c: Vector2) -> int:
+func harbour_ground(cell: Vector2i, c: Vector2) -> bool:
 	var g = _hg_cache.get(cell)
 	if g != null: return g
-	var k := 0
-	if forest_hole(c) and c.y <= sea_y(c.x) + 16.0 and not (c.y > 3570.0 and absf(c.x - 3512.0) < 220.0 and river_d(c) < 4.0):
-		var rd: float = harbour_road_d(c)
-		var sh: bool = on_shore(c)
-		if sh: k = 5 if rd < 40.0 else 4
-		elif rd < 40.0: k = 2
-		elif rd < 54.0: k = 3
-		else: k = 1
+	var k: bool = forest_floor_hole(c) and c.y <= sea_y(c.x) + 16.0 and not (c.y > 3570.0 and absf(c.x - 3512.0) < 220.0 and river_d(c) < 4.0)
 	_hg_cache[cell] = k
 	return k
 
 func harbour_floor(cr: Rect2) -> void:
-	# ground: grass verges, the dirt road and the shingle
+	var st: Color = SEASON_TURF[G.season()]
+	var win: bool = G.season() == 3
 	for ty in range(int(floor(cr.position.y / 32.0)), int(ceil(cr.end.y / 32.0))):
 		for tx in range(int(floor(cr.position.x / 32.0)), int(ceil(cr.end.x / 32.0))):
+			var cell := Vector2i(tx, ty)
 			var at := Vector2(float(tx) * 32.0, float(ty) * 32.0)
 			var c := at + Vector2(16, 16)
-			var gk: int = harbour_ground(Vector2i(tx, ty), c)
-			if gk == 0: continue
-			var hv := hash_f(tx + 61, ty + 29)
-			var rd: float = 0.0 if gk == 2 else (47.0 if gk == 3 else 99.0)
-			var shore: bool = gk == 4 or gk == 5
-			if shore:
-				_tile_tint("sd%d" % (int(hv * 10.0) % 4), at, Color(0.98, 0.9, 0.74).lerp(Color(0.84, 0.8, 0.72), clampf((c.y - 4340.0) / 120.0, 0.0, 1.0)))
-				if hv > 0.9: Art.piece(cv, "e2_rock%d" % (1 + int(hv * 100.0) % 3), c + Vector2(0, 10), 0.5, Color(0.8, 0.78, 0.74))
-			else:
-				_tile_tint("gr0" if hv < 0.6 else "gr%d" % (1 + int(hv * 10.0) % 4), at, Color(0.88, 0.96, 0.86))
-				if hv > 0.86 and rd > 50.0: Art.piece(cv, "cl_tuft", c + Vector2(0, 12), 0.8)
-			if gk == 2 or gk == 5:
-				_tile_tint("sd%d" % (int(hv * 10.0) % 4), at, Color(1.0, 0.84, 0.7))
-			elif rd < 54.0 and not shore:
-				_tile_tint("sd%d" % (int(hv * 10.0) % 4), at, Color(1.0, 0.84, 0.7, 0.45))
+			if not harbour_ground(cell, c): continue
+			var hv := hash_f(tx, ty)
+			if paved.has(cell):
+				_tile_tint("cl_cobble", at, Color(0.92, 0.9, 0.88).darkened(hv * 0.08)); continue
+			if lane_cells.has(cell):
+				_tile_tint("sd%d" % (int(hv * 10.0) % 4), at, Color(0.98, 0.8, 0.68)); dirt_edges(cell, at, hv); continue
+			var k: float = vnoise(float(tx) / 9.0, float(ty) / 9.0) * 0.72 + vnoise(float(tx) / 3.0 + 31.0, float(ty) / 3.0 + 17.0) * 0.28
+			var base: Color = GRASS_LO.lerp(GRASS_HI, k)
+			_tile_tint("gr0" if hv < 0.6 else "gr%d" % (1 + int(hv * 10.0) % 4), at, Color(base.r * st.r, base.g * st.g, base.b * st.b))
+			if win: cv.draw_rect(Rect2(at, Vector2(32, 32)), Color(0.93, 0.96, 1.0, 0.72 + vnoise(float(tx) / 6.0 + 5.0, float(ty) / 6.0 + 9.0) * 0.20))
+			elif c.y < PROM.position.y and hash_f(tx + 61, ty + 29) > 0.80:
+				draw_tuft(c + Vector2(hv * 20.0 - 10.0, 10), "cl_tuftg" if hv > 0.5 else "cl_tuft", 0.55 + hv * 0.3, Color(0.9, 1.0, 0.84) if G.season() < 2 else Color(1.0, 0.9, 0.66))
+	var sr := Rect2(SAND_AT, Vector2(1952, 256))
+	if cr.intersects(sr):
+		var t := Art.tex("quay_sand.png")
+		var pr: Rect2 = cr.intersection(sr)
+		pr = Rect2(pr.position.floor(), pr.size.ceil())
+		if t != null: cv.draw_texture_rect_region(t, pr, Rect2(pr.position - SAND_AT, pr.size), Color(0.94, 0.95, 1.0) if win else Color.WHITE)
+	# the quay wall, with three flights of steps down to the sand
+	for i in int(PROM.size.x / 64.0) + 1:
+		var wx: float = PROM.position.x + float(i) * 64.0
+		if wx >= PROM.end.x or not cr.grow(64).has_point(Vector2(wx, PROM.end.y)): continue
+		if not quay_steps(wx + 32.0): Art.piece_tl(cv, "qy_wall", Vector2(wx, PROM.end.y - 6.0), Vector2(64, 24))
+		else:
+			for k2 in 3:
+				var sy: float = PROM.end.y - 6.0 + float(k2) * 9.0
+				cv.draw_rect(Rect2(wx + 4.0, sy, 56, 9), [Color("c4beb0"), Color("aca69c"), Color("948e86")][k2])
+				cv.draw_rect(Rect2(wx + 4.0, sy + 7.0, 56, 2), Color("5a5458"))
+			for sx in [wx, wx + 56.0]: cv.draw_rect(Rect2(sx, PROM.end.y - 10.0, 8, 32), Color("8a847e")); cv.draw_rect(Rect2(sx, PROM.end.y - 10.0, 8, 4), Color("c4beb0")); cv.draw_rect(Rect2(sx, PROM.end.y + 20.0, 8, 2), Color("423c40"))
+
+# the wall is only broken where there are steps: by each pier, and at the lighthouse end
+func quay_steps(x: float) -> bool:
+	for sx in [3952.0, 4400.0, 4656.0, 5104.0]: if absf(x - sx) < 36.0: return true
+	return false
+
+func quay_wall_blocks(p: Vector2) -> bool:
+	return p.x > PROM.position.x - 6.0 and p.x < PROM.end.x + 6.0 and p.y > PROM.end.y - 4.0 and p.y < PROM.end.y + 18.0 and not quay_steps(clampf(floorf((p.x - PROM.position.x) / 64.0) * 64.0 + PROM.position.x + 32.0, PROM.position.x, PROM.end.x))
 
 func lx_harbour(vis: Rect2, ds: Array) -> void:
 	if not Rect2(HB_X0 - 60.0, 3480, W - HB_X0 + 60.0, H - 3480).intersects(vis): return
@@ -1010,39 +1048,66 @@ func lx_harbour(vis: Rect2, ds: Array) -> void:
 			fl.append(Vector2(x, sea_y(x) + 2.0 + sw)); fl2.append(Vector2(x, sea_y(x) + 14.0 - sw * 0.6)); x += 24.0
 		cv.draw_polyline(fl, Color(0.95, 0.98, 1.0, 0.75), 3.0, true)
 		cv.draw_polyline(fl2, Color(0.85, 0.94, 1.0, 0.35), 2.0, true)
-	# the pier: planks on piles out over the water
-	if vis.grow(60).intersects(PIER):
-		for py in range(int(PIER.position.y), int(PIER.end.y), 12):
-			cv.draw_rect(Rect2(PIER.position.x, float(py), PIER.size.x, 11), Color("8a5a32"))
-			cv.draw_rect(Rect2(PIER.position.x, float(py) + 9.0, PIER.size.x, 2), Color("4a2e18"))
-		for side in [PIER.position.x - 4.0, PIER.end.x - 4.0]:
-			for py2 in range(int(PIER.position.y) + 30, int(PIER.end.y), 60):
-				cv.draw_rect(Rect2(side, float(py2), 8, 26), Color("3a2414"))
-	# a boat riding at the pier's end, and the beacon's glow on the water at night
-	if vis.grow(120).has_point(PIER.end):
-		var bob: float = sin(tms / 700.0) * 2.5
-		Art.piece(cv, "na_boat", Vector2(PIER.position.x - 70.0, PIER.end.y - 20.0 + bob), 2.4)
+	# the piers: planks on piles out over the water
+	for pr in [PIER, JETTY]:
+		if not vis.grow(60).intersects(pr): continue
+		cv.draw_rect(Rect2(pr.position.x + 6.0, pr.end.y, pr.size.x - 4.0, 10), Color(0, 0, 0, 0.25))
+		for py in range(int(pr.position.y), int(pr.end.y), 12):
+			cv.draw_rect(Rect2(pr.position.x, float(py), pr.size.x, 11), Color("8a5a32").lightened(hash_f(py, 7) * 0.06))
+			cv.draw_rect(Rect2(pr.position.x, float(py) + 9.0, pr.size.x, 2), Color("4a2e18"))
+		for side in [pr.position.x - 4.0, pr.end.x - 4.0]:
+			for py2 in range(int(pr.position.y) + 30, int(pr.end.y), 60):
+				cv.draw_rect(Rect2(side, float(py2), 8, 26), Color("3a2414")); cv.draw_rect(Rect2(side, float(py2), 8, 3), Color("a87848"))
 	var night: bool = float(G.s.time) >= 18.5 or float(G.s.time) < 6.0
-	if night and vis.grow(300).has_point(LIGHTHOUSE):
-		cv.draw_circle(LIGHTHOUSE + Vector2(0, -96), 70.0, Color(1.0, 0.85, 0.4, 0.12 + 0.05 * sin(tms / 400.0)))
+	var lit: bool = night and G.flag_get("lantern_lit")
+	if lit and vis.grow(400).has_point(LIGHTHOUSE):
+		# two soft beams going round, and the glow of the lamp room
+		var lc: Vector2 = LIGHTHOUSE + Vector2(0, -194)
+		for bk in 2:
+			var ba: float = tms / 3400.0 + float(bk) * PI
+			for q in 3:
+				var hw: float = 0.05 + 0.035 * float(q)
+				cv.draw_colored_polygon(PackedVector2Array([lc, lc + Vector2(cos(ba - hw) * 420.0, sin(ba - hw) * 200.0), lc + Vector2(cos(ba + hw) * 420.0, sin(ba + hw) * 200.0)]), Color(1.0, 0.92, 0.6, 0.085))
+		cv.draw_circle(lc, 60.0, Color(1.0, 0.85, 0.4, 0.12 + 0.05 * sin(tms / 400.0)))
+	# rowing boats, and Odo's once she floats
+	var bob: float = sin(tms / 700.0) * 2.0
+	if vis.grow(120).has_point(PIER.end): Art.piece(cv, "a13_boat", Vector2(PIER.position.x - 62.0, PIER.end.y - 40.0 + bob), 1.1)
+	if vis.grow(120).has_point(Vector2(4300, 4560)): Art.piece(cv, "a13_boat", Vector2(4300, 4568 - bob), 0.95, Color(0.86, 0.92, 0.96))
 	# y-sorted pieces
-	if vis.grow(200).has_point(LIGHTHOUSE): ds.append({"y": LIGHTHOUSE.y, "k": "ftree", "nm": "na_tower", "p": LIGHTHOUSE, "sc": 3.6, "mod": Color.WHITE})
-	if vis.grow(160).has_point(QUAY_CRANE): ds.append({"y": QUAY_CRANE.y, "k": "ftree", "nm": "na_crane", "p": QUAY_CRANE, "sc": 2.4, "mod": Color.WHITE})
-	for qp in QUAY_PALMS: if vis.grow(200).has_point(qp[0]): ds.append({"y": Vector2(qp[0]).y, "k": "ftree", "nm": qp[1], "p": Vector2(qp[0]) + Vector2(0, 6), "sc": 1.0, "mod": Color.WHITE})
-	if vis.grow(160).has_point(QUAY_NET): ds.append({"y": QUAY_NET.y, "k": "ftree", "nm": "na_fishnet", "p": QUAY_NET, "sc": 2.2, "mod": Color.WHITE})
-	for cp in [Vector2(4052, 4350), Vector2(4074, 4336), Vector2(3842, 4372)]:
-		if vis.grow(80).has_point(cp): ds.append({"y": cp.y, "k": "ftree", "nm": "pk_pots", "p": cp, "sc": 1.0, "mod": Color.WHITE})
-	for lp in [Vector2(3912, 4430), Vector2(3992, 4430)]:
-		if vis.grow(80).has_point(lp): ds.append({"y": lp.y, "k": "ftree", "nm": "tf_lamp" if night else "tf_lampo", "p": lp, "sc": 1.6, "mod": Color.WHITE})
+	var add := func(nm: String, at: Vector2, sc: float, dy: float = 0.0, mod: Color = Color.WHITE) -> void:
+		if vis.grow(260).has_point(at): ds.append({"y": at.y + dy, "k": "ftree", "nm": nm, "p": at, "sc": sc, "mod": mod})
+	add.call("qy_light_on" if lit else "qy_light", LIGHTHOUSE, 1.0)
+	add.call("a10_market", QUAY_HALL, 1.15)
+	add.call("a10_red", QUAY_LOFT, 1.15)
+	add.call("qy_crane", QUAY_CRANE, 0.95)
+	for qn in QUAY_NETS: add.call("qy_net", qn, 0.85)
+	for qp in QUAY_PALMS: add.call(qp[1], Vector2(qp[0]) + Vector2(0, 6), 1.0, -6.0)
+	for qt in QUAY_TREES: add.call(qt[1], Vector2(qt[0]) + Vector2(0, 6), qt[2], -6.0, Color.WHITE if G.season() != 3 else Color(0.88, 0.94, 1.0))
+	for qd in QUAY_DECO: add.call(qd[0], qd[1], qd[2])
+	for lp in QUAY_LAMPS: add.call("cl_lamp" if night else "cl_lampo", lp, 0.8)
+	if G.flag_get("lass_afloat"): add.call("qy_boat", Vector2(JETTY.end.x + 104.0, JETTY.end.y + 6.0 + bob), 1.0, -40.0)
+	else: add.call("qy_hull", QUAY_HULL, 0.9)
 	if vis.grow(100).has_point(Vector2(3754, 3515)):
 		ds.append({"y": 3515.0, "k": "ftree", "nm": "tf_sign1", "p": Vector2(3754, 3515), "sc": 2.0, "mod": Color.WHITE})
 		queue_tag(Rect2(3815, 3413, 170, 22), Vector2(3769, 3433), "Harbour Road", 170)
-	if vis.grow(100).has_point(Vector2(3892, 4300)): queue_tag(Rect2(3832, 4240, 170, 22), Vector2(3832, 4256), "Lantern Quay", 170)
+	if vis.grow(100).has_point(Vector2(3830, 4180)): queue_tag(Rect2(3760, 4130, 170, 22), Vector2(3760, 4146), "Lantern Quay", 170)
 
 func harbour_rounds() -> Array:
-	return [[Vector2(QUAY_PALMS[0][0]) + Vector2(0, -6), 10.0], [Vector2(QUAY_PALMS[1][0]) + Vector2(0, -6), 10.0], [LIGHTHOUSE + Vector2(0, -8), 34.0], [QUAY_CRANE + Vector2(0, -6), 18.0], [QUAY_NET + Vector2(0, -4), 16.0],
+	var qr: Array = []
+	for qp in QUAY_PALMS: qr.append([Vector2(qp[0]) + Vector2(0, -6), 10.0])
+	for qt in QUAY_TREES: qr.append([Vector2(qt[0]) + Vector2(0, -6), 14.0])
+	for qd in QUAY_DECO: if float(qd[3]) > 0.0: qr.append([Vector2(qd[1]) + Vector2(0, -8), qd[3]])
+	for qn in QUAY_NETS: for ex in [-50.0, -17.0, 17.0, 50.0]: qr.append([Vector2(qn) + Vector2(ex, -6), 9.0])
+	for lp in QUAY_LAMPS: qr.append([Vector2(lp) + Vector2(0, -4), 5.0])
+	for lx in [-26.0, 0.0, 26.0]: qr.append([LIGHTHOUSE + Vector2(lx, -16), 20.0])
+	for hx in [-104.0, -78.0, -52.0, -26.0, 0.0, 26.0, 52.0, 78.0, 104.0]: qr.append([QUAY_HALL + Vector2(hx, -24), 24.0])
+	for hx in [-60.0, -30.0, 0.0, 30.0, 60.0]: qr.append([QUAY_LOFT + Vector2(hx, -24), 24.0])
+	for hx in [-66.0, -33.0, 0.0, 33.0, 66.0]: if not G.flag_get("lass_afloat"): qr.append([QUAY_HULL + Vector2(hx, -14), 16.0])
+	qr.append([QUAY_CRANE + Vector2(-30, -8), 16.0])
+	qr.append_array([
 		[LANDING_FIRE + Vector2(0, -6), 22.0], [DEPTH_BOARD + Vector2(0, -6), 18.0], [CAMP_STASH + Vector2(0, -6), 14.0],
-		[LIFT + Vector2(-86, -62), 10.0], [LIFT + Vector2(86, -62), 10.0], [WARN_SIGNS[0] + Vector2(0, -4), 8.0], [WARN_SIGNS[1] + Vector2(0, -4), 8.0]]
+		[LIFT + Vector2(-86, -62), 10.0], [LIFT + Vector2(86, -62), 10.0], [WARN_SIGNS[0] + Vector2(0, -4), 8.0], [WARN_SIGNS[1] + Vector2(0, -4), 8.0]])
+	return qr
 
 # Delvers' Landing: the fire, the depth board and the stash (drawn y-sorted with the rest)
 func landing_ds(ds: Array, vis: Rect2) -> void:

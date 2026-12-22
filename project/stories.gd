@@ -175,8 +175,31 @@ const STORIES := {
 			{"t": "Come back after dark (8pm to 4am) and look through the great telescope.", "do": "count", "key": "stargaze", "goal": 1}],
 		"reward": {"friend": {"fenn": 25}, "flag": "obs_done",
 			"text": "The observatory is open. One constellation stands highest each season: look at it through the great telescope and it goes into Fenn's catalogue."}},
+	# v0.63: Lantern Quay. Odo let a lamp go out once. This is what he's been doing about it
+	"seat": {"n": "The Empty Seat", "who": "odo", "sys": "The quay", "hearts": 3, "day": 10, "need": "lantern_lit",
+		"blurb": "There's a boat up on trestles at Lantern Quay. Odo has been building her for years and won't say who for.",
+		"stages": [
+			{"t": "Ask Odo about the boat on the trestles.", "do": "talk", "npc": "odo",
+				"lines": [["Odo", "You lit the lamp, so you'd better have the rest of it. The Marrow Lass came in on a night I'd let it go out."],
+					["Odo", "Everybody got ashore. Tolly was last off her. He's not set foot in a boat since, and he's never once said why, because he knows I know."],
+					["Odo", "So I've been building him another. Nine years. I can't get the last planks on. I run out of nerve before I run out of wood."],
+					["Odo", "Mind you, I've also run out of wood."]]},
+			{"t": "Bring Odo 6 driftwood and 300g for the last of the planking.", "do": "bring", "npc": "odo", "gold": 300, "items": {"driftwood": 6},
+				"lines": [["Odo", "Tidal Cove driftwood. That's sea timber, that. It already knows how to float."],
+					["Odo", "She'll want a sail. Marta's got a bolt of cloth she thinks I haven't seen."]]},
+			{"t": "Ask Marta about sailcloth.", "do": "talk", "npc": "marta",
+				"lines": [["Marta", "He thinks I haven't seen him looking at it. I cut it to size two winters ago."],
+					["Marta", "Take it. Tell him it was going spare. And tell him the red stripe's not negotiable."]]},
+			{"t": "Odo is rigging her. Give him two days.", "do": "wait", "days": 2},
+			{"t": "Tell Tolly there's a seat in a boat with his name on it.", "do": "talk", "npc": "tolly",
+				"lines": [["Tolly", "No."], ["Tolly", "...Is it on the left? I always sat on the left."],
+					["Tolly", "I'm not saying I'll get in. I'm saying I'll come and look at the seat."],
+					["Tolly", "After dark. If I'm going to make a fool of myself I'll do it by lamplight."]]},
+			{"t": "Go to the boat at Lantern Quay after dark (7pm to midnight).", "do": "count", "key": "seat_night", "goal": 1}],
+		"reward": {"friend": {"odo": 25, "tolly": 25}, "flag": "lass_afloat",
+			"text": "The Second Chance is afloat at Lantern Quay. On fair days she goes out at dusk, and there's room for you."}},
 }
-const ORDER := ["seed", "stray", "quarry", "mirror", "leg_dawn", "leg_lion", "leg_queen", "leg_frost", "vault", "spring", "obs"]
+const ORDER := ["seed", "stray", "quarry", "mirror", "leg_dawn", "leg_lion", "leg_queen", "leg_frost", "vault", "spring", "obs", "seat"]
 
 # ---------------------------------------------------------------- state
 func st() -> Dictionary:

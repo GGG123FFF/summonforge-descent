@@ -1,4 +1,4 @@
-extends "res://world_folk.gd"
+extends "res://world_end.gd"
 # The overworld's test layer. world_core.gd holds the game itself (data, logic, drawing, HUD); this file
 # extends it with the screenshot presets (--shot=<name>) and the self-test (--selftest).
 # The scene attaches THIS script, so the game runs through here - core calls run_tests()/_setup_shot()
@@ -23,6 +23,29 @@ func _setup_shot() -> void:
 		else: G.s.flags["cove_boat"] = false
 		enter_room(rq[0]); P.pos = Vector2(float(xy[0]), float(xy[1])); P.face = Vector2.DOWN
 		return
+	if shot.begins_with("mn_"):
+		# dev: menus and messages that have to fit: mn_market, mn_note, mn_light, mn_last
+		G.fresh(); G.s.intro = true; G.s.ch1_done = true; G.s.day = 9; G.s.time = 12.0; G.s.wx = 1; G.set_flag("lantern_lit"); _build_solids(); npc_init()
+		for w in G.QUAY_SWAPS: G.s.crops[w[0]] = 5
+		P.pos = QUAY_HALL + Vector2(0, 40)
+		match shot:
+			"mn_market": quay_market()
+			"mn_note": enter_room("market"); G.set_flag("quarry_charges"); npc_menu("brann", true)
+			"mn_light": quay_light(); mode = "dlg"; dlg_i = dlg.size() - 2; dlg_c = 999.0
+			"mn_last": stage_all(FIRE_AT); G.s.wed = 1; finale_choice()
+		return
+	if shot.begins_with("end_"):
+		# dev: --shot=end_0 (the gathering), end_2 (the lamps), end_9 (the credits)
+		G.s.ch1_done = true; G.s.bosses = 4; G.s.chapter = 6; G.s.day = 40; G.s.hero_name = "Jon"
+		for ff in ["lantern_lit", "lass_afloat"]: G.set_flag(ff)
+		_build_solids()
+		start_ending()
+		if shot == "end_0": cs_i = 1; title_s = ""; cs_next()
+		else: finale_two("all"); cs = cs.slice(0) ; cs_i = -1; cs_next()
+		if shot == "end_9":
+			for k in cs.size(): if cs[k].t == "roll": cs_i = k - 1; title_s = ""; dlg = []; cs_next(); cs_t = 11.0; break
+		if shot == "end_w": G.finale_fire = false; stage_clear(); G.s.time = 11.0; wedding_cs(); cs_i = 1; title_s = ""; cs_next()
+		return
 	if shot.begins_with("fk_"):
 		# dev: --shot=fk_DAY_HHMM_X_Y puts the villagers where that hour finds them; whoever's near is mid-conversation
 		var fq := shot.split("_")
@@ -33,6 +56,7 @@ func _setup_shot() -> void:
 		for k in npc_bub: npc_bub[k].t = 60.0
 		return
 	if shot.begins_with("at_"):
+		if "--lit" in OS.get_cmdline_user_args(): G.set_flag("lantern_lit"); G.set_flag("lass_afloat")
 		# dev: --shot=at_X_Y stands you at (X, Y) at noon on a settled mid-game save
 		var q := shot.split("_")
 		G.s.ch1_done = true; G.s.day = 20; G.s.time = 12.0; G.s.wx = 0
@@ -743,7 +767,7 @@ func m_route(a: Vector2, b: Vector2, box: Rect2) -> float:
 
 # ---- dev: --perf walks the camera through every zone and times the script work of each frame
 var perf_only: String = ""
-var perf_zones := [["farm house and yard", Vector2(600, 800)], ["farm fields + paddocks", Vector2(1300, 900)], ["east fields, all planted", Vector2(2200, 1100)], ["south fields + wood", Vector2(2000, 1550)], ["Tidal Cove, low water", Vector2(900, 620)], ["Tidal Cove, high water", Vector2(900, 460)], ["Thornwood, by the oak", Vector2(760, 900)], ["Thornwood, in the trees", Vector2(1130, 1200)], ["village square", Vector2(1240, 2500)],
+var perf_zones := [["farm house and yard", Vector2(600, 800)], ["farm fields + paddocks", Vector2(1300, 900)], ["east fields, all planted", Vector2(2200, 1100)], ["south fields + wood", Vector2(2000, 1550)], ["Tidal Cove, low water", Vector2(900, 620)], ["Tidal Cove, high water", Vector2(900, 460)], ["Thornwood, by the oak", Vector2(760, 900)], ["Thornwood, in the trees", Vector2(1130, 1200)], ["village square", Vector2(1240, 2500)], ["Lantern Quay", Vector2(4560, 4330)],
 	["Pond Green", Vector2(2150, 2600)], ["Garden Lane", Vector2(1600, 3160)], ["Brookside", Vector2(4122, 2690)], ["Lost Temple", Vector2(3628, 800)], ["Cinder Stair", Vector2(1280, 3880)],
 	["Gate Court + lava lake", Vector2(1280, 4230)], ["Harbour Road", Vector2(3612, 3880)], ["Lantern Quay", Vector2(3952, 4380)],
 	["village square, rain at night", Vector2(1240, 2500)], ["market (room)", Vector2(640, 450)]]
@@ -2393,13 +2417,22 @@ func run_tests() -> void:
 		if st.t == "say": dlg_c = 999.0; cs_next()
 		else: cs_t = 99.0; cs_tick(0.016)
 	check("intro cutscene plays through and sets the objective", mode == "play" and G.s.intro and objective().contains("Ember"))
-	G.s.bosses = 4; start_ending(); g2 = 0
-	while mode == "cs" and g2 < 4000:
-		g2 += 1
-		var st2: Dictionary = cs[cs_i]
-		if st2.t == "say": dlg_c = 999.0; cs_next()
-		else: cs_t = 99.0; cs_tick(0.016)
-	check("ending cutscene plays through and is remembered", mode == "play" and G.flag_get("ending"))
+	G.s.bosses = 4; G.s.chapter = 6; G.s.ch1_done = true
+	check("ending: the goal is to come home, and the arrow points at the village", finale_ready() and objective().contains("lamps") and objective_pos() == FARM_GATE)
+	start_ending(); run_out_cs()
+	check("ending: everyone's there, in a ring, and nobody's in the well", stage_on and G.NPCS.keys().all(func(k): return npc_here(k) and not out_blocked(npcs[k].pos)) and finale_step == "choose" and not G.flag_get("ending"))
+	finale_choice()
+	check("ending: somebody has to light the last lamp", mode == "menu" and menu_items.size() == 3)
+	close_menu()
+	check("ending: walking away from the question only asks it again", finale_step == "choose" and finale_ready())
+	finale_step = ""; finale_two("all"); run_out_cs()
+	check("ending: it plays through, credits and all, and is remembered", mode == "play" and G.flag_get("ending") and not finale_ready() and not stage_on and roll.is_empty() and G.ach_check().has("The Last Calling"))
+	# skipping still gets you where the cutscene was going
+	G.s.flags.erase("ending"); G.s.chapter = 6; start_ending()
+	var had: bool = cs_on_done.is_valid()
+	run_cs([])
+	check("ending: skipping the first half still asks the question", had and finale_step == "choose")
+	finale_step = ""; stage_clear(); G.set_flag("ending"); mode = "play"
 	# a save that went through JSON (ints become floats) must still work everywhere
 	G.fresh(); G.s.bosses = 2; G.s.day = 5; G.save(); G.fresh(); Save.load_game(); G.s.merge(Save.data["g"], true)
 	var rt: Dictionary = JSON.parse_string(JSON.stringify(G.s))
@@ -2872,6 +2905,7 @@ func run_tests() -> void:
 	test_thorn()
 	test_cove()
 	test_folk()
+	test_quay()
 
 # ---------------------------------------------------------------- v0.44: beyond the hedge
 func test_valley() -> void:
@@ -4362,6 +4396,192 @@ func test_cove() -> void:
 
 func wm_make(at: Vector2, hp: float, st: String = "roam") -> Dictionary:
 	return {"pos": at, "hp": hp, "mhp": hp, "k": "tf_slime_black", "st": st, "t": 9.0, "face": Vector2.LEFT, "hurt": 0.0, "kb": Vector2.ZERO, "tgt": at}
+
+# plays a cutscene to its end at once
+func run_out_cs() -> void:
+	var g3 := 0
+	while mode == "cs" and g3 < 4000:
+		g3 += 1
+		if cs[cs_i].t == "say": dlg_c = 999.0; cs_next()
+		else: cs_t = 999.0; cs_tick(0.016)
+
+# ---- the fuzzer (dev, --fuzz [--seed=N] [--steps=N]): walks up to everything it can find, in every place, at every
+# hour, picks from every menu at random, and shouts if the save goes bad, a mode gets stuck or the hero ends up in a wall
+func run_fuzz() -> void:
+	var seed_n := 1; var steps := 6000
+	for ua in OS.get_cmdline_user_args():
+		if ua.begins_with("--seed="): seed_n = int(ua.substr(7))
+		if ua.begins_with("--steps="): steps = int(ua.substr(8))
+	test_mode = true; soak = true; Tr.instant = true
+	seed(seed_n); rng.seed = seed_n
+	G.fresh(); G.s.intro = true; G.s.hero_name = "Jon"
+	var stage: int = seed_n % 4
+	if stage >= 1: G.s.ch1_done = true; G.s.chapter = 2; G.s.gold = 6000; G.s.ore = 60; G.s.stone = 200; G.s.day = 12; G.s.elems[0] = true
+	if stage >= 2:
+		G.s.bosses = 2; G.s.descent_best = 12; G.s.day = 30; G.s.gold = 40000; G.s.chapter = 4; G.s.elems = [true, true, true, false]
+		for id in G.NPCS: G.s.friend[id] = 55
+		for c in G.CROP_ORDER: G.s.seeds[c] = 10; G.s.crops[c] = 12
+	if stage >= 3:
+		G.s.bosses = 4; G.s.descent_best = 24; G.s.day = 60; G.s.chapter = 6; G.s.elems = [true, true, true, true]
+		for id in G.NPCS: G.s.friend[id] = 100
+		for bk in G.FARM_BUILD_ORDER: G.set_flag(G.build_flag(String(bk)))
+		for ff in ["lantern_lit", "ferry_fix", "ending", "thorn_open", "thorn_cut", "quarry_bridge", "seedhouse_open"]: G.set_flag(ff)
+	_build_solids(); build_roads(); sync_herd()
+	var pts: Array = audit_points().values()
+	for id in HOME_DOORS: pts.append(HOME_DOORS[id] + Vector2(0, 34))
+	for v in [QUAY_HALL, QUAY_LOFT, LIGHTHOUSE]: pts.append(v + Vector2(0, 28))
+	for v in [Q_JETTY, JETTY.get_center(), QUAY_HULL + Vector2(-40, 24), COVE_DOOR + Vector2(-40, 0), Vector2(1450, 640), POND + Vector2(0, -150), BOARD + Vector2(0, 30), WELL + Vector2(0, 90), STALL_POS + Vector2(0, 40)]: pts.append(v)
+	for k in G.CART_STOPS: pts.append(Vector2(G.CART_STOPS[k].pos) + Vector2(0, 36))
+	for k in NODES: pts.append(NODES[k])
+	var seen := {}; var bad := {}; var modes := {}; var rooms := {}
+	for n in steps:
+		var before: String = "%s|%s" % [room, mode]
+		var did := ""
+		modes[mode] = int(modes.get(mode, 0)) + 1; rooms[room] = int(rooms.get(room, 0)) + 1
+		match mode:
+			"play":
+				if room == "": P.pos = pts[rng.randi() % pts.size()] + Vector2(rng.randf_range(-30, 30), rng.randf_range(-20, 20))
+				else:
+					var zs: Vector2 = {"thorn": TH, "cove": CV, "pass": Vector2(1280, PASS_H)}.get(room, Vector2(1280, 720))
+					for q in 30:
+						var p := Vector2(rng.randf_range(60, zs.x - 60), rng.randf_range(100, zs.y - 40))
+						if not blocked(p): P.pos = p; break
+					if rng.randf() < 0.06:
+						var ou: Array = [Vector2(640, 580)]
+						P.pos = ou[0]
+				P.face = [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT][rng.randi() % 4]
+				if rng.randf() < 0.3: G.hb_select(rng.randi() % 10)
+				var tg: Dictionary = find_target()
+				did = String(tg.get("id", "-"))
+				seen[did.split(":")[0] + ":" + (did.split(":")[1] if did.contains(":") else "")] = true
+				var rm0: String = room
+				if not tg.is_empty(): interact(tg)
+				if did == "r:out" and room == rm0 and mode == "play": bad["cannot leave " + rm0] = n
+				if rng.randf() < 0.02: open_inventory()
+				if rng.randf() < 0.006 and mode == "play": room = ""; room_via = {}; enter_room_now(["observatory", "fen", "pasture", "vault", "quarry", "orchard", "camp", "seedhouse"][rng.randi() % 8])
+				if rng.randf() < 0.05: act_finish()
+			"menu":
+				did = "pick %s" % (String(menu_items[0].id) if not menu_items.is_empty() else "none")
+				if menu_items.is_empty(): bad["empty menu: " + menu_title] = n; close_menu()
+				elif rng.randf() < 0.12: close_menu()
+				else: menu_pick(rng.randi() % menu_items.size())
+			"dlg": dlg_c = 999.0; advance_dlg()
+			"cs": run_out_cs()
+			"fish":
+				for q in 40:
+					if mode == "fish": fish_tick(0.1)
+					if rng.randf() < 0.3 and mode == "fish": fish_press()
+				if mode == "fish": fish_end("")
+			"place":
+				if rng.randf() < 0.5: place_confirm()
+				else: place_cancel()
+			"panel": mode = "play"; panel_kind = ""
+			_: mode = "play"
+		G.s.time = float(G.s.time) + rng.randf() * 0.12
+		if float(G.s.time) >= 23.9 and mode == "play": room = ""; room_via = {}; sleep_now(); mode = "play"
+		if n % 5 == 0 and mode == "play": npc_tick(0.5); vx_tick(0.1); herd_tick(0.1)
+		# has anything gone wrong
+		if int(G.s.gold) < 0: bad["gold below zero after %s (%s)" % [did, before]] = n; G.s.gold = 1000
+		if float(G.s.en) < -0.01 or float(G.s.en) > float(G.max_en()) + 0.01: bad["energy %s after %s (%s)" % [G.s.en, did, before]] = n; G.s.en = 50.0
+		if int(G.s.ore) < 0 or G.stone() < 0 or int(G.s.feed) < 0: bad["stock below zero after %s (%s)" % [did, before]] = n; G.s.ore = 5; G.s.stone = 5; G.s.feed = 5
+		for kk in ["seeds", "crops"]: for it in G.s[kk]: if int(G.s[kk][it]) < 0: bad["%s %s below zero after %s (%s)" % [kk, it, did, before]] = n; G.s[kk][it] = 0
+		if mode == "play" and room != before.split("|")[0] and blocked(P.pos): bad["arrived inside something: %s -> %s %s after %s" % [before, room, P.pos.round(), did]] = n
+		if n % 400 == 399:
+			G.s.gold = maxi(int(G.s.gold), 3000); G.s.en = float(G.max_en())
+			var a1: String = JSON.stringify(G.s); G.save(); Save.load_game(); G.reload()
+			var a2: String = JSON.stringify(JSON.parse_string(a1)); var a3: String = JSON.stringify(JSON.parse_string(JSON.stringify(G.s)))
+			if a2.length() != a3.length(): bad["save changed size on reload: %d -> %d" % [a2.length(), a3.length()]] = n
+			sync_herd()
+	print("FUZZ seed %d: %d steps, day %d, %d kinds of thing touched, %d places, modes %s" % [seed_n, steps, int(G.s.day), seen.size(), rooms.size(), str(modes)])
+	print("FUZZ places %s" % str(rooms))
+	for b in bad: print("FUZZ BAD step %d: %s" % [bad[b], b])
+	print("FUZZ DONE"); get_tree().quit(0)
+
+# ---- Lantern Quay (v0.63)
+func test_quay() -> void:
+	G.fresh(); G.s.ch1_done = true; G.s.intro = true; room = ""; mode = "play"; G.s.wx = 0; G.s.time = 12.0; G.s.day = 9; _build_solids(); build_roads()
+	P.pos = Vector2(3631, 3405)
+	var spots := {"market": QUAY_HALL + Vector2(0, 30), "loft": QUAY_LOFT + Vector2(0, 30), "lighthouse": LIGHTHOUSE + Vector2(0, 30), "jetty": Q_JETTY, "pier": PIER.get_center(), "the boat": QUAY_HULL + Vector2(-40, 24), "cart stop": Vector2(G.CART_STOPS.quay.pos) + Vector2(0, 40), "cove steps": COVE_DOOR + Vector2(-40, 0), "beach, west": Vector2(3800, 4420), "beach, east": Vector2(5200, 4420), "the green": Vector2(4700, 4110)}
+	var rc: Array = land_reach(Vector2(3631, 3405), spots.values(), Rect2(HB_X0, 3380, W - HB_X0, H - 3380))
+	for i in rc.size(): check("quay: you can walk to %s" % spots.keys()[i], rc[i])
+	check("quay: the wall is a wall, and the steps are steps", out_blocked(Vector2(4250, 4326)) and not out_blocked(Vector2(3952, 4326)) and not out_blocked(Vector2(4656, 4326)))
+	check("quay: none of it is off its art", ["qy_light", "qy_light_on", "qy_boat", "qy_hull", "qy_crane", "qy_net", "qy_pots", "qy_bollard", "qy_wall", "a10_market", "a10_red"].all(func(k): return Art.atlas.has(k)) and Art.tex("quay_sand.png") != null)
+	# the market
+	var money: int = int(G.s.gold)
+	var ok := true; var uniq := {}
+	for d in range(1, 57):
+		G.s.day = d
+		var sw: Array = G.quay_swaps()
+		if sw.size() != 3: ok = false
+		for i in sw:
+			uniq[i] = true
+			if not G.FISH.has(G.QUAY_SWAPS[i][0]): ok = false
+	check("quay market: three swaps every day of the year, and they all come round", ok and uniq.size() == G.QUAY_SWAPS.size())
+	G.s.day = 9
+	var si: int = G.quay_swaps()[0]
+	var sw0: Array = G.QUAY_SWAPS[si]
+	check("quay market: no fish, no swap", G.swap_do(si).contains("need"))
+	G.inv_add("crops", String(sw0[0]), int(sw0[1]) * 2)
+	check("quay market: a swap takes the fish and pays no gold", G.swap_do(si).begins_with("Swapped") and G.crops_of(String(sw0[0])) == int(sw0[1]) and int(G.s.gold) == money)
+	check("quay market: once a day each", G.swap_done(si) and G.swap_do(si).contains("gone") and G.crops_of(String(sw0[0])) == int(sw0[1]))
+	var worth := true
+	for w in G.QUAY_SWAPS:
+		if String(w[2]) == "crops" and G.item_sell(String(w[3])) * int(w[4]) > G.item_sell(String(w[0])) * int(w[1]): worth = false
+	check("quay market: nothing you swap for sells for more than the fish did", worth)
+	P.pos = QUAY_HALL + Vector2(0, 26)
+	check("quay market: opens from the door", String(find_target().get("id", "")) == "wq:market")
+	interact(find_target()); check("quay market: the menu lists three and a way out", mode == "menu" and menu_items.size() == 4); close_menu()
+	# the light
+	P.pos = LIGHTHOUSE + Vector2(0, 26); interact(find_target())
+	check("lighthouse: dark until the lantern's lit", mode == "dlg" and String(dlg[0].text).contains("locked")); mode = "play"
+	G.set_flag("lantern_lit"); G.s.en = 20.0; interact(find_target())
+	check("lighthouse: lit, it's a view, tomorrow's weather and a breath of air", mode == "dlg" and G.s.en == 35.0 and dlg.size() >= 3); mode = "play"
+	var wxs := true
+	for d in range(1, 40):
+		G.s.day = d; var w1: int = G.wx_ahead(); G.s.day = d + 1
+		if G.roll_weather() != w1: wxs = false
+	check("lighthouse: the forecast is always right", wxs)
+	# the empty seat, start to finish
+	G.s.day = 12; G.s.friend["odo"] = 60; G.s.friend["tolly"] = 60; G.s.gold = 1000; G.inv_add("crops", "driftwood", 6)
+	check("seat: Odo has something to tell you once the lamp's lit", St.status("seat") == "ready")
+	St.npc_act("odo", "seat")
+	check("seat: asking him starts it", St.status("seat") == "active" and St.stage_i("seat") == 1)
+	St.npc_act("odo", "seat"); St.npc_act("marta", "seat")
+	check("seat: timber, then cloth, then two days", St.stage_i("seat") == 3 and int(G.s.gold) == 700 and G.crops_of("driftwood") == 0)
+	G.s.day += 2; St.refresh(); St.npc_act("tolly", "seat")
+	check("seat: Tolly says no, which means yes", St.stage_i("seat") == 5)
+	G.s.time = 12.0; P.pos = QUAY_HULL + Vector2(-40, 24); interact(find_target())
+	check("seat: not in daylight", mode == "dlg" and dlg.size() == 1); mode = "play"
+	G.s.time = 20.0; interact(find_target())
+	var gu := 0
+	while mode == "dlg" and gu < 60: gu += 1; dlg_c = 999.0; advance_dlg()
+	check("seat: after dark he gets in, and she floats", G.flag_get("lass_afloat") and St.status("seat") == "done" and not blocked(P.pos))
+	check("seat: where she stood is beach again", not out_blocked(QUAY_HULL + Vector2(0, -14)))
+	G.s.day = 14; G.s.time = 18.0; mode = "play"; P.pos = JETTY.get_center()
+	check("sail: she goes out at dusk on fair days", G.is_fair() and sail_ready() and String(find_target().get("id", "")) == "wq:sail")
+	interact(find_target()); check("sail: and asks you along", mode == "menu"); G.s.en = 10.0; menu_pick(0)
+	check("sail: once a fair, and it does you good", G.s.en == float(G.max_en()) and not sail_ready()); mode = "play"
+	# things the 1.0 audit found
+	G.fresh(); room = "house"; G.s.furn = ["rug", "lamp"]; G.s.fpos = {"lamp:1": [400, 424]}
+	P.pos = Vector2(400, 420)
+	var was: bool = blocked(P.pos)
+	unstick()
+	check("audit: wherever you wake up, you can walk away from it", not blocked(P.pos) and P.pos.distance_to(Vector2(400, 420)) < 200.0)
+	if not was: print("  (nothing was in the way)")
+	G.stat_add("guardians")
+	var mg: Array = G.MISSIONS.filter(func(m): return String(m.id) == "m_guard")
+	check("audit: beating a mine guardian counts for The First Guardian", not mg.is_empty() and G.mission_done(mg[0]))
+	room = "pass"; pass_sp = {}; P.pos = PASS_PTS[4]
+	check("audit: the pass looks after itself however you got there", pass_target(P.pos) != null and pass_sp.has("ore"))
+	var keyed := {}
+	for m in G.MISSIONS: if String(m.kind) == "stat": keyed[String(m.key)] = true
+	for a in G.ACHIEVEMENTS: if String(a.kind) == "stat": keyed[String(a.key)] = true
+	var srcs := ""
+	for sf in ["g.gd", "world_core.gd", "world_valley.gd", "world_wood.gd", "world_cove.gd", "world_quay.gd", "combat.gd", "cards.gd", "stories.gd", "scenes.gd", "world_land.gd"]: srcs += FileAccess.get_file_as_string("res://" + sf)
+	var unearned: Array = keyed.keys().filter(func(k): return not srcs.contains("stat_add(\"%s\"" % k))
+	if srcs.length() > 1000: check("audit: every mission and achievement that counts something can be earned", unearned.is_empty())
+	if not unearned.is_empty(): print("  ", unearned)
+	G.fresh(); _build_solids(); room = ""; mode = "play"
 
 # ---- the living village (v0.62): everyone has a day, an evening and something to say
 func test_folk() -> void:

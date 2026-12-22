@@ -57,6 +57,7 @@ func _ready() -> void:
 		if a2 == "--selftest": call_deferred("selftest"); return
 		if a2 == "--updtest": call_deferred("updtest"); return
 	if shot == "options": page = "options"
+	if shot == "credits": page = "credits"
 	if shot == "update": page = "update"
 	if shot == "upddiag": page = "upddiag"
 
@@ -69,6 +70,8 @@ func opt_row(id: String) -> int:
 func _unhandled_input(ev: InputEvent) -> void:
 	if Inp.rb >= 0 or Tr.busy(): return
 	if page == "credits":
+		if ev.is_action_pressed("up") or ev.is_action_pressed("ui_up"): cred_y = maxf(0.0, cred_y - 60.0); cred_hold = 4.0; return
+		if ev.is_action_pressed("down") or ev.is_action_pressed("ui_down"): cred_y = minf(cred_max, cred_y + 60.0); cred_hold = 4.0; return
 		if (ev is InputEventKey or ev is InputEventJoypadButton or ev is InputEventMouseButton) and ev.pressed: page = "options"; sel = opt_row("credits")
 		return
 	if page == "controls":
@@ -115,7 +118,7 @@ func go(id: String) -> void:
 		"options": page = "options"; sel = 0
 		"extras": page = "extras"; sel = 0
 		"controls": page = "controls"
-		"credits": page = "credits"
+		"credits": page = "credits"; cred_y = 0.0; cred_hold = 2.5
 		"update":
 			page = "update"; sel = 0
 			if upd_state == "idle": check_update()
@@ -358,6 +361,9 @@ func _on_zip_done(result: int, code: int, _headers: PackedStringArray, _body: Pa
 func _process(d: float) -> void:
 	t += d
 	secret_t -= d
+	if page == "credits":
+		cred_hold -= d
+		if cred_hold <= 0.0: cred_y = minf(cred_max, cred_y + d * 26.0)
 	frames += 1
 	if upd_state == "downloading" and http_zip.get_body_size() > 0:
 		upd_pct = float(http_zip.get_downloaded_bytes()) / float(http_zip.get_body_size())
@@ -458,19 +464,33 @@ func _draw() -> void:
 	if page == "main" and has_game():
 		var fy: float = panel_r.end.y + 34.0
 		draw_rect(Rect2(290, fy - 16, 700, 26), Color(0, 0, 0, 0.3))
-		draw_string(f, Vector2(0, fy), "Day %d  ·  %s  ·  %d gold  ·  %d guardians down  ·  Valley Record %d%%" % [int(G.s.day), G.season_name(), int(G.s.gold), int(G.s.bosses), int(floor(G.valley_pct()))], HORIZONTAL_ALIGNMENT_CENTER, 1280, 14, Art.UI_BRASS if G.flag_get("valley_record_done") else Art.UI_MUTED)
+		draw_string(f, Vector2(0, fy), "Day %d  ·  %s  ·  %d gold  ·  %d guardians down  ·  Valley Record %d%%%s" % [int(G.s.day), G.season_name(), int(G.s.gold), int(G.s.bosses), int(floor(G.valley_pct())), "  ·  The lamps are lit" if G.flag_get("ending") else ""], HORIZONTAL_ALIGNMENT_CENTER, 1280, 14, Art.UI_BRASS if G.flag_get("valley_record_done") else Art.UI_MUTED)
+
+# the credits roll by themselves inside the panel; up and down move them by hand
+var cred_y := 0.0
+var cred_max := 0.0
+var cred_hold := 2.5
+func credit_rows(f: Font) -> Array:
+	var out: Array = []
+	for ln in FileAccess.get_file_as_string("res://credits.txt").split("\n"):
+		if ln.strip_edges() == "": out.append(["", false]); continue
+		var big: bool = ln == ln.to_upper()
+		for w in wrap_text(f, ln, 730.0, 22 if big else 16): out.append([w, big])
+	return out
 
 func draw_credits(f: Font) -> void:
 	var r := Rect2(240, 150, 800, 440)
 	draw_rect(r.grow(10), Color(0, 0, 0, 0.18))
 	Art.panel(self, r, 0.94)
-	var txt := FileAccess.get_file_as_string("res://credits.txt")
-	var y := 196.0
-	for ln in txt.split("\n"):
-		var big: bool = ln == ln.to_upper() and ln != ""
-		draw_string(f, Vector2(240, y), ln, HORIZONTAL_ALIGNMENT_CENTER, 800, 22 if big else 16, Art.UI_BRASS if big else Art.UI_INK)
-		y += 34.0 if big else 26.0
-	draw_string(f, Vector2(240, 574), "Press any button to go back", HORIZONTAL_ALIGNMENT_CENTER, 800, 13, Art.UI_MUTED)
+	var rows: Array = credit_rows(f)
+	cred_max = maxf(0.0, float(rows.size()) * 26.0 - 340.0)
+	var y: float = 200.0 - cred_y
+	for q in rows:
+		if y > 180.0 and y < 552.0:
+			var a: float = clampf(minf((y - 178.0) / 22.0, (554.0 - y) / 22.0), 0.0, 1.0)
+			draw_string(f, Vector2(240, y), q[0], HORIZONTAL_ALIGNMENT_CENTER, 800, 22 if q[1] else 16, Color(Art.UI_BRASS if q[1] else Art.UI_INK, a))
+		y += 26.0
+	draw_string(f, Vector2(240, 576), "Up and down to scroll. Any button to go back", HORIZONTAL_ALIGNMENT_CENTER, 800, 13, Art.UI_MUTED)
 
 func draw_update(f: Font) -> void:
 	var msg_lines: int = wrap_text(f, upd_msg, 860.0, 17).size() if upd_msg != "" else 1
@@ -606,6 +626,10 @@ func selftest() -> void:
 	tcheck("a long menu tightens its rows", row_pitch() < 58.0)
 	page = "main"
 	tcheck("a short menu keeps the full pitch", row_pitch() <= 58.0 and row_pitch() > 40.0)
+	page = "credits"; cred_y = 0.0
+	var cr_rows: Array = credit_rows(ThemeDB.fallback_font)
+	tcheck("every credits line fits its panel", cr_rows.size() > 15 and cr_rows.all(func(q): return ThemeDB.fallback_font.get_string_size(q[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 22 if q[1] else 16).x <= 760.0))
+	page = "main"
 	tcheck("credits text ships with the game", FileAccess.get_file_as_string("res://credits.txt").length() > 50)
 	tcheck("a newer version is offered", ver_gt("0.36.0", "0.35.0") and ver_gt("1.0.0", "0.99.9"))
 	tcheck("the same version is not", not ver_gt("0.36.0", "0.36.0"))
