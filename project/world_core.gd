@@ -315,10 +315,17 @@ const ACT_TOOL := {"hoe": "hoe", "water": "can", "harvest": "sickle", "sickle": 
 var qb_flash_t := 0.0
 var qb_flash_i := -1
 
+# world_ear.gd: what you can hear
+func ground_kind() -> String: return "grass"
+func foot_sound() -> void: pass
+func ear_tick(_dt: float) -> void: pass
+func tool_sound(_k: String) -> void: pass
+func tool_windup(_k: String) -> void: pass
+
 func start_act(kind: String, wp: String, cb: Callable) -> void:
 	var a: Array = ACTS[kind]
 	if ACT_TOOL.has(kind): qb_flash_i = hb_slot_of("t:" + String(ACT_TOOL[kind])); qb_flash_t = 0.35
-	Sfx.play({"hoe": "hoe", "water": "water", "harvest": "harvest", "plant": "plant", "pick": "plant", "pet": "heal", "chop": "chop", "break": "rock", "catch": "catch", "dig": "dig", "swish": "swish"}.get(kind, "swish"))
+	tool_windup(kind)
 	act = {"k": kind, "t": 0.0, "blk": a[0], "n": a[1], "dur": a[2], "hit": a[3], "wp": wp, "cb": cb, "done": false}
 	P.moving = false
 	if soak or test_mode: act_finish()
@@ -326,7 +333,7 @@ func start_act(kind: String, wp: String, cb: Callable) -> void:
 func act_finish() -> void:
 	if act.is_empty(): return
 	if not act.done:
-		act.done = true
+		act.done = true; tool_sound(String(act.k))
 		var cb: Callable = act.cb
 		if cb.is_valid(): cb.call()
 	act = {}
@@ -413,7 +420,7 @@ func act_tick(dt: float) -> void:
 		# the blow lands on the thing you are working (the plot, the stump, the rock), not just in front of you
 		var imp: Vector2 = P.pos + P.face * 26.0 + Vector2(0, 4)
 		if not target.is_empty() and target.has("pos") and Vector2(target.pos).distance_to(P.pos) < 90.0: imp = Vector2(target.pos)
-		tool_impact(String(act.k), imp)
+		tool_impact(String(act.k), imp); tool_sound(String(act.k))
 		act.done = true
 		var cb: Callable = act.cb
 		if cb.is_valid(): cb.call()
@@ -675,9 +682,11 @@ func debris_hit(di: int) -> void:
 		if not G.spend(3.0): toast("Too tired. Sleep to recover.", 1.4); return
 		G.s.decor.remove_at(di); rebuild_fences()
 		if axe:
+			Sfx.soon("tree_fall", 0.10) if SOLID_DECOR.has(k0) else Sfx.play("snap")
 			var g: int = int(G.DECOR[k0].cost) / 2 + 5
 			G.s.gold += g; G.xp_add("forage", 4); toast("Chopped it up. Sold the firewood for %dg." % g, 1.8)
 		else:
+			Sfx.play("rock_break")
 			# rocks are stone now; the ore rock still gives an ore as well
 			var st: int = 2 if k0 == "rock2" else 3
 			var o: int = 1 if k0 == "rock2" else 0
@@ -2093,7 +2102,7 @@ func wild_actions(v: Vector2) -> void:
 			if m.st == "wind" and m.pos.distance_to(P.pos) < 90.0 and not w_flurry > 0.0:
 				w_flurry = 3.0; pop(P.pos + Vector2(0, -60), "Perfect dodge!", Color("9fd8ff"), 17); Sfx.play("power", -6.0)
 		fx_burst(P.pos + Vector2(0, 4), Color(0.75, 0.68, 0.55), 7, 60.0, 10.0)
-		Sfx.play("swish", -8.0)
+		Sfx.play("roll")
 	var was := w_block
 	w_block = Input.is_action_pressed("block") and w_roll <= 0.0
 	if w_block and not was: w_parry = 0.22
@@ -2107,12 +2116,12 @@ func wild_incoming(m: Dictionary) -> bool:
 			if w_parry > 0.0:
 				m.st = "rec"; m.t = 1.6; m.hurt = 0.3; m.hp -= 1.0; m.kb = to * 320.0
 				w_flurry = 2.0; w_stop = 0.09; shake(5.0)
-				pop(P.pos + Vector2(0, -60), "Parry!", Color("ffe08a"), 20); Sfx.play("power", -4.0)
+				pop(P.pos + Vector2(0, -60), "Parry!", Color("ffe08a"), 20); Sfx.play("parry")
 				fx_burst(P.pos + to * 24.0 + Vector2(0, -10), Color(1, 1, 0.85), 12, 140.0, 20.0)
 				if m.hp <= 0.0: wild_kill(m)
 			else:
 				m.kb = to * 160.0
-				pop(P.pos + Vector2(0, -60), "Blocked", Color("9fc4ff"), 15); Sfx.play("hit", -10.0)
+				pop(P.pos + Vector2(0, -60), "Blocked", Color("9fc4ff"), 15); Sfx.play("block")
 				fx_burst(P.pos + to * 24.0 + Vector2(0, -10), Color(0.75, 0.85, 1.0), 6, 90.0, 10.0)
 			return true
 	return false
@@ -2185,10 +2194,10 @@ func wild_arm(k: String) -> void:
 	var a: Dictionary = G.ARMS[k]
 	w_kind = k; w_swa = P.face.angle()
 	if k == "hammer":
-		w_wind = float(a.wind); w_cd = float(a.wind) + float(a.cd[0]); w_combo = 1; Sfx.play("swish", -4.0, 0.1); return
+		w_wind = float(a.wind); w_cd = float(a.wind) + float(a.cd[0]); w_combo = 1; Sfx.play("heave", 0.0, 0.04); return
 	var step: int = 1 if w_combo_t > 0.0 and w_combo == 1 else 0
 	w_combo = step + 1; w_combo_t = 0.7; w_sw = 0.25; w_cd = float(a.cd[step]) * (0.6 if w_flurry > 0.0 else 1.0)
-	Sfx.play("slash", -3.0, 0.2)
+	Sfx.play("stab")
 	if step == 1: w_kb = P.face.normalized() * 240.0
 	wild_arm_hit(k, float(a.dmg[step]), float(a.kb[step]) * 1.4, step == 1)
 
@@ -2210,7 +2219,7 @@ func wild_heave_tick(dt: float) -> void:
 	if w_roll > 0.0 or w_block or room != "" or flying or mounted >= 0: w_wind = 0.0; return
 	w_wind -= dt
 	if w_wind > 0.0: return
-	w_wind = 0.0; w_sw = 0.25; w_swa = P.face.angle(); Sfx.play("slash", 0.0, 0.05)
+	w_wind = 0.0; w_sw = 0.25; w_swa = P.face.angle(); Sfx.play("slam", 0.0, 0.03)
 	wild_arm_hit("hammer", float(G.ARMS.hammer.dmg[0]), float(G.ARMS.hammer.kb[0]), true)
 
 # the bow in the open world: X looses an arrow the way you face. Lighter than a sword cut, but it reaches,
@@ -2219,7 +2228,7 @@ func wild_shoot() -> void:
 	w_cd = 0.45
 	var d: Vector2 = P.face.normalized() if P.face.length() > 0.1 else Vector2.DOWN
 	w_arrows.append({"pos": P.pos + d * 18.0 + Vector2(0, -12), "v": d * 640.0, "life": 0.85})
-	Sfx.play("swish", -4.0, 0.15)
+	Sfx.play("bow")
 
 func wild_arrows_tick(dt: float) -> void:
 	var gone: Array = []
@@ -2277,7 +2286,6 @@ const ROOM_MUSIC := {"hm_tolly": ["n_aquatic"], "hm_odo": ["n_aquatic"], "hm_wre
 func world_music() -> void:
 	if room != "":
 		Mus.set_zone("room_" + room, ROOM_MUSIC.get(room, ["22"]))
-		Sfx.ambience("wave" if room in ["harbour", "isle", "cove"] else "")
 		return
 	if flying: Mus.set_zone("fly", ["14"])
 	elif area_of(P.pos) == "temple": Mus.set_zone("temple", ["28"])
@@ -2286,8 +2294,6 @@ func world_music() -> void:
 	elif P.pos.y < 340.0: Mus.set_zone("mine", ["10"])
 	elif float(G.s.time) >= 20.5 or float(G.s.time) < 5.5: Mus.set_zone("night", ["n_quiet"])
 	else: Mus.set_zone("farm", ["04", "02"])
-	var wx: int = int(G.s.wx)
-	Sfx.ambience("storm" if wx == 2 else ("rain" if wx == 1 else ("wave" if P.pos.x > HB_X0 and P.pos.y > 4100.0 else "")))
 
 # A shipped game looks after the player's progress: closing the window saves first, and
 # alt-tabbing away (or the Deck's Steam button) pauses instead of letting the clock run.
@@ -2972,11 +2978,13 @@ func room_pieces(r: String) -> Array:
 				if G.museum().has(G.RELIC_ORDER[mi]): a.append([String(G.RELIC_ICON[G.RELIC_ORDER[mi]]), 360 + mi * 85, 316, 1.4, false])
 			a.append(["fu_ctr_lt", 600, 470, 2.0, true]); a.append(["fu_ctr_lt", 680, 470, 2.0, true]); a.append(["fu_pl_flow", 990, 420, 2.0, false])
 		"harbour":
-			a.append(["pk_sacks", 880, 520, 2.0, true]); a.append(["pk_pots", 380, 570, 1.3, true]); a.append(["pk_sacks", 430, 574, 1.0, false]); a.append(["a13_board", 800, 470, 2.0, true])
+			a.append(["hb_tower_on" if G.flag_get("lantern_lit") else "hb_tower", 930, 452, 1.0, true]); a.append(["wk_board", 800, 478, 1.0, true])
+			a.append(["pk_sacks", 900, 560, 1.6, true]); a.append(["qy_pots", 380, 570, 1.0, true])
 		"isle":
+			a.append(["hb_tower_on" if G.flag_get("lantern_lit") else "hb_tower", 640, 440, 1.0, true])
 			a.append(["cr_chest", 800, 420, 1.7, true]); a.append(["a11_log", 470, 500, 1.6, false])
 		"cellar":
-			a.append(["cr_shelfL", 360, 336, 2.0, true]); a.append(["cr_shelfS", 470, 332, 2.0, true]); a.append(["cr_chest", 640, 334, 1.7, true]); a.append(["a13_board", 780, 352, 2.0, true])
+			a.append(["cr_shelfL", 360, 336, 2.0, true]); a.append(["cr_shelfS", 470, 332, 2.0, true]); a.append(["cr_chest", 640, 334, 1.7, true]); a.append(["wk_board", 780, 352, 1.0, true])
 			a.append(["pk_sacks", 960, 470, 2.0, true]); a.append(["pk_pots", 320, 556, 1.3, true]); a.append(["pk_sacks", 370, 570, 1.0, false])
 			a.append(["tf_altar%d" % mini(5, G.s.elems.count(true) + (1 if G.s.get("blessed", false) else 0)), 830, 500, 1.6, true])
 		"camp":
@@ -2993,13 +3001,13 @@ func room_pieces(r: String) -> Array:
 			a.append(["tf_fnt%d" % (1 if int(G.s.get("spring_day", -1)) == int(G.s.day) else 0), 870, 470, 1.6, true])
 			a.append(["a11_log", 330, 570, 1.6, false]); a.append(["a11_flowers", 980, 560, 1.6, false])
 		"barn":
-			a.append(["cr_shelfL", 380, 336, 2.0, true]); a.append(["cr_shelfS", 490, 332, 2.0, true]); a.append(["a13_board", 640, 352, 2.0, true]); a.append(["tf_feed", 860, 350, 2.0, true])
+			a.append(["cr_shelfL", 380, 336, 2.0, true]); a.append(["cr_shelfS", 490, 332, 2.0, true]); a.append(["wk_board", 640, 352, 1.0, true]); a.append(["tf_feed", 860, 350, 2.0, true])
 			a.append(["pk_sacks", 970, 470, 2.0, true]); a.append(["pk_pots", 320, 560, 1.3, true]); a.append(["pk_sacks", 366, 574, 1.0, false])
 		"stable":
-			a.append(["cr_shelfL", 380, 336, 2.0, true]); a.append(["fu_ctr_lt", 600, 400, 2.0, true]); a.append(["fu_ctr_lt", 680, 400, 2.0, true]); a.append(["a13_board", 800, 352, 2.0, true])
+			a.append(["cr_shelfL", 380, 336, 2.0, true]); a.append(["fu_ctr_lt", 600, 400, 2.0, true]); a.append(["fu_ctr_lt", 680, 400, 2.0, true]); a.append(["wk_board", 800, 352, 1.0, true])
 			a.append(["tf_feed", 930, 350, 2.0, true]); a.append(["pk_sacks", 330, 574, 1.0, false]); a.append(["fu_pl_flow", 990, 420, 2.0, false])
 		"guild":
-			a.append(["fu_weapons", 380, 330, 2.0, true]); a.append(["fu_armour", 470, 330, 2.0, true]); a.append(["a13_board", 780, 352, 2.0, true]); a.append(["fu_armour2", 900, 330, 2.0, true])
+			a.append(["fu_weapons", 380, 264, 2.0, false]); a.append(["fu_armour", 552, 330, 2.0, true]); a.append(["wk_board", 780, 352, 1.0, true]); a.append(["fu_armour2", 900, 330, 2.0, true])
 			a.append(["fu_rug_so", 640, 500, 3.0, false]); a.append(["fu_ctr_lt", 600, 400, 2.0, true]); a.append(["fu_ctr_lt", 680, 400, 2.0, true])
 			a.append(["fu_barrel", 960, 560, 2.0, true]); a.append(["fu_crate", 320, 560, 2.0, true]); a.append(["fu_cr_red", 360, 570, 2.0, false]); a.append(["fu_pl_flow", 990, 420, 2.0, false])
 			a.append(["a11_arch", 430, 420, 1.6, false])
@@ -3017,7 +3025,7 @@ func room_pieces(r: String) -> Array:
 			a.append(["fu_bed_b", 960, 520, 2.0, true]); a.append(["fu_pl_flow", 320, 560, 2.0, false]); a.append(["fu_rug_rt", 640, 500, 3.0, false]); a.append(["fu_tbl_pale", 450, 480, 2.0, true])
 		"elder":
 			a.append(["fu_fire", 640, 330, 2.0, true]); a.append(["fu_books1", 420, 330, 2.0, true]); a.append(["fu_books2", 860, 330, 2.0, true]); a.append(["fu_rug_so", 640, 500, 3.0, false])
-			a.append(["fu_arm_br", 520, 440, 2.0, true]); a.append(["fu_chair_b", 810, 440, 2.0, false]); a.append(["fu_antler", 540, 250, 2.0, false]); a.append(["fu_pl_palm", 990, 400, 2.0, false])
+			a.append(["fu_arm_br", 520, 440, 2.0, true]); a.append(["fu_chair_b", 810, 440, 2.0, false]); a.append(["fu_antler", 640, 236, 2.0, false]); a.append(["fu_pl_palm", 990, 400, 2.0, false])
 	return a
 
 func pass_blocked(p: Vector2) -> bool:
@@ -3730,124 +3738,72 @@ func draw_glade_back() -> void:
 		var fp := Vector2(400.0 + float(k) * 85.0 + sin(tms * 0.6 + float(k)) * 30.0, 330.0 + float(k % 3) * 70.0 + cos(tms * 0.5 + float(k)) * 12.0)
 		draw_circle(fp, 2.2, Color(1, 0.95, 0.5, 0.55 + 0.3 * sin(tms * 3.0 + float(k))))
 
-# ---------------------------------------------------------------- Harbour Lantern and Lantern Isle (pack water, planks, boat and ripples)
+# ---------------------------------------------------------------- Harbour Lantern and Lantern Isle
 const HB_ODO := Vector2(520, 500)
 
-func water_cell(cx: int, cy: int, at: Vector2, sz: float = 32.0) -> void:
-	var t := Art.tex("hb_water.png")
-	if t == null: return
-	draw_texture_rect_region(t, Rect2(at, Vector2(sz, sz)), Rect2(cx * 16, cy * 16, 16, 16))
-
-# Depth, swell and surf. The harbour was a flat cyan rectangle meeting flat sand along a hard
-# white line, which is what made it read as placeholder.
-func sea_dress(tms: float, isle: bool) -> void:
-	var shore: float = 430.0
-	# water darkens with distance from the shore
-	for b in 10:
-		var by: float = 140.0 + float(b) * ((shore - 140.0) / 10.0)
-		draw_rect(Rect2(256, by, 768, (shore - 140.0) / 10.0 + 1.0), Color(0.05, 0.16, 0.30, 0.26 * (1.0 - float(b) / 10.0)))
-	# long swell lines drifting shoreward
-	for s in 16:
-		var sp: float = fposmod(tms * (7.0 + hash_f(s, 3) * 5.0) + hash_f(s, 7) * 300.0, 300.0)
-		var sy: float = 150.0 + sp
-		if sy > shore - 14.0: continue
-		var sw: float = 90.0 + hash_f(s, 11) * 220.0
-		var sx: float = 260.0 + hash_f(s, 13) * 640.0
-		draw_rect(Rect2(sx, sy, minf(sw, 1020.0 - sx), 2.0), Color(1, 1, 1, 0.10 + 0.08 * (sp / 300.0)))
-	# glitter where the light catches the chop
-	for g in 44:
-		var ga: float = fposmod(tms * 1.6 + hash_f(g, 17) * 6.28, 6.28)
-		if sin(ga) < 0.6: continue
-		var gx: float = 262.0 + hash_f(g, 19) * 752.0
-		var gy: float = 146.0 + hash_f(g, 23) * (shore - 160.0)
-		draw_rect(Rect2(gx, gy, 3, 2), Color(1, 1, 1, 0.5 * sin(ga)))
-	if isle: return
-	# surf: three overlapping tongues of foam running up and sliding back
-	for f2 in 3:
-		var ph: float = fposmod(tms * 0.33 + float(f2) * 0.33, 1.0)
-		var run: float = sin(ph * PI) 
-		var fy: float = shore - 10.0 + run * 16.0
-		var fa: float = 0.46 * (1.0 - absf(ph - 0.5) * 1.2)
-		if fa <= 0.02: continue
-		for seg in 26:
-			var sx2: float = 256.0 + float(seg) * 30.0
-			var wob: float = sin(float(seg) * 0.7 + tms * 1.1 + float(f2)) * 3.0
-			draw_rect(Rect2(sx2, fy + wob, 31, 5.0 + run * 3.0), Color(1, 1, 1, fa))
-			draw_rect(Rect2(sx2, fy + wob + 5.0 + run * 3.0, 31, 2), Color(0.86, 0.94, 1.0, fa * 0.5))
-	# wet sand the surf has just left behind
-	draw_rect(Rect2(256, shore - 2.0, 768, 20), Color(0.52, 0.42, 0.28, 0.22))
-	# the beach itself: drift in the sand, then shells, pebbles, weed and marram up the back
-	for bx in 24:
-		for by in 7:
-			var bk: float = vnoise(float(bx) / 4.0 + 21.0, float(by) / 4.0 + 13.0)
-			draw_rect(Rect2(256.0 + float(bx) * 32.0, shore + float(by) * 32.0, 32, 32), Color(0.62, 0.50, 0.34, 0.10 * bk))
-	for d in 54:
-		var dp := Vector2(262.0 + hash_f(d, 61) * 752.0, shore + 10.0 + hash_f(d, 67) * 170.0)
-		var dk2: float = hash_f(d, 71)
-		if dk2 < 0.30:
-			draw_circle(dp + Vector2(0, 1), 2.0 + dk2 * 5.0, Color(0, 0, 0, 0.12))
-			draw_circle(dp, 2.0 + dk2 * 5.0, Color(0.56, 0.52, 0.47))
-		elif dk2 < 0.52:
-			# a shell: a pale fan with a few ribs
-			draw_circle(dp, 3.4, Color(0.94, 0.90, 0.82))
-			draw_rect(Rect2(dp.x - 3.0, dp.y - 1.0, 6, 1), Color(0.80, 0.72, 0.64))
-			draw_rect(Rect2(dp.x - 1.0, dp.y - 3.0, 1, 6), Color(0.80, 0.72, 0.64))
-		elif dk2 < 0.66:
-			for sg in 4:
-				var sq := dp + Vector2(float(sg) * 4.0 - 6.0, sin(float(sg) * 1.7) * 3.0)
-				draw_rect(Rect2(sq.x, sq.y, 5, 2), Color(0.26, 0.36, 0.22, 0.85))
-		elif dk2 > 0.90 and dp.y > shore + 110.0:
-			Art.piece(self, "cl_tuft", dp, 0.55, Color(0.90, 0.92, 0.70))
-	# gulls working the shallows
-	for gu in 3:
-		var ga2: float = tms * (0.22 + float(gu) * 0.06) + float(gu) * 2.1
-		var gp := Vector2(640.0 + cos(ga2) * (250.0 + float(gu) * 60.0), 230.0 + sin(ga2 * 1.7) * 48.0 + float(gu) * 22.0)
-		var fl: float = sin(tms * 3.4 + float(gu)) * 4.0
-		draw_line(gp + Vector2(-7, fl), gp, Color(0.96, 0.96, 0.98, 0.85), 2.0)
-		draw_line(gp, gp + Vector2(7, fl), Color(0.96, 0.96, 0.98, 0.85), 2.0)
+# The pier and Lantern Isle (v1.7): each is one painted screen, tools/bake_harbour.py. Only what moves is drawn here.
+func shore_pt(isle: bool, k: float, out: float) -> Vector2:
+	var rr: Vector2 = Vector2(322, 174) if room == "skerry" else Vector2(292, 152)
+	if not isle: return Vector2(k * 1280.0, 432.0 + 6.0 * sin(k * 14.08 + 0.6) + 4.0 * sin(k * 39.7) - out)
+	var th: float = k * TAU
+	var r: float = 1.02 + 0.018 * sin(th * 5.0 + 1.0) + 0.014 * sin(th * 9.0) + out / 190.0
+	return Vector2(640.0 + rr.x * r * cos(th), 470.0 + rr.y * r * sin(th))
 
 func draw_sea_back() -> void:
 	var tms := float(Time.get_ticks_msec()) / 1000.0
-	draw_rect(Rect2(0, 0, 1280, 720), Color("0a141c"))
-	var isle: bool = room == "isle"
-	var rip := Art.tex("hb_ripple.png")
-	for ty in 15:
-		for tx in 24:
-			var at := Vector2(256 + tx * 32, 140 + ty * 32)
-			var cc := at + Vector2(16, 16)
-			var land: bool = false
-			if isle: land = ((cc - Vector2(640, 470)) / Vector2(285, 145)).length() <= 1.0
-			else: land = at.y >= 430.0
-			if land: water_cell(0, 5, at)
-			else:
-				water_cell(1, 1, at)
-				if rip != null and int(hash_f(tx, ty) * 100.0) % 9 == 0:
-					var fr := int(tms * 3.0 + hash_f(tx, ty) * 8.0) % 4
-					draw_texture_rect_region(rip, Rect2(at, Vector2(32, 32)), Rect2(fr * 16, 0, 16, 16), Color(1, 1, 1, 0.3))
-	sea_dress(tms, isle)
-	if isle:
-		draw_arc(Vector2(640, 470), 140.0, 0, TAU, 40, Color(1, 1, 1, 0.0))
-	else:
-		# the pier and the ferry moored beside it
-		var pl := Art.tex("hb_water.png")
-		for py in range(300, 440, 32):
-			for pxx in [608.0, 640.0]:
-				draw_texture_rect_region(pl, Rect2(Vector2(pxx, py), Vector2(32, 32)), Rect2(16, 13 * 16, 16, 16))
-		for pxx2 in range(560, 720, 32):
-			draw_texture_rect_region(pl, Rect2(Vector2(pxx2, 290), Vector2(32, 32)), Rect2(16, 13 * 16, 16, 16))
-		var boat := Art.tex("hb_boat.png")
-		if boat != null:
-			var bob: float = sin(tms * 1.6) * 3.0
-			draw_texture_rect(boat, Rect2(Vector2(402, 330 + bob), Vector2(160, 64)), false, Color.WHITE if G.ferry_fixed() else Color(0.62, 0.55, 0.5))
-	var lit: bool = G.flag_get("lantern_lit")
-	var lp: Vector2 = Vector2(640, 440) if isle else Vector2(930, 450)
-	draw_rect(Rect2(lp + Vector2(-5, -70), Vector2(10, 70)), Color("3a2a1c"))
-	draw_rect(Rect2(lp + Vector2(-14, -92), Vector2(28, 26)), Color("1c140c"))
-	if lit:
-		draw_circle(lp + Vector2(0, -80), 60.0 + sin(tms * 3.0) * 4.0, Color(1, 0.8, 0.3, 0.16))
-		draw_rect(Rect2(lp + Vector2(-9, -88), Vector2(18, 18)), Color("ffd060"))
-	else:
-		draw_rect(Rect2(lp + Vector2(-9, -88), Vector2(18, 18)), Color("4a4038"))
+	var isle: bool = room != "harbour"
+	draw_texture(Art.tex("room_%s.png" % room), Vector2.ZERO)
+	# the light on the chop, drifting
+	for i in 34:
+		var p := Vector2(fposmod(hash_f(i, 3) * 1300.0 + tms * (4.0 + hash_f(i, 5) * 7.0), 1300.0) - 10.0, hash_f(i, 7) * (720.0 if isle else 400.0))
+		if isle and ((p - Vector2(640, 470)) / Vector2(364, 206)).length() < 1.0: continue
+		if not isle and Rect2(540, 270, 200, 200).has_point(p): continue
+		draw_rect(Rect2(p.round(), Vector2(8.0 + floorf(hash_f(i, 9) * 9.0) * 2.0, 2)), Color(0.74, 0.92, 0.92, 0.10 + 0.14 * maxf(0.0, sin(tms * 1.3 + float(i) * 1.9))))
+	# surf, running up and falling back
+	for w in 2:
+		var pts := PackedVector2Array()
+		var n: int = 72 if isle else 54
+		for i in n + 1:
+			var k: float = float(i) / float(n)
+			var v: Vector2 = shore_pt(isle, k, (3.0 if w == 0 else 15.0) + sin(tms * 1.1 + k * 25.0 + float(w) * 1.4) * (4.0 if w == 0 else 3.0))
+			if not isle and v.x > 590.0 and v.x < 690.0:      # the pier's in the way
+				if pts.size() > 1: draw_polyline(pts, Color(0.95, 0.98, 1.0, 0.80) if w == 0 else Color(0.85, 0.94, 1.0, 0.34), 3.0 if w == 0 else 2.0)
+				pts = PackedVector2Array(); continue
+			pts.append(v)
+		if isle:                                            # and the landing stage
+			var a := PackedVector2Array()
+			for v2 in pts:
+				if room == "isle" and (v2.y > 560.0 and absf(v2.x - 640.0) < 44.0 or v2.y < 400.0 and v2.x > 436.0 and v2.x < 856.0):
+					if a.size() > 1: draw_polyline(a, Color(0.95, 0.98, 1.0, 0.80) if w == 0 else Color(0.85, 0.94, 1.0, 0.34), 3.0 if w == 0 else 2.0)
+					a = PackedVector2Array()
+				else: a.append(v2)
+			pts = a
+		if pts.size() > 1: draw_polyline(pts, Color(0.95, 0.98, 1.0, 0.80) if w == 0 else Color(0.85, 0.94, 1.0, 0.34), 3.0 if w == 0 else 2.0)
+	# the ferry, on her rope
+	if room == "skerry": return
+	var bob: float = sin(tms * 1.6) * 2.0 if G.ferry_fixed() else 0.0
+	var bp: Vector2 = Vector2(786, 672 + bob) if isle else Vector2(476, 420 + bob)
+	var tie: Vector2 = Vector2(676, 630) if isle else Vector2(570, 296)
+	Art.piece(self, "hb_ferry" if G.ferry_fixed() else "hb_ferry_rot", bp, 1.0)
+	var bow: Vector2 = bp + (Vector2(-88, -66) if isle else Vector2(88, -70))
+	draw_polyline(PackedVector2Array([bow, (bow + tie) * 0.5 + Vector2(0, 10), tie]), Color(0.80, 0.68, 0.46), 2.0)
+	# gulls
+	for gu in 3:
+		var ga2: float = tms * (0.22 + float(gu) * 0.06) + float(gu) * 2.1
+		var gp := Vector2(640.0 + cos(ga2) * (330.0 + float(gu) * 70.0), 190.0 + sin(ga2 * 1.7) * 48.0 + float(gu) * 22.0).round()
+		var fl: float = roundf(sin(tms * 3.4 + float(gu)) * 4.0)
+		draw_line(gp + Vector2(-8, fl), gp, Color(0.96, 0.96, 0.98, 0.9), 2.0); draw_line(gp, gp + Vector2(8, fl), Color(0.96, 0.96, 0.98, 0.9), 2.0)
+
+# the evening, and the lantern burning through it. Drawn over everybody
+func draw_sea_front() -> void:
+	var sky: Color = sky_tint()
+	if sky.a > 0.004: draw_rect(Rect2(0, 0, 1280, 720), sky)
+	if room == "skerry" or not G.flag_get("lantern_lit"): return
+	var tms := float(Time.get_ticks_msec()) / 1000.0
+	var lp: Vector2 = Vector2(640, 306) if room == "isle" else Vector2(930, 318)
+	var k: float = 1.0 if G.is_dark() else 0.35
+	draw_rect(Rect2(lp + Vector2(-18, -20), Vector2(36, 42)), Color(1.0, 0.86, 0.46, 0.55 * k)); draw_rect(Rect2(lp + Vector2(-8, -14), Vector2(16, 32)), Color(1.0, 0.96, 0.78, 0.7 * k))
+	for i in 4: draw_circle(lp, 150.0 - float(i) * 34.0 + 3.0 * sin(tms * 3.0 + float(i)), Color(1.0, 0.80, 0.40, 0.055 * k))
 
 func harbour_target(pp: Vector2) -> Dictionary:
 	var list: Array = [
@@ -4571,6 +4527,33 @@ func draw_camp_back() -> void:
 # Interiors were flat: one repeated floor tile, no shadows, no sense of where the light came from,
 # and the room floating on pure black. These three give a room a lit middle and dark corners.
 const ROOM_R := Rect2(256, 140, 768, 480)
+# where the windows are in the baked rooms: x, then y, width and height in half pixels (tools/bake_inside.py has the same)
+const WINS := {
+	"house": [[560, 86, 26, 30], [712, 86, 26, 30]], "market": [[380, 88, 30, 26], [900, 88, 30, 26]],
+	"healer": [[400, 84, 34, 28], [900, 84, 34, 28]], "elder": [[512, 82, 26, 30], [768, 82, 26, 30]],
+	"museum": [[360, 82, 22, 36], [920, 82, 22, 36]],
+	"hm_tolly": [[340, 84, 26, 28], [940, 84, 26, 28]], "hm_wren": [[376, 86, 26, 28], [920, 86, 26, 28]],
+	"hm_fenn": [[376, 80, 24, 30], [920, 80, 24, 30]], "hm_bree": [[376, 84, 28, 28], [916, 84, 28, 28]],
+	"hm_marta": [[376, 84, 28, 28], [900, 84, 28, 28]], "hm_brann": [[400, 90, 24, 24], [910, 90, 24, 24]],
+	"hm_odo": [[352, 82, 26, 28], [560, 82, 26, 28]], "hm_wick": [[340, 82, 24, 28], [954, 82, 24, 28]],
+	"hm_pip": [[380, 84, 26, 26], [880, 84, 26, 26]]}
+
+# an indoor room is one picture (v1.7). The glass goes dark at night, and white along the bottom when there's snow out
+func draw_inside(nm: String) -> void:
+	draw_texture(Art.tex("in_%s.png" % nm), Vector2.ZERO)
+	var h: float = fposmod(float(G.s.time), 24.0)
+	var dk: float = 0.74 * (1.0 - clampf((h - 5.0) / 2.0, 0.0, 1.0) * clampf((21.0 - h) / 2.5, 0.0, 1.0))
+	for w in WINS.get(nm, []):
+		var o := Vector2(float(w[0]) - float(w[2]), float(w[1]) * 2.0)
+		var hw: float = float(w[2]) - 2.0
+		for side in 2:
+			var px: float = o.x + float(side) * (hw + 4.0)
+			if int(G.s.wx) == 1 or int(G.s.wx) == 2:                  # a wet sky
+				draw_rect(Rect2(px, o.y, hw, float(w[3]) - 1.0), Color(0.46, 0.53, 0.60, 0.62)); draw_rect(Rect2(px, o.y + float(w[3]) + 4.0, hw, float(w[3]) - 4.0), Color(0.40, 0.48, 0.54, 0.45))
+			if G.season() == 3: draw_rect(Rect2(px, o.y + float(w[3]) * 1.36, hw, float(w[3]) * 0.64), Color(0.93, 0.96, 1.0, 0.86))
+			if dk > 0.01:
+				draw_rect(Rect2(px, o.y, hw, float(w[3]) - 1.0), Color(0.04, 0.06, 0.18, dk))
+				draw_rect(Rect2(px, o.y + float(w[3]) + 4.0, hw, float(w[3]) - 4.0), Color(0.04, 0.06, 0.18, dk))
 const FLOOR_LO := Color(0.80, 0.76, 0.72)
 const FLOOR_HI := Color(1.08, 1.06, 1.02)
 
@@ -4589,12 +4572,13 @@ func draw_room_light() -> void:
 	var h: float = fposmod(float(G.s.time), 24.0)
 	var day: float = clampf((h - 5.5) / 2.0, 0.0, 1.0) * clampf((20.5 - h) / 2.0, 0.0, 1.0)
 	# daylight falls through the windows onto the boards
-	if day > 0.05 and (room == "house" or room == "elder" or room.begins_with("hm_")):
-		for wx2 in ([340.0, 940.0] if room.begins_with("hm_") else [512.0, 832.0]):
+	if day > 0.05 and WINS.has(room):
+		for wd in WINS[room]:
+			var wx2: float = float(wd[0])
 			for i in 7:
 				var k: float = float(i) / 6.0
 				var ww: float = 58.0 + k * 92.0
-				draw_rect(Rect2(wx2 - ww * 0.5, 236.0 + k * 150.0, ww, 26.0), Color(1.0, 0.94, 0.72, 0.055 * day * (1.0 - k * 0.6)))
+				draw_rect(Rect2(wx2 - ww * 0.5, 296.0 + k * 150.0, ww, 25.0), Color(1.0, 0.94, 0.72, 0.055 * day * (1.0 - k * 0.6)))
 	# a warm pool in the middle of the room. Drawn as inset rectangles, not circles: a radius wide
 	# enough to light the room spilled out past the walls onto the black surround.
 	var wa: float = 0.045 + 0.06 * (1.0 - day)
@@ -4618,32 +4602,22 @@ func draw_room(f: Font) -> void:
 		vx_draw_zone(f); return
 	draw_rect(Rect2(0, 0, 1280, 720), Color("15110e"))
 	var rd: Dictionary = ROOMS[room]
+	var baked: bool = FileAccess.file_exists("res://art/in_%s.png" % room)
 	if room == "camp": draw_camp_back()
 	elif room == "fen": draw_fen_back()
 	elif room == "orchard": draw_orchard_back()
 	elif vx_owns(room): vx_draw_back()
 	elif room == "glade": draw_glade_back()
 	elif room == "harbour" or room == "isle": draw_sea_back()
-	else:
-		for ty in 15:
-			for tx in 24:
-				var at := Vector2(256 + tx * 32, 140 + ty * 32)
-				if ty < 4:
-					Art.piece_tl(self, "ci_wt%d" % ty, at, Vector2(32, 32))
-				else:
-					# boards and flags wear unevenly; a single repeated tile read as lino
-					var fk2: float = vnoise(float(tx) / 5.0 + 2.0, float(ty) / 5.0 + 6.0)
-					_tile_tint(String(rd.fl), at, FLOOR_LO.lerp(FLOOR_HI, fk2))
-	for wx in [480.0, 800.0]:
-		if room == "house" or room == "elder": Art.piece_tl(self, "fu_T_win", Vector2(wx, 172), Vector2(64, 64))
-	if not OUT_ROOMS.has(room):
+	else: draw_inside(room)
+	if not OUT_ROOMS.has(room) and not room in ["harbour", "isle", "skerry"]:
 		# the way out: a worn mat on a stone sill, rather than a brown box
-		draw_rect(Rect2(598, 592, 84, 30), Color("4a4036"))
-		draw_rect(Rect2(602, 596, 76, 22), Color("6a4a26"))
+		if not baked: draw_rect(Rect2(598, 592, 84, 30), Color("4a4036"))
+		if not baked: draw_rect(Rect2(602, 596, 76, 22), Color("6a4a26"))
 		for mi in 6:
-			draw_rect(Rect2(606.0 + float(mi) * 12.0, 598, 7, 18), Color("7d5a30"))
-		draw_rect(Rect2(598, 592, 84, 30), Color("241a10"), false, 2.0)
-		draw_string(f, Vector2(540, 134), rd.n.capitalize(), HORIZONTAL_ALIGNMENT_CENTER, 200, 16, Color("f0e0c0"))
+			if not baked: draw_rect(Rect2(606.0 + float(mi) * 12.0, 598, 7, 18), Color("7d5a30"))
+		if not baked: draw_rect(Rect2(598, 592, 84, 30), Color("241a10"), false, 2.0)
+		draw_string(f, Vector2(440, 118 if baked else 134), rd.n.capitalize(), HORIZONTAL_ALIGNMENT_CENTER, 400, 16, Color("f0e0c0"))
 	if room == "glade":
 		for hi2 in G.GLADE_HERBS:
 			if G.glade_herb_ready(hi2): Art.piece(self, G.forage_node(String(G.glade_herb_item(hi2))), glade_herb_pos(hi2), 1.6)
@@ -4694,10 +4668,11 @@ func draw_room(f: Font) -> void:
 				else:
 					draw_circle(P.pos + Vector2(0, 2), 12, Color(0, 0, 0, 0.22))
 					draw_me(P.pos + Vector2(0, 8), tms)
-	if OUT_ROOMS.has(room):
+	if room in ["harbour", "isle", "skerry"]: draw_sea_front()
+	elif OUT_ROOMS.has(room):
 		var sky: Color = sky_tint()
 		if sky.a > 0.004: draw_rect(Rect2(0, 0, 1280, 720), sky)
-	elif room != "skerry": draw_room_light()      # out of doors
+	else: draw_room_light()      # out of doors
 
 # ---------------------------------------------------------------- npc menus
 func c2_feast() -> void:
@@ -5302,7 +5277,7 @@ func start_fish(sea: bool = false) -> void:
 	if sea and G.flag_get("cave_float"): wait_mod *= 0.9
 	var zone_bonus: float = rod_tier * 0.03  # +0.03 zone width per tier
 	fs = {"sea": sea, "phase": "wait", "t": 0.0, "wait": rng.randf_range(1.5, 4.0) * wait_mod, "need": 1, "got": 0, "cur": 0.0, "zone": 0.5, "zw": 0.24 + 0.015 * G.skill("fish") + G.pstat("zone") + zone_bonus + (0.05 * G.pet_power() if G.pet_perk_is("parrot") else 0.0), "fish": "", "rod_tier": rod_tier}
-	mode = "fish"; Sfx.play("splash")
+	mode = "fish"; Sfx.play("cast"); Sfx.soon("splash", 0.55, -4.0)
 	toast("Cast! Wait for the bite, then press Interact.", 2.5)
 
 func fish_end(msg: String) -> void:
@@ -5380,6 +5355,7 @@ func fish_tick(dt: float) -> void:
 	elif fs.phase == "bite" and fs.t > 0.9:
 		fish_end("It got away. Press Interact the moment you see the !")
 	elif fs.phase == "reel":
+		if not fs.get("fair", false) and int(fs.t * 5.0) != int((fs.t - dt) * 5.0): Sfx.play("reel")
 		fs.cur = 0.5 + 0.5 * sin(fs.t * (3.2 + (0.7 * float(fs.round) if fs.get("fair", false) else 0.0)))
 	if mode == "fish" and (Input.is_action_just_pressed("interact")):
 		fish_press()
@@ -6169,14 +6145,14 @@ func play_tick(dt: float) -> void:
 		w_stop -= dt
 		if Input.is_action_just_pressed("attack"): w_buf = 0.18
 		return
-	fx_tick(dt); gets_tick(dt); weather_tick(dt)
+	fx_tick(dt); gets_tick(dt); weather_tick(dt); ear_tick(dt)
 	if last_gold >= 0 and int(G.s.gold) > last_gold: Sfx.play("coin", -4.0)
 	last_gold = int(G.s.gold)
 	if P.moving and act.is_empty():
 		step_t -= dt
 		if step_t <= 0.0:
 			step_t = 0.28
-			Sfx.play("step", -10.0, 0.12)
+			foot_sound()
 			if room == "": fx_burst(P.pos + Vector2(0, 2), Color(0.7, 0.62, 0.5), 2, 18.0, 12.0)
 	if room == "" and P.pos.y >= CINDER_Y0 + 60.0 and not G.flag_get("cinder_seen"): G.s.flags["cinder_seen"] = true
 

@@ -4,7 +4,8 @@ A game by Jon.
 Made with the Godot Engine (godotengine.org), MIT licence.
 Code written with Claude, an AI assistant from Anthropic.
 
-Sound effects: Ninja Adventure asset pack by Pixel-boy and AAA, CC0.
+Sound effects: recordings from the Ninja Adventure asset pack by Pixel-boy and AAA, CC0, cut, layered and levelled for Summonforge (tools/bake_sfx.py), with rain, wind, water and fire made from scratch. Bells, birds, crickets and animals: made for Summonforge.
+The insides of the houses, the pier, Lantern Isle and the Skerry: drawn for Summonforge, on Craftland sand and with Craftland rocks and palms.
 Interface skin, logo and world layout: made for Summonforge.
 
 Night sky (Fenn's observatory): "Seamless night forest background with starry

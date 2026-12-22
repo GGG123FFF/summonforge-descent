@@ -1126,7 +1126,7 @@ func _process(d: float) -> void:
 		var hn: int = p[0].hand.size()
 		if hn > hand_seen:
 			for i in range(hand_seen, hn): slide.append([i, 0.28 + 0.07 * (i - hand_seen)])
-			snd("step", -10.0)
+			snd("move", -10.0)
 		hand_seen = hn
 	for e in slide: e[1] -= d
 	slide = slide.filter(func(e): return e[1] > 0.0)

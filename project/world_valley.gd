@@ -785,13 +785,7 @@ func sky_tex() -> Texture2D:
 
 func draw_obs_back() -> void:
 	var tms := float(Time.get_ticks_msec()) / 1000.0
-	draw_rect(Rect2(0, 0, 1280, 720), Color("0b0d14"))
-	# the floor, then the dome's curved wall with the shutter slit in the middle
-	for ty in 15:
-		for tx in 24:
-			var at := Vector2(256 + tx * 32, 140 + ty * 32)
-			if ty < 5: _tile_tint("ci_sbrick" if (tx + ty) % 3 else "ci_sbrick2", at, Color(0.46, 0.46, 0.56))
-			else: _tile_tint("ci_parq" if (tx + ty) % 2 else "ci_parq2", at, Color(0.92, 0.88, 0.82))
+	draw_inside("observatory")
 	var slit := Rect2(512, 140, 256, 156)
 	if G.night_now():
 		var t := sky_tex()
@@ -804,7 +798,6 @@ func draw_obs_back() -> void:
 		for k in 6: draw_rect(Rect2(slit.position.x, slit.position.y + 8.0 + float(k) * 25.0, slit.size.x, 3), Color(0.48, 0.5, 0.55))
 	draw_rect(Rect2(slit.position.x - 6.0, slit.position.y, 6, slit.size.y), Color(0.78, 0.8, 0.84))
 	draw_rect(Rect2(slit.end.x, slit.position.y, 6, slit.size.y), Color(0.78, 0.8, 0.84))
-	draw_rect(Rect2(256, 296, 768, 6), Color(0.1, 0.1, 0.14))
 	Art.piece(self, "ob_chart", OB_CHART + Vector2(0, 40), 0.9)
 	# moonlight down the middle at night, lamp warmth by day
 	if G.night_now(): draw_colored_polygon(PackedVector2Array([Vector2(512, 300), Vector2(768, 300), Vector2(820, 600), Vector2(460, 600)]), Color(0.6, 0.7, 1.0, 0.07))
@@ -839,7 +832,7 @@ func quarry_fight() -> void:
 # ---------------------------------------------------------------- The Old Seed House
 func room_pieces(r: String) -> Array:
 	if r == "vault": return vault_pieces()
-	if r == "observatory": return [["ob_telebig", OB_SCOPE.x, OB_SCOPE.y, 2.4, true], ["cr_shelfL", 920, 312, 1.6, true], ["cr_shelfS", 1000, 306, 1.6, true]]
+	if r == "observatory": return [["ob_telebig", OB_SCOPE.x, OB_SCOPE.y, 2.4, true], ["cr_shelfL", 880, 312, 1.6, true], ["cr_shelfS", 972, 306, 1.6, true]]
 	if r != "seedhouse": return super(r)
 	return [
 		["cr_shelfL", 340, 270, 1.6, true], ["cr_shelfS", 440, 262, 1.6, true],
@@ -891,14 +884,7 @@ func ledger_menu() -> void:
 		G.save())
 
 func draw_seedhouse_back() -> void:
-	for ty in 15:
-		for tx in 24:
-			var at := Vector2(256 + tx * 32, 140 + ty * 32)
-			if ty < 4:
-				Art.piece_tl(self, "ci_wt%d" % ty, at, Vector2(32, 32))
-			else:
-				var fk2: float = vnoise(float(tx) / 5.0 + 12.0, float(ty) / 5.0 + 4.0)
-				_tile_tint("ci_parq", at, FLOOR_LO.lerp(FLOOR_HI, fk2) * Color(0.94, 0.90, 0.84))
+	draw_inside("seedhouse")
 	# bunches of drying seed heads hung from the beam
 	for bx in 9:
 		var hp := Vector2(330.0 + float(bx) * 76.0, 150.0)

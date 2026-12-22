@@ -105,7 +105,7 @@ func _process(d: float) -> void:
 func turn(by: int, land: int = 0) -> void:
 	var to := clampi(page + by, 0, pages() - 1)
 	if to == page: return
-	page = to; Sfx.play("step", -12.0)
+	page = to; Sfx.play("open", -6.0)
 	focus_on("card:%d" % clampi(land, 0, maxi(0, mini(PER, ids.size() - page * PER) - 1)))
 
 func _unhandled_input(ev: InputEvent) -> void:

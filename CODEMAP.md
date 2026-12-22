@@ -24,7 +24,8 @@ Read this first. Find things with `grep -n 'func name' project/*.gd`, then read 
 | world_dig.gd | v1.5: the Old Quarry as a zone (`OG_*`), the carvers' room, block tram, banker bench, "The Eighth Stone", the shipping bin (`draw_bin`), and where a fishing line lands (`cast_water`, `cast_spot`). Extends world_works | 620 |
 | world_waste.gd | v1.6: the Amber Waste as a zone (`AW_*`), the Great Dome ("dome") and the Hall of Noon ("noon"), Salt Road and Glass Stair, the dig and the sun floor, Saltmarket, glass bench, the heat, "A Price Agreed". Extends world_dig | 640 |
 | world_shed.gd | v1.6: inside the old boathouse ("boathouse"), "Under the Sheet", Tolly's boat on the river, Sefa in the dome. Extends world_waste | 150 |
-| world.gd | test layer ONLY: extends world_shed (then world_waste, world_dig, world_works, world_reach, world_end, world_quay, world_folk, world_cove, world_wood, world_valley, world_land, world_core). `_setup_shot()` presets (--shot=name) and `run_tests()` (--selftest, ~2100 checks in one function; use unique local names). The scene attaches this file. | 2232 |
+| world_ear.gd | v1.7: what you can hear: `ground_kind` (footsteps), `place_beds` (the loops for where you are), `tool_sound` (what a tool hit). Extends world_shed | 130 |
+| world.gd | test layer ONLY: extends world_ear (then world_shed, world_waste, world_dig, world_works, world_reach, world_end, world_quay, world_folk, world_cove, world_wood, world_valley, world_land, world_core). `_setup_shot()` presets (--shot=name) and `run_tests()` (--selftest, ~2100 checks in one function; use unique local names). The scene attaches this file. | 2232 |
 | g.gd | autoload G: save state `G.s`, all data tables (crops, fish, dishes, pets, villagers, heart events, achievements), economy rules | 2761 |
 | combat.gd | combat scene (Descent floors, bosses) + its own --selftest | 2442 |
 | cardlib.gd | v1.2, autoload "Cl": card data, what you own (G.s.cg), where each card comes from (`_home` lists per villager, `FEATS` for the 50 legendaries, `hint`), packs, guardian/vow cards, tags, strength, decks (`deck_for`, `toggle`, `build` quick decks, `readout`, `advice`). | 330 |
@@ -38,7 +39,7 @@ Read this first. Find things with `grep -n 'func name' project/*.gd`, then read 
 | save.gd | autoload Save | 93 |
 | inp.gd | autoload Inp (keyboard/pad) | 292 |
 | mus.gd | autoload Mus | 83 |
-| sfx.gd | autoload Sfx | 62 |
+| sfx.gd | autoload Sfx: `play(id)` picks a take (`chop_1..3`), `soon`, `beds({loop: db})` | 120 |
 
 ## world_core.gd sections (in file order)
 
@@ -280,3 +281,11 @@ Not ported yet (export skips them): Terrain (tr_*) and Set traps (set_*), the Va
 - Updater test: `SummonforgeDescent.x86_64 --headless -- --updtest --updbase=http://127.0.0.1:PORT` against a server giving `/tree.json` (the GitHub trees reply) and `/raw/<repo>/<sha>/project/...`. Every build must answer `-- --bootok` with `BOOTOK <version>`: that's how an old build decides a new one is fit to replace it. Don't remove it.
 - Packed builds made by the updater hold raw .gd/.tscn/project.godot, not the exporter's converted ones. Both run the same.
 - Shots: `in_waste-X_Y`, `in_dome-X_Y`, ... with `EXTRA="--wx=2 --tiles=5 --hr=18 --story=price:6 --flags=a,b"`; hub `updating`, `updated`.
+
+## v1.7: sound, the insides of the houses, the three shores
+- Sounds: `python3 -I tools/bake_sfx.py <folder of the Ninja Adventure wavs> project/art/sfx`. Every kind has a target loudness at the top of the tool (`TOOL`, `HIT`, `STEP`, `SOFT`, `UI`, `AMB`), so change a level there, not in the `Sfx.play` call. A file called `x_1.ogg`, `x_2.ogg` ... is a take of `x`; code only ever says `x`.
+- A tool's sound plays when the blow lands (`act_tick` -> `tool_sound`), with `edge_<tier>` over it for an improved tool. The swish at the start is `tool_windup`.
+- `Sfx.beds` takes every loop that should be going at once; anything left out fades away. World: `place_beds` every 0.4 s. Fights: `fight_beds` in combat.gd. The title clears it. A new place needs a line in `ground_kind` and `place_beds` (world_ear.gd).
+- The test "every sound effect file exists" reads every `Sfx.play("...")` in the code and looks for the file.
+- Insides: `python3 -I tools/bake_inside.py project/art [room ...]` -> `in_<room>.png` (walls, floor, windows, mat; drawn at half size and doubled). `draw_inside(room)` in world_core draws one and darkens the glass at night, greys it in rain and whitens it in winter. `WINS` has the window places and MUST match the tool: the daylight on the floor uses it too. Furniture is still `room_pieces` / `HOME_ROOMS`; a fireplace or stove has its chimney painted at the same x.
+- Shores: `python3 -I tools/bake_harbour.py project/art` -> room_harbour/isle/skerry.png and harbour.png (`hb_tower`, `hb_tower_on`, `hb_ferry`, `hb_ferry_rot`). `draw_sea_back` draws what moves (surf from `shore_pt`, glints, ferry, gulls), `draw_sea_front` the dusk and the lantern's light.

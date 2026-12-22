@@ -252,7 +252,7 @@ func sail_skerry() -> void:
 		G.save(), "iris", false)
 
 func skerry_bell() -> void:
-	Sfx.play("secret", -2.0); shake(1.5)
+	Sfx.play("bell"); shake(1.5)
 	fx_burst(SKERRY_BELL + Vector2(0, -44), Color("ffe6a0"), 10, 90.0, 40.0)
 	if St.status("skerry") == "active":
 		say_lines([{"who": "", "text": "It's a small bell, for how far it goes. It goes out over the water and it doesn't come back."}, {"who": "Tolly", "text": "That's her."},
@@ -512,19 +512,8 @@ func room_pieces(r: String) -> Array:
 func vx_draw_back() -> void:
 	if room != "skerry": super(); return
 	var t: float = float(Time.get_ticks_msec()) / 1000.0
-	draw_rect(Rect2(0, 0, 1280, 720), Color("123a48"))
-	for i in 46:
-		var p := Vector2(fposmod(hash_f(i, 3) * 1280.0 + t * (5.0 + hash_f(i, 5) * 8.0), 1300.0) - 10.0, hash_f(i, 7) * 720.0)
-		draw_rect(Rect2(p.round(), Vector2(10.0 + floorf(hash_f(i, 9) * 8.0) * 2.0, 2)), Color(0.55, 0.80, 0.86, 0.22 + 0.14 * sin(t * 1.4 + float(i))))
-	var c := Vector2(640, 470)
-	for k in 3: draw_colored_polygon(_ellipse(c, Vector2(350.0 - float(k) * 12.0 + 4.0 * sin(t * 1.2 + float(k)), 196.0 - float(k) * 9.0), 44), [Color(0.22, 0.50, 0.56, 0.7), Color(0.40, 0.66, 0.68, 0.7), Color(0.92, 0.97, 0.98, 0.8)][k])
-	var uv := PackedVector2Array()
-	var pts := _ellipse(c, Vector2(320, 172), 44)
-	for v in pts: uv.append((v - c + Vector2(560, 370)) / CV)
-	draw_colored_polygon(pts, Color.WHITE, uv, Art.tex("cove_ground.png"))
+	draw_sea_back()
 	# the boat, with the two of them in it
 	Art.piece(self, "qy_boat", Vector2(640, 676), 0.9)
 	Art.person(self, G.npc_sheet("tolly"), Vector2(812, 470), (P.pos - Vector2(812, 470)).normalized(), false, t * 1000.0, 2.0)
 	Art.person(self, G.npc_sheet("odo"), Vector2(850, 510), (P.pos - Vector2(850, 510)).normalized(), false, t * 1000.0, 2.0)
-	var sky: Color = sky_tint()
-	if sky.a > 0.004: draw_rect(Rect2(0, 0, 1280, 720), sky)

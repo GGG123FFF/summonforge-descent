@@ -1,4 +1,4 @@
-extends "res://world_shed.gd"
+extends "res://world_ear.gd"
 # The overworld's test layer. world_core.gd holds the game itself (data, logic, drawing, HUD); this file
 # extends it with the screenshot presets (--shot=<name>) and the self-test (--selftest).
 # The scene attaches THIS script, so the game runs through here - core calls run_tests()/_setup_shot()
@@ -1903,8 +1903,12 @@ func run_tests() -> void:
 				if not FileAccess.file_exists(mp): music_ok = false
 	check("every room has a tune and every track file exists", music_ok)
 	var sfx_ok := true
-	for sn in ["move", "accept", "cancel", "open", "hoe", "water", "harvest", "plant", "chop", "rock", "dig", "swish", "coin", "levelup", "bite", "splash", "catch", "slash", "hit", "hurt", "fire", "door", "heal", "rain", "wave", "storm"]:
-		if not FileAccess.file_exists("res://art/sfx/%s.ogg" % sn): sfx_ok = false
+	var said := {}
+	var rxs := RegEx.new(); rxs.compile("(?:Sfx\\.play|Sfx\\.soon|snd)\\(\"([a-z_0-9]*[a-z0-9])\"")
+	for gf in ["world_core", "world_valley", "world_land", "world_wood", "world_cove", "world_folk", "world_quay", "world_end", "world_reach", "world_works", "world_dig", "world_waste", "world_shed", "world_ear", "combat", "cards", "cardbook", "cardroad", "hub", "g"]:
+		for mm in rxs.search_all(FileAccess.get_file_as_string("res://%s.gd" % gf)): said[mm.get_string(1)] = gf
+	for sn in ["step_grass", "step_dirt", "step_stone", "step_wood", "step_sand", "step_snow", "step_wet", "edge_1", "edge_2", "edge_3", "edge_4", "amb_day", "amb_night", "amb_river", "amb_wind", "amb_desert", "amb_cave", "amb_fire", "amb_fen", "amb_quay", "amb_lava", "amb_rain_in", "rain", "storm"] + TOOL_SAYS.values() + ANIMAL_SAYS.values(): said[sn] = "world_ear"
+	for sn in said: if not Sfx.has(String(sn)): sfx_ok = false; print("   no sound called ", sn, " (", said[sn], ")")
 	check("every sound effect file exists", sfx_ok)
 	Sfx.played.clear(); start_act("hoe", "hoe1", Callable()); act = {}; open_menu("t", [{"label": "x", "id": "x"}], func(c): return false); mode = "play"
 	check("tool use and menus trigger sound effects", int(Sfx.played.get("hoe", 0)) == 1 and int(Sfx.played.get("open", 0)) == 1)
@@ -2959,6 +2963,7 @@ func run_tests() -> void:
 	test_dig()
 	test_waste()
 	test_shed()
+	test_ear()
 	test_cast()
 	test_works()
 	test_cards()
@@ -5254,6 +5259,73 @@ func test_shed() -> void:
 	room = ""; room_via = {}; mode = "play"; reach_by = ""
 
 # ---- a cast always goes into the water you're facing (v1.5)
+func test_ear() -> void:
+	var keep: Dictionary = G.s.duplicate(true); var kr := room; var kp: Vector2 = P.pos
+	G.fresh(); G.s.intro = true; G.s.ch1_done = true; G.s.time = 11.0; G.s.wx = 0; G.s.day = 6; room = ""; mode = "play"
+	# the tool speaks when it lands, not when it goes up
+	var tm0 := test_mode; test_mode = false
+	Sfx.played.clear(); P.pos = Vector2(1400, 1200); start_act("chop", tool_wp("axe"), Callable())
+	check("sound: an axe going up is a swish, not a chop", int(Sfx.played.get("chop", 0)) == 0 and int(Sfx.played.get("swish", 0)) == 1)
+	for _q in 60: if not act.is_empty(): act_tick(0.05)
+	check("sound: and it chops once, when it lands", int(Sfx.played.get("chop", 0)) == 1 and act.is_empty() and int(Sfx.played.get("edge_1", 0)) == 0)
+	G.s.tools[3] = 3; Sfx.played.clear(); start_act("chop", tool_wp("axe"), Callable())
+	for _q2 in 60: if not act.is_empty(): act_tick(0.05)
+	check("sound: a better axe rings as well", int(Sfx.played.get("chop", 0)) == 1 and int(Sfx.played.get("edge_%d" % mini(tool_tier("axe"), 4), 0)) == 1)
+	test_mode = tm0
+	var tk: Array = []
+	for _q3 in 40: tk.append(Sfx.pick("chop"))
+	var twice := false
+	for i in 39: if tk[i] == tk[i + 1]: twice = true
+	check("sound: three takes of a chop, and never the same one twice running", Sfx.takes("chop") == 3 and not twice)
+	# underfoot
+	var gk := func(r: String, p: Vector2) -> String: room = r; P.pos = p; return ground_kind()
+	check("sound: boards, flags, sand, planks and wet all sound like themselves", gk.call("house", Vector2(640, 500)) == "wood" and gk.call("smith", Vector2(640, 500)) == "stone" and gk.call("harbour", Vector2(640, 520)) == "sand" and gk.call("harbour", Vector2(640, 380)) == "wood" and gk.call("isle", Vector2(640, 540)) == "sand" and gk.call("ridge", Vector2(900, 900)) == "snow")
+	check("sound: the high street is stone and the pier is planks", gk.call("", Vector2(1180, 2280)) == "stone" and gk.call("", PIER.get_center()) == "wood")
+	var meadow := Vector2(1500, 1500)
+	for i2 in 400:
+		var mp := Vector2(1200 + (i2 % 20) * 40, 1200 + (i2 / 20) * 40)
+		if gk.call("", mp) == "grass": meadow = mp; break
+	var sum: String = gk.call("", meadow); G.s.day = 45; var win: String = gk.call("", meadow); G.s.day = 6
+	check("sound: grass in summer is snow in winter", sum == "grass" and win == "snow")
+	# all round
+	var bd := func(r: String, p: Vector2, h: float, w: int) -> Dictionary: room = r; P.pos = p; G.s.time = h; G.s.wx = w; return place_beds()
+	check("sound: birds by day and crickets by night", bd.call("", meadow, 11.0, 0).has("amb_day") and bd.call("", meadow, 22.0, 0).has("amb_night"))
+	check("sound: rain outside, and rain on the roof", bd.call("", meadow, 11.0, 1).has("rain") and not bd.call("", meadow, 11.0, 1).has("amb_day") and bd.call("house", Vector2(640, 500), 11.0, 1).has("amb_rain_in") and not bd.call("house", Vector2(640, 500), 11.0, 1).has("rain"))
+	check("sound: a fire indoors, the sea at the harbour, wind on the ridge, drips in the hollow", bd.call("smith", Vector2(640, 500), 11.0, 0).has("amb_fire") and bd.call("harbour", Vector2(640, 500), 11.0, 0).has("amb_quay") and bd.call("ridge", Vector2(900, 900), 11.0, 0).has("amb_wind") and bd.call("hollow", Vector2(900, 900), 11.0, 0).has("amb_cave"))
+	var near_r: Vector2 = river_pts[river_pts.size() / 2]
+	var dn: float = float(bd.call("", near_r, 11.0, 0).get("amb_river", -99.0)); var df: float = float(bd.call("", near_r + Vector2(300, 0), 11.0, 0).get("amb_river", -99.0))
+	check("sound: the river's louder the nearer you are", near_r.y < BAND_Y0 or (dn > df and dn > -3.0))
+	var bad: Array = []
+	for r2 in ROOMS:
+		var bb: Dictionary = bd.call(String(r2), Vector2(640, 500), 11.0, 0)
+		for id in bb: if not Sfx.has(String(id)): bad.append(id)
+		if not Sfx.has("step_" + ground_kind()): bad.append(r2)
+	check("sound: every room has sounds that exist", bad.is_empty()); if not bad.is_empty(): print("   ", bad)
+	# the rooms: one picture each, its windows where the light comes in, and nothing in it that isn't drawn
+	var shells := ["house", "market", "smith", "healer", "elder", "barn", "stable", "guild", "cellar", "museum", "seedhouse", "observatory", "hm_tolly", "hm_wren", "hm_fenn", "hm_bree", "hm_marta", "hm_brann", "hm_odo", "hm_wick", "hm_pip"]
+	var bare: Array = []
+	for sh in shells:
+		var im := Art.tex("in_%s.png" % sh).get_image() if FileAccess.file_exists("res://art/in_%s.png" % sh) else null
+		if im == null or im.get_size() != Vector2i(1280, 720): bare.append(sh); continue
+		if im.is_compressed(): im.decompress()
+		for w2 in WINS.get(sh, []):
+			var c: Color = im.get_pixel(int(w2[0]) - 7, int(float(w2[1]) * 2.0 + float(w2[3]) * 0.75)); if c.b < c.r + 0.1: bare.append("%s window %s" % [sh, c])
+		for pcx in room_pieces(sh): if not Art.atlas.has(String(pcx[0])): bare.append("%s: %s" % [sh, pcx[0]])
+	check("rooms: twenty-one shells, windows where the daylight falls, furniture that exists", bare.is_empty()); if not bare.is_empty(): print("   ", bare)
+	# the shores: you can get to everything on them
+	var stuck: Array = []
+	for q4 in [["harbour", Vector2(640, 540), [Vector2(640, 318), Vector2(590, 340), Vector2(930, 480), Vector2(640, 586)]], ["isle", Vector2(640, 560), [Vector2(640, 580), Vector2(640, 462), Vector2(800, 440), Vector2(480, 450)]]]:
+		room = String(q4[0]); P.pos = q4[1]
+		var seen := {}; var todo: Array = [q4[1]]
+		while not todo.is_empty():
+			var at: Vector2 = todo.pop_back()
+			for dv in [Vector2(10, 0), Vector2(-10, 0), Vector2(0, 10), Vector2(0, -10)]:
+				var nx: Vector2 = at + dv
+				if not seen.has(nx) and not blocked(nx): seen[nx] = true; todo.append(nx)
+		for want in q4[2]: if not seen.keys().any(func(z): return z.distance_to(want) < 34.0): stuck.append([room, want])
+	check("shores: the pier, the ferry, the lantern, the chest and the way home can all be walked to", stuck.is_empty()); if not stuck.is_empty(): print("   ", stuck)
+	G.s = keep; room = kr; P.pos = kp; act = {}; mode = "play"
+
 func test_cast() -> void:
 	G.fresh(); G.s.ch1_done = true; G.s.intro = true; room = ""; room_via = {}; mode = "play"; G.s.wx = 0; G.s.time = 9.0; G.s.day = 9; G.s.tool = "rod"; _build_solids(); pass_init(); npc_init()
 	for fl in ["quarry_open", "quarry_bridge", "ferry_fix", "lantern_lit", "hollow_dry", "thorn_open", "skerry_open", "lass_afloat"]: G.set_flag(fl)

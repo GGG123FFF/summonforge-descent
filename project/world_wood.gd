@@ -15,40 +15,40 @@ const HOME_DOORS := {
 	"tolly": Vector2(2560, 2806), "fenn": Vector2(471, 2064), "marta": Vector2(1890, 2064), "bree": Vector2(2424, 2064),
 	"wren": Vector2(404, 3114), "brann": Vector2(844, 3114), "odo": Vector2(1751, 3114), "wick": Vector2(2132, 3114), "pip": Vector2(2630, 3114)}
 
-# wall colour, what stands in the room, the keepsake and the daily kindness. Feet on the floor from y 322 down
+# what stands in the room, the keepsake and the daily kindness. Feet on the floor from y 322 down
 const HOME_ROOMS := {
-	"tolly": {"wall": Color(0.80, 0.92, 0.94), "keep": Vector2(640, 344), "day": Vector2(884, 344), "host": Vector2(760, 470), "pieces": [
+	"tolly": {"keep": Vector2(640, 344), "day": Vector2(884, 344), "host": Vector2(760, 470), "pieces": [
 		["fu_bed_b", 340, 410, 2.0, true], ["fu_pt_wave", 480, 246, 2.0, false], ["na_fishnet", 640, 238, 2.4, false], ["fu_lowbk", 640, 330, 2.0, true],
 		["fu_stove", 800, 334, 2.0, true], ["fu_trunk_r", 896, 332, 2.0, true], ["fu_rug_sb", 560, 500, 3.0, false],
 		["fu_tbl_round", 900, 520, 2.0, true], ["fu_stool", 830, 530, 2.0, false], ["fu_lamp1", 440, 330, 2.0, true]]},
-	"wren": {"wall": Color(0.90, 1.00, 0.82), "keep": Vector2(480, 344), "day": Vector2(800, 344), "host": Vector2(720, 470), "pieces": [
+	"wren": {"keep": Vector2(480, 344), "day": Vector2(800, 344), "host": Vector2(720, 470), "pieces": [
 		["fu_bed_g", 340, 410, 2.0, true], ["fu_desk", 480, 330, 2.0, true], ["fu_pt_mead", 480, 236, 2.0, false], ["fu_pl_big", 566, 326, 2.0, false], ["fu_fire", 660, 332, 2.0, true],
 		["fu_jarsh", 800, 330, 2.0, true], ["fu_pl_leaf", 890, 326, 2.0, false], ["fu_pl_flow", 940, 334, 2.0, false], ["fu_pl_daisy", 976, 352, 2.0, false],
 		["fu_rug_sg", 600, 510, 3.0, false], ["fu_arm_br", 900, 480, 2.0, true], ["fu_pl_palm", 316, 560, 2.0, false]]},
-	"fenn": {"wall": Color(0.92, 0.88, 1.00), "keep": Vector2(640, 344), "day": Vector2(860, 474), "host": Vector2(740, 500), "pieces": [
+	"fenn": {"keep": Vector2(640, 344), "day": Vector2(860, 474), "host": Vector2(740, 500), "pieces": [
 		["fu_books1", 370, 330, 2.0, true], ["fu_books2", 480, 330, 2.0, true], ["fu_desk_l", 640, 330, 2.0, true], ["fu_pt_star", 640, 236, 2.0, false], ["fu_books3", 800, 330, 2.0, true],
 		["fu_clock", 890, 328, 2.0, true], ["fu_bed_fp", 960, 420, 2.0, true], ["fu_rug_sp", 560, 510, 3.0, false], ["fu_tbl_pale", 850, 460, 0.0, false],
 		["fu_tbl_card", 850, 460, 1.6, true], ["fu_skull", 330, 370, 1.6, false], ["fu_candle", 316, 560, 1.8, false]]},
-	"bree": {"wall": Color(1.02, 0.94, 0.80), "keep": Vector2(640, 344), "day": Vector2(900, 354), "host": Vector2(540, 480), "pieces": [
+	"bree": {"keep": Vector2(640, 344), "day": Vector2(900, 354), "host": Vector2(540, 480), "pieces": [
 		["fu_bed_fy", 340, 410, 2.0, true], ["fu_ward", 420, 326, 2.0, true], ["fu_cork", 640, 246, 2.2, false], ["fu_ctr_lt", 640, 326, 2.0, true], ["fu_pt_land", 500, 240, 2.0, false],
 		["fu_stove", 790, 334, 2.0, true], ["tf_feed", 900, 336, 2.0, true], ["fu_rug_rg", 620, 510, 3.0, false], ["fu_sofa_br", 890, 500, 2.0, true], ["fu_teddy", 330, 560, 2.0, false]]},
-	"marta": {"wall": Color(1.04, 0.92, 0.78), "keep": Vector2(480, 344), "day": Vector2(800, 344), "host": Vector2(720, 460), "pieces": [
+	"marta": {"keep": Vector2(480, 344), "day": Vector2(800, 344), "host": Vector2(720, 460), "pieces": [
 		["fu_dbed_r", 350, 410, 2.0, true], ["fu_desk", 480, 330, 2.0, true], ["fu_pt_sun", 480, 236, 2.0, false], ["fu_cupb", 580, 328, 2.0, true], ["fu_potsh", 680, 328, 2.0, true],
 		["fu_stove", 800, 334, 2.0, true], ["fu_pl_red", 880, 328, 2.0, false], ["fu_shelf_dk", 950, 326, 1.8, true],
 		["fu_rug_rr", 560, 510, 3.0, false], ["fu_tbl_feast", 890, 510, 2.0, true], ["fu_chair_b", 810, 516, 2.0, false]]},
-	"brann": {"wall": Color(0.98, 0.88, 0.80), "keep": Vector2(500, 344), "day": Vector2(850, 354), "host": Vector2(720, 470), "pieces": [
+	"brann": {"keep": Vector2(500, 344), "day": Vector2(850, 354), "host": Vector2(720, 470), "pieces": [
 		["fu_bed_r", 340, 410, 2.0, true], ["fu_weapons", 500, 250, 1.8, false], ["fu_lowbk", 500, 328, 2.0, true], ["fu_fire", 660, 332, 2.0, true], ["fu_antler", 660, 236, 2.0, false],
 		["fu_armour", 770, 328, 2.0, true], ["fu_anvil", 850, 336, 2.4, true], ["fu_armour2", 930, 328, 2.0, true], ["fu_rug_bear", 600, 510, 3.0, false],
 		["fu_tbl_long", 900, 510, 2.0, true], ["fu_stool", 826, 518, 2.0, false]]},
-	"odo": {"wall": Color(0.84, 0.94, 1.02), "keep": Vector2(640, 344), "day": Vector2(810, 344), "host": Vector2(720, 480), "pieces": [
+	"odo": {"keep": Vector2(640, 344), "day": Vector2(810, 344), "host": Vector2(720, 480), "pieces": [
 		["fu_bed_fb", 340, 410, 2.0, true], ["fu_shelf_bk", 450, 326, 2.0, true], ["fu_pt_wave", 450, 236, 2.0, false], ["fu_desk_l", 640, 330, 2.0, true], ["na_fishnet", 640, 236, 2.2, false],
 		["fu_wclock", 760, 226, 2.0, false], ["fu_shelf_silv", 810, 326, 2.0, true], ["fu_fire", 930, 332, 2.0, true], ["fu_rug_sb", 560, 510, 3.0, false],
 		["fu_arm_bl", 900, 470, 2.0, true], ["fu_trunk_r", 950, 560, 2.0, true]]},
-	"wick": {"wall": Color(0.92, 1.00, 0.94), "keep": Vector2(500, 344), "day": Vector2(780, 344), "host": Vector2(700, 470), "pieces": [
+	"wick": {"keep": Vector2(500, 344), "day": Vector2(780, 344), "host": Vector2(700, 470), "pieces": [
 		["fu_bed_b", 340, 410, 2.0, true], ["fu_jarsh", 450, 328, 2.0, true], ["fu_jarsh", 552, 328, 2.0, true], ["fu_fire", 668, 332, 2.0, true], ["fu_pt_mtn", 668, 232, 2.0, false],
 		["fu_ctr_dk", 780, 326, 2.0, true], ["fu_potsh", 900, 328, 2.0, true], ["fu_pl_cact", 976, 334, 2.0, false], ["fu_rug_rt", 580, 510, 3.0, false],
 		["fu_tbl_pale", 890, 500, 2.0, true], ["fu_pl_leaf", 316, 560, 2.0, false]]},
-	"pip": {"wall": Color(0.94, 0.92, 0.84), "keep": Vector2(480, 344), "day": Vector2(700, 344), "host": Vector2(600, 470), "pieces": [
+	"pip": {"keep": Vector2(480, 344), "day": Vector2(700, 344), "host": Vector2(600, 470), "pieces": [
 		["fu_bed_g", 340, 410, 2.0, true], ["fu_armour2", 480, 330, 2.2, true], ["fu_cork", 640, 246, 2.2, false], ["fu_cork", 744, 246, 2.2, false], ["fu_lowbk", 690, 328, 2.0, true],
 		["fu_weapons", 480, 236, 1.6, false], ["fu_trunk_g", 860, 332, 2.0, true], ["fu_lamp2", 950, 330, 2.0, true], ["fu_rug_so", 600, 510, 3.0, false],
 		["fu_tbl_card", 900, 510, 2.0, true], ["fu_stool", 826, 518, 2.0, false]]}}
@@ -331,7 +331,7 @@ func thorn_interact(id: String) -> bool:
 			G.s["oak_week"] = G.week()
 			G.s.en = minf(float(G.max_en()), float(G.s.en) + 15.0)
 			toast("You leave the %s in the hollow. +15 maximum energy until the week turns." % G.item_name(g).to_lower(), 4.0)
-			Sfx.play("spell", -6.0); G.save()
+			Sfx.play("magic", -6.0); G.save()
 			return true
 		"th:fish":
 			P.face = (TH_POOL - P.pos).normalized()
@@ -347,15 +347,7 @@ func room_pieces(r: String) -> Array:
 func vx_draw_back() -> void:
 	var hid := home_id(room)
 	if hid == "": super(); return
-	var wall: Color = HOME_ROOMS[hid].wall
-	for ty in 15:
-		for tx in 24:
-			var at := Vector2(256 + tx * 32, 140 + ty * 32)
-			if ty < 4: _tile_tint("ci_wt%d" % ty, at, wall)
-			else:
-				var fk: float = vnoise(float(tx) / 5.0 + float(hid.length()) * 3.0, float(ty) / 5.0 + 6.0)
-				_tile_tint(String(ROOMS[room].fl), at, FLOOR_LO.lerp(FLOOR_HI, fk))
-	for wx in [340.0, 940.0]: Art.piece_tl(self, "fu_T_win", Vector2(wx - 32.0, 172), Vector2(64, 64))
+	draw_inside(room)
 	# the keepsake glints until you've looked
 	if not G.home_kept(hid):
 		var tk: float = float(Time.get_ticks_msec()) / 1000.0

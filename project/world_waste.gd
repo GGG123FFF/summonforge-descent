@@ -250,7 +250,7 @@ func vx_interact(id: String) -> bool:
 		if not G.lode_ready(q[1]): toast("You've had what's worth having. Give it a day or two.", 2.0); return true
 		if not G.spend(4.0): toast("Too tired to swing a pick.", 1.6); return true
 		start_act("break", tool_wp("pick"), func():
-			G.lode_take(q[1], "sunglass"); got("+1 Sunglass", Color(1.0, 0.86, 0.50)); Sfx.play("rock")
+			G.lode_take(q[1], "sunglass"); got("+1 Sunglass", Color(1.0, 0.86, 0.50)); Sfx.play("rock_break")
 			fx_burst(P.pos + P.face * 30.0 + Vector2(0, -12), Color("ffc860"), 12, 90.0, 60.0)
 			if not G.flag_get("seen_sunglass"):
 				G.set_flag("seen_sunglass")

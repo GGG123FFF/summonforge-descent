@@ -50,7 +50,7 @@ func items() -> Array:
 	return out
 
 func _ready() -> void:
-	Mus.set_zone("title", ["n_quiet"])
+	Mus.set_zone("title", ["n_quiet"]); Sfx.beds({})
 	http_ver = HTTPRequest.new(); add_child(http_ver); http_ver.request_completed.connect(_on_ver_done)
 	http_zip = HTTPRequest.new(); add_child(http_zip); http_zip.request_completed.connect(_on_zip_done)
 	for a in OS.get_cmdline_user_args():

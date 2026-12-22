@@ -207,6 +207,7 @@ func _reset() -> void:
 	elif fmode == "mine": Mus.set_zone("mine_fight", ["n_fight17"])
 	elif fmode == "land": Mus.set_zone("land_fight", ["16", "24", "n_fight34"])
 	elif fmode == "descent": Mus.set_zone("boss_%d" % (ffloor / 5) if ffloor % 5 == 0 else "dn", ([["01", "16", "24", "27"][(ffloor / 5 - 1 + 4) % 4]] if ffloor != 20 else ["26"]) if ffloor % 5 == 0 else ["11", "25"])
+	Sfx.beds(fight_beds())
 	build_layout()
 	if fmode == "land" and ffloor == 3: say("Greyspine Peaks: hold the high ground (+25% damage)", 3.0)
 	next_wave()
@@ -829,7 +830,7 @@ func open_chest(c: Dictionary) -> void:
 		var pool := ["mushroom", "hazelnut", "winterroot", "holly", "spiceberry"]
 		var it: String = pool[rng.randi() % pool.size()]
 		mine_item(it); txt += ", " + G.item_name(it).to_lower()
-	say(txt, 2.4); burst(c.pos, Color("ffd24a"), 14)
+	say(txt, 2.4); burst(c.pos, Color("ffd24a"), 14); Sfx.play("chest")
 
 func do_egg(e: Dictionary) -> void:
 	e.done = true; run_secrets += 1; G.stat_add("eggs")
@@ -934,7 +935,7 @@ func try_eat() -> bool:
 	eat_cd = EAT_GAP; P.cd = maxf(float(P.cd), EAT_LOCK); hb_flash = 0.3
 	ftext(P.pos + Vector2(0, -50), "+%d health" % h, Color("8affa0"))
 	burst(P.pos + Vector2(0, -20), Color("c8ffb0"), 8)
-	Sfx.play("heal", -4.0)
+	Sfx.play("eat"); Sfx.soon("heal", 0.3, -4.0)
 	return true
 
 func boss_alive() -> bool:
@@ -1167,8 +1168,14 @@ func ad_tick(dt: float, stay: bool) -> void:
 	ad_t -= dt
 	if ad_t <= 0.0: go_down()
 
+# what's going on round you while you fight: drips and draught below ground, the weather's wind up top
+func fight_beds() -> Dictionary:
+	if fmode == "land": return {"amb_wind": -4.0}
+	if fmode in ["descent", "mine"]: return {"amb_cave": 0.0} if ffloor % 5 != 0 else {"amb_cave": -4.0, "amb_fire": -4.0}
+	return {}
+
 func go_down() -> void:
-	ad_t = -1.0
+	ad_t = -1.0; Sfx.play("stairs")
 	Tr.go(go_down_now, "down")
 
 func go_down_now() -> void:
@@ -1223,11 +1230,11 @@ func next_wave() -> void:
 			if t == "boss" and fmode == "land":
 				var L: Dictionary = G.LANDS[ffloor]
 				boss_info = {"n": L.boss, "el": L.el, "q": L.q}; e.el = L.el; e.maxhp = 34.0; e.hp = e.maxhp
-				say("%s: \"%s\"" % [L.boss, L.q], 4.0)
+				say("%s: \"%s\"" % [L.boss, L.q], 4.0); Sfx.play("boss")
 			elif t == "boss":
 				var b: Dictionary = G.BOSSES[clampi(ffloor / 5 - 1, 0, 7)]
 				boss_info = b; e.el = b.el; e.maxhp = 20.0 + ffloor * 1.2; e.hp = e.maxhp
-				say("%s: \"%s\"" % [b.n, b.q], 4.0)
+				say("%s: \"%s\"" % [b.n, b.q], 4.0); Sfx.play("boss")
 		if fmode == "mine": spawn_rocks()
 		return
 	wave += 1
@@ -1330,7 +1337,7 @@ func hurt_enemy(e: Dictionary, dmg: float, kb: float, from: Vector2, dot: bool =
 	if e.hp <= 0.0:
 		kills += 1; G.stat_add("kills", 1)
 		if e.get("guardian", false) and fmode == "mine":
-			mine_gold(300 + ffloor * 15); ore_got += 5; G.stat_add("guardians")
+			mine_gold(300 + ffloor * 15); ore_got += 5; G.stat_add("guardians"); Sfx.soon("fanfare", 0.4, -2.0)
 			say("Guardian down. +%dg, +5 ore. The way down opens." % (300 + ffloor * 15), 3.5)
 		burst(e.pos, TYPES[e.type].col, 14); hit_stop(0.07); Sfx.play("kill", -3.0)
 		fx.append({"k": "ring", "pos": e.pos, "r": e.r * 2.6, "t": 0.0, "max": 0.35, "col": Color(1, 1, 1, 0.9)})
@@ -1342,7 +1349,6 @@ func hurt_player(dmg: int, src: Vector2, e: Variant = null) -> void:
 		return
 	if bool(G.s.get("creative", false)):
 		return
-	if P.invul <= 0.0: Sfx.play("hurt")
 	if P.invul > 0.0:
 		if P.roll_t > 0.0 and e != null and not e.dodged:
 			e.dodged = true
@@ -1353,15 +1359,16 @@ func hurt_player(dmg: int, src: Vector2, e: Variant = null) -> void:
 	if P.block and to_src.dot(aim_dir()) > 0.1:
 		if P.parry_t > 0.0 and e != null:
 			e.st = "stun"; e.t = 1.0
-			ftext(P.pos + Vector2(0, -50), "Parry!", Color("ffe08a")); hit_stop(0.1); burst(P.pos + to_src * 24, Color("ffffff"), 12)
+			ftext(P.pos + Vector2(0, -50), "Parry!", Color("ffe08a")); hit_stop(0.1); burst(P.pos + to_src * 24, Color("ffffff"), 12); Sfx.play("parry")
 			return
 		if dmg >= 2:
 			dmg = 1
 			ftext(P.pos + Vector2(0, -50), "Guard broken", Color("ff9a7a"))
 		else:
-			ftext(P.pos + Vector2(0, -50), "Blocked", Color("9fc4ff")); P.vel = -to_src * 120.0
+			ftext(P.pos + Vector2(0, -50), "Blocked", Color("9fc4ff")); P.vel = -to_src * 120.0; Sfx.play("block")
 			return
 	if tot() == 1 and dmg >= 2: dmg -= 1
+	Sfx.play("hurt")
 	P.hp -= dmg
 	P.invul = 0.9
 	P.vel = -to_src * 260.0
@@ -1465,7 +1472,7 @@ func do_thrust(lunge: bool) -> void:
 	var a: Dictionary = G.ARMS.spear
 	var d := arm_dir()
 	var step: int = 1 if P.combo_t > 0.0 and P.swing_step == 1 and not lunge else 0
-	Sfx.play("slash", -3.0, 0.2)
+	Sfx.play("stab")
 	if lunge:
 		if P.spin_cd > 0.0: return
 		arm_strike("spear", d, arm_dmg("spear", float(a.hold)), 200.0, 90.0)
@@ -1481,13 +1488,13 @@ func do_thrust(lunge: bool) -> void:
 func do_heave() -> void:
 	arm_dir()
 	P.wind = float(G.ARMS.hammer.wind); P.cd = float(G.ARMS.hammer.wind) + float(G.ARMS.hammer.cd[0]) * (0.6 if P.flurry > 0.0 else 1.0)
-	P.swing_k = "hammer"; P.swing_step = 1; Sfx.play("swish", -4.0, 0.1)
+	P.swing_k = "hammer"; P.swing_step = 1; Sfx.play("heave", 0.0, 0.04)
 
 func heave_land() -> void:
 	var a: Dictionary = G.ARMS.hammer
 	var d: Vector2 = P.face
 	arm_strike("hammer", d, arm_dmg("hammer", float(a.dmg[0])), float(a.kb[0]), 0.0, 0.6)
-	Sfx.play("slash", 0.0, 0.05); P.swing_t = 0.2; P.swing_a = d.angle(); P.swing_k = "hammer"; shake = 0.16
+	Sfx.play("slam", -3.0, 0.03); P.swing_t = 0.2; P.swing_a = d.angle(); P.swing_k = "hammer"; shake = 0.16
 	fx.append({"k": "arc", "pos": P.pos, "a": d.angle(), "half": float(a.half), "r": float(a.reach), "t": 0.0, "max": 0.22, "col": Color("ffd890")})
 
 # held: straight down into the floor, and everything near you sits down
@@ -1498,7 +1505,7 @@ func do_slam() -> void:
 	for e in enemies:
 		if e.hp > 0.0 and (e.pos - P.pos).length() <= 110.0 + e.r: hurt_enemy(e, arm_dmg("hammer", float(G.ARMS.hammer.hold)), 260.0, P.pos); stagger(e, 1.2)
 	P.wind = 0.0; P.spin_cd = 1.5; P.cd = 0.8; P.swing_t = 0.24; P.swing_a = P.face.angle(); P.swing_k = "hammer"; shake = 0.35
-	Sfx.play("rock", 0.0); burst(P.pos, Color("d8c8a0"), 22)
+	Sfx.play("slam"); burst(P.pos, Color("d8c8a0"), 22)
 	for i in 2: fx.append({"k": "ring", "pos": P.pos, "r": 110.0 - float(i) * 34.0, "t": 0.0, "max": 0.4 - float(i) * 0.1, "col": Color(1.0, 0.88, 0.56, 0.9)})
 
 func hit_rock(r: Dictionary, dmg: float) -> void:
@@ -1538,11 +1545,12 @@ func do_roll() -> void:
 	var v := Inp.move_vec(P.pos - cam_o)
 	P.roll_dir = v.normalized() if v.length() > 0.2 else -aim_dir()
 	P.roll_t = 0.28; P.invul = max(P.invul, 0.32); P.roll_cd = 0.45 if tot() == 2 else 0.7
+	Sfx.play("roll")
 
 func do_shoot(full: bool) -> void:
 	if P.bow_cd > 0.0:
 		return
-	P.bow_cd = 0.4
+	P.bow_cd = 0.4; Sfx.play("bow", 0.0 if full else -2.0)
 	var d := aim_dir()
 	projs.append({"team": "p", "pos": P.pos + d * 16, "v": d * 720.0, "r": 5.0, "dmg": (2.0 if full else 1.0) * (2.0 if tot() == 2 else 1.0), "pierce": 2 if full else 0, "hit": [], "life": 1.1})
 	P.face = d
@@ -1736,6 +1744,7 @@ func player_tick(dt: float) -> void:
 		# the bow in hand: hold X to draw, let go to loose (a long draw pierces)
 		held_atk = 0.0
 		if Input.is_action_pressed("attack"):
+			if held_bow <= 0.0: Sfx.play("bow_draw", -4.0)
 			held_bow += dt
 		else:
 			if held_bow > 0.0:
@@ -1795,11 +1804,16 @@ func player_tick(dt: float) -> void:
 const ENGAGE_MAX := 2
 var hero_prev := Vector2.ZERO
 var hero_v := Vector2.ZERO
+var step_t := 0.0
 
 func ai_prepare(dt: float) -> void:
 	var hv_now: Vector2 = (P.pos - hero_prev) / maxf(dt, 0.001)
 	if hv_now.length() > 600.0: hv_now = Vector2.ZERO
 	hero_v = hero_v.lerp(hv_now, 0.2); hero_prev = P.pos
+	step_t -= dt
+	if hero_v.length() > 60.0 and P.roll_t <= 0.0 and state == "play":
+		if step_t <= 0.0: step_t = 0.28; Sfx.play("step_" + ("grass" if fmode == "land" else ("sand" if fmode == "arena" else "stone")), -2.0, 0.08)
+	else: step_t = minf(step_t, 0.08)
 	var melee: Array = []
 	var tok := 0
 	for e in enemies:
@@ -1944,7 +1958,7 @@ func fire_attack(e: Dictionary, T: Dictionary) -> void:
 	if e.type == "archer":
 		var lead: Vector2 = P.pos + hero_v * (e.pos.distance_to(P.pos) / 340.0) * 0.8
 		var shot: Vector2 = (lead - e.pos).normalized()
-		projs.append({"team": "e", "pos": e.pos, "v": shot * 340.0, "r": 6.0, "dmg": T.dmg, "pierce": 0, "hit": [], "life": 2.5, "src": e})
+		projs.append({"team": "e", "pos": e.pos, "v": shot * 340.0, "r": 6.0, "dmg": T.dmg, "pierce": 0, "hit": [], "life": 2.5, "src": e}); Sfx.play("shot")
 		return
 	e.pos += e.face * T.lunge * 0.4
 	var to: Vector2 = P.pos - e.pos
@@ -1957,6 +1971,7 @@ func proj_tick(dt: float) -> void:
 		p.pos += p.v * dt
 		p.life -= dt
 		if not ARENA.grow(20).has_point(p.pos) or prop_hit(p.pos, 2.0):
+			if p.life > 0.0 and prop_hit(p.pos, 2.0): Sfx.play("arrow", -4.0)
 			p.life = 0.0
 		if p.team == "p":
 			for e in enemies:
@@ -2322,7 +2337,7 @@ func open_gate(g: Dictionary) -> void:
 			if seen[t.y * GW + t.x] == 1: mm_img.set_pixel(t.x, t.y, Color(0.62, 0.58, 0.52, 0.95))
 		mm_dirty = true
 	flow_update()
-	say("Somewhere close, a gate grinds open.", 2.6); burst(g.lever, Color("ffd890"), 12); shake = 0.15
+	say("Somewhere close, a gate grinds open.", 2.6); burst(g.lever, Color("ffd890"), 12); shake = 0.15; Sfx.play("lever"); Sfx.soon("gate", 0.35)
 
 func hit_crate(c: Dictionary) -> void:
 	if c.hp <= 0.0: return
@@ -2339,7 +2354,7 @@ func hit_crate(c: Dictionary) -> void:
 	elif r < 0.32 and P.hp < P.maxhp:
 		P.hp = mini(P.maxhp, P.hp + 1); txt += ", +1 heart"
 	ftext(c.pos + Vector2(0, -30), txt, Color("ffe08a"), 16)
-	Sfx.play("hit", -8.0)
+	Sfx.play("crate")
 
 # a vein's ore counts against the day's allowance; past it the rock is only stone
 func vein_ore(n: int) -> int:
