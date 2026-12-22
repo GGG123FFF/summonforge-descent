@@ -4,7 +4,7 @@ config_version=5
 config/name="Summonforge Descent (Godot port)"
 run/main_scene="res://hub.tscn"
 config/features=PackedStringArray("4.3", "GL Compatibility")
-config/version="0.61.0"
+config/version="0.62.0"
 boot_splash/bg_color=Color(0.04, 0.07, 0.08, 1)
 boot_splash/show_image=false
 
@@ -18,6 +18,7 @@ Mus="*res://mus.gd"
 Sfx="*res://sfx.gd"
 St="*res://stories.gd"
 Sc="*res://scenes.gd"
+Fk="*res://folk.gd"
 
 [display]
 window/size/viewport_width=1280

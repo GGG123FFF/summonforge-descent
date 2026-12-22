@@ -980,6 +980,9 @@ func toast(t: String, d: float = 2.5) -> void:
 
 func blocked(p: Vector2) -> bool:
 	if room != "": return room_blocked(p)
+	return out_blocked(p)
+
+func out_blocked(p: Vector2) -> bool:
 	if p.x < 56 or p.x > W - 56 or p.y < 24 or p.y > H - 112: return true
 	for r in solids:
 		if r.grow(12).has_point(p): return true
@@ -993,59 +996,121 @@ func blocked(p: Vector2) -> bool:
 	return false
 
 # ---------------------------------------------------------------- npc helpers
-func npc_here(id: String) -> bool:
-	if bool(G.NPCS[id].get("indoor", false)): return false
-	if vx_npc_away(id): return false
-	var t: float = G.s.time
-	if not (t >= 6.5 and t < 21.0): return false
-	return not npc_sheltered(id)
+# v0.62: everyone has a front door, somewhere to work and somewhere to be in the evening, and walks between them.
+# A villager is in exactly one place: at work (the room there shows them), at home (their cottage does), at the
+# market stall, or out on the roads where you can meet them. Words, chats and the week's gatherings: folk.gd (Fk)
+const NPC_WALK := 64.0
 
-# bad weather keeps villagers at home (their indoor selves are in the building rooms); Tolly fishes regardless
-func npc_sheltered(id: String) -> bool:
-	if not npcs.has(id) or int(G.s.wx) == 0 or G.is_fair(): return false
+# how far through the day they are: "work", "home", "stall" or "out"
+func npc_at(id: String) -> String:
+	if npcs.is_empty(): npc_init()
+	if vx_npc_away(id): return "stall"
+	if not npcs.has(id): return "work"
+	var n: Dictionary = npcs[id]
+	if not n.path.is_empty(): return "out"
+	if String(n.at) == String(WORK.get(id, "")): return "work"
+	if String(n.at) == npc_home(id): return "home"
+	return "out"
+
+func npc_here(id: String) -> bool: return npc_at(id) == "out"
+
+func npc_home(id: String) -> String: return "door_e" if id == "ashe" else "h_" + id
+
+# is this room's own person in it? After hours a friend has come down to open up for you, so they are
+func room_staffed(r: String) -> bool:
+	if not ROOMS.has(r) or not ROOMS[r].has("npc"): return false
+	if SHOP_HOURS.has(r) and not shop_open(r): return true
+	return npc_at(String(ROOMS[r].npc)) == "work"
+
+# the person at the counter, or the note they leave when they're out: the shop still sells, on trust
+func person_target(id: String, pos: Vector2, r: float) -> Dictionary:
+	if room_staffed(room): return {"id": "npc:" + id, "pos": pos, "r": r, "label": "Talk to %s" % G.NPCS[id].n}
+	return {"id": "note:" + id, "pos": pos, "r": r, "label": "%s is %s: read the note" % [npc_short(id), npc_whereabouts(id)]}
+
+func npc_short(id: String) -> String:
+	var w: PackedStringArray = String(G.NPCS[id].n).split(" ")
+	return w[1] if id in ["ashe", "pip"] else w[0]
+
+const PLACE := {"plaza": "at the plaza", "board": "by the notice board", "wellS": "by the well", "wellW": "by the well", "wellE": "by the well", "pond": "at Pond Green",
+	"hg": "on Hall Green", "elA": "on the west street", "bank": "on the river bank", "bridge": "at the bridge", "gdn": "on Garden Lane", "meadow": "over the river in Brookside",
+	"shack": "at the shack", "h_tolly": "at the shack"}
+
+func npc_whereabouts(id: String) -> String:
+	var at := npc_at(id)
+	if at == "stall": return "minding the market stall"
 	var g: String = npc_goal(id)
-	return g.begins_with("door_") and npcs[id].pos.distance_to(NODES[g]) < 14.0 and float(G.s.time) < 19.0
+	if g == npc_home(id): return "at home" if at == "home" else "off home for the night"
+	if g == String(WORK.get(id, "")): return "on the way in"
+	return String(PLACE.get(g, "out and about"))
 
-# villagers walk the village roads between their haunts through the day
+const AT_WORK := {"marta": "in the market", "brann": "at the smithy", "wick": "at the healer's house", "ashe": "at home, in the elder's house", "fenn": "in the Curator's Hall",
+	"bree": "at the companion stable", "wren": "in Greenwood Glade", "pip": "at the Adventurers' Guild", "odo": "in the Harbour Lantern"}
+
+# when they're next due at work, in hours; -1 if not today
+func npc_due(id: String) -> float:
+	var t: float = float(G.s.time)
+	while t < 21.0:
+		if npc_goal_at(id, t) == String(WORK.get(id, "")): return t
+		t += 0.25
+	return -1.0
+
 const NODES := {"gate": Vector2(1180, 2065), "plaza": Vector2(1180, 2350), "door_m": Vector2(900, 2372), "door_s": Vector2(1560, 2376), "door_h": Vector2(2074, 2470), "door_e": Vector2(515, 2640),
 	"elA": Vector2(990, 2640), "board": Vector2(1110, 2436), "wellW": Vector2(1150, 2520), "wellS": Vector2(1240, 2600), "wellE": Vector2(1330, 2520),
 	"pond": Vector2(2010, 2730), "south": Vector2(1280, 3494), "sC": Vector2(1280, 3170), "eA": Vector2(1820, 2500), "eB": Vector2(2900, 2500),
 	"nC": Vector2(1180, 2100), "nW": Vector2(300, 2100), "nE": Vector2(2560, 2100), "gW": Vector2(300, 3170), "gE": Vector2(2900, 3170), "hg": Vector2(700, 2640), "wW": Vector2(300, 2640),
-	"sk": Vector2(2760, 2505), "skb": Vector2(2760, 2866), "shack": Vector2(2600, 2866)}
+	"sk": Vector2(2760, 2505), "skb": Vector2(2760, 2866), "shack": Vector2(2600, 2866),
+	# v0.62: front doors, the museum, and the walks out to the river, Brookside and the harbour
+	"h_fenn": Vector2(471, 2098), "h_marta": Vector2(1890, 2098), "h_bree": Vector2(2424, 2098), "h_wren": Vector2(404, 3148), "h_brann": Vector2(844, 3148), "h_odo": Vector2(1751, 3148),
+	"h_wick": Vector2(2132, 3148), "h_pip": Vector2(2630, 3148), "h_tolly": Vector2(2560, 2876), "door_f": Vector2(880, 2754), "gdn": Vector2(640, 3172),
+	"bank": Vector2(3340, 2660), "bridge": Vector2(3402, 2515), "lane": Vector2(3856, 2608), "meadow": Vector2(4061, 2700), "hr": Vector2(3776, 3360), "door_o": Vector2(3584, 3552)}
 # the spine (gate - plaza - square - south), Trade Row, the Square, the west street to Hall Green, the east high street
-# past the Healer to the bridge, North Lane, Garden Lane, and the path round Pond Green
+# past the Healer to the bridge, North Lane, Garden Lane, and the path round Pond Green. Each of these is a drawn road
 const EDGES := [["gate", "nC"], ["nC", "plaza"], ["plaza", "door_m"], ["plaza", "door_s"], ["plaza", "board"], ["board", "wellW"],
 	["wellW", "wellS"], ["wellS", "wellE"], ["wellE", "eA"], ["eA", "door_h"], ["door_h", "sk"], ["sk", "eB"], ["sk", "skb"], ["skb", "shack"], ["eA", "pond"],
 	["wellW", "elA"], ["elA", "hg"], ["hg", "door_e"], ["door_e", "wW"], ["wW", "nW"], ["wW", "gW"], ["wellS", "sC"], ["sC", "south"],
 	["sC", "gW"], ["sC", "gE"], ["nC", "nW"], ["nC", "nE"], ["eB", "gE"]]
+# ways they walk that aren't roads of their own (along a lane to a front door, over the bridge)
+const WALKS := [["nW", "h_fenn"], ["h_fenn", "nC"], ["nC", "h_marta"], ["h_marta", "h_bree"], ["h_bree", "nE"], ["gW", "h_wren"], ["h_wren", "gdn"], ["gdn", "h_brann"], ["h_brann", "sC"],
+	["sC", "h_odo"], ["h_odo", "h_wick"], ["h_wick", "h_pip"], ["h_pip", "gE"], ["shack", "h_tolly"], ["hg", "door_f"], ["elA", "door_f"], ["eB", "bridge"], ["bridge", "lane"], ["lane", "meadow"],
+	["eB", "bank"], ["lane", "hr"], ["hr", "door_o"]]
+# where each of them works: at the end of the walk there, they're indoors. Bree, Wren and Pip work out past the gate
+const WORK := {"marta": "door_m", "brann": "door_s", "wick": "door_h", "ashe": "door_e", "fenn": "door_f", "bree": "gate", "wren": "gate", "pip": "gate", "odo": "door_o"}
 const ROUTINE := {
-	"marta": [[6.5, "door_m"], [11.0, "plaza"], [13.5, "door_m"], [17.0, "wellW"], [20.0, "board"]],
-	"brann": [[6.5, "door_s"], [12.0, "board"], [14.0, "door_s"], [17.0, "wellE"], [20.0, "pond"]],
-	"wick": [[6.5, "door_h"], [10.0, "wellS"], [13.0, "door_h"], [17.0, "plaza"], [20.0, "wellW"]],
-	"tolly": [[6.5, "shack"], [9.5, "pond"], [12.0, "pond"], [15.0, "wellE"], [17.0, "wellE"], [20.0, "pond"]],   # v0.58: mornings at his shack
+	"marta": [[6.5, "door_m"], [11.0, "plaza"], [13.5, "door_m"], [17.0, "wellW"], [19.0, "board"], [20.5, "h_marta"]],
+	"brann": [[6.6, "door_s"], [12.0, "board"], [14.0, "door_s"], [17.0, "wellE"], [19.2, "pond"], [20.6, "h_brann"]],
+	"wick": [[6.8, "door_h"], [10.0, "wellS"], [11.4, "hg"], [13.0, "door_h"], [15.5, "gdn"], [17.0, "plaza"], [20.4, "h_wick"]],
+	"tolly": [[6.3, "shack"], [9.5, "pond"], [12.5, "bank"], [15.0, "wellE"], [18.0, "pond"], [20.8, "h_tolly"]],   # v0.58: mornings at his shack
 	"ashe": [[6.5, "door_e"], [9.0, "plaza"], [13.0, "wellW"], [16.0, "board"], [18.5, "wellS"], [20.5, "door_e"]],
+	"fenn": [[6.9, "door_f"], [10.5, "hg"], [11.7, "door_f"], [14.2, "elA"], [15.4, "door_f"], [17.5, "wellE"], [19.2, "elA"], [20.4, "h_fenn"]],
+	"bree": [[6.4, "gate"], [12.4, "plaza"], [14.0, "gate"], [17.4, "pond"], [19.3, "wellS"], [20.5, "h_bree"]],
+	"wren": [[6.7, "gate"], [9.6, "gdn"], [11.6, "gate"], [16.4, "wellW"], [18.5, "hg"], [20.3, "h_wren"]],
+	"odo": [[6.2, "door_o"], [8.0, "bridge"], [9.4, "door_o"], [13.6, "bridge"], [15.2, "door_o"], [17.2, "pond"], [19.3, "wellS"], [20.5, "h_odo"]],
+	"pip": [[6.6, "gate"], [14.4, "board"], [15.8, "gate"], [18.0, "board"], [19.3, "plaza"], [20.7, "h_pip"]],
 }
 var npcs := {}
 
-const SHELTER := {"marta": "door_m", "brann": "door_s", "wick": "door_h", "tolly": "pond", "ashe": "door_e"}
-const FAIR_SPOT := {"ashe": "plaza", "marta": "wellW", "brann": "wellE", "wick": "board", "tolly": "wellS"}
+const FAIR_SPOT := {"ashe": "plaza", "marta": "wellW", "brann": "wellE", "wick": "board", "tolly": "wellS", "fenn": "wellS", "bree": "plaza", "wren": "wellW", "odo": "wellE", "pip": "board"}
 const REST_DAY := {"marta": 3, "brann": 5}      # day of the week (day % 7) the shopkeeper takes off
 const REST_ROUTINE := {
-	"marta": [[6.5, "door_m"], [9.5, "pond"], [13.0, "wellS"], [16.5, "board"], [18.5, "door_m"]],
-	"brann": [[6.5, "door_s"], [9.0, "wellW"], [12.5, "plaza"], [15.5, "pond"], [18.5, "wellE"]],
+	"marta": [[8.0, "pond"], [13.0, "wellS"], [16.5, "board"], [18.5, "hg"], [20.5, "h_marta"]],
+	"brann": [[8.5, "wellW"], [12.5, "plaza"], [15.5, "pond"], [17.8, "wellE"], [20.6, "h_brann"]],
 }
 
 func is_rest_day(id: String) -> bool:
 	return REST_DAY.has(id) and int(G.s.day) % 7 == int(REST_DAY[id])
 
-# what each villager is doing right now: festival > bad weather > own birthday > day off > normal routine
-func npc_goal(id: String) -> String:
-	var t: float = G.s.time
+func npc_goal(id: String) -> String: return npc_goal_at(id, float(G.s.time))
+
+# where each villager means to be: bed > festival > bad weather > own birthday > a gathering > day off > normal routine
+func npc_goal_at(id: String, t: float) -> String:
+	if t < 6.0 or t >= 21.0: return npc_home(id)
 	if G.is_fair() and t >= 10.0 and t < 17.0: return FAIR_SPOT[id]
-	if int(G.s.wx) != 0 and t >= 7.0 and t < 19.0: return SHELTER[id]
+	if int(G.s.wx) != 0 and t >= 7.0: return npc_home(id) if t >= 19.0 else String(WORK.get(id, "pond"))
 	if G.is_bday(id) and t >= 12.0 and t < 16.0: return "plaza"
+	var gt: Dictionary = Fk.gather_today()
+	if not gt.is_empty() and id in gt.who and t >= float(gt.t[0]) - 0.4 and t < float(gt.t[1]): return String(gt.at)
 	var rt: Array = REST_ROUTINE[id] if is_rest_day(id) else ROUTINE[id]
-	var goal: String = rt[0][1]
+	var goal: String = npc_home(id)
 	for st in rt:
 		if t >= float(st[0]): goal = st[1]
 	return goal
@@ -1053,10 +1118,9 @@ func npc_goal(id: String) -> String:
 # what a villager is up to, for the little activity cue over their head
 func npc_activity(id: String) -> String:
 	if not npcs.has(id) or npcs[id].moving or not npcs[id].path.is_empty(): return ""
-	var g: String = String(npcs[id].goal)
-	if id == "tolly" and g == "pond": return "fish"
-	if g.begins_with("well") or g == "plaza" or g == "board": return "chat"
-	if g.begins_with("door_"): return "wait"
+	var g: String = String(npcs[id].at)
+	if g == "bank" or (g == "pond" and id in ["tolly", "odo"]): return "fish"
+	if String(npcs[id].get("mate", "")) != "": return "chat"
 	return ""
 
 func nearest_node(p: Vector2) -> String:
@@ -1067,27 +1131,66 @@ func nearest_node(p: Vector2) -> String:
 		if d < bd: bd = d; best = k
 	return best
 
-func node_route(a: String, b: String) -> Array:
+# the shortest way along the roads, as node names
+func node_names(a: String, b: String) -> Array:
+	var dist := {a: 0.0}
 	var prev := {a: ""}
-	var q: Array = [a]
-	while not q.is_empty():
-		var cur: String = q.pop_front()
+	var open: Array = [a]
+	while not open.is_empty():
+		var bi := 0
+		for i in open.size(): if float(dist[open[i]]) < float(dist[open[bi]]): bi = i
+		var cur: String = open.pop_at(bi)
 		if cur == b: break
-		for e in EDGES:
-			var nx := ""
-			if e[0] == cur: nx = e[1]
-			elif e[1] == cur: nx = e[0]
-			if nx != "" and not prev.has(nx): prev[nx] = cur; q.append(nx)
+		for es in [EDGES, WALKS]:
+			for e in es:
+				var nx: String = String(e[1]) if e[0] == cur else (String(e[0]) if e[1] == cur else "")
+				if nx == "": continue
+				var d: float = float(dist[cur]) + Vector2(NODES[cur]).distance_to(NODES[nx])
+				if not dist.has(nx) or d < float(dist[nx]) - 0.01:
+					dist[nx] = d; prev[nx] = cur
+					if not open.has(nx): open.append(nx)
 	var out: Array = []
-	var cur2: String = b
-	while cur2 != "" and prev.has(cur2):
-		out.push_front(NODES[cur2]); cur2 = prev[cur2]
+	var c: String = b
+	while c != "" and prev.has(c): out.push_front(c); c = prev[c]
 	return out
 
+func node_route(a: String, b: String) -> Array: return node_names(a, b).map(func(k): return NODES[k])
+
+# the spot a villager stands on at a node: a circle of places, their own if it's free, so nobody stands in anybody
+func npc_stand(id: String, node: String) -> Vector2:
+	var c: Vector2 = NODES[node]
+	if node == String(WORK.get(id, "")) or node.begins_with("h_") or node == "shack": return c
+	if npcs.has(id) and String(npcs[id].get("spot_at", "")) == node: return npcs[id].spot
+	if node == "bank": return c + Vector2(0, {"tolly": 0, "odo": -52, "wick": 52}.get(id, 100))
+	var i: int = G.NPCS.keys().find(id)
+	var gt: Dictionary = Fk.gather_today()
+	if not gt.is_empty() and String(gt.at) == node and id in gt.who: i = int(round(float((gt.who as Array).find(id)) / float((gt.who as Array).size()) * 10.0))
+	var best := c
+	for r in [1.0, 0.7]:
+		for k in 10:
+			var ang: float = float((i + k) % 10) / 10.0 * TAU + 0.35
+			var p: Vector2 = c + Vector2(cos(ang) * 96.0, sin(ang) * 66.0) * r
+			if out_blocked(p): continue
+			var free := true
+			for o in npcs: if o != id and String(npcs[o].get("spot_at", "")) != "" and p.distance_to(npcs[o].spot) < 44.0: free = false
+			if free: return p
+			best = p
+	return best
+
+func npc_claim(id: String, g: String) -> void:
+	npcs[id].spot_at = ""
+	var p: Vector2 = npc_stand(id, g)
+	npcs[id].spot = p; npcs[id].spot_at = g
+
+func npc_put(id: String, g: String) -> void:
+	npcs[id] = {"pos": Vector2.ZERO, "goal": g, "at": g, "path": [], "face": Vector2.DOWN, "moving": false, "mate": "", "spot": Vector2.ZERO, "spot_at": "", "hold": 5.0}
+	npc_claim(id, g)
+	npcs[id].pos = npcs[id].spot
+
 func npc_init() -> void:
-	for id in ROUTINE:
-		var g: String = npc_goal(id)
-		npcs[id] = {"pos": NODES[g], "goal": g, "path": [], "face": Vector2.DOWN, "moving": false, "pause": 0.0}
+	npc_day = int(G.s.day)
+	npcs.clear()
+	for id in ROUTINE: npc_put(id, npc_goal(id))
 
 var npc_day := -1
 var npc_greeted := {}     # id -> day greeted
@@ -1112,46 +1215,75 @@ func npc_greet_tick(id: String, n: Dictionary, dt: float) -> void:
 	if npc_bub.has(id):
 		npc_bub[id].t -= dt
 		if npc_bub[id].t <= 0.0: npc_bub.erase(id)
-	if room != "" or int(npc_greeted.get(id, -1)) == int(G.s.day): return
+	if room != "" or npc_bub.has(id) or int(npc_greeted.get(id, -1)) == int(G.s.day) or not npc_here(id): return
 	if P.pos.distance_to(n.pos) < 130.0 and G.hearts(id) >= 2 and GREET.has(id):
 		npc_greeted[id] = int(G.s.day)
 		var lines: Array = GREET[id]
 		var txt: String = lines[0] if G.hearts(id) < 4 else (lines[1] if G.hearts(id) < 8 else lines[2])
+		var hl: String = Fk.hail(id)
+		if hl != "" and int(G.s.day) % 2 == 0: txt = hl      # every other day they've an eye on the weather or the hour
 		if G.is_bday(id): txt = "It's my birthday today!"
 		elif G.is_fair(): txt = "Happy Lantern Fair!"
 		npc_bub[id] = {"s": txt, "t": 4.0}
 
 func npc_tick(dt: float) -> void:
-	if npcs.is_empty() or npc_day != int(G.s.day):
-		npc_init(); npc_day = int(G.s.day)
+	if npcs.is_empty() or npc_day != int(G.s.day): npc_init()
 	for id in npcs:
 		var n: Dictionary = npcs[id]
 		var g: String = npc_goal(id)
 		if g != n.goal:
 			n.goal = g
-			n.path = node_route(nearest_node(n.pos), g)
+			var names: Array = node_names(String(n.at), g)
+			if names.size() > 1 and String(n.at) != "": names.pop_front()      # already standing at the first one
+			n.path = names
+			npc_claim(id, g)
 		n.moving = false
 		npc_greet_tick(id, n, dt)
-		if P.pos.distance_to(n.pos) < 70.0 and room == "":
-			n.face = (P.pos - n.pos).normalized()   # stops to face you when you come close
+		if npc_at(id) == "stall": n.pos = NODES["plaza"]; n.at = "plaza"; n.path = []; n.goal = "plaza"; continue
+		# stops to face you when you come close; on the way somewhere they'll give you a few seconds and then get on
+		var near: float = P.pos.distance_to(n.pos) if room == "" else 1e9
+		if near > 130.0: n.hold = 5.0
+		if near < 70.0 and npc_here(id) and (n.path.is_empty() or float(n.hold) > 0.0):
+			n.hold = float(n.hold) - dt
+			n.face = (P.pos - n.pos).normalized()
 			continue
 		if not n.path.is_empty():
-			var tgt: Vector2 = n.path[0]
+			var last: bool = n.path.size() == 1
+			var tgt: Vector2 = npc_stand(id, String(n.path[0])) if last else NODES[n.path[0]]
 			var d: Vector2 = tgt - n.pos
-			if d.length() < 6.0: n.path.pop_front()
-			else:
-				n.pos += d.normalized() * 64.0 * dt; n.face = d.normalized(); n.moving = true
-		else:
-			# idle at their stop for the day: chat with a neighbour if there is one, otherwise a slow look-around
-			var mate := ""
-			for o in npcs:
-				if o != id and npcs[o].path.is_empty() and not npc_sheltered(o) and npcs[o].pos.distance_to(n.pos) < 90.0: mate = o
-			if mate != "":
-				n.face = (npcs[mate].pos - n.pos).normalized()
-			else:
-				var off: float = hash_f(id.hash() & 0xffff, 7) * 8.0
-				var cyc: int = int(Time.get_ticks_msec() / 2600.0 + off) % 4
-				n.face = [Vector2.DOWN, Vector2.RIGHT, Vector2.UP, Vector2.LEFT][cyc]
+			if d.length() < 6.0: n.at = String(n.path.pop_front())
+			else: n.pos += d.normalized() * minf(NPC_WALK * dt, d.length()); n.face = d.normalized(); n.moving = true
+			# nobody is still walking the lanes at midnight
+			if float(G.s.time) >= 22.5 or float(G.s.time) < 5.0: npc_put(id, g)
+		else: npc_idle(id, n)
+
+# idle at their stop: turned to whoever is there to talk to, otherwise a slow look-around
+func npc_idle(id: String, n: Dictionary) -> void:
+	n.mate = ""
+	if npc_at(id) != "out": return
+	var act: String = npc_activity(id)
+	if act == "fish": n.face = Vector2.RIGHT if String(n.at) == "bank" else (POND - n.pos).normalized(); return
+	var gt: Dictionary = Fk.gather_now()
+	if not gt.is_empty() and String(gt.at) == String(n.at) and id in gt.who:
+		n.face = (Vector2(NODES[n.at]) - n.pos).normalized()
+		for o in gt.who: if o != id and npc_here(o) and npcs[o].path.is_empty(): n.mate = o
+		return
+	var bd := 220.0
+	for o in npcs:
+		if o == id or not npcs[o].path.is_empty() or String(npcs[o].at) != String(n.at) or not npc_here(o): continue
+		var d: float = n.pos.distance_to(npcs[o].pos)
+		if d < bd: bd = d; n.mate = o
+	if n.mate != "": n.face = (npcs[n.mate].pos - n.pos).normalized(); return
+	var off: float = hash_f(id.hash() & 0xffff, 7) * 8.0
+	n.face = [Vector2.DOWN, Vector2.RIGHT, Vector2.UP, Vector2.LEFT][int(Time.get_ticks_msec() / 2600.0 + off) % 4]
+
+func npc_nearest() -> String:
+	var best := ""
+	var bd := 1e9
+	for id in npcs:
+		var d: float = P.pos.distance_to(npcs[id].pos)
+		if d < bd and npc_here(id): bd = d; best = id
+	return best
 
 func npc_pos(id: String) -> Vector2:
 	if npcs.has(id): return npcs[id].pos
@@ -1549,6 +1681,7 @@ func interact(t: Dictionary) -> void:
 		start_act("pet", "", func(): animal_act(ai))
 	elif id.begins_with("npc:"):
 		npc_menu(id.substr(4))
+	elif id.begins_with("note:"): npc_menu(id.substr(5), true)
 
 func go_fight(mode_s: String, fl: int) -> void:
 	if soak: return
@@ -3024,7 +3157,7 @@ func room_blocked(p: Vector2) -> bool:
 	if room == "harbour":
 		var onpier: bool = p.x >= 596.0 and p.x <= 684.0 or (p.y <= 350.0 and p.x >= 560.0 and p.x <= 720.0)
 		if p.y < 440.0 and not onpier: return true
-		if p.distance_to(HB_ODO) < 26.0: return true
+		if p.distance_to(HB_ODO) < 26.0 and room_staffed(room) and P.pos.distance_to(HB_ODO) >= 26.0: return true
 	elif room == "isle":
 		var e: Vector2 = (p - Vector2(640, 470)) / Vector2(270, 130)
 		if e.length() > 1.0: return true
@@ -3033,7 +3166,8 @@ func room_blocked(p: Vector2) -> bool:
 		var sz: Vector2 = Art.piece_size(d[0]) * float(d[3])
 		if Rect2(float(d[1]) - sz.x * 0.5 - 6.0, float(d[2]) - 22.0, sz.x + 12.0, 26.0).has_point(p): return true
 	var rd: Dictionary = ROOMS[room]
-	if rd.has("npc") and p.distance_to(rd.np) < 26.0: return true
+	# solid when they're in, unless you were standing in their place when they got back
+	if rd.has("npc") and p.distance_to(rd.np) < 26.0 and room_staffed(room) and P.pos.distance_to(rd.np) >= 26.0: return true
 	return false
 
 func enter_room(r: String) -> void:
@@ -3056,6 +3190,7 @@ func enter_room_now(r: String) -> void:
 	elif ZONES.has(room) and not ZONES.has(r): room_via = {"room": room, "pos": P.pos, "face": -P.face}
 	room = r
 	P.pos = Vector2(640, 560); P.face = Vector2.UP
+	if test_mode: npc_init()      # tests set the clock by hand, so everyone is put where they'd have walked to
 	if r == "glade": G.s.flags["glade_found"] = true
 	if r == "harbour": G.s.flags["harbour_found"] = true
 	var rn: String = String(ROOMS[r].n)
@@ -3151,6 +3286,7 @@ func come_back() -> void:
 	G.ret = {}
 	if r.is_empty(): return
 	if bool(G.fight_result.get("lost", false)):
+		G.s["lost_day"] = int(G.s.day)
 		room = ""; room_via = {}; P.pos = ROOM_DOORS["healer"] + Vector2(0, 30); P.face = Vector2.DOWN
 	else:
 		room = String(r.room); room_out = r.out; room_via = r.via
@@ -3198,7 +3334,7 @@ func room_target() -> Dictionary:
 	else:
 		var rd: Dictionary = ROOMS[room]
 		if room == "elder": list.append({"id": "bk", "pos": Vector2(420, 360), "r": 70.0, "label": "Dusty books"})
-		list.append({"id": "npc:" + rd.npc, "pos": rd.np, "r": 100.0, "label": "Talk to %s" % G.NPCS[rd.npc].n})
+		list.append(person_target(String(rd.npc), rd.np, 100.0))
 	var best := {}
 	var bd := 1e9
 	for t in list:
@@ -3240,7 +3376,7 @@ func glade_herb_pos(i: int) -> Vector2:
 func glade_target(pp: Vector2) -> Dictionary:
 	var list: Array = [
 		{"id": "r:out", "pos": Vector2(640, 596), "r": 60.0, "label": "Follow the deer path back to the farm"},
-		{"id": "npc:wren", "pos": Vector2(720, 400), "r": 90.0, "label": "Talk to Wren the Beekeeper"},
+		person_target("wren", Vector2(720, 400), 90.0),
 		{"id": "gl:spring", "pos": Vector2(870, 510), "r": 90.0, "label": "Hidden spring: drink" if int(G.s.get("spring_day", -1)) != int(G.s.day) else "Hidden spring (drunk today)"}]
 	for i in G.HIVES:
 		var lbl: String = ("Collect honey (%d)" % G.hive_yield(i)) if G.hive_ready(i) else ("Beehive (bees at work)" if G.hive_built(i) else "Install a beehive (%dg)" % G.HIVE_COST)
@@ -3757,7 +3893,7 @@ func draw_sea_back() -> void:
 func harbour_target(pp: Vector2) -> Dictionary:
 	var list: Array = [
 		{"id": "r:out", "pos": Vector2(640, 586), "r": 60.0, "label": "Climb back up the shingle path"},
-		{"id": "npc:odo", "pos": HB_ODO, "r": 90.0, "label": "Talk to Odo the Harbour Master"},
+		person_target("odo", HB_ODO, 90.0),
 		{"id": "hb:fish", "pos": Vector2(640, 318), "r": 70.0, "label": "Fish the open sea"},
 		{"id": "hb:ferry", "pos": Vector2(580, 340), "r": 64.0, "label": "The ferry to Lantern Isle" if G.ferry_fixed() else "A rotting ferry (Odo can mend it)"},
 		{"id": "hb:lantern", "pos": Vector2(930, 460), "r": 70.0, "label": "The Harbour Lantern" + (" (lit)" if G.flag_get("lantern_lit") else " (dark)")}]
@@ -3896,7 +4032,7 @@ func stable_spot(i: int) -> Vector2:
 func stable_target(pp: Vector2) -> Dictionary:
 	var list: Array = [
 		{"id": "r:out", "pos": Vector2(640, 596), "r": 60.0, "label": "Step back out to the farm"},
-		{"id": "npc:bree", "pos": Vector2(780, 480), "r": 90.0, "label": "Talk to Bree the Stablekeeper"},
+		person_target("bree", Vector2(780, 480), 90.0),
 		{"id": "s:counter", "pos": Vector2(640, 440), "r": 100.0, "label": "Keeper's counter: adopt a companion"}]
 	for i in G.pets().size(): list.append({"id": "s:pet:%d" % i, "pos": stable_spot(i), "r": 56.0, "label": "%s the %s" % [G.pets()[i].name, G.pets()[i].k]})
 	var best := {}
@@ -3987,7 +4123,7 @@ func enter_guild_now() -> void:
 func guild_target(pp: Vector2) -> Dictionary:
 	var list: Array = [
 		{"id": "r:out", "pos": Vector2(640, 596), "r": 60.0, "label": "Step back out onto the pass"},
-		{"id": "g:pip", "pos": Vector2(640, 400), "r": 100.0, "label": "Talk to Guildmaster Pip"},
+		{"id": "g:pip", "pos": Vector2(640, 400), "r": 100.0, "label": "Talk to Guildmaster Pip"} if room_staffed(room) else person_target("pip", Vector2(640, 400), 100.0),
 		{"id": "g:board", "pos": Vector2(780, 392), "r": 80.0, "label": "Contract board"},
 		{"id": "g:arena", "pos": Vector2(430, 460), "r": 90.0, "label": "Enter the Summonforge Arena"}]
 	var best := {}
@@ -4251,7 +4387,7 @@ func BDAYS_HAS(id: String) -> bool:
 func museum_target(pp: Vector2) -> Dictionary:
 	var list: Array = [
 		{"id": "r:out", "pos": Vector2(640, 586), "r": 60.0, "label": "Step outside"},
-		{"id": "npc:fenn", "pos": Vector2(480, 480), "r": 90.0, "label": "Talk to Fenn the Curator"},
+		person_target("fenn", Vector2(480, 480), 90.0),
 		{"id": "mu:desk", "pos": Vector2(640, 520), "r": 90.0, "label": "Curator's desk: donate finds (%d/8)" % G.museum().size()}]
 	var best := {}
 	var bd := 1e9
@@ -4564,7 +4700,7 @@ func draw_room(f: Font) -> void:
 		if float(d[2]) >= 300.0: room_shadow(String(d[0]), Vector2(d[1], d[2]), float(d[3]))
 		if d[3] >= 3.0: Art.piece(self, d[0], Vector2(d[1], d[2]), d[3])
 		else: ds.append({"y": float(d[2]), "k": "p", "d": d})
-	if rd.has("npc"): ds.append({"y": rd.np.y + 8.0, "k": "n"})
+	if rd.has("npc"): ds.append({"y": rd.np.y + 8.0, "k": "n" if room_staffed(room) else "note"})
 	if room == "barn":
 		for bi in mini(apos.size(), G.s.herd.size()):
 			if int(G.s.herd[bi].get("pen", 0)) == 3 and not vx_away(bi): ds.append({"y": apos[bi].pos.y, "k": "banimal", "i": bi})
@@ -4597,6 +4733,7 @@ func draw_room(f: Font) -> void:
 			"ghost": draw_place(f)
 			"vx": vx_draw_ds(e, f, tms)
 			"p": Art.piece(self, e.d[0], Vector2(e.d[1], e.d[2]), e.d[3])
+			"note": Art.piece(self, "na_scroll", rd.np + Vector2(0, 2.0 + sin(tms / 500.0) * 1.5), 1.0)
 			"n": Art.person(self, G.npc_sheet(String(rd.npc)), rd.np + Vector2(0, 8), Vector2.DOWN, false, tms)
 			"me":
 				if sleep_lump:
@@ -4619,7 +4756,8 @@ func c2_feast() -> void:
 		{"who": "Wick", "text": "We were all keeping the hearth lit alone. It is easier together."},
 		{"who": "", "text": "(The whole village is closer for it. +30 friendship with everyone, +400g from the feast fund.)"}])
 
-func npc_menu(id: String) -> void:
+const NOTE_ITEMS := ["shop", "smith", "raise", "ring", "charge", "mend", "cloud", "herb"]    # what still runs on trust when they're out
+func npc_menu(id: String, away: bool = false) -> void:
 	var n: Dictionary = G.NPCS[id]
 	var its: Array = [{"label": "Talk", "id": "talk"}, {"label": "Give a gift", "id": "gift"}, {"label": ("Request  (!)" if (not G.req_current(id).is_empty() and G.hearts(id) >= int(G.req_current(id).h)) else "Request"), "id": "req"}]
 	var so: Dictionary = St.npc_option(id)
@@ -4638,10 +4776,19 @@ func npc_menu(id: String) -> void:
 	if not rj.is_empty(): its.append({"label": ("Odd job: hand it in" if G.rad_done(rj) else "Odd job: how is it going?"), "id": "job"})
 	if n.role == "heal" or id == "ashe": its.append({"label": "What should I do next?", "id": "next"})
 	if G.CARD_RIVALS.has(id): its.append({"label": "Play a hand of Summonforge", "id": "cards"})
+	if away: its = its.filter(func(i): return String(i.id) in NOTE_ITEMS)
 	its.append({"label": "Leave", "id": "no"})
+	if away:
+		var back: float = npc_due(id)
+		var nt: String = "\"I'm %s. %s\"  %s" % [npc_whereabouts(id), ("Back about %s." % hfmt(back)) if back >= 0.0 else "Back in the morning.", npc_short(id)]
+		if its.size() == 1: say_lines([{"who": "", "text": "A note on the side. " + nt}]); return
+		open_menu("Honesty box.   " + nt, its, npc_pick.bind(id)); return
 	var hs := ""
 	for i in G.hearts(id): hs += "<3 "
-	open_menu("%s   %s" % [n.n, hs], its, func(a):
+	open_menu("%s   %s" % [n.n, hs], its, npc_pick.bind(id))
+
+func npc_pick(a, id: String) -> bool:
+		var n: Dictionary = G.NPCS[id]
 		match a:
 			"talk": npc_talk(id)
 			"gift": npc_gift(id)
@@ -4660,13 +4807,13 @@ func npc_menu(id: String) -> void:
 					say_lines([{"who": n.n, "text": String(jj.text)}, {"who": "", "text": "(Progress %d/%d)" % [int(pj[0]), int(pj[1])]}])
 			"shop": shop_menu()
 			"cards": card_table(id)
-			"herb", "stall": vx_npc_pick(id, String(a))
 			"smith": smith_menu()
 			"next": say_lines([{"who": n.n, "text": objective()}])
 			"cloud":
 				if G.s.gold >= 1800: G.s.gold -= 1800; G.s.cloud = true; G.save(); toast("Cloudwing acquired! Press M (or L3) to ride in the open world.", 3.5)
 				else: toast("Not enough gold (1800g).", 1.5)
-		return false)
+			_: vx_npc_pick(id, String(a))
+		return false
 
 # the card table: Summonforge against this villager (cards.tscn); the result comes back as a toast via G.fight_result
 func card_table(id: String) -> void:
@@ -4677,9 +4824,22 @@ func card_table(id: String) -> void:
 	G.ret = here()
 	Tr.scene("res://cards.tscn")
 
+# for folk.gd: at work, at home, at one of the week's gatherings, or just out
+func npc_where(id: String) -> String:
+	if room != "": return "home" if room.begins_with("hm_") or room == "elder" else "work"
+	var g: Dictionary = Fk.gather_now()
+	return "gather" if not g.is_empty() and id in g.who and npcs.has(id) and String(npcs[id].at) == String(g.at) else "out"
+
 func npc_talk(id: String) -> void:
 	var n: Dictionary = G.NPCS[id]
-	var lines: Array = G.TALK[id][clampi(int(G.s.bosses), 0, 4)]
+	var ch: int = clampi(int(G.s.bosses), 0, 4)
+	var lines: Array = []
+	var first: bool = not G.s.talked.get(id, false)
+	if not G.s.has("tk_ch"): G.s["tk_ch"] = {}
+	# what they have to say about how the story stands, once; after that, their own lives
+	if int(G.s.tk_ch.get(id, -1)) != ch: G.s.tk_ch[id] = ch; lines = G.TALK[id][ch]
+	else: lines = Fk.talk(id, npc_where(id), 2 if first else 1, rng)
+	if lines.is_empty(): lines = G.TALK[id][ch]
 	var out: Array = []
 	if G.is_bday(id): out.append({"who": n.n, "text": "It is my birthday today. Gifts mean triple."})
 	for l in lines: out.append({"who": n.n, "text": l})
@@ -5147,6 +5307,7 @@ func start_fish(sea: bool = false) -> void:
 	if G.pet_perk_is("parrot"): wait_mod *= 1.0 - 0.35 * G.pet_power()  # a lookout on your shoulder
 	if G.flag_get("tolly_lure"): wait_mod *= G.LURE_BITE  # Tolly's lure, for a full catch log
 	if G.home_today("tolly"): wait_mod *= 0.75
+	if int(G.s.get("river_day", -1)) == int(G.s.day): wait_mod *= 0.7      # you fished with them this morning (world_folk.gd)
 	if sea and G.flag_get("cave_float"): wait_mod *= 0.9
 	var zone_bonus: float = rod_tier * 0.03  # +0.03 zone width per tier
 	fs = {"sea": sea, "phase": "wait", "t": 0.0, "wait": rng.randf_range(1.5, 4.0) * wait_mod, "need": 1, "got": 0, "cur": 0.0, "zone": 0.5, "zw": 0.24 + 0.015 * G.skill("fish") + G.pstat("zone") + zone_bonus + (0.05 * G.pet_power() if G.pet_perk_is("parrot") else 0.0), "fish": "", "rod_tier": rod_tier}
@@ -6058,7 +6219,15 @@ func play_tick(dt: float) -> void:
 	dani.t -= dt
 	if dani.t <= 0.0:
 		dani.t = rng.randf_range(2.5, 6.0)
-		dani.tgt = Vector2(rng.randf_range(1330, 1670), rng.randf_range(470, 740))
+		# round the glasshouse rather than through it: she only sets off somewhere she can see her way to
+		dani.tgt = dani.pos
+		for tr in 8:
+			var dt2 := Vector2(rng.randf_range(1330, 1670), rng.randf_range(470, 740))
+			var clear := true
+			for q in 17: if out_blocked(Vector2(dani.pos).lerp(dt2, float(q) / 16.0)): clear = false; break
+			if clear: dani.tgt = dt2; break
+		if out_blocked(dani.pos): dani.tgt = Vector2(1450, 700)
+	if room == "" and P.pos.distance_to(dani.pos) < 60.0: dani.tgt = dani.pos; dani.face = (P.pos - Vector2(dani.pos)).normalized()
 	var dd: Vector2 = dani.tgt - dani.pos
 	dani.moving = dd.length() > 2.0
 	if dani.moving: dani.face = dd.normalized()
@@ -6076,7 +6245,7 @@ func play_tick(dt: float) -> void:
 	pet_tick(dt)
 	wild_tick(dt)
 	if room == "pass": pass_tick(dt)
-	elif room == "": npc_tick(dt)
+	npc_tick(dt)
 	if lay_k != "": lay_tick()
 	elif Input.is_action_just_pressed("attack"): wild_swing()
 	if not puzzle.is_empty(): puzzle_tick(dt)
@@ -6788,23 +6957,25 @@ func draw_skills(o: Vector2, f: Font) -> void:
 
 func draw_social(o: Vector2, f: Font) -> void:
 	Art.panel(self, Rect2(o + Vector2(190, 90), Vector2(900, 540)), 0.97)
+	# two columns of five, so everybody's on the page; and where each of them is this minute
 	var ids: Array = G.NPCS.keys()
 	for i in ids.size():
 		var id: String = ids[i]
-		var y: float = 112.0 + i * 84.0
-		var r := Rect2(o + Vector2(220, y), Vector2(840, 74))
+		var r := Rect2(o + Vector2(208.0 + float(i % 2) * 434.0, 108.0 + float(i / 2) * 102.0), Vector2(430, 96))
 		Art.button(self, r, false)
-		Art.person(self, G.npc_sheet(id), r.position + Vector2(44, 66), Vector2.DOWN, false, 0.0)
-		draw_string(f, r.position + Vector2(90, 30), G.NPCS[id].n, HORIZONTAL_ALIGNMENT_LEFT, 260, 19, Art.UI_INK)
+		Art.person(self, G.npc_sheet(id), r.position + Vector2(42, 74), Vector2.DOWN, false, 0.0)
+		draw_string(f, r.position + Vector2(82, 27), G.NPCS[id].n, HORIZONTAL_ALIGNMENT_LEFT, 190, 18, Art.UI_INK)
 		var bd: int = int(G.BDAYS.get(id, 0))
-		draw_string(f, r.position + Vector2(90, 56), "Birthday: %s %d" % [G.SEASONS[(bd - 1) / G.SEASON_DAYS], (bd - 1) % G.SEASON_DAYS + 1] if bd > 0 else "", HORIZONTAL_ALIGNMENT_LEFT, 260, 14, Art.UI_MUTED)
+		if bd > 0: draw_string(f, r.position + Vector2(270, 26), "Birthday %s %d" % [G.SEASONS[(bd - 1) / G.SEASON_DAYS], (bd - 1) % G.SEASON_DAYS + 1], HORIZONTAL_ALIGNMENT_RIGHT, 146, 13, Art.UI_MUTED)
 		var h: int = G.hearts(id)
 		for k in 10:
-			var hc := r.position + Vector2(380 + k * 26, 30)
-			draw_circle(hc, 9, Color(0.15, 0.05, 0.05)); if k < h: draw_circle(hc, 8, Color("e0384a"))
+			var hc := r.position + Vector2(90 + k * 20, 42)
+			draw_circle(hc, 7, Color(0.15, 0.05, 0.05)); if k < h: draw_circle(hc, 6, Color("e0384a"))
+		var wh: String = npc_whereabouts(id) if npc_at(id) != "work" else String(AT_WORK.get(id, "in"))
+		draw_string(f, r.position + Vector2(82, 66), wh.substr(0, 1).to_upper() + wh.substr(1), HORIZONTAL_ALIGNMENT_LEFT, 334, 14, Art.UI_INK)
 		var tk: bool = G.s.talked.get(id, false)
 		var gf: bool = G.s.gifted.get(id, false)
-		draw_string(f, r.position + Vector2(380, 60), ("Talked today" if tk else "Not talked to today") + "   ·   " + ("Gift given" if gf else "No gift today"), HORIZONTAL_ALIGNMENT_LEFT, 440, 14, Art.UI_BRASS if tk and gf else Art.UI_MUTED)
+		draw_string(f, r.position + Vector2(82, 85), ("Talked today" if tk else "Not talked to today") + "   ·   " + ("Gift given" if gf else "No gift today"), HORIZONTAL_ALIGNMENT_LEFT, 334, 13, Art.UI_BRASS if tk and gf else Art.UI_MUTED)
 
 func draw_calendar(o: Vector2, f: Font) -> void:
 	Art.panel(self, Rect2(o + Vector2(190, 90), Vector2(900, 540)), 0.97)
@@ -6827,7 +6998,7 @@ func draw_calendar(o: Vector2, f: Font) -> void:
 			for id in G.BDAYS:
 				if int(G.BDAYS[id]) == dn:
 					line = ("Dani" if id == "dani" else String(G.NPCS[id].n).split(" ")[0]) + "'s"
-					if id != "dani": Art.person(self, "npc_" + id, r.position + Vector2(27, 68), Vector2.DOWN, false, 0.0, 0.8)
+					Art.person(self, "npc_dani" if id == "dani" else G.npc_sheet(id), r.position + Vector2(27, 70), Vector2.DOWN, false, 0.0, 1.5)
 			if line != "": draw_multiline_string(f, r.position + Vector2(4, 88), line, HORIZONTAL_ALIGNMENT_LEFT, cw - 10.0, 10, 2, col)
 	hs(f, o, Vector2(190, 614), "Lantern Fair every seventh day   ·   a festival on day %d of each season   ·   birthdays marked" % G.FEST_DAY, 13, Art.UI_MUTED, HORIZONTAL_ALIGNMENT_CENTER, 900.0)
 
@@ -6996,6 +7167,7 @@ func _draw_all() -> void:
 					draw_rect(Rect2(tile_pos - Vector2(16, 16), Vector2(32, 32)), Color(0.4, 0.7, 1.0, 0.08))
 	draw_weather(o)
 	if not shot.begins_with("atlas"): draw_atmosphere(o)
+	if room == "": draw_npc_bubbles(f)
 	# cutscenes still need draw_hud for their dialogue/title/flash/fade overlays (previously this whole
 	# function was skipped in "cs" mode, which meant every cutscene flash, title card and "say" line
 	# was silently invisible - the cutscene played out as a blank pause with only the camera moving).
@@ -7131,27 +7303,33 @@ func draw_atmosphere(o: Vector2) -> void:
 			var a := 0.25 + 0.35 * (0.5 + 0.5 * sin(t * 1.7 + float(i) * 2.3))
 			draw_circle(o + Vector2(bx - 20.0, by - 20.0), 2.0, Color(1.0, 0.95, 0.5, a * (0.5 + dk)))
 
-# speech bubble (greeting) or a small activity cue (chatting dots, fishing line) over a villager
-func draw_npc_cue(id: String, np: Vector2, f: Font) -> void:
-	var tms := float(Time.get_ticks_msec())
-	if npc_bub.has(id):
+# what they're saying, over the dusk rather than under it so it can always be read
+func draw_npc_bubbles(f: Font) -> void:
+	for id in npc_bub:
+		if not npc_here(id): continue
+		var np: Vector2 = npc_pos(id)
 		var b: Dictionary = npc_bub[id]
 		var a: float = clampf(float(b.t) * 2.0, 0.0, 1.0)
-		var w: float = minf(f.get_string_size(String(b.s), HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 16.0, 220.0)
-		var r := Rect2(np.x - w * 0.5, np.y - 112.0, w, 24.0)
+		var ts: Vector2 = f.get_multiline_string_size(String(b.s), HORIZONTAL_ALIGNMENT_LEFT, 216.0, 15)
+		var w: float = minf(ts.x + 18.0, 234.0)
+		var r := Rect2(np.x - w * 0.5, np.y - 72.0 - ts.y, w, ts.y + 8.0)
 		draw_rect(r.grow(2), Color(0.1, 0.07, 0.03, 0.85 * a)); draw_rect(r, Color(0.96, 0.92, 0.8, 0.95 * a))
 		draw_colored_polygon(PackedVector2Array([Vector2(np.x - 5, r.end.y), Vector2(np.x + 5, r.end.y), Vector2(np.x, r.end.y + 7)]), Color(0.96, 0.92, 0.8, 0.95 * a))
-		draw_string(f, r.position + Vector2(0, 16), String(b.s), HORIZONTAL_ALIGNMENT_CENTER, w, 12, Color(0.15, 0.1, 0.04, a))
-		return
+		draw_multiline_string(f, r.position + Vector2(9, 4.0 + f.get_ascent(15)), String(b.s), HORIZONTAL_ALIGNMENT_CENTER, w - 18.0, 15, -1, Color(0.15, 0.1, 0.04, a))
+
+# a small activity cue (chatting dots, fishing line) over a villager
+func draw_npc_cue(id: String, np: Vector2, f: Font) -> void:
+	var tms := float(Time.get_ticks_msec())
+	if npc_bub.has(id): return
 	var act: String = npc_activity(id)
 	if act == "chat":
 		for k in 3:
 			var up: float = maxf(0.0, sin(tms / 260.0 - float(k) * 0.9))
-			draw_circle(np + Vector2(-8.0 + k * 8.0, -78.0 - up * 3.0), 2.2, Color(1, 1, 1, 0.55 + 0.4 * up))
+			draw_circle(np + Vector2(-8.0 + k * 8.0, -62.0 - up * 3.0), 2.2, Color(1, 1, 1, 0.55 + 0.4 * up))
 	elif act == "fish":
 		var fc: Vector2 = npcs[id].face
 		var tip: Vector2 = np + Vector2(fc.x * 16.0, -22.0)
-		var bob: Vector2 = np + Vector2(fc.x * 46.0 + 4.0, 10.0 + sin(tms / 400.0) * 1.5)
+		var bob: Vector2 = np + Vector2(fc.x * 54.0 + 4.0, 10.0 + sin(tms / 400.0) * 1.5)
 		draw_line(np + Vector2(0, -10), tip, Color("6b4a24"), 2.0)
 		draw_line(tip, bob, Color(1, 1, 1, 0.6), 1.0)
 		draw_circle(bob, 3.0, Color("e04a3a")); draw_circle(bob + Vector2(0, -1), 1.5, Color.WHITE)
@@ -7538,9 +7716,9 @@ func draw_world(o: Vector2, f: Font) -> void:
 					draw_arc(P.pos + Vector2(0, 6), 30, -PI / 2.0, -PI / 2.0 + TAU * ck, 28, ccol if ck < 1.0 else Color(1, 1, 0.85), 4.0)
 					if ck >= 1.0: Art.otext(self, f, P.pos + Vector2(0, -64), "Charged!", 15, Color(1, 0.95, 0.7))
 			"dani":
-				draw_circle(dani.pos + Vector2(0, 2), 11, Color(0, 0, 0, 0.22))
-				Art.dani(self, dani.pos + Vector2(0, 8), dani.face, dani.moving, float(Time.get_ticks_msec()))
-				draw_string(f, dani.pos + Vector2(-40, -62), "Dani", HORIZONTAL_ALIGNMENT_CENTER, 80, 12, Color(1, 1, 1, 0.85))
+				draw_circle(dani.pos + Vector2(0, 2), 12, Color(0, 0, 0, 0.22))
+				Art.person(self, "npc_dani", dani.pos + Vector2(0, 8), dani.face, dani.moving, float(Time.get_ticks_msec()))
+				draw_fade_label(f, dani.pos + Vector2(-60, -66), "Dani", label_fade(dani.pos, 70.0, 150.0), 120.0, 12)
 			"pet":
 				var pp0: Dictionary = G.pets()[G.pet_active()]
 				draw_circle(pet_pos + Vector2(0, 2), 9, Color(0, 0, 0, 0.2))
@@ -7570,13 +7748,14 @@ func draw_world(o: Vector2, f: Font) -> void:
 				var n: Dictionary = G.NPCS[d.id]
 				var np: Vector2 = npc_pos(d.id)
 				draw_circle(np + Vector2(0, 2), 12, Color(0, 0, 0, 0.22))
-				Art.person(self, "npc_" + String(d.id), np + Vector2(0, 8), npcs[d.id].face if npcs.has(d.id) else Vector2.DOWN, npcs[d.id].moving if npcs.has(d.id) else false, float(Time.get_ticks_msec()))
-				draw_fade_label(f, np + Vector2(-60, -66), n.n, label_fade(np, 70.0, 150.0), 120.0, 12)
+				Art.person(self, G.npc_sheet(String(d.id)), np + Vector2(0, 8), npcs[d.id].face if npcs.has(d.id) else Vector2.DOWN, npcs[d.id].moving if npcs.has(d.id) else false, float(Time.get_ticks_msec()))
+				# one name at a time in a crowd: whoever you're nearest
+				if not npc_bub.has(d.id) and d.id == npc_nearest(): draw_fade_label(f, np + Vector2(-80, -66), n.n, label_fade(np, 80.0, 150.0), 160.0, 14)
 				draw_npc_cue(d.id, np, f)
 			"npc_at":
 				# a villager standing somewhere their schedule doesn't put them (minding the market stall)
 				var nap: Vector2 = d.p
-				Art.person(self, "npc_" + String(d.id), nap + Vector2(0, 8), (P.pos - nap).normalized() if P.pos.distance_to(nap) < 160.0 else Vector2.DOWN, false, float(Time.get_ticks_msec()))
+				Art.person(self, G.npc_sheet(String(d.id)), nap + Vector2(0, 8), (P.pos - nap).normalized() if P.pos.distance_to(nap) < 160.0 else Vector2.DOWN, false, float(Time.get_ticks_msec()))
 				draw_fade_label(f, nap + Vector2(-60, -66), G.NPCS[d.id].n, label_fade(nap, 70.0, 150.0), 120.0, 12)
 	_pm("ds draw (trees, buildings, people)")
 	flush_tags(f)

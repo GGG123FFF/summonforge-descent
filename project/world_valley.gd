@@ -1194,6 +1194,7 @@ func draw_journal_valley(o: Vector2, f: Font) -> void:
 		for it in G.stall_wants(): wn2.append(G.item_name(it).to_lower())
 		lines.append("The market stall: %s is minding it today and wants %s." % [String(G.NPCS[G.stall_keeper()].n).split(" ")[0], ", ".join(wn2)])
 	else: lines.append("The market stall: open 8am to 5pm, minded by a different villager each day.")
+	if gather_line() != "": lines.append(gather_line())
 	lines.append("Secrets turned over: %d of %d." % [G.secrets_found(), G.secrets_total()])
 	# the season's happenings, in the right-hand column
 	hs(f, o, Vector2(630, 172), "This season", 18, Art.UI_BRASS)
@@ -1202,6 +1203,8 @@ func draw_journal_valley(o: Vector2, f: Font) -> void:
 		draw_circle(o + Vector2(636, y - 5), 3.5, Art.UI_BRASS)
 		draw_multiline_string(f, o + Vector2(648, y), String(ln), HORIZONTAL_ALIGNMENT_LEFT, 418.0, 14, 3, Art.UI_INK)
 		y += 18.0 * float(mini(3, 1 + int(f.get_string_size(String(ln), HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x / 418.0))) + 10.0
+
+func gather_line() -> String: return ""      # world_folk.gd
 
 func _faces_left() -> int:
 	var n := 0

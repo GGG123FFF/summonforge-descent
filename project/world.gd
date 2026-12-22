@@ -1,4 +1,4 @@
-extends "res://world_cove.gd"
+extends "res://world_folk.gd"
 # The overworld's test layer. world_core.gd holds the game itself (data, logic, drawing, HUD); this file
 # extends it with the screenshot presets (--shot=<name>) and the self-test (--selftest).
 # The scene attaches THIS script, so the game runs through here - core calls run_tests()/_setup_shot()
@@ -22,6 +22,15 @@ func _setup_shot() -> void:
 		if "--boat" in OS.get_cmdline_user_args(): G.set_flag("cove_boat")
 		else: G.s.flags["cove_boat"] = false
 		enter_room(rq[0]); P.pos = Vector2(float(xy[0]), float(xy[1])); P.face = Vector2.DOWN
+		return
+	if shot.begins_with("fk_"):
+		# dev: --shot=fk_DAY_HHMM_X_Y puts the villagers where that hour finds them; whoever's near is mid-conversation
+		var fq := shot.split("_")
+		G.s.ch1_done = true; G.s.wx = 0; G.s.day = int(fq[1]); G.s.time = float(int(fq[2]) / 100) + float(int(fq[2]) % 100) / 60.0
+		for nid in G.NPCS: G.s.friend[nid] = 60; npc_greeted[nid] = int(G.s.day)
+		_build_solids(); P.pos = Vector2(float(fq[3]), float(fq[4])); P.face = Vector2.DOWN
+		npc_init(); chat_cd = 0.0; chat_tick(0.05)
+		for k in npc_bub: npc_bub[k].t = 60.0
 		return
 	if shot.begins_with("at_"):
 		# dev: --shot=at_X_Y stands you at (X, Y) at noon on a settled mid-game save
@@ -1740,7 +1749,7 @@ func run_tests() -> void:
 	ra = audit_room("stable")
 	check("stable: exit, counter and every companion are reachable", ra.has("r:out") and ra.has("s:counter") and ra.has("s:pet:0") and ra.has("s:pet:1"))
 	ra = audit_room("glade")
-	check("glade: exit, spring, hives and herbs are reachable", ra.has("r:out") and ra.has("gl:spring") and ra.has("gl:hive:0") and ra.has("gl:hive:2") and ra.has("gl:herb:0") and ra.has("gl:herb:2") and ra.has("npc:wren"))
+	check("glade: exit, spring, hives and herbs are reachable", ra.has("r:out") and ra.has("gl:spring") and ra.has("gl:hive:0") and ra.has("gl:hive:2") and ra.has("gl:herb:0") and ra.has("gl:herb:2") and (ra.has("npc:wren") or ra.has("note:wren")))
 	ra = audit_room("guild")
 	check("guild: exit, guildmaster, board and the arena entrance are reachable", ra.has("r:out") and ra.has("g:pip") and ra.has("g:board") and ra.has("g:arena"))
 	room = "guild"; mode = "play"
@@ -1755,7 +1764,7 @@ func run_tests() -> void:
 	check("house: bed, wardrobe and floorboard are reachable", ra.has("r:bed") and ra.has("r:ward") and ra.has("r:board"))
 	for rn2 in ["market", "smith", "healer", "elder"]:
 		ra = audit_room(rn2)
-		check("%s: exit and keeper are reachable" % rn2, ra.has("r:out") and ra.has("npc:" + String(ROOMS[rn2].npc)))
+		check("%s: exit and keeper are reachable" % rn2, ra.has("r:out") and (ra.has("npc:" + String(ROOMS[rn2].npc)) or ra.has("note:" + String(ROOMS[rn2].npc))))
 	# no two buildings overlap
 	var overl := 0
 	for bi in BUILD.size():
@@ -2348,16 +2357,16 @@ func run_tests() -> void:
 	check("and back out onto the farm", area_of(P.pos) == "farm" and not blocked(P.pos))
 	check("no monsters on the farm or village", wilds.all(func(m): return WILD.has_point(m.pos)))
 	var edges_ok := true
-	for e in EDGES:
+	for e in EDGES + WALKS:
 		for i in 21:
 			var sp: Vector2 = NODES[e[0]].lerp(NODES[e[1]], float(i) / 20.0)
 			if blocked(sp): edges_ok = false; print("blocked road point ", e, sp)
-	check("every village road segment is walkable", edges_ok)
+	check("every village road, and every way the villagers walk, is clear", edges_ok)
 	G.s.time = 8.0; npcs.clear(); npc_init()
 	var m0: Vector2 = npc_pos("marta")
 	G.s.time = 12.0; P.pos = Vector2(100, 760)
 	for i in 1500: npc_tick(0.1)
-	check("villagers walk their routine (Marta moved to the plaza)", npc_pos("marta").distance_to(NODES["plaza"]) < 20.0 and m0.distance_to(NODES["door_m"]) < 20.0)
+	check("villagers walk their routine (Marta moved to the plaza)", npc_pos("marta").distance_to(npc_stand("marta", "plaza")) < 10.0 and npc_here("marta") and m0.distance_to(NODES["door_m"]) < 20.0)
 	check("town south gate has an opening", not blocked(Vector2(1280, 3590)) and blocked(Vector2(1160, 3592)))
 	# chapters 2-4
 	G.fresh(); mode = "play"; G.s.intro = true; G.s.ch1_done = true; G.s.chapter = 2; G.s.bosses = 0
@@ -2862,6 +2871,7 @@ func run_tests() -> void:
 	test_homes()
 	test_thorn()
 	test_cove()
+	test_folk()
 
 # ---------------------------------------------------------------- v0.44: beyond the hedge
 func test_valley() -> void:
@@ -4188,7 +4198,7 @@ func test_homes() -> void:
 		for c in walk:
 			P.pos = c
 			seen[String(room_target().get("id", ""))] = true
-		G.s.time = 22.0
+		G.s.time = 22.0; npc_init()
 		for c in walk:
 			P.pos = c
 			seen[String(room_target().get("id", ""))] = true
@@ -4352,6 +4362,124 @@ func test_cove() -> void:
 
 func wm_make(at: Vector2, hp: float, st: String = "roam") -> Dictionary:
 	return {"pos": at, "hp": hp, "mhp": hp, "k": "tf_slime_black", "st": st, "t": 9.0, "face": Vector2.LEFT, "hurt": 0.0, "kb": Vector2.ZERO, "tgt": at}
+
+# ---- the living village (v0.62): everyone has a day, an evening and something to say
+func test_folk() -> void:
+	G.fresh(); G.s.ch1_done = true; G.s.intro = true; room = ""; mode = "play"; G.s.wx = 0; _build_solids()
+	var ids: Array = G.NPCS.keys()
+	check("folk: everyone has a routine that ends at their own front door", ids.all(func(k): return ROUTINE.has(k) and NODES.has(npc_home(k)) and String(ROUTINE[k][-1][1]) == npc_home(k)))
+	check("folk: every stop in every routine is a real place", ids.all(func(k): return ROUTINE[k].all(func(st): return NODES.has(st[1]))) and Fk.GATHER.values().all(func(g): return NODES.has(g.at) and g.who.all(func(w): return G.NPCS.has(w))))
+	var linked := true
+	for a in NODES: if node_names("plaza", a).is_empty(): linked = false
+	check("folk: every place can be walked to from every other", linked)
+	# a week, walked for real a second at a time
+	P.pos = Vector2(100, 760)
+	var low := 99; var least := ""; var hours := 0; var tot := 0
+	var late: Array = []; var apart := true; var stood := true; var met := {}
+	for day in range(1, 8):
+		G.s.day = day; G.s.time = 6.0; npcs.clear(); npc_tick(0.1)
+		check("folk: day %d starts with everyone at home" % day, ids.all(func(k): return not npc_here(k)))
+		while float(G.s.time) < 22.0:
+			G.s.time += 0.25 / 60.0
+			npc_tick(0.25)
+			if int(round(float(G.s.time) * 240.0)) % 60 != 0: continue
+			var out: Array = ids.filter(func(k): return npc_here(k))
+			if float(G.s.time) >= 8.0 and float(G.s.time) < 20.0:
+				hours += 1; tot += out.size()
+				if out.size() < low: low = out.size(); least = "day %d %s" % [day, hfmt(float(G.s.time))]
+			for k in out:
+				if not npcs[k].path.is_empty(): continue
+				if blocked(npcs[k].pos): stood = false; print("  stood in something: ", k, npcs[k].at)
+				for k2 in out: if k2 != k and npcs[k2].path.is_empty() and Vector2(npcs[k].pos).distance_to(npcs[k2].pos) < 26.0: apart = false; print("  on top of each other: ", k, " ", k2, " ", npcs[k].at)
+			if gather_here().size() >= 2: met[day] = maxi(int(met.get(day, 0)), gather_here().size())
+		for k in ids: if npc_at(k) not in ["home", "work"] or (k != "ashe" and npc_at(k) != "home"): late.append("%s day %d" % [k, day])
+	print("BALANCE village: %.1f out of doors on average by day, never fewer than %d (%s); gatherings %s" % [float(tot) / float(maxi(1, hours)), low, least, str(met)])
+	check("folk: there is always somebody about by day", low >= 2)
+	check("folk: everyone is in bed by ten", late.is_empty())
+	if not late.is_empty(): print("  ", late)
+	check("folk: nobody stands in a wall or in somebody else", stood and apart)
+	check("folk: all five gatherings come together, with everyone who said they'd come", met.size() == 5 and met.keys().all(func(d): return int(met[d]) >= (Fk.GATHER[int(d) % 7].who as Array).size() - 1))
+	# stand in the road: they stop for you, and then they get to work
+	G.s.day = 9; G.s.time = 6.0; npcs.clear(); P.pos = NODES["sC"] + Vector2(0, -60)
+	var stopped := false
+	while float(G.s.time) < 8.5:
+		G.s.time += 0.25 / 60.0; npc_tick(0.25)
+		if not npcs["pip"].path.is_empty() and not npcs["pip"].moving and npcs["pip"].pos.distance_to(P.pos) < 70.0: stopped = true
+	check("folk: they stop for you on the road, but you can't keep them from their work", stopped and npc_at("pip") == "work")
+	P.pos = Vector2(100, 760)
+	# in exactly one place at a time
+	G.s.day = 8; var once := true
+	for h in 24:
+		G.s.time = float(h) + 0.1; npc_init()
+		for k in ids:
+			var n := 0
+			if npc_here(k): n += 1
+			if vx_npc_away(k): n += 1
+			if host_in(k): n += 1
+			for rn in ROOMS: if ROOMS[rn].has("npc") and String(ROOMS[rn].npc) == k and room_staffed(rn) and shop_open(rn): n += 1
+			if k == "tolly" and npc_at(k) == "work": n += 1
+			if n != 1 and not (n == 0 and npc_at(k) == "home"): once = false; print("  %s is in %d places at %d:00" % [k, n, h])
+	check("folk: nobody is in two places at once", once)
+	# out to lunch: the note, and the shop on trust
+	G.s.day = 8; G.s.time = 12.0; enter_room("market"); P.pos = ROOMS.market.np + Vector2(0, 60)
+	check("folk: at noon Marta is out and there's a note on the counter", String(find_target().get("id", "")) == "note:marta" and "plaza" in String(find_target().label))
+	interact(find_target())
+	var li: Array = menu_items.map(func(i): return String(i.id))
+	check("folk: the honesty box still sells seeds, and doesn't chat", mode == "menu" and "shop" in li and not "talk" in li and not "gift" in li and "13:30" in menu_title)
+	close_menu(); mode = "play"; G.s.time = 9.0; npc_init()
+	var wn: Vector2 = ROOMS.museum.np
+	room = "museum"; P.pos = wn; G.s.time = 9.0; npc_init()
+	check("folk: Fenn coming back to where you're standing doesn't trap you", room_staffed("museum") and not room_blocked(wn + Vector2(0, 6)))
+	P.pos = wn + Vector2(0, 80)
+	check("folk: and he's solid the rest of the time", room_blocked(wn))
+	room = "market"; P.pos = ROOMS.market.np + Vector2(0, 60)
+	check("folk: she's back behind it when she's back", String(find_target().get("id", "")) == "npc:marta")
+	room = ""
+	# talk
+	G.s.talked = {}; G.s.heard = {}; G.s.tk_ch = {}
+	npc_talk("marta"); mode = "play"
+	check("folk: the first talk says how the story stands", int(G.s.tk_ch["marta"]) == clampi(int(G.s.bosses), 0, 4) and G.s.heard.get("marta", {}).is_empty())
+	var said := {}; var rep := 0
+	for i in 12:
+		G.s.day = 9 + i
+		for ln in Fk.talk("marta", "out", 2, rng):
+			if said.has(ln): rep += 1
+			said[ln] = true
+	check("folk: Marta gets through a dozen days without repeating herself much (%d said, %d again)" % [said.size(), rep], said.size() >= 14)
+	check("folk: everyone has twenty lines or more of their own", ids.all(func(k): return Fk.LINES.has(k) and Fk.LINES[k].size() >= 20))
+	var longest := ""
+	for c in Fk.CHATS: for i in range(1, c.size()): if String(c[i][1]).length() > longest.length(): longest = String(c[i][1])
+	check("folk: nothing overheard is longer than a bubble holds", longest.length() <= 80 and Fk.CHATS.all(func(c): return G.NPCS.has(c[0][0]) and G.NPCS.has(c[0][1])))
+	# overheard, for real
+	G.s.day = 9; G.s.time = 19.5; G.s.chats = {}; chat = {}; chat_cd = 0.0; npc_init(); P.pos = NODES["wellS"] + Vector2(0, 110)
+	npc_bub.clear(); chat_tick(0.1)
+	var bubs: Array = []
+	for i in 400:
+		for k in npc_bub: if not String(npc_bub[k].s) in bubs: bubs.append(String(npc_bub[k].s))
+		npc_tick(0.1); chat_tick(0.1)
+	check("folk: stand near two friends and you overhear them (%d lines)" % bubs.size(), G.s.chats.size() >= 1 and bubs.size() >= 2)
+	# story night
+	G.s.gather_day = -1; P.pos = NODES["wellS"] + Vector2(0, 8)
+	check("folk: story night can be joined from the fire", String(find_target().get("id", "")) == "fk:join" and gather_here().size() == 6)
+	var fr0: int = int(G.s.friend.get("bree", 0)); var go0: int = int(G.s.gold)
+	interact(find_target())
+	check("folk: joining is worth two friendship with everyone there, once, and no gold", int(G.s.friend.get("bree", 0)) == fr0 + 2 and int(G.s.gold) == go0 and not gather_open())
+	mode = "play"
+	G.s.day = 8; G.s.time = 10.0; G.s.gather_day = -1; npc_init(); gather_join(); mode = "play"
+	check("folk: the river morning quickens the bites", int(G.s.get("river_day", -1)) == 8)
+	G.s.day = 12; G.s.time = 19.0; npc_init(); gather_join()
+	check("folk: card night lets you pick who to play", mode == "menu" and menu_items.size() == 5)
+	close_menu(); mode = "play"
+	G.s.day = 13; G.s.time = 12.5; npc_init(); G.s.en = 20.0; gather_join(); mode = "play"
+	check("folk: the picnic feeds you", float(G.s.en) >= 60.0)
+	G.s.day = 11; G.s.time = 10.0; G.s.wx = 1; npc_init()
+	check("folk: rain calls it off", Fk.gather_now().is_empty() and not npc_here("wren"))
+	G.s.wx = 0
+	check("Dani is drawn on the same sheet and at the same size as everyone else", Art.tex("chars/npc_dani.png") != null and Art.tex("chars/npc_dani.png").get_width() == Art.tex("chars/npc_marta.png").get_width() and not FileAccess.file_exists("res://art/dani_sheet.png"))
+	G.fresh(); npcs.clear(); chat = {}; npc_bub.clear(); room = ""; mode = "play"
+	_build_solids()
+	check("folk: the Social page can say where everyone is", G.NPCS.keys().all(func(k): return k == "tolly" or AT_WORK.has(k)) and Fk.GATHER.values().all(func(g): return PLACE.has(g.at)) and 5 * 102 + 108 <= 630)
+	check("Dani's patch of the farm is clear to walk about in", not out_blocked(Vector2(1450, 700)) and not out_blocked(Vector2(1450, 600)))
 
 func test_feel() -> void:
 	G.fresh(); G.s.ch1_done = true; G.s.intro = true; mode = "play"; room = ""; flying = false; mounted = -1; _build_solids()

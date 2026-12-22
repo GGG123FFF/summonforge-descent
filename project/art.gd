@@ -1,11 +1,10 @@
 extends Node
 # the draw transform the caller is using (combat scrolls its world with draw_set_transform); flipped sprites compose with it
 var base_xf := Transform2D.IDENTITY
-# Real art helper (autoload "Art"): atlas pieces, composited character sheets and Dani's own sheet, all loaded at runtime from res://art.
+# Real art helper (autoload "Art"): atlas pieces, and composited character sheets, all loaded at runtime from res://art.
 var tex_cache := {}
 var atlas := {}
 var n_draw := 0   # dev (--perf): sprite draws issued this frame
-var dani_rects := {}
 const DIRS := {"down": 0, "up": 1, "right": 2, "left": 3}
 
 var f_title: Font = null
@@ -18,7 +17,6 @@ func _font(p: String) -> Font:
 
 func _ready() -> void:
 	atlas = _json("res://art/atlas.json")
-	dani_rects = _json("res://art/dani.json")
 	# the web build's type: Barlow Semi Condensed for text, Grenze Gotisch for titles
 	f_body = _font("res://art/fonts/barlow-semi-condensed-latin-500-normal.woff2")
 	f_title = _font("res://art/fonts/grenze-gotisch-latin-700-normal.woff2")
@@ -191,30 +189,6 @@ func ride(ci: CanvasItem, look: String, horse: String, feet: Vector2, face: Vect
 	var o := feet + Vector2(-16.0 * sc, -41.0 * sc)
 	ci.draw_texture_rect_region(th, Rect2(o, Vector2(32, 48) * sc), Rect2(fr * 32, (blk * 4 + d) * 48, 32, 48))
 	ci.draw_texture_rect_region(tr, Rect2(o, Vector2(32, 32) * sc), Rect2(fr * 32, (blk * 4 + d) * 32, 32, 32))
-
-# Dani keeps her own art (walk frames car/cu/cs on her own sheet; left is mirrored)
-func dani(ci: CanvasItem, feet: Vector2, face: Vector2, moving: bool, t_ms: float, sc: float = 0.5) -> void:
-	var t := tex("dani_sheet.png")
-	if t == null or dani_rects.is_empty(): return
-	var key := "car0"
-	var flip := false
-	var n := 4
-	var pre := "car"
-	if absf(face.x) > absf(face.y):
-		pre = "cs"; n = 3; flip = face.x < 0.0
-	elif face.y < 0.0:
-		pre = "cu"; n = 2
-	var fr := int(t_ms / 140.0) % n if moving else 0
-	key = "%s%d" % [pre, fr]
-	var q: Array = dani_rects.get(key, dani_rects["car0"])
-	var sz := Vector2(q[2], q[3]) * sc
-	var org := Vector2(q[4], q[5]) * sc
-	if flip:
-		ci.draw_set_transform_matrix(base_xf * Transform2D(0.0, Vector2(-1, 1), 0.0, feet))
-		ci.draw_texture_rect_region(t, Rect2(-org, sz), Rect2(q[0], q[1], q[2], q[3]))
-		ci.draw_set_transform_matrix(base_xf)
-	else:
-		ci.draw_texture_rect_region(t, Rect2(feet - org, sz), Rect2(q[0], q[1], q[2], q[3]))
 
 # ---- fight sprites: monster sheets (side-on, facing right; blocks: 0 walk, 1 idle, 2 hurt, 3 death, 4 attack; one row each)
 var mon_info := {}

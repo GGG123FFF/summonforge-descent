@@ -59,9 +59,7 @@ func vx_owns(r: String) -> bool:
 	return r == "thorn" or r.begins_with("hm_") or super(r)
 
 # is the owner in? Shopkeepers go home when the shop shuts, everyone else when they come in off the street
-func host_in(id: String) -> bool:
-	if bool(G.NPCS[id].get("indoor", false)): return float(G.s.time) >= 21.0 or float(G.s.time) < 6.5
-	return not npc_here(id) and not vx_npc_away(id)
+func host_in(id: String) -> bool: return npc_at(id) == "home"
 
 func home_label(id: String) -> String:
 	var h: Dictionary = G.HOMES[id]

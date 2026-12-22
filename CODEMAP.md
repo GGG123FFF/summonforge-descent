@@ -14,8 +14,10 @@ Read this first. Find things with `grep -n 'func name' project/*.gd`, then read 
 | world_land.gd | v0.51 "the remade valley": sits between world_core and world_valley and overrides core's `lx_*` hooks (grep `hooks for world_land.gd` in core). Owns the land shape: the Hearth river (`RIVER` control points, `river_d`, `in_water`), waterfall, timber bridge (`BRIDGE`), ford (`FORD`), the farm duck pond, extra lanes (`FARM_LANES`/`VILLAGE_LANES`/`BROOK_LANES` via `lx_roads`), the paved high street (`paved`), Brookside (`BROOKSIDE`, `HILL` + Fenn's observatory `OBS_*`, standing stones `STONES_C`, boathouse, meadow), hand-placed groves and set dressing (`GROVES`, `*_DECO`), the ragged forest edges and farm hedgerow (`build_fringe`), and the Cinder Stair's ground (`lx_cinder`, wandering walls `cin_x0/cin_x1`, `lava_pools`, `MARSH`). | 640 |
 | world_wood.gd | v0.60: friends' homes (`HOME_DOORS`, `HOME_ROOMS`) and Thornwood (`TH_*`). Extends world_valley, overrides the same `vx_*` hooks | 560 |
 | world_cove.gd | v0.61: Tidal Cove (`CV_*`) and the sea cave (`SC_*`). Extends world_wood | 480 |
+| folk.gd | autoload Fk (v0.62): every word the villagers say day to day (`LINES`, `HAILS`, `CHATS`, `TALES`) and the week's gatherings (`GATHER`) | 520 |
+| world_folk.gd | v0.62: overheard chats (`chat_tick`) and gatherings (`gather_*`). Extends world_cove | 170 |
 | transit.gd | autoload Tr (v0.60): the one screen transition. `Tr.go(swap, kind, at)`, `Tr.scene(path, kind)`, `Tr.busy()`, `Tr.finish()` | 130 |
-| world.gd | test layer ONLY: extends world_cove (then world_wood, world_valley, world_land, world_core). `_setup_shot()` presets (--shot=name) and `run_tests()` (--selftest, ~1900 checks in one function; use unique local names). The scene attaches this file. | 2232 |
+| world.gd | test layer ONLY: extends world_folk (then world_cove, world_wood, world_valley, world_land, world_core). `_setup_shot()` presets (--shot=name) and `run_tests()` (--selftest, ~1900 checks in one function; use unique local names). The scene attaches this file. | 2232 |
 | g.gd | autoload G: save state `G.s`, all data tables (crops, fish, dishes, pets, villagers, heart events, achievements), economy rules | 2761 |
 | combat.gd | combat scene (Descent floors, bosses) + its own --selftest | 2442 |
 | cards.gd | the card table: Summonforge (the web card game) played natively vs a villager. Rules engine (op-list effects, Burn/Poison, tribes, hero powers incl. passives), villager AI (ops_value scoring), board drawing, mouse+pad input, collection (win a villager's card; G.s.cg.own), --selftest (56 checks incl. 120 AI-vs-AI games) and --shot=board/pick/hand. Data+art: art/cards/cards.json + <id>.png, 528 cards. Entry: npc_menu -> world_core card_table(id). Prize/decks: G.CARD_RIVALS, G.CARD_PRIZE, G.card_reward, cards.gd win_card. | 1500 |
@@ -114,7 +116,7 @@ Read this first. Find things with `grep -n 'func name' project/*.gd`, then read 
 ## Test and ship loop
 ```
 GD=/home/claude/tools/Godot_v4.3-stable_linux.x86_64   # from /home/claude/summonforge-descent/project
-timeout 170 $GD --headless --path . res://world.tscn --quit-after 60 -- --selftest   # 1618 PASS / 0 FAIL at v0.61 (prints a BALANCE line: farming year, quarry year, full-play year)
+timeout 170 $GD --headless --path . res://world.tscn --quit-after 60 -- --selftest   # 1653 PASS / 0 FAIL at v0.62 (prints a BALANCE line: farming year, quarry year, full-play year)
 timeout 120 $GD --headless --path . res://combat.tscn --quit-after 60 -- --selftest  # 159/0
 timeout 120 $GD --headless --path . res://hub.tscn --quit-after 30 -- --selftest     # 141/0
 timeout 170 $GD --headless --path . res://cards.tscn --quit-after 20000 -- --selftest # 63/0 (card table, ~3 min incl. balance sims)
@@ -175,3 +177,14 @@ Not ported yet (export skips them): Terrain (tr_*) and Set traps (set_*), the Va
 - Fish with `"tide": true` are only ever rolled by `G.fish_roll_tide`; forage with `"beach": true` never spawns on the farm, in the Glade or in the stall's wants.
 - State: `s.shells`, `s.rpool`, `s.wreck_week`; flags `cove_seen`, `cove_boat`, `cave_float`, `shell_full`, `wreck_seen`. Discovery letters: `G.place_mail`.
 - Dev: `--shot=in_cove-X_Y --at=9 [--boat]`; `--perfzone=tidal`.
+
+## The living village (v0.62)
+- A villager is in exactly one place: `npc_at(id)` is "work", "home", "stall" or "out". Rooms ask `room_staffed(room)`, cottages `host_in(id)`, the street `npc_here(id)`. Never draw or target a person without asking one of these.
+- Where they mean to be: `npc_goal_at(id, t)`: bed > fair > weather > birthday > gathering > day off > `ROUTINE`. `WORK[id]` is the node where they go indoors; `npc_home(id)` is their front door.
+- `NODES` are places. `EDGES` are drawn roads (build_roads lays one per edge); `WALKS` are ways to walk that aren't roads. The selftest walks both. `node_names` finds the shortest way. `npc_stand` gives each of them their own spot round a node.
+- Out when you call: `person_target` offers `note:<id>` instead of `npc:<id>`, and `npc_menu(id, true)` keeps only `NOTE_ITEMS`.
+- Talk: the chapter lines in `G.TALK` once per chapter (`s.tk_ch`), then `Fk.talk`, which picks by tag and never repeats until it must (`s.heard`). To add lines, add to `Fk.LINES`; the tags are listed at the top of folk.gd.
+- Gatherings: `Fk.GATHER` by `day % 7`. Joining sets `s.gather_day`; the river one sets `s.river_day` (read in `start_fish`).
+- Sheets: `tools/bake_dani.py` builds Dani on the villagers' body from `hl_F100`; `tools/bake_folk.py` gives Fenn, Bree, Odo, Wren and Pip their own hats. Dani's old large art is kept in `tools/art_src/`.
+- In tests, `enter_room` puts everyone where the clock says; call `npc_init()` after setting the time by hand.
+- Dev: `--shot=fk_DAY_HHMM_X_Y`. The selftest prints `BALANCE village` (how many are out of doors, a whole week walked).

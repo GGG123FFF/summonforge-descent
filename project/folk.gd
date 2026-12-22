@@ -1,0 +1,518 @@
+extends Node
+# Fk: what the villagers say, and what they do together (v0.62). An autoload: words and rules only. Walking and
+# drawing are in world_core.gd ("npc helpers") and world_folk.gd.
+#
+#   LINES    id -> [[tags, text], ...]. Every tag must hold for a line to be said (see `holds`). "" is always true.
+#            `talk` picks what fits today, what you haven't heard first, so nothing repeats until it has to.
+#   NEWS     tags that mean "something has happened": said once, before anything else
+#   CHATS    what two villagers say to each other when you're near enough to overhear
+#   GATHER   the week's gatherings, by day of the week
+# Tags: spring summer autumn winter | rain storm snow clear | morning evening | h2 h4 h6 h8 (hearts, at least)
+#       work home out gather | and the NEWS tags
+
+const SE := ["spring", "summer", "autumn", "winter"]
+const NEWS := ["beaten", "thorn", "cove", "boat", "lamp", "shells", "obs", "vault", "book", "wed", "pet", "bigfarm", "deep10", "deep20"]
+
+func holds(tag: String, id: String, where: String) -> bool:
+	match tag:
+		"": return true
+		"spring", "summer", "autumn", "winter": return SE[G.season()] == tag
+		"clear": return int(G.s.get("wx", 0)) == 0
+		"rain": return int(G.s.get("wx", 0)) == 1
+		"storm": return int(G.s.get("wx", 0)) == 2
+		"snow": return int(G.s.get("wx", 0)) == 3
+		"morning": return float(G.s.time) < 11.0 and float(G.s.time) >= 5.0
+		"evening": return float(G.s.time) >= 17.0
+		"h2", "h4", "h6", "h8": return G.hearts(id) >= int(tag.substr(1))
+		"work", "home", "out", "gather": return where == tag
+		"beaten": return int(G.s.get("lost_day", -9)) >= int(G.s.day) - 1
+		"thorn": return G.flag_get("thorn_seen")
+		"cove": return G.flag_get("cove_seen")
+		"boat": return G.flag_get("cove_boat")
+		"lamp": return G.flag_get("lantern_lit")
+		"shells": return G.flag_get("shell_full")
+		"obs": return G.flag_get("obs_done")
+		"vault": return G.flag_get("vault_done")
+		"book": return G.flag_get("thorn_book")
+		"wed": return G.married()
+		"pet": return not G.pets().is_empty()
+		"bigfarm": return G.s.plots.size() >= 80
+		"deep10": return int(G.s.descent_best) >= 10
+		"deep20": return int(G.s.descent_best) >= 20
+	return false
+
+const LINES := {
+	"marta": [
+		["", "Fenn tried to buy my old scales for the museum. I'm still using them, I said. He said that's what makes them interesting."],
+		["", "There's a loose board by the flour. Step over it. I've been meaning to get it fixed for nine years."],
+		["", "Tolly pays in fish. I've explained it to him. He explains it back."],
+		["", "I can tell what sort of day you've had by which side of the counter you lean on."],
+		["", "Bree came in for one bag of oats and left with two and a cat I didn't know I had."],
+		["", "I don't sell anything I wouldn't put on my own table. Except the liquorice. That's for Pip."],
+		["", "Have you had something hot today? That's not me being friendly, that's stock control."],
+		["", "Someone keeps leaving exact change on the counter with nothing written on it. I've stopped worrying and started a jar."],
+		["", "Somebody returned a kettle this morning because it whistled. I asked what they'd been hoping for."],
+		["", "I keep a drawer for things people leave behind. Eleven left gloves. Not one right."],
+		["", "If you're ever short, say so. I'd rather hear it from you than from your boots."],
+		["", "Turnips again. Nobody ever writes a song about turnips, but here we all still are."],
+		["", "Half of shopkeeping's knowing what people came in for. They're usually not sure."],
+		["spring", "Everyone wants seed on the same morning, and everyone's surprised I've a queue."],
+		["spring", "I've had the door open all day. You can smell the soil from the counter."],
+		["summer", "I put the butter in the cellar and now the cellar's the best room in the house."],
+		["summer", "Nobody cooks in this heat. I've sold nothing but cucumbers and string."],
+		["autumn", "Jar season. If you've a pumpkin, I've a jar. If you've ten, I've a problem."],
+		["autumn", "Best month for the till, worst for my back."],
+		["winter", "I leave a lamp in the window till late. You'd be amazed who turns up."],
+		["winter", "Quiet, this time of year. I do my sums twice, just for the company."],
+		["rain", "Wet day. Your crops will be pleased, so try and look it."],
+		["storm", "I've brought the sign in. Last storm it went as far as Odo."],
+		["snow", "Wipe your feet. No, properly. There. Now you can stay."],
+		["evening out", "I like the Square at this hour. Everybody's finished pretending to be busy."],
+		["morning work", "Kettle's just off. Tell me what you need and then tell me how you are."],
+		["h4", "You know I started with a barrow? One barrow, three turnips. I gave one of them away."],
+		["h4", "Brann pays his bill early every month and thinks I haven't noticed he rounds it up."],
+		["h6", "My mother said never get fond of a customer. Well. She never met you, did she."],
+		["h8", "If I ever do shut up shop, I'd want it to go to somebody who'd give the third turnip away."],
+		["home", "Sit anywhere but the chair with the ledger on it. That one's holding the house up."],
+		["gather", "I brought a pie. If anybody asks, it's meant to be that flat."],
+		["beaten", "I heard they carried you back. Sit down. No, before you talk. Sit."],
+		["bigfarm", "I walked up past your place. All those rows! I told the next three customers I knew you."],
+		["cove", "You've been down to the cove, there's sand on my floor. Best floor I've had in weeks, leave it."],
+		["wed", "Married! I've had a cake tin put by since the first time you two stood at my counter not buying anything."],
+		["deep20", "Twenty floors. I looked at that number a while. Come back for number twenty-one's sake, that's all I ask."]],
+	"brann": [
+		["", "Good hinge is one you never think about."],
+		["", "Pip says I should put a sign up. There's an anvil. It's loud. That's the sign."],
+		["", "Dropped a hammer on my foot in the spring. Hammer's fine."],
+		["", "People bring me a broken thing and say sorry to it. I like that."],
+		["", "Marta sends a pie every week. I send back the dish. Took me a month to work out she wanted it washed."],
+		["", "Cold iron doesn't argue. Neither do I. We get a lot done."],
+		["", "Your tools. You put them away dry. I notice."],
+		["", "Wick asked me for something small and gentle. I made her a spoon."],
+		["", "Mm. Sharp?  ...Give it here. There. Now it's sharp."],
+		["", "A good hinge lasts longer than the man who hung it. I find that restful."],
+		["", "People bring me broken things and say sorry. Don't say sorry. It's how I eat."],
+		["", "Hot iron tells you when it's ready. People could learn from that."],
+		["", "Somebody asked me for a decorative shovel. I've been thinking about it for two days."],
+		["spring", "Plough season. Forty blades, and every one of them hit the same stone."],
+		["summer", "It's hotter outside than in the forge. I went back in for the cool."],
+		["autumn", "Everything wants mending before the frost. Good. I like a list."],
+		["winter", "Best time for it. Warmest room in the village, and folk remember they like me."],
+		["winter", "I leave the back door open for the cat. It isn't my cat. Nobody say anything."],
+		["rain", "Rain on the forge roof. Best sound there is, after the other one."],
+		["storm", "Keep away from the tall trees. And from Odo, he gets talkative."],
+		["snow", "Shovel's by the door if you want to be useful. I'll not be offended if you don't."],
+		["evening out", "I just stand here a bit after work. Lets my ears stop ringing."],
+		["morning work", "Early. Good. Metal's honest in the morning."],
+		["h4", "First thing I ever made was a horseshoe for a mouse. I was six. It was a very good mouse."],
+		["h4", "Marta gives me too much change. I put it back in the jar when she turns round."],
+		["h6", "I don't say much. I've noticed you don't mind. That's rarer than ore."],
+		["h8", "I made a second one of something, in case you lost the first. That's all I'm saying about it."],
+		["home", "It's just a house. Weapons are on the wall because the drawer's full of spoons."],
+		["gather", "I'll sit at the edge, if it's all the same. I can hear fine from here."],
+		["beaten", "What hit you? Show me where. Right. That's not you, that's the armour. Come by."],
+		["vault", "Went and looked at the vault door. Whoever hung that knew what they were about. I took my hat off."],
+		["deep10", "Ten floors on a blade I touched. I've told the anvil."],
+		["bigfarm", "That's a lot of hoeing. Bring the hoe in. I can hear it from here."],
+		["pet", "Your animal came in the forge, looked at everything, and left. Good manners."]],
+	"wick": [
+		["", "If you're going to fall off something, do it before noon. I've more bandages before noon."],
+		["", "I labelled everything on that shelf last winter. Then I dropped the shelf."],
+		["", "Brann made me a spoon. It weighs about as much as a door. I use it every day."],
+		["", "Drink some water. I'm not asking."],
+		["", "Most of healing is sitting next to someone and not looking worried."],
+		["", "Tolly says he's never been ill in his life. He says it coughing."],
+		["", "I've a tea for sleeping and a tea for waking up, and I've only mixed them up the once."],
+		["", "You've a scratch on that hand. No, the other one. See, you didn't even know."],
+		["", "You're holding your shoulder. You are. You're doing it now."],
+		["", "I've run out of ginger, which means everyone's about to need ginger."],
+		["", "Most of what I do is tell people to drink some water. They'd never do it for free, so I look serious."],
+		["", "I drew the well today. It came out looking pleased with itself."],
+		["", "If something hurts for more than a day, I'd like to know on the second day. Not the ninth."],
+		["spring", "Everybody's sneezing and everybody thinks they're dying. They're near a tree."],
+		["summer", "Hat. Water. Shade. I should have it painted on the door."],
+		["autumn", "Mushroom season. Please show me first. Please. Even the ones you're sure of."],
+		["winter", "Chilblains, coughs, and one man who licked a gatepost. I promised not to say who."],
+		["winter", "Come in and stand by the fire. That's the whole treatment."],
+		["rain", "Wet socks are how it starts. Whatever it is, that's how it starts."],
+		["storm", "I sit up on nights like this. Somebody always comes."],
+		["snow", "I've put ash on the path. If you're going to fall over, do it here."],
+		["evening out", "I like to see everybody walking about. It's the opposite of my job."],
+		["morning work", "You're upright and it isn't even noon. I'm calling that a good start."],
+		["h4", "Grandfather used to hum when he worked. I caught myself doing it. I don't know the tune."],
+		["h4", "There are forty jars on my shelf with names on. Yours is the one near the front."],
+		["h6", "I used to draw what I was scared of. Lately it's mostly people having tea."],
+		["h8", "I sleep now. Did I tell you that? The whole night. I thought you should know, since it's your fault."],
+		["home", "Mind the drawings, some of them are still wet. Tea? It's the nice one, not the useful one."],
+		["gather", "Nobody's hurt. I keep checking. It's lovely."],
+		["beaten", "Let me see your eyes. Follow my finger. ...Good. Now follow my advice, for once."],
+		["thorn", "You've been in Thornwood. There's a green in there I can't mix. I've tried for years."],
+		["lamp", "I can see the harbour light from my window. I've stopped drawing the curtains."],
+		["wed", "I cried at your wedding. Medically it was hay fever. Write that down."],
+		["deep20", "I've made you something for the lower floors. It tastes terrible. That's how you know I worried."]],
+	"tolly": [
+		["", "I'm not fishing, I'm sitting near a fish."],
+		["", "There's a pike in there older than Pip. We nod."],
+		["", "Fenn asked how old my hat is. I said it depends which bit."],
+		["", "You want to know the secret? Get there first and shut up."],
+		["", "Marta says I can't pay in fish. She takes them, mind."],
+		["", "I had a good chair once. It's in the pond now. Long story, short pier."],
+		["", "Worms are up. Something's turning over down there."],
+		["", "Best thing I ever caught was a cold. Marta brought soup for a week."],
+		["", "Fish don't care who you are. Saves a lot of time, that."],
+		["", "Caught a boot this morning. Good boot. If you see a man hopping, send him over."],
+		["", "Third plank on the pier's still a liar. We've an understanding now."],
+		["", "I don't dive any more. I do stand in the shallows and think about it, loudly."],
+		["", "You hold a rod like you're apologising to it. Do it like you mean it."],
+		["spring", "They're waking up hungry. Everything's easy in spring. Don't get used to it."],
+		["summer", "Too bright at noon. Come early or come late, or come for the company."],
+		["autumn", "Salmon run. If you've anything else to do this week, don't."],
+		["winter", "Ice on the mill pond. Cut a hole, sit still, regret nothing."],
+		["rain", "Best fishing there is. They can't tell the rain from you."],
+		["storm", "I'd not go out in that, and I once went down a flooded cellar for a playing card."],
+		["snow", "Snow on the water. It goes in and it's just gone. I could watch that all day. I have, actually."],
+		["evening out", "Evening bite's on. You can stay if you don't talk to it."],
+		["morning", "You're up. Good. The fish have been at it for hours."],
+		["h4", "My gran could tip a trout out of the river by hand. Said it tickled the both of them."],
+		["h4", "Captain Veyra had a laugh you could hear underwater. I still listen for it, some days."],
+		["h6", "There's two floats on my hook at home. One's the lad's. He'd have liked you. He liked a hat."],
+		["h8", "I went out past my waist this week. First time since. I thought about who I'd tell, and here you are."],
+		["home", "It's one room and it leaks, but it leaks towards the pond."],
+		["gather", "Go on, sit down. I've warmed that bit of grass for you."],
+		["beaten", "Been carried home a few times myself. It's not the falling, it's who's there after. Glad it was us."],
+		["cove", "So you've found the cove. Pools at low water, mind. I had an argument with a boxfish in there once, and lost."],
+		["boat", "You mended that old boat? T.B., it says on her. That's me. That's my boat. ...She looked good, going by."],
+		["shells", "Heard you've filled the shell book. I had seven, for thirty years. Never could find a wentletrap."],
+		["lamp", "Lamp's lit. I sat on the pier till it got light and never put a line in."],
+		["deep10", "You went through the Cellars, then. Did it smell of salt? It should've. I'd worry if it didn't."]],
+	"ashe": [
+		["", "I count the lamps from the top step. I've never needed to go down and check, but I do."],
+		["", "People ask an elder for advice and then tell you what they've already decided. I find it saves time."],
+		["", "I was young here. It's the same village. It's the knees that moved."],
+		["", "Tolly was a dreadful little boy. He's grown into a dreadful old man, and I wouldn't change it."],
+		["", "Fenn wants to write down everything I know. I told him to start with where I left my glasses."],
+		["", "A quiet day is a thing somebody made. Remember that when you get one."],
+		["", "I still set out a cup too many. You may as well have it."],
+		["", "The stones over the river were old when my gran was cross about them."],
+		["", "I'm older than the well, and I've been told off by both of us."],
+		["", "They call me Elder. Nobody asked if I'd finished being the other thing."],
+		["", "The lamps want trimming. The lamps always want trimming. It's a comfort, a job that never ends."],
+		["", "I went upstairs for something. When I remember what, I'll tell you both."],
+		["", "Sit a minute. You young people are always arriving. Try being here."],
+		["spring", "I've seen eighty springs, and I still go out in the wrong coat."],
+		["summer", "Too warm to be wise. Ask me in October."],
+		["autumn", "The leaves come down and you can see the shape of things. I like it better than flowers."],
+		["winter", "Long nights. Good. The lamps get to feel important."],
+		["winter", "The first winter after the Calling, nobody lit a fire for a week. Then Marta's mother did. That was all it took."],
+		["rain", "My knee said rain on Tuesday. My knee's never been thanked."],
+		["storm", "Don't look at the lightning, look at what it shows you."],
+		["snow", "It's very quiet, isn't it? I used to be frightened of that."],
+		["evening", "This is the hour I like. The lamps and the sky about the same colour."],
+		["morning", "Up before the lamps are out. Aldric was the same, before."],
+		["h4", "I kept one card from the old deck. It isn't worth anything. It's the Two of Lamps. We just liked it."],
+		["h4", "You remind me of someone, and I've finally worked out who. It's nobody. You're new. How nice."],
+		["h6", "I've told you things I've told nobody, and the roof hasn't come in. I may tell you another."],
+		["h8", "When I'm gone, somebody has to do the lamps. I'm not asking. I'm only looking at you."],
+		["home", "Mind the step, mind the books, and mind me, I'm in a good mood."],
+		["gather", "Hush, now. It isn't a good story unless somebody wants to interrupt it."],
+		["beaten", "Down is easy. It's back up that counts, and here you are. Eat something."],
+		["lamp", "You lit the harbour lamp. I haven't got a clever thing to say about it. Thank you."],
+		["obs", "Fenn's got the old dome open? My husband proposed to me under that. He was looking the wrong way through it."],
+		["vault", "The guild vault, standing again. I remember when it was only a cupboard with ambitions."],
+		["thorn", "You've met the oak, then. I told it my troubles when I was nine. It's kept every one."],
+		["wed", "I've married forty couples on that Square and I only cried at the one. I'll not say which. It was yours."]],
+	"fenn": [
+		["", "I've put a label on the door that says 'door'. It's for completeness."],
+		["", "Do you know, there are four kinds of old nail? You don't look as pleased as I'd hoped."],
+		["", "I dropped a thing today that had survived nine hundred years. It survived."],
+		["", "Marta sold me a colander. I'm keeping an open mind."],
+		["", "The past is mostly crockery. People don't like to hear it."],
+		["", "If you find anything with writing on it, please don't clean it. If you find anything with teeth, please don't bring it."],
+		["", "I've started talking to the exhibits. It's only a problem if one of them corrects me."],
+		["", "I do like a visitor. You're allowed to touch the bench."],
+		["", "Do you know, someone asked if the pedestals were for sale. The pedestals."],
+		["", "I've relabelled the third case. It said 'spoon'. It now says 'spoon?'. I feel much better."],
+		["", "Everything old was new once and somebody was cross about it."],
+		["", "I counted the visitors this week. There were four, and one was a pigeon. I let it finish."],
+		["", "If you ever find half of something, bring me the half. I've got a lot of other halves."],
+		["spring", "Things come up in spring. Ploughs find them. I stand at the edges of fields, hopefully."],
+		["summer", "The light gets as far as the back wall in summer. I move the sketches. It's my only exercise."],
+		["autumn", "Autumn's the best season for a museum. Everyone's in the mood for something finished."],
+		["winter", "On a cold night you can see twice the stars. I've checked. I counted, then I counted again."],
+		["rain", "I like a wet day. People come in to be dry and leave knowing about pottery."],
+		["storm", "I've put sacks along the sill. The coin and I are both on the high shelf."],
+		["snow", "There were fox prints right up to the museum door this morning. It'd read the opening hours and gone."],
+		["evening out", "I do come out, you know. I'm told it's good for me. I'm keeping notes."],
+		["morning work", "Oh, good, you're early. I haven't become boring yet."],
+		["h2", "I write my sevens with a bar through them. You'd be surprised how many friends I've lost over it."],
+		["h4", "I used to look at one star for a whole winter. It turned out to be a lamp in somebody's window. Still counts."],
+		["h6", "I never post the letters I write. I think you might be the first person who'd have got one."],
+		["h8", "I've started a new case. It's got your hat in it. A drawing of your hat. I'm not mad."],
+		["home", "Those are the letters. Those are the other letters. Do sit on the ones that say 'draft'."],
+		["gather", "Everyone's here, and nobody's behind glass. It's rather good, isn't it?"],
+		["beaten", "They said you were hurt. I came as far as the door, twice. I'm glad you're up."],
+		["obs", "I was at the great telescope till four. I've a crick in my neck, and I'd not swap it for a crown."],
+		["cove", "There are carvings in the sea cave? How many boats? No, don't tell me. ...How many boats?"],
+		["shells", "Eight of eight shells. I've never finished a set in my life. May I just stand near it?"],
+		["vault", "Pip let me catalogue the vault. He timed me. I asked for longer."]],
+	"bree": [
+		["", "The pony's worked out the latch. I've put a better latch on. She's looking at it."],
+		["", "You can always tell a good dog. They look at you like you're the good dog."],
+		["", "I had eleven animals this morning and I've twelve now, and nobody will say who came in."],
+		["", "The goat ate my list. It said 'feed goat', so fair enough."],
+		["", "Talk to them. Doesn't matter what about. I do them the weather."],
+		["", "I've straw in my boots, my hair and, somehow, my tea."],
+		["", "Sit still for long enough and something will come and sit on you. That's all I know about animals."],
+		["", "Fenn's scared of the geese. Everyone's scared of the geese. I'm scared of the geese."],
+		["", "The goat's learned the gate. I've learned the goat. We're about even."],
+		["", "People say 'dumb animals'. I've met people."],
+		["", "If one of yours goes quiet, sit with it. Don't do anything. Just be a wall that breathes."],
+		["", "I've hay in places hay can't get to."],
+		["", "Somebody brought me a duck to train. To do what? He hadn't thought that far."],
+		["spring", "Lambs. I've had two hours' sleep and I'd not swap it. Ask me again at four."],
+		["summer", "Fill the troughs twice a day in this. They'll not tell you, they'll just look at you."],
+		["autumn", "They're all getting their thick coats. I'm jealous, mine's got a hole in."],
+		["winter", "Everyone's in, everyone's warm, everyone's farting. That's winter in a stable."],
+		["rain", "The ducks are having the best day of their lives. Everything else blames me."],
+		["storm", "I sleep in the straw on nights like this. They settle if they can hear you snore."],
+		["snow", "The dog's been out in it since dawn. I think she thinks she made it."],
+		["evening out", "I washed. This is me washed. Say something nice."],
+		["morning", "I've been up since half four. Afternoon."],
+		["h2", "They like you. They don't like everybody. They don't like the postman, and he's lovely."],
+		["h4", "I came here with one horse and a black eye, and I'm not telling you which gave me the most trouble."],
+		["h6", "I talk to them more than I talk to people. You're getting to be the exception. Sorry about that."],
+		["h8", "I put your farm's name on my wall, with the paw prints. It's the only one on there without a paw."],
+		["home", "Shove the dog off. You won't manage it, but she likes to be asked."],
+		["gather", "Something's trodden in the cake. It wasn't mine. It was mine."],
+		["beaten", "You look like something I'd put on straw and check every hour."],
+		["pet", "How's that companion of yours? No, sit. Tell me all of it. What does it do with its ears?"],
+		["bigfarm", "All that land, and you still do the rounds yourself. They notice, you know."],
+		["cove", "Take them down to the cove at low water. Dogs lose their minds. It's wonderful."],
+		["wed", "Best wedding I've been to. The goat only ate the one bouquet."]],
+	"odo": [
+		["", "I write down every boat. Some days I write down 'no boats'. It's still a full page."],
+		["", "There's a gull I call Regret. Always about, and wants my lunch."],
+		["", "A knot's just a promise you make to a rope."],
+		["", "People say the sea's empty. They've not tried to park in it."],
+		["", "I painted the pier rail. If you've a green hand tomorrow, that's why."],
+		["", "Tolly won't come out in the boat. I've stopped asking. I've not stopped keeping his seat."],
+		["", "Tide table's on the wall. It's always right. It's the only one of us that is."],
+		["", "Harbour's a funny word. It's just a wall that's on your side."],
+		["", "Gull took my sandwich. Looked me in the eye while it did it. We both knew."],
+		["", "Harbour's quiet. That's either good or it's about to be very interesting."],
+		["", "A knot you can't undo isn't a knot. It's a decision."],
+		["", "I've been to sea, and I've been sat looking at it. The second one's drier."],
+		["", "Tide goes out, tide comes in. I don't know why everyone else needs a calendar."],
+		["spring", "Sardines are in. So are the gulls. So that's the gulls' sardines in."],
+		["summer", "Calm water, good light. Days like this are how they get you."],
+		["autumn", "Wind's going round to the west. Tie down anything you're fond of."],
+		["winter", "Sea's warmer than the air. She steams, first thing. Come and see it once."],
+		["rain", "Rain on the sea. Waste of good water, if you ask me."],
+		["storm", "Everyone's in. I've counted. I've counted three times. Everyone's in."],
+		["snow", "Never settles on the pier. Salt. There's a lesson in that, but I'm cold."],
+		["evening out", "I come up for the company. Don't tell the gulls, they'll follow."],
+		["morning", "Tide board's right for once. I moved the tide."],
+		["h2", "You ask a lot of questions about the lamp. ...Go on, then. Not today. But go on."],
+		["h4", "There was a boat called the Marrow Lass. That's all of that story you're getting while it's light."],
+		["h6", "I was a lad when the lamp went out. It was my night to mind it. There. Now you know why I count."],
+		["h8", "You never once asked whose fault it was. I noticed. I notice everything, it's all I do."],
+		["home", "That chart's got no land on because I know where the land is. It's under my feet."],
+		["gather", "I'll stop till the tide turns. ...I'll stop till the one after."],
+		["beaten", "Came in on your back, I hear. Every boat I like has done that once."],
+		["lamp", "I go up at dusk and check it. It's always lit. I go up anyway."],
+		["cove", "You've been to the cove. Did you look at the cave wall? Aye. Well. Somebody had to write it down."],
+		["boat", "That's Tolly's old boat you've floated. He'll go quiet about it. Let him."],
+		["deep10", "Ten floors down's further than I've ever been from the sky. Bring some of it back with you."]],
+	"wren": [
+		["", "They've been in the lavender again. You can taste it if you know, and now you know."],
+		["", "I was only stung the once this week, and I'd have stung me too."],
+		["", "If one lands on you, you've been chosen. Hold still and be flattered."],
+		["", "Tolly put honey on a fish hook. I've not decided if I'm speaking to him."],
+		["", "A hive never argues about whose turn it is. I tried to tell Pip that. He wrote it down and pinned it up."],
+		["", "I hum when I'm working. They started it."],
+		["", "Somebody's planted foxgloves along the lane. It was me, but I like to say somebody."],
+		["", "You smell of outside. That's a compliment."],
+		["", "I told the bees about you. You have to tell them things. They were polite about it."],
+		["", "Eleven colonies. If one of them ever learns to read, I'm finished."],
+		["", "There's a smell just before a swarm, like bananas and bad news."],
+		["", "I got stung on the thumb. I'd have done the same, it was a stupid thumb."],
+		["", "Everybody wants honey, and nobody wants to hear about drones. I'm only saying it's interesting."],
+		["spring", "First clover. They came home yellow to the knees. Bees have knees, before you ask."],
+		["summer", "They're bearding on the hives in this heat. It means they've all gone out on the step."],
+		["autumn", "They throw the drones out in autumn. I look away. It's a family matter."],
+		["winter", "I put my ear to the hive and they hum. All winter. It's the best thing I know."],
+		["rain", "Bees don't fly in rain. Thirty thousand of them in there, all being bored at each other."],
+		["storm", "I've put bricks on the lids. If you see a hive going past, wave."],
+		["snow", "Leave the snow on the hive. It's a blanket. Everyone wants to be helpful and brush it off."],
+		["evening out", "I've left the veil at home. This is what my face does, sorry."],
+		["morning", "Shh. They're just getting going."],
+		["h2", "You didn't flap. The first time you came near the hives. That's when I decided about you."],
+		["h4", "I press a flower every day and write the weather down. I couldn't tell you why. In case someone asks."],
+		["h6", "I'm better with things that hum. You hum, a bit. When you're digging. You do."],
+		["h8", "If I move a hive an inch they can't find it. If I moved you an inch, I think I'd have the same trouble."],
+		["home", "Mind the press, there's a cowslip in it, and it's had a long day."],
+		["gather", "It's a bit like a hive, isn't it? Everybody humming, and somebody's brought cake."],
+		["beaten", "Honey on it. On everything. And have the rest on toast."],
+		["thorn", "You've been into my wood! Did it say anything? It does, if you're slow."],
+		["book", "My pages. All four. I'd made up my mind the oak had read them. I'm so glad it was you instead."],
+		["cove", "Sea holly at the cove, up by the cliff. It makes a honey that tastes like being away."],
+		["bigfarm", "My girls have been at your fields. I can taste your farm in this week's frame. It's good."]],
+	"pip": [
+		["", "The board's got forty pins in it and I know where I was for every one."],
+		["", "Rule one's come back. There isn't a rule two. People keep asking."],
+		["", "The dog has the good chair. I'm only guildmaster."],
+		["", "I used to go down there myself. Now I stand at the top and count. It's harder."],
+		["", "Somebody handed in a contract with a bite out of it. I've filed it under 'done'."],
+		["", "You don't have to be brave. You just have to have packed properly."],
+		["", "Wren gave me a talk about bees and teamwork. I've put it on the wall. It's gone over very badly."],
+		["", "I've lent out six lanterns and got seven back. I'm not asking."],
+		["", "Board's full, purse is full, dog's full. It's been a good week for the guild."],
+		["", "Rule one of the guild: come back. Rule two's about the biscuits."],
+		["", "A lad asked me what the pay was like. I said, compared to what. He's thinking about it."],
+		["", "Contract says 'slay ten'. It doesn't say 'frame ten and hang them in the hall'. I've had to add a line."],
+		["", "I keep the maps because they're wrong in different places. Lay them all together and it's nearly true."],
+		["spring", "New recruits, every spring. Lovely clean boots. I give it a week."],
+		["summer", "It's cool on the pass, I'll give it that. The dog's moved into the cellar."],
+		["autumn", "Everyone wants one more big contract before the snow. That's when I start saying no."],
+		["winter", "Pass is shut to anybody with sense. So we're as busy as ever."],
+		["rain", "Wet rope, wet stone, wet dog. Two of those'll kill you, and the third's sat on my bed."],
+		["storm", "Nobody goes out in this on my book. I've hidden the book."],
+		["snow", "I send the dog ahead. She's never fallen in anything. I've fallen in most of it."],
+		["evening out", "Long walk down, but the company's better, and nobody down here's bleeding."],
+		["morning", "I'm a morning person. It's the rest of the day I've had complaints about."],
+		["h2", "You read the small print on the contract. I nearly wept."],
+		["h4", "I used to go down, you know. I was good, too. Then one day I counted the ones who weren't back."],
+		["h6", "I darned that vest twelve times. You can tell a lot about a year from where the holes are."],
+		["h8", "I've put you down in the book as 'comes back'. It's the highest rank there is. I made it up. It's still true."],
+		["home", "That's every map of the place there is. The big one's by a man who never went. It's the best of the lot."],
+		["gather", "Deal me in. The dog's watching my cards. She's got a terrible face for it."],
+		["beaten", "You came back. That's the job. The rest of it's only money."],
+		["deep10", "Ten floors. I've had to rule a new column."],
+		["deep20", "Twenty! I went and told the dog, and she stood up. She doesn't stand up for anybody."],
+		["vault", "I sleep in the vault some nights. Don't look like that. It's the first time anything of ours has had a proper door."],
+		["wed", "The guild's gift is under the bed. It's a rope. It's a very good rope."]]}
+
+# ---- greetings called across the street, over and above GREET: [weather or time tag, text]
+const HAILS := {
+	"marta": [["rain", "You'll catch your death!"], ["snow", "Mind the step, it's ice!"], ["evening", "Home soon? You should be."]],
+	"brann": [["rain", "Wet."], ["snow", "Cold."], ["evening", "Long day. Good one."]],
+	"wick": [["rain", "Hood. Up."], ["snow", "Gloves?"], ["evening", "Get some sleep tonight."]],
+	"tolly": [["rain", "Lovely, isn't it?"], ["snow", "Fish are warmer than we are."], ["evening", "They're biting, if you're quick."]],
+	"ashe": [["rain", "My knee was right."], ["snow", "Listen to that. Nothing."], ["evening", "Lamps are lit. Off you go home."]],
+	"fenn": [["rain", "Come in and see a pot!"], ["snow", "I found a very good icicle."], ["evening", "Clear sky later. I'm only saying."]],
+	"bree": [["rain", "Ducks say hello!"], ["snow", "Seen the dog? White one. Well. Today."], ["evening", "I'm nearly clean!"]],
+	"odo": [["rain", "Boats are in."], ["snow", "Never settles on the pier."], ["evening", "Tide's going. So am I, in a bit."]],
+	"wren": [["rain", "They're all indoors. Bored."], ["snow", "Leave the snow on the hives!"], ["evening", "Goodnight, if I don't see you."]],
+	"pip": [["rain", "No contracts today. Go home."], ["snow", "Dog went that way. Follow the holes."], ["evening", "All back safe. Counted."]]}
+
+# ---- overheard: [who, who], then turns. 0 is the first speaker, 1 the second
+const CHATS := [
+	[["marta", "brann"], [0, "You overpaid me again."], [1, "Didn't."], [0, "By four gold."], [1, "...Tip."]],
+	[["marta", "wick"], [0, "Are you eating?"], [1, "I'm the healer, Marta."], [0, "That isn't what I asked."]],
+	[["marta", "ashe"], [0, "Your lamp oil's in."], [1, "I ordered that in spring."], [0, "And here it is, in time for the dark."]],
+	[["marta", "bree"], [0, "Your goat was in my shop."], [1, "Did she buy anything?"], [0, "She had a cabbage."], [1, "Put it on my bill."]],
+	[["marta", "fenn"], [0, "It's a colander, Fenn."], [1, "It might be ceremonial."], [0, "I sold it to you. As a colander."]],
+	[["brann", "pip"], [0, "Bent it again?"], [1, "It hit a wall."], [0, "Walls don't hit."]],
+	[["brann", "ashe"], [1, "The gate still squeaks."], [0, "I like it. I know when you're about."]],
+	[["brann", "wren"], [1, "They like the forge smoke. Calms them."], [0, "Calms me."]],
+	[["brann", "tolly"], [0, "Hooks are ready."], [1, "How many?"], [0, "How many do you lose?"], [1, "...Better do double."]],
+	[["wick", "pip"], [0, "How many this week?"], [1, "Three. All walking."], [0, "I'll take that. I'll take three walking."]],
+	[["wick", "tolly"], [0, "How's the chest?"], [1, "Still on the front of me."], [0, "Tolly."], [1, "It's better, lass. Honest."]],
+	[["wick", "ashe"], [0, "I found another drawing of his."], [1, "Bring it round. I'll tell you what he was looking at."]],
+	[["wick", "bree"], [0, "Is that a bite?"], [1, "It's a kiss with teeth in."], [0, "Sit. Down."]],
+	[["tolly", "odo"], [0, "Big one off the point last night."], [1, "How big?"], [0, "Depends who's asking."], [1, "The harbour master."], [0, "Very small, then."]],
+	[["tolly", "odo"], [1, "You could come out in the boat."], [0, "Aye. I could."], [1, "I'm not saying today."], [0, "I know you're not."]],
+	[["tolly", "ashe"], [1, "You smell of pond."], [0, "Pond smells of me."]],
+	[["tolly", "wren"], [0, "Does honey work on a hook?"], [1, "Don't you dare."], [0, "...It works a bit."]],
+	[["ashe", "fenn"], [1, "How old would you say this is?"], [0, "I was there when it was bought."], [1, "Would you mind being labelled?"]],
+	[["ashe", "odo"], [0, "It's lit, Odo."], [1, "I know."], [0, "You can stop looking."], [1, "I know."]],
+	[["fenn", "pip"], [0, "Might I see the vault inventory?"], [1, "Which one?"], [0, "There's more than one?"], [1, "Oh, you're going to have a lovely time."]],
+	[["fenn", "wren"], [0, "What's that one called?"], [1, "Speedwell."], [0, "What was it called before?"], [1, "Before what?"]],
+	[["fenn", "bree"], [1, "The parrot's learned your cough."], [0, "I don't cough."], [1, "It does a very good one."]],
+	[["bree", "wren"], [0, "Swap you. One goat, one hive."], [1, "Which goat?"], [0, "...Never mind."]],
+	[["bree", "pip"], [0, "Your dog's fat."], [1, "She's retired."], [0, "She's four."]],
+	[["odo", "wren"], [0, "One of yours came right out to the pier."], [1, "She'd have been lost."], [0, "Sat on my hand a while. I walked her back."]],
+	[["odo", "marta"], [1, "Two loaves. You live alone."], [0, "Gulls."], [1, "You tell everyone not to feed them!"], [0, "I tell everyone else."]]]
+
+# ---- the week, by day % 7. 0 is the Lantern Fair, 3 is Marta's day off. Shop doors stay open: see the honesty box
+const GATHER := {
+	1: {"id": "river", "n": "The river morning", "t": [9.0, 11.5], "at": "bank", "who": ["tolly", "odo", "wick"], "join": "Cast in with them"},
+	2: {"id": "story", "n": "Story night", "t": [18.0, 20.5], "at": "wellS", "who": ["ashe", "marta", "bree", "wren", "tolly", "fenn"], "join": "Sit down for the story"},
+	4: {"id": "garden", "n": "The garden morning", "t": [9.0, 11.5], "at": "gdn", "who": ["wren", "marta", "wick"], "join": "Give them a hand"},
+	5: {"id": "cards", "n": "Card night", "t": [18.0, 20.5], "at": "wellE", "who": ["brann", "pip", "odo", "tolly"], "join": "Ask to be dealt in"},
+	6: {"id": "picnic", "n": "The Brookside picnic", "t": [11.5, 14.0], "at": "meadow", "who": ["fenn", "bree", "wick", "wren"], "join": "Sit down and eat"}}
+
+const TALES := [
+	["The first lamp", "Before there was a village there was a lamp. Somebody hung it on a branch so they could find their way back to a good place to sleep.", "Somebody else saw it. That's all a village is, Ashe says. A lamp, and somebody else seeing it."],
+	["The king who counted", "There was a king under the hill who counted everything he owned. He never got to the end, because he always counted himself, and he was never quite sure.", "\"That's Aldric,\" says Tolly. \"That's nobody,\" says Ashe. \"But yes.\""],
+	["The woman who sold the wind", "She sold it in knots. One knot for a breeze, two for a gale, and the third she told you never to undo.", "\"What happened when they undid it?\" says Bree. \"They always ask that,\" says Ashe. \"Nobody ever asks what she charged.\""],
+	["The oak's bargain", "A girl asked an oak to keep a secret. The oak said it would, if she'd come back every year and tell it another.", "She's very old now, and it knows everything. Ashe doesn't look at anyone while she tells this one."],
+	["The bell in the river", "They lost the bell crossing the ford, the year of the flood. On a still night you can hear it, if you don't mind that it's frogs.", "Fenn asks which year. Nobody will tell him."],
+	["The two smiths", "Two smiths had one forge and hadn't spoken in nine years. One made a lock, and the other, without a word, made the key.", "\"And then they spoke?\" says Marta. \"No,\" says Ashe. \"But the door opened.\""],
+	["The dog who went down", "The first one into the Descent wasn't a hero. It was a dog, after a rabbit. She was gone three days and came back with a card in her mouth.", "\"What was the card?\" Ashe smiles. \"She wouldn't give it up. Good girl.\""],
+	["The last boat in", "There's always a last boat in. Somebody stands on the pier until it comes, and doesn't say how long they've been there.", "It's a short one tonight. Everyone looks at the harbour light for a bit, and then somebody passes the pie."]]
+
+# ---------------------------------------------------------------- choosing what to say
+func heard(id: String) -> Dictionary:
+	if not G.s.has("heard"): G.s["heard"] = {}
+	if not G.s.heard.has(id): G.s.heard[id] = {}
+	return G.s.heard[id]
+
+func fits(l: Array, id: String, where: String) -> bool:
+	for t in String(l[0]).split(" "):
+		if not holds(t, id, where): return false
+	return true
+
+func is_news(l: Array) -> bool:
+	for t in String(l[0]).split(" "):
+		if t in NEWS: return true
+	return false
+
+# up to n lines for this villager now. News first and once each ("beaten" may come round again); then what suits the
+# moment; then anything. Least recently heard wins, so you hear everything before you hear anything twice
+func talk(id: String, where: String, n: int, rng: RandomNumberGenerator) -> Array:
+	var h: Dictionary = heard(id)
+	var out: Array = []
+	var pool: Array = []
+	var ls: Array = LINES.get(id, [])
+	for i in ls.size():
+		if not fits(ls[i], id, where): continue
+		var k := str(i)
+		if is_news(ls[i]):
+			if h.has(k) and not (String(ls[i][0]) == "beaten" and int(G.s.day) - int(h[k]) > 6): continue
+			pool.append([-1000.0 + rng.randf(), i])
+			continue
+		var last: float = float(h.get(k, -1))
+		var special: bool = String(ls[i][0]) != "" and not String(ls[i][0]).begins_with("h")
+		# never heard comes first, the moment's own lines ahead of the general ones; after that, the longest ago
+		pool.append([(0.0 if last < 0.0 else 100.0 + last) - (0.6 if special else 0.0) + rng.randf(), i])
+	pool.sort_custom(func(a, b): return a[0] < b[0])
+	for p in pool:
+		if out.size() >= n: break
+		if out.size() > 0 and is_news(ls[int(p[1])]): continue      # one piece of news at a time
+		if out.size() > 0 and h.has(str(int(p[1]))) and int(G.s.day) - int(h[str(int(p[1]))]) < 14: break   # better one thing new than two again
+		h[str(int(p[1]))] = int(G.s.day)
+		out.append(String(ls[int(p[1])][1]))
+	return out
+
+func hail(id: String) -> String:
+	for l in HAILS.get(id, []):
+		if holds(String(l[0]), id, "out"): return String(l[1])
+	return ""
+
+# ---- gatherings
+func gather_today() -> Dictionary:
+	if int(G.s.get("wx", 0)) != 0 or G.is_fair(): return {}
+	return GATHER.get(int(G.s.day) % 7, {})
+
+func gather_now() -> Dictionary:
+	var g := gather_today()
+	if g.is_empty() or float(G.s.time) < float(g.t[0]) or float(G.s.time) >= float(g.t[1]): return {}
+	return g
+
+func joined() -> bool: return int(G.s.get("gather_day", -1)) == int(G.s.day)
+
+func tale() -> Array:
+	var i: int = int(G.s.get("tale_i", 0)) % TALES.size()
+	G.s["tale_i"] = i + 1
+	return TALES[i]
