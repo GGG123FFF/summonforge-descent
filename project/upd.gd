@@ -1,7 +1,8 @@
 extends Node
 # ---------------------------------------------------------------- fetching an update (v1.6)
 # GitHub's zip of the repo is 84 MB, doesn't say how long it is (so the bar sat on 0%), and the Deck build couldn't use it
-# anyway. This asks GitHub for the list of files with their fingerprints, downloads only the ones that differ, checks each
+# anyway. This reads the list of files with their fingerprints (update.json in the repo, written by tools/make_manifest.py;
+# or GitHub's own list, which it only gives out sixty times an hour), downloads only the ones that differ, checks each
 # one, and then either copies them into the project folder or, for the packed Deck build, builds a new executable beside
 # the running one, makes sure it starts, and swaps them over. The old one is kept as <name>.previous.
 const WORKERS := 4
@@ -13,6 +14,9 @@ signal finished(ok: bool)
 var api := "https://api.github.com/repos/%s/git/trees/%s?recursive=1"
 var raw := "https://raw.githubusercontent.com/%s/%s/%s"
 var repo := ""
+var branch := "main"
+var want := ""              # the version being fetched
+var src := ""               # where the list came from: "manifest" or "api"
 var step := "idle"          # idle, list, compare, fetch, pack, ok, failed
 var why := ""               # the technical line, if it failed
 var commit := ""
@@ -26,17 +30,24 @@ var left := 0
 var stage := ""
 var web: Array = []
 
-func start(repo_: String, branch: String, stage_dir: String) -> void:
-	repo = repo_; stage = stage_dir; step = "list"; why = ""; files = []; need = []; bytes_all = 0; bytes_done = 0; i_cmp = 0; i_next = 0
+func start(repo_: String, branch_: String, stage_dir: String, want_: String) -> void:
+	repo = repo_; branch = branch_; stage = stage_dir; want = want_; commit = ""; why = ""
+	_list("manifest")
+
+func _list(from: String) -> void:
+	src = from; step = "list"; files = []; need = []; bytes_all = 0; bytes_done = 0; i_cmp = 0; i_next = 0
 	for h in web: h.cancel_request(); h.queue_free()
 	web = []
 	var h := HTTPRequest.new(); h.timeout = 40.0; h.use_threads = true; add_child(h); web.append(h)
 	h.request_completed.connect(_on_list)
-	if h.request(api % [repo, branch], PackedStringArray(["User-Agent: SummonforgeDescent", "Accept: application/vnd.github+json"])) != OK: fail("the file list request was refused")
+	var url: String = raw % [repo, branch, "update.json"] if from == "manifest" else api % [repo, branch]
+	if h.request(url, PackedStringArray(["User-Agent: SummonforgeDescent"])) != OK: fail("the file list request was refused")
 
 func fail(m: String) -> void:
 	if step in ["failed", "ok"]: return
-	why = m; step = "failed"
+	why = m if why == "" else why + "; " + m
+	if src == "manifest": call_deferred("_list", "api"); step = "between"; return      # the second place to ask
+	step = "failed"
 	for h in web: h.cancel_request()
 	finished.emit(false)
 
@@ -44,15 +55,17 @@ func _on_list(result: int, code: int, _hd: PackedStringArray, body: PackedByteAr
 	if step != "list": return
 	if result != HTTPRequest.RESULT_SUCCESS or code != 200: fail("file list: result %d, HTTP %d" % [result, code]); return
 	var j: Variant = JSON.parse_string(body.get_string_from_utf8())
-	if typeof(j) != TYPE_DICTIONARY or not j.has("tree") or bool(j.get("truncated", false)): fail("the file list didn't make sense"); return
-	commit = String(j.sha)
-	for e in j.tree:
-		var p: String = String(e.path)
-		if String(e.type) != "blob" or not p.begins_with("project/"): continue
-		p = p.substr(8)
+	if typeof(j) != TYPE_DICTIONARY or not j.has("files" if src == "manifest" else "tree") or bool(j.get("truncated", false)): fail("the file list didn't make sense"); return
+	if src == "manifest" and String(j.get("version", "")) != want: fail("the file list is for %s" % String(j.get("version", "nothing"))); return
+	for e in (j.files if src == "manifest" else j.tree):
+		var p: String = String(e[0]) if src == "manifest" else String(e.path)
+		if src == "api":
+			if String(e.type) != "blob" or not p.begins_with("project/"): continue
+			p = p.substr(8)
 		if p in LEAVE_OUT or p.contains("..") or p.contains(":") or p.begins_with("/"): continue
-		files.append([p, String(e.sha), int(e.get("size", 0))])
+		files.append([p, String(e[1]), int(e[2])] if src == "manifest" else [p, String(e.sha), int(e.get("size", 0))])
 	if files.size() < 50: fail("the file list was too short (%d)" % files.size()); return
+	commit = branch if src == "manifest" else String(j.sha)
 	step = "compare"
 
 # git's own fingerprint: the word blob, the length, a nought, and the file
@@ -129,7 +142,7 @@ func pct() -> float:
 
 func line() -> String:
 	match step:
-		"list": return "Asking GitHub what's changed..."
+		"list", "between": return "Asking GitHub what's changed..."
 		"compare": return "Comparing with what you've got... %d%%" % int(100.0 * float(i_cmp) / maxf(1.0, float(files.size())))
 		"fetch": return "Downloading... %d%%   (%.1f of %.1f MB, %d file%s to go)" % [int(pct() * 100.0), pct() * float(bytes_all) / 1048576.0, float(bytes_all) / 1048576.0, left, "" if left == 1 else "s"]
 	return ""

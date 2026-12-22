@@ -51,6 +51,9 @@ fi
 [[ -f "$TPL_DIR/linux_release.x86_64" ]] || die "missing export template: $TPL_DIR/linux_release.x86_64 (run with --get-templates, or install 4.3 templates from the editor)"
 say "Templates: $TPL_DIR"
 
+# the file list the in-game updater reads; commit it with the release
+command -v python3 >/dev/null && [[ -d "$ROOT/.git" ]] && python3 -I "$ROOT/tools/make_manifest.py" "$ROOT"
+
 # ---- 3. a staged copy of the project (raw assets marked keep)
 say "Staging project/ -> build/stage/project"
 rm -rf "$ROOT/build/stage"

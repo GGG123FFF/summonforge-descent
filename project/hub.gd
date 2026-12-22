@@ -247,7 +247,7 @@ func upd_why() -> String:
 
 func start_install() -> void:
 	upd_state = "downloading"; upd_pct = 0.0; upd_diag = ""
-	upd.start(UPD_REPO, UPD_BRANCH, stage_dir())
+	upd.start(UPD_REPO, UPD_BRANCH, stage_dir(), upd_remote_ver)
 
 # everything that changed is in the staging folder, and every file of it has been checked
 func _on_fetched(ok: bool) -> void:
@@ -270,7 +270,7 @@ func _on_fetched(ok: bool) -> void:
 
 func install_packed() -> void:
 	var m: String = upd.install_exe(OS.get_executable_path(), upd_remote_ver)
-	upd_diag = m if m != "" else "swapped in a new build: %d of %d files were new" % [upd.need.size(), upd.files.size()]
+	upd_diag = m if m != "" else "swapped in a new build: %s" % (("%d of %d files were new (%s)" % [upd.need.size(), upd.files.size(), upd.src]) if upd.commit != "" else "from the zip (%s)" % upd.why)
 	if m == "":
 		wipe(stage_dir()); upd_swapped = true; upd_state = "done"
 		upd_msg = "Version %s is in. Close the game and start it again to play it.\n\nThe old one's still there, next to it, with .previous on the end." % upd_remote_ver
@@ -813,7 +813,7 @@ func selftest() -> void:
 	DirAccess.remove_absolute(tsrc); DirAccess.remove_absolute(tdst)
 	# fetching only what changed (upd.gd), and building a packed copy of the game
 	tcheck("a file's fingerprint is the one git gives it", upd.git_sha("hello\n".to_utf8_buffer()) == "ce013625030ba8dba906f756967f9e9ca394464a" and upd.git_sha(PackedByteArray()) == "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391")
-	upd.step = "list"; upd._on_list(HTTPRequest.RESULT_SUCCESS, 403, PackedStringArray(), PackedByteArray())
+	upd.src = "api"; upd.step = "list"; upd._on_list(HTTPRequest.RESULT_SUCCESS, 403, PackedStringArray(), PackedByteArray())
 	tcheck("no file list: it says so, and tries the zip", upd.why.contains("403") and upd_state == "downloading" and http_zip.download_file != "")
 	http_zip.cancel_request(); http_zip.download_file = ""; upd_state = "idle"
 	var big: Array = []
@@ -821,9 +821,14 @@ func selftest() -> void:
 	big.append({"path": "project/../../evil.sh", "type": "blob", "sha": "x", "size": 10}); big.append({"path": "README.txt", "type": "blob", "sha": "x", "size": 10})
 	upd.files = []; upd.step = "list"; upd._on_list(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(), JSON.stringify({"sha": "abc", "tree": big}).to_utf8_buffer())
 	tcheck("the file list: the game's own files, and nothing that climbs out of the folder", upd.step == "compare" and upd.files.size() == 60)
-	upd.step = "fetch"; upd.bytes_all = 200; upd.bytes_done = 50; upd.left = 3
+	var mani: Array = []
+	for i in 60: mani.append(["f%d.gd" % i, "x", 10])
+	mani.append(["../evil.sh", "x", 10])
+	upd.src = "manifest"; upd.want = "9.9.9"; upd.files = []; upd.step = "list"; upd._on_list(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(), JSON.stringify({"version": "9.9.9", "files": mani}).to_utf8_buffer())
+	tcheck("the repo's own list reads the same way", upd.step == "compare" and upd.files.size() == 60)
+	upd.src = "api"; upd.step = "fetch"; upd.bytes_all = 200; upd.bytes_done = 50; upd.left = 3
 	tcheck("the progress line moves with the bytes", int(upd.pct() * 100.0) == 25 and upd.line().contains("25%") and upd.line().contains("3 files"))
-	upd.step = "idle"; upd.files = []; upd.commit = ""
+	upd.step = "idle"; upd.files = []; upd.commit = ""; upd.why = ""
 	tcheck("a file with no pack in it is never cut up", upd.pack_at(tsrc) == 0)
 	# the helper script, which is the whole fix for a copy that cannot overwrite itself
 	var hp := write_helper()

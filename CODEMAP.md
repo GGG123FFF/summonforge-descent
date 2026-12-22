@@ -130,7 +130,7 @@ Read this first. Find things with `grep -n 'func name' project/*.gd`, then read 
 GD=/home/claude/tools/Godot_v4.3-stable_linux.x86_64   # from /home/claude/summonforge-descent/project
 timeout 170 $GD --headless --path . res://world.tscn --quit-after 60 -- --selftest   # 2130 PASS / 0 FAIL at v1.6.0 (prints a BALANCE line: farming year, quarry year, full-play year)
 timeout 120 $GD --headless --path . res://combat.tscn --quit-after 60 -- --selftest  # 184/0 at v1.6.0
-timeout 120 $GD --headless --path . res://hub.tscn --quit-after 30 -- --selftest     # 153/0 at v1.6.0
+timeout 120 $GD --headless --path . res://hub.tscn --quit-after 30 -- --selftest     # 154/0 at v1.6.0
 timeout 170 $GD --headless --path . res://cards.tscn --quit-after 20000 -- --selftest # 169/0 at v1.6.0 (card table, book, decks, sources, pictures; ~1 min)
 ```
 Count with `grep -c '^PASS'` / `'^FAIL'`. Screenshot: `xvfb-run -a -s "-screen 0 1280x720x24" $GD --rendering-driver opengl3 --path . res://world.tscn -- --shot=<name>`. Delete shot_*.png and .godot before zipping.
@@ -276,6 +276,7 @@ Not ported yet (export skips them): Terrain (tr_*) and Set traps (set_*), the Va
 - The heat: `heat_on()` (10am to 4pm, clear or rain, not after the well) and `ws_shade(p)`; one energy every 6 s in the open, never below 15. Soft sand: `in_soft(p)`, through `mount_mult()`.
 - The gap in the wood for the Salt Road: `salt_gap(p)`, through `forest_hole` / `forest_floor_hole`.
 - One-screen places: `python3 -I tools/bake_rooms.py project/art` -> room_<glade|orchard|pasture|fen>.png (`_w` for snow, not the fen), room_dome/noon/boathouse.png, shed.png (`bh_*`). `OUT_ROOMS` + `draw_out_room()` in world_core draw them right to the edges and give them the sky's colour at night. `FEN_POOLS` is solid and must match the tool. Run bake_waste before bake_rooms (it borrows `wa_rug`).
+- update.json (repo root) is the list the updater reads. `tools/make_manifest.py` writes it, and build_steamdeck.sh runs that: build BEFORE the release commit so the list matches, or the updater falls back to GitHub's list (60 an hour per address) and then the zip.
 - Updater test: `SummonforgeDescent.x86_64 --headless -- --updtest --updbase=http://127.0.0.1:PORT` against a server giving `/tree.json` (the GitHub trees reply) and `/raw/<repo>/<sha>/project/...`. Every build must answer `-- --bootok` with `BOOTOK <version>`: that's how an old build decides a new one is fit to replace it. Don't remove it.
 - Packed builds made by the updater hold raw .gd/.tscn/project.godot, not the exporter's converted ones. Both run the same.
 - Shots: `in_waste-X_Y`, `in_dome-X_Y`, ... with `EXTRA="--wx=2 --tiles=5 --hr=18 --story=price:6 --flags=a,b"`; hub `updating`, `updated`.
