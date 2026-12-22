@@ -12,6 +12,10 @@ const POWERS := {"ember": ["pw_kindle", "pw_warcry", "pw_firestarter", "pw_blood
 	"dawn": ["pw_mend", "pw_ward", "pw_rally", "pw_blessing", "pw_reinforce", "pw_overclocked", "pw_tinker"], "gloom": ["pw_siphon", "pw_plague", "pw_raise", "pw_darkpact", "pw_undertow", "pw_insight"],
 	"burrow": ["pw_warren", "pw_pack", "pw_forage", "pw_bond"]}
 var my_pw := ""
+var champ := -1        # one of the eight champions (Cl.M.bosses), or -1
+var hard := false
+var road := false      # a stop on The Long Road
+var foe := {}          # who's at that stop: Cl.road_foe()
 var p: Array = []     # two players: 0 = you, 1 = the villager
 var turn := 0
 var round_n := 0
@@ -50,6 +54,10 @@ func _ready() -> void:
 			test_mode = true
 			await cardsim(int(arg.substr(10)) if arg.length() > 10 else 4000, a)
 			get_tree().quit(0); return
+		if arg.begins_with("--roadsim"):
+			test_mode = true
+			await roadsim(int(arg.substr(10)) if arg.length() > 10 else 20)
+			get_tree().quit(0); return
 		if arg.begins_with("--powersim"):
 			test_mode = true
 			await powersim(arg.substr(11) if arg.length() > 11 else "", 1000)
@@ -57,15 +65,20 @@ func _ready() -> void:
 	var d: Dictionary = G.card_duel
 	opp_id = String(d.get("opp", ""))
 	opp_name = String(G.NPCS[opp_id].n) if G.NPCS.has(opp_id) else "The Rival"
+	champ = int(d.get("champ", -1)); hard = bool(d.get("hard", false)); road = d.has("road")
+	if champ >= 0: opp_name = String(Cl.M.bosses[champ].n)
 	var cg: Dictionary = G.s.get("cg", {})
 	my_f = String(cg.get("f", "ember"))
 	if not my_f in FACS: my_f = "ember"
 	my_pw = String(cg.get("pw", {}).get(my_f, POWERS[my_f][0]))
 	if "--padplay" in a: padplay(); return
+	if road: start_road(); return
 	for s in a:
 		if s.begins_with("--shot"): _shot(s.substr(7) if s.length() > 7 else "board"); return
 
 func rival_f() -> String:
+	if champ >= 0: return String(Cl.M.bosses[champ].f)
+	if road: return String(foe.f)
 	return String(G.CARD_RIVALS.get(opp_id, FACS[(FACS.find(my_f) + 1) % FACS.size()]))
 
 # your specials go in once each (up to 15), and the starter cards fill the rest to 30, as in the web build
@@ -85,6 +98,94 @@ func build_deck(f: String, specials: Array = []) -> Array:
 	_shuffle(out)
 	return out
 
+# ---- always-on effects a player carries into a game: a champion's own rule, or relics from The Long Road
+func pcost(s: int) -> int: return maxi(0, int(POW[p[s].pw].c) - (1 if "thrift" in p[s].boons else 0))
+func free_lane(s: int) -> int:
+	for l in [1, 2, 0, 3]: if p[s].lanes[l] == null: return l
+	return -1
+func best_unit(s: int, bare: bool = false) -> int:
+	var b := -1
+	for l in each_unit(s): if (not bare or not p[s].lanes[l].shield) and (b < 0 or unit_val(p[s].lanes[l]) > unit_val(p[s].lanes[b])): b = l
+	return b
+func shield_up(u: Dictionary) -> void:
+	u.shield = true
+	if not "shield" in u.kw: u.kw.append("shield")
+
+func boon_start(s: int) -> void:
+	var b: Array = p[s].boons
+	if "spark" in b: p[s].max_e += 1
+	if "scout" in b: draw_cards(s, 1)
+	if "litter" in b: for i in 2: if free_lane(s) >= 0: summon(s, free_lane(s), "critter")
+
+func boon_turn(s: int) -> void:
+	var b: Array = p[s].boons
+	if b.is_empty(): return
+	var bs: Dictionary = p[s].bs
+	var t: int = int(p[s].turns)
+	bs.erase("first"); bs.erase("fell")
+	if "web" in b and t % 3 == 0 and free_lane(s) >= 0: summon(s, free_lane(s), "spiderling"); float_at(hero_c(s), "Silk Spinner", BRASS)
+	if "bulwark" in b and t % 2 == 0:
+		var l := best_unit(s, true)
+		if l >= 0: shield_up(p[s].lanes[l]); float_at(slot_c(s, l), "Shield", BRASS)
+	if "gale" in b and t % 4 == 0:
+		var l2 := best_unit(1 - s)
+		if l2 >= 0: bounce(1 - s, l2, s); float_at(hero_c(s), "Moonlit Edge", BRASS)
+	if "harvest" in b and not bs.has("harv") and int(p[s].life) <= 15 and not each_unit(s).is_empty():
+		bs["harv"] = true; float_at(hero_c(s), "Harvest Crown", BRASS)
+		for l3 in each_unit(s): var u = p[s].lanes[l3]; u.atk += 2; u.hp += 2; u.maxhp += 2; float_at(slot_c(s, l3), "+2/+2", BRASS)
+	if "leech" in b and each_unit(s).size() >= 3: heal_hero(s, 1)
+
+func boon_summon(s: int, u: Dictionary) -> void:
+	var b: Array = p[s].boons
+	if b.is_empty(): return
+	var bs: Dictionary = p[s].bs
+	if "kindled" in b and not bs.has("first"): bs["first"] = true; u.atk += 1
+	if "vanguard" in b and not bs.has("van"): bs["van"] = true; shield_up(u)
+	if "padded" in b and int(C[u.id].c) <= 2: u.hp += 1; u.maxhp += 1
+
+# a road deck starts again when it runs out: everything that isn't in hand or on the table
+func reloop(pl: Dictionary) -> void:
+	var out: Array = pl.loop.duplicate()
+	for id in pl.hand: out.erase(id)
+	for u in pl.lanes: if u != null: out.erase(u.id)
+	_shuffle(out); pl.deck = out
+
+# what a champion or a stop on the road changes about the game about to start
+func _mode_setup() -> void:
+	if champ >= 0:
+		var b: Dictionary = Cl.M.bosses[champ]
+		p[1] = mk_player(String(b.f), b.sp.slice(0, 15 if hard else 6 + champ * 2), String(b.pw)); p[1].second = first == 0; p[1].boons = [String(b.boon)]; p[1].life = Cl.champ_life(champ, hard)
+	elif road:
+		var r: Dictionary = Cl.run()
+		p[1] = mk_player(String(foe.f), foe.sp, String(foe.pw)); p[1].second = first == 0; p[1].boons = foe.boons.duplicate(); p[1].life = int(foe.life)
+		p[0].deck = r.deck.duplicate(); _shuffle(p[0].deck); p[0]["loop"] = r.deck.duplicate(); p[0].life = int(r.life)
+		p[0].boons = r.relics.filter(func(x): return x != "feather" or not r.has("feather"))
+
+func start_road() -> void:
+	foe = Cl.road_foe(rng); opp_name = String(foe.n)
+	my_f = String(Cl.run().f); my_pw = String(Cl.run().pw)
+	start_game(my_f); focus_on("keep:<null>")
+
+func _mode_over() -> void:
+	var out: Array = Cl.road_over(over == "win", int(p[0].life), p[0].bs.has("feather"), rng) if road else (Cl.champ_won(champ, hard) if over == "win" else ["%s wins this one." % opp_name])
+	if champ >= 0: prizes = Cl.last_prizes.duplicate() if over == "win" else []
+	if over != "draw" or champ >= 0: out.append_array(Cl.mastery(my_f, (1 if road else 3) if over == "win" else 1))
+	reward_msg = "\n".join(out)
+	if not test_mode:
+		snd({"win": "success", "loss": "over", "draw": "accept"}[over], -4.0)
+		focus_on("back:<null>" if road else "again:<null>"); G.save()
+
+func _gold(r: Rect2) -> void:
+	for q in [[2, Color("5b3c0d"), 6.0], [2, Color("d9a93f"), 3.0], [0, Color("ffe9a6"), 1.0]]: draw_rect(r.grow(q[0]), q[1], false, q[2])
+
+func _boon_list(b: Array, mine: bool, at: Vector2, w: float, max_y: float) -> float:
+	var y := at.y
+	var sm: bool = b.size() > 4
+	for k in b:
+		if y > max_y - 24.0: break
+		_icon(k, Rect2(at.x, y, 24, 24)); y = _wrap(_boon_text(k, mine), Vector2(at.x + 32, y), w - 32, 15 if sm else 17, INK, 1 if b.size() > 8 else 2) + (3 if sm else 7)
+	return y
+
 func _shuffle(a: Array) -> void:
 	for i in range(a.size() - 1, 0, -1):
 		var j := rng.randi_range(0, i)
@@ -92,7 +193,7 @@ func _shuffle(a: Array) -> void:
 
 func mk_player(f: String, specials: Array = [], pw: String = "") -> Dictionary:
 	return {"f": f, "life": LIFE, "energy": 0, "max_e": 0, "deck": build_deck(f, specials), "hand": [], "lanes": [null, null, null, null], "grave": 0, "second": false, "bonus": false, "turns": 0, "decked": false,
-		"pw": (pw if pw != "" else POWERS[f][0]), "pw_used": false, "pact": false, "bty": false}
+		"pw": (pw if pw != "" else POWERS[f][0]), "pw_used": false, "pact": false, "bty": false, "boons": [], "bs": {}}
 
 func owned_specials(f: String) -> Array: return Cl.owned(f)
 
@@ -116,7 +217,9 @@ func start_game(f: String) -> void:
 	round_n = 0; over = ""; attacked = false; sel = -1; inspect = {}; fx.clear(); logl.clear(); prizes = []; last_prize = ""; reward_msg = ""; ask = ""; end_ask = false; hand_seen = 0
 	first = rng.randi_range(0, 1)
 	p[1 - first].second = true
+	_mode_setup()
 	draw_cards(0, 4 if first == 0 else 5); draw_cards(1, 4 if first == 1 else 5)
+	boon_start(0); boon_start(1)
 	mode = "open"; snd("open")
 	msg = ("You go first." if first == 0 else "%s goes first. You get an extra card and +1 energy on your first turn." % opp_name)
 
@@ -193,6 +296,8 @@ func destroy(s: int, l: int) -> void:
 
 func draw_cards(s: int, n: int) -> void:
 	for i in n:
+		if p[s].deck.is_empty() and p[s].has("loop"): reloop(p[s])
+		if p[s].deck.is_empty() and p[s].has("loop"): return
 		if p[s].deck.is_empty():
 			p[s].decked = true
 			msg = ("You ran out of cards" if s == 0 else "%s ran out of cards" % opp_name)
@@ -209,6 +314,7 @@ func summon(s: int, l: int, id: String) -> void:
 	# always-on powers that shape a unit as it arrives
 	if p[s].pw == "pw_deeproots" and has(u, "guard"): u.hp += 1; u.maxhp += 1
 	if p[s].pw == "pw_bond" and has(u, "kin"): u.hp += 1; u.maxhp += 1
+	boon_summon(s, u)
 
 func bounce(s: int, l: int, by: int = -1) -> void:
 	var u = p[s].lanes[l]
@@ -251,6 +357,7 @@ func equip(s: int, l: int, gid: String) -> void:
 	if k == "shield": u.shield = true
 	if int(e.get("ready", 0)) == 1: u.ready = true
 	if gid == "spareparts" and p[s].pw == "pw_overclocked": u.atk += 1
+	if "whet" in p[s].boons: u.atk += 1
 	u.gear.append(gid)
 	float_at(slot_c(s, l), "+%d/+%d" % [int(e.get("a", 0)), int(e.get("h", 0))], BRASS)
 
@@ -302,19 +409,26 @@ func start_turn(s: int) -> void:
 	attacked = false
 	if s == 0: round_n += 1; snd("accept", -12.0)
 	pl.turns += 1
+	boon_turn(s)
 	# whoever goes first skips their first draw
 	if not (pl.turns == 1 and not pl.second): draw_cards(s, 1)
 
 func check_win() -> bool:
 	if over != "": return true
+	for s in 2:
+		if int(p[s].life) <= 0 and "feather" in p[s].boons and not p[s].bs.has("feather"):
+			p[s].bs["feather"] = true; p[s].life = 10; float_at(hero_c(s), "Phoenix Feather!", HEAL); msg = "The Phoenix Feather burns bright."
 	var a: bool = p[0].life <= 0 or p[0].decked
 	var b: bool = p[1].life <= 0 or p[1].decked
 	if not a and not b: return false
 	over = "draw" if (a and b) else ("loss" if a else "win")
 	mode = "done"; busy = false
 	msg = {"win": "You win!", "loss": "%s wins." % opp_name, "draw": "A draw."}[over]
-	if not test_mode and opp_id != "":
+	if champ >= 0 or road:
+		_mode_over()
+	elif not test_mode and opp_id != "":
 		reward_msg = G.card_reward(opp_id, over)
+		for t in Cl.mastery(my_f, 3 if over == "win" else 1): reward_msg += "\n" + t
 		if over == "win":
 			reward_msg += "\n" + win_card(String(p[1].f))
 			# card night: whoever you beat puts a second card on the table
@@ -350,6 +464,7 @@ func settle() -> void:
 			if pl.pw == "pw_darkpact" and not pl.pact:
 				pl.pact = true; deal_hero(1 - d[0], 1)
 			run_fx(d[0], d[1], C[d[2].id].get("fall", []), {}, d[2])
+			if "risen" in pl.boons and pl.lanes[d[1]] == null and String(d[2].id) != "thrall" and not pl.bs.has("fell"): pl.bs["fell"] = true; summon(d[0], d[1], "thrall")
 
 # card effects from cards.json: arrive / fall / cast are lists of ops, translated from the web build's code
 func run_fx(s: int, l: int, ops: Array, tg: Dictionary, dead_u = null) -> void:
@@ -545,13 +660,13 @@ func power_targets(s: int) -> Array:
 
 func can_power(s: int) -> bool:
 	var pw: Dictionary = POW[p[s].pw]
-	return int(pw.pas) == 0 and not p[s].pw_used and int(p[s].energy) >= int(pw.c) and not power_targets(s).is_empty()
+	return int(pw.pas) == 0 and not p[s].pw_used and int(p[s].energy) >= pcost(s) and not power_targets(s).is_empty()
 
 func do_power(s: int, tg: Dictionary) -> void:
 	busy = true
 	var id: String = p[s].pw
 	var pw: Dictionary = POW[id]
-	p[s].energy -= int(pw.c); p[s].pw_used = true
+	p[s].energy -= pcost(s); p[s].pw_used = true
 	msg = "%s use%s %s" % [("You" if s == 0 else opp_name), ("" if s == 0 else "s"), pw.n]
 	if s == 1: await wt(0.5)
 	var u = null
@@ -678,6 +793,7 @@ func do_play(s: int, i: int, tg: Dictionary) -> void:
 		else:
 			splash = {"id": id, "t": 0.42 if quick() else 0.65, "d": 0.42 if quick() else 0.65}
 			run_fx(s, -1, c.get("cast", []), tg)
+			if "forge" in p[s].boons: deal_hero(1 - s, 1)
 			hush = s == 1; msg = "%s cast%s %s" % [who, "" if s == 0 else "s", c.n]; hush = false
 	await wt(0.45)
 	await settle()
@@ -984,7 +1100,7 @@ func why_not(i: int) -> String:
 		var pw: Dictionary = POW[p[0].pw]
 		if int(pw.pas) == 1: return "That power is always on. Nothing to press."
 		if p[0].pw_used: return "You've used your power this turn."
-		if int(p[0].energy) < int(pw.c): return "%s needs %d energy. You have %d." % [pw.n, int(pw.c), int(p[0].energy)]
+		if int(p[0].energy) < pcost(0): return "%s needs %d energy. You have %d." % [pw.n, pcost(0), int(p[0].energy)]
 		return "" if can_power(0) else ("No room: your lanes are full." if String(pw.tg) == "myLane" else "Nothing for %s to aim at." % pw.n)
 	var c: Dictionary = C[p[0].hand[i]]
 	if int(c.c) > int(p[0].energy): return "%s needs %d energy. You have %d." % [c.n, int(c.c), int(p[0].energy)]
@@ -1187,6 +1303,7 @@ func forfeit() -> void:
 	if over != "" or mode != "play": return
 	over = "loss"; mode = "done"; busy = false; sel = -1
 	msg = "You forfeit the game."
+	if champ >= 0 or road: leave(); return
 	if not test_mode and opp_id != "":
 		G.card_reward(opp_id, "loss"); G.save()
 	reward_msg = "You left the game to %s. It counts as a loss." % opp_name
@@ -1194,6 +1311,8 @@ func forfeit() -> void:
 
 func leave() -> void:
 	if test_mode: return
+	if champ >= 0 or road:
+		G.card_duel = {"tab": "road" if road else "champ", "at": champ}; G.save(); Tr.scene("res://cardroad.tscn"); return
 	G.fight_result = {"msg": reward_msg.split("\n")[0] if reward_msg != "" else "You left the table."}
 	G.card_duel = {}
 	G.save()
@@ -1241,7 +1360,7 @@ func _draw_splash() -> void:
 	var r := Rect2(Vector2(BX + 2 * SLOT_W + 1.5 * SLOT_GAP, 238) - sz * 0.5, sz)
 	var col: Color = FAC_COL[C[splash.id].f]
 	_glow(r.grow(90), Color(col, 0.55 * a))
-	_cover(soft("cards/%s.png" % splash.id), r, Color(1, 1, 1, a))
+	_picture(splash.id, r, Color(1, 1, 1, a), 0.5)
 	draw_rect(Rect2(r.position.x, r.end.y - 36, r.size.x, 36), Color(PANEL, 0.82 * a))
 	_txt(String(C[splash.id].n), Vector2(r.position.x, r.end.y - 34), r.size.x, 23, Color(BRASS, a), true, HORIZONTAL_ALIGNMENT_CENTER)
 	draw_rect(r, Color(col, a), false, 3.0)
@@ -1255,10 +1374,15 @@ func _draw_pick() -> void:
 	if sh != "":
 		draw_set_transform(Vector2(1196, 118), 0.0, Vector2(2.4, 2.4)); Art.person(self, sh, Vector2.ZERO, Vector2.DOWN, false, t_ms); draw_set_transform(Vector2.ZERO)
 	var rf := rival_f()
-	_txt("A game with %s, who plays %s." % [opp_name, FAC_N[rf]], Vector2(334, 18), 800, 21, INK)
+	if champ >= 0:
+		var bq: Dictionary = Cl.M.bosses[champ]
+		_cover(soft("cards/%s.png" % bq.id), Rect2(1150, 10, 92, 72), Color.WHITE, 0.2); draw_rect(Rect2(1150, 10, 92, 72), BRASS, false, 2.0)
+		_txt("%s plays %s, on %d life." % [opp_name, FAC_N[rf], Cl.champ_life(champ, hard)], Vector2(334, 18), 800, 21, INK)
+		_txt(_boon_text(String(bq.boon), false), Vector2(334, 46), 800, 18, BRASS)
+	else: _txt("A game with %s, who plays %s." % [opp_name, FAC_N[rf]], Vector2(334, 18), 800, 21, INK)
 	var w: int = int(cg.get("w", {}).get(opp_id, 0)); var lo: int = int(cg.get("l", {}).get(opp_id, 0))
 	var left: int = Cl.missing(rf).size()
-	_txt("%s  Beat them and you win %s %s card%s" % ["Won %d, lost %d." % [w, lo] if w + lo > 0 else "Your first game together.", "an" if rf == "ember" else "a", FAC_N[rf], " (%d still to find)." % left if left > 0 else ", though you have them all."], Vector2(334, 46), 800, 17, MUTED)
+	if champ < 0: _txt("%s  Beat them and you win %s %s card%s" % ["Won %d, lost %d." % [w, lo] if w + lo > 0 else "Your first game together.", "an" if rf == "ember" else "a", FAC_N[rf], " (%d still to find)." % left if left > 0 else ", though you have them all."], Vector2(334, 46), 800, 17, MUTED)
 	for i in FACS.size():
 		var f: String = FACS[i]
 		var r := Rect2(40 + i * 242, 88, 232, 232)
@@ -1271,7 +1395,9 @@ func _draw_pick() -> void:
 		if on: draw_rect(r.grow(2), FAC_COL[f], false, 4.0)
 		_txt(FAC_N[f], r.position + Vector2(0, 134), 232, 30, FAC_COL[f], true, HORIZONTAL_ALIGNMENT_CENTER)
 		_fit(FAC_TAG[f], r.position + Vector2(8, 170), 216, 16, INK)
-		_fit("%d of %d cards" % [owned_specials(f).size(), POOLS[f].size()], r.position + Vector2(8, 198), 216, 16, BRASS)
+		_fit("%d of %d cards  ·  Level %d" % [owned_specials(f).size(), POOLS[f].size(), Cl.mast_lv(f)], r.position + Vector2(8, 196), 216, 16, BRASS)
+		draw_rect(Rect2(r.position + Vector2(20, 219), Vector2(192, 5)), Color(INK, 0.16)); draw_rect(Rect2(r.position + Vector2(20, 219), Vector2(192 * Cl.mast_part(f), 5)), BRASS)
+		if Cl.mast_lv(f) >= 4: _gold(r)
 		_hot(r, "pick", f)
 	# every hero power for this deck, side by side
 	if not POWERS[my_f].has(my_pw): my_pw = POWERS[my_f][0]
@@ -1304,7 +1430,7 @@ func _draw_pick() -> void:
 	_btn(Rect2(920, 536, 322, 42), "edit", null, "Card book" + ("  (%d pack%s to open)" % [np, "" if np == 1 else "s"] if np > 0 else ""))
 	_btn(Rect2(920, 584, 157, 42), "speed", null, "Speed: %s" % ("fast" if quick() else "normal"), true, false, 17)
 	_btn(Rect2(1085, 584, 157, 42), "leave", null, "Leave")
-	_wrap("Put units in your four lanes, then Attack. Each one hits whatever is across from it, or the hero if that lane is empty. Take %s from 20 life to 0." % opp_name, Vector2(42, 642), 1190, 17, MUTED, 2)
+	_wrap("Put units in your four lanes, then Attack. Each one hits whatever is across from it, or the hero if that lane is empty. Take %s from %d life to 0.  %s" % [opp_name, 20 if champ < 0 else Cl.champ_life(champ, hard), Cl.mast_next(my_f)], Vector2(42, 642), 1190, 17, MUTED, 2)
 
 # the argument of whatever's focused, if it's that kind of button; otherwise what's chosen
 func hot_at_prev_arg(act: String, other): return fkey.substr(act.length() + 1) if fkey.begins_with(act + ":") and POWERS[my_f].has(fkey.substr(act.length() + 1)) else other
@@ -1331,7 +1457,10 @@ func _draw_hero(s: int, fc: Dictionary) -> void:
 	Art.panel(self, r, 0.82, false)
 	if hero_hurt[s] > 0.0: draw_rect(r, Color(DANGER, 0.45 * hero_hurt[s] / 0.35))
 	_fit("You" if s == 0 else opp_name, r.position + Vector2(14, 4), 196, 20, INK, HORIZONTAL_ALIGNMENT_LEFT)
-	_txt("%s deck" % FAC_N[pl.f], r.position + Vector2(14, 28), 196, 15, FAC_COL[pl.f])
+	if pl.boons.is_empty(): _txt("%s deck" % FAC_N[pl.f], r.position + Vector2(14, 28), 196, 15, FAC_COL[pl.f])
+	elif pl.boons.size() == 1: _icon(pl.boons[0], Rect2(r.position + Vector2(13, 28), Vector2(20, 20))); _txt(String(Cl.M.boons[pl.boons[0]].n), r.position + Vector2(38, 28), 180, 15, BRASS)
+	else: for i in pl.boons.size(): _icon(pl.boons[i], Rect2(r.position + Vector2(13 + i * minf(24.0, 192.0 / pl.boons.size()), 27), Vector2(22, 22)))
+	if s == 0 and Cl.mast_lv(pl.f) >= 4: _gold(r)
 	var life_col := DANGER if int(pl.life) <= 5 else INK
 	_txt("%d" % maxi(0, int(pl.life)), r.position + Vector2(212, 0), 64, 42, life_col, true, HORIZONTAL_ALIGNMENT_RIGHT)
 	_txt("life", r.position + Vector2(282, 5), 60, 16, MUTED)
@@ -1351,11 +1480,11 @@ func _draw_hero(s: int, fc: Dictionary) -> void:
 	var pw: Dictionary = POW[pl.pw]
 	var br := Rect2(r.position.x + 594, r.position.y + 6, 212, 42)
 	var on: bool = s == 0 and turn == 0 and not busy and mode == "play" and can_power(0)
-	if s == 1 or (s == 0 and _aimed("hero", 0)): _hot(Rect2(r.position, Vector2(586, r.size.y)), "hero", s)
+	if s == 1 or (s == 0 and (_aimed("hero", 0) or not pl.boons.is_empty())): _hot(Rect2(r.position, Vector2(586, r.size.y)), "hero", s)
 	Art.button(self, br, s == 0 and sel == -2)
 	if on and sel != -2: draw_rect(br, BRASS, false, 2.0)
 	var used: bool = pl.pw_used or int(pw.pas) == 1
-	_fit("%s %s" % [pw.n, ("(always on)" if int(pw.pas) == 1 else ("(used)" if pl.pw_used else "(%d)" % int(pw.c)))], br.position + Vector2(6, 8), br.size.x - 12, 18, DARK if s == 0 and sel == -2 else (BRASS if on else (Color(INK, 0.6) if used else INK)))
+	_fit("%s %s" % [pw.n, ("(always on)" if int(pw.pas) == 1 else ("(used)" if pl.pw_used else "(%d)" % pcost(s)))], br.position + Vector2(6, 8), br.size.x - 12, 18, DARK if s == 0 and sel == -2 else (BRASS if on else (Color(INK, 0.6) if used else INK)))
 	_hot(br, "power" if s == 0 else "rpower")
 	if _aimed("hero", s): draw_rect(Rect2(r.position, Vector2(586, r.size.y)).grow(1), Color(BRASS, _pulse()), false, 4.0)
 
@@ -1387,7 +1516,7 @@ func _draw_slot(s: int, l: int, fc: Dictionary) -> void:
 	var painted: bool = is_picture(u.id)
 	if painted:
 		var pc: float = 0.5 if u.hold else 1.0
-		_cover(soft("cards/%s.png" % u.id), rr.grow(-1), Color(pc, pc * (0.6 if u.hurt > 0.0 else 1.0), pc * (0.55 if u.hurt > 0.0 else 1.0), alpha), 0.22)
+		_picture(u.id, rr.grow(-1), Color(pc, pc * (0.6 if u.hurt > 0.0 else 1.0), pc * (0.55 if u.hurt > 0.0 else 1.0), alpha), 0.22)
 		draw_rect(Rect2(rr.position, Vector2(rr.size.x, 26)), Color(0.02, 0.05, 0.06, 0.6 * alpha)); draw_rect(Rect2(rr.position.x, rr.end.y - 32, rr.size.x, 32), Color(0.02, 0.05, 0.06, 0.5 * alpha))
 	else: _glow(rr.grow(-1), Color(col, 0.5 * alpha))
 	var live: bool = mode == "play" and u.dying <= 0.0
@@ -1492,17 +1621,26 @@ func _draw_info() -> void:
 		if s == 0 and turn == 0 and not attacked and u.ready and mode == "play": notes.append([("Press again to send it in." if u.hold else "Press to hold it back from this attack."), BRASS])
 		for n in notes: if y2 < INFO.end.y - 22: y2 = _wrap(n[0], Vector2(at.x, y2), w, 15, n[1], 2)
 		return
+	if act == "hero" and not p[int(h.arg)].boons.is_empty() or (act in ["power", "rpower"] and not p[0 if act == "power" else 1].boons.is_empty()):
+		var bs: int = int(h.arg) if act == "hero" else (0 if act == "power" else 1)
+		var by := at.y
+		if act != "hero":
+			var bp: Dictionary = POW[p[bs].pw]
+			_txt(String(bp.n), at, w, 24, FAC_COL[p[bs].f], true); by = _wrap("%s%s" % ["" if int(bp.pas) == 1 else "%d energy. " % pcost(bs), String(bp.x)], at + Vector2(0, 32), w, 16, INK) + 8
+		_boon_list(p[bs].boons, bs == 0, Vector2(at.x, by), w, INFO.end.y - 14)
+		return
 	if act == "power" or act == "rpower":
 		var ps: int = 0 if act == "power" else 1
 		var pw: Dictionary = POW[p[ps].pw]
 		_txt(String(pw.n), at, w, 28, FAC_COL[p[ps].f], true)
-		_txt("%s hero power%s" % [("Your" if ps == 0 else opp_name + "'s"), ("" if int(pw.pas) == 1 else ", %d energy, once a turn" % int(pw.c))], at + Vector2(0, 36), w, 16, MUTED)
+		_txt("%s hero power%s" % [("Your" if ps == 0 else opp_name + "'s"), ("" if int(pw.pas) == 1 else ", %d energy, once a turn" % pcost(ps))], at + Vector2(0, 36), w, 16, MUTED)
 		var y3 := _wrap(String(pw.x), at + Vector2(0, 66), w, 18, INK)
 		if ps == 0 and why_not(-2) != "" and int(pw.pas) == 0: _wrap(why_not(-2), Vector2(at.x, y3 + 10), w, 16, DANGER)
 		return
 	if mode == "open":
 		_txt("Opening hand", at, w, 28, BRASS, true)
 		var y4 := _wrap(msg, at + Vector2(0, 44), w, 18, INK)
+		if not p[1].boons.is_empty(): y4 = _boon_list(p[1].boons, false, Vector2(at.x, y4 + 8), w, INFO.end.y - 90)
 		_wrap("Keep these cards, or put them back once and draw the same number again.", Vector2(at.x, y4 + 10), w, 17, MUTED)
 		return
 	if round_n <= 1 and act != "hero":
@@ -1553,15 +1691,15 @@ func _draw_done() -> void:
 			_draw_card(show[i], cr, true)
 	else:
 		_txt("Round %d.  You %d life, %s %d." % [round_n, maxi(0, int(p[0].life)), opp_name, maxi(0, int(p[1].life))], Vector2(290, y + 16), 700, 18, MUTED, false, HORIZONTAL_ALIGNMENT_CENTER)
-		if over == "loss": _wrap("Change your deck or your hero power and try again: there's no limit on games, and a loss costs nothing.", Vector2(400, y + 60), 480, 18, MUTED)
-	for b in [["again", "Play again", 268.0, true], ["deck", "Change deck", 520.0, false], ["back", "Back to the valley", 772.0, false]]: _btn(Rect2(b[2], 588, 240, 48), b[0], null, b[1], true, b[3])
+		if over == "loss": _wrap("The next road starts fresh, with a new deck and new stops." if road else "Change your deck or your hero power and try again: there's no limit on games, and a loss costs nothing.", Vector2(400, y + 60), 480, 18, MUTED)
+	for b in ([["back", "Back to the road", 520.0, true]] if road else [["again", "Play again", 268.0, true], ["deck", "Change deck", 520.0, false], ["back", "Champions" if champ >= 0 else "Back to the valley", 772.0, false]]): _btn(Rect2(b[2], 588, 240, 48), b[0], null, b[1], true, b[3])
 
 func _draw_ask() -> void:
 	draw_rect(Rect2(0, 0, 1280, 720), Color(0.02, 0.06, 0.06, 0.7))
 	var r := Rect2(390, 250, 500, 200)
 	Art.panel(self, r, 0.98, true)
-	_txt("Forfeit this game?", Vector2(390, 262), 500, 34, BRASS, true, HORIZONTAL_ALIGNMENT_CENTER)
-	_wrap("It counts as a loss to %s. You can play them again whenever you like." % opp_name, Vector2(420, 314), 440, 18, INK)
+	_txt("Leave this fight?" if road else "Forfeit this game?", Vector2(390, 262), 500, 34, BRASS, true, HORIZONTAL_ALIGNMENT_CENTER)
+	_wrap("This fight starts over from the beginning when you come back." if road else (("You can take on %s again whenever you like." if champ >= 0 else "It counts as a loss to %s. You can play them again whenever you like.") % opp_name), Vector2(420, 314), 440, 18, INK)
 	_btn(Rect2(414, 384, 220, 48), "stay", null, "Keep playing", true, true); _btn(Rect2(646, 384, 220, 48), "forfeit", null, "Forfeit")
 
 # ------------------------------------------------------------------ screenshots
@@ -1575,9 +1713,20 @@ func _shot(name: String) -> void:
 	G.s["cg"] = {"own": own}
 	choose_f("grove")
 	mouse_mode = false; focus_on("play:<null>")
-	if name == "pick": fast = false; _shot_save("shot_cards_pick"); return
+	if name in ["cpick", "copen", "cboard"]: champ = 5; opp_name = String(Cl.M.bosses[5].n); G.s.cg["mx"] = {"grove": 31, "ember": 8}
+	if name in ["rboard", "rdone"]:
+		Cl.road_new("grove", "pw_overgrowth", 1, rng); var r := Cl.run()
+		r.relics = ["web", "bulwark", "leech", "forge", "thrift"]; r.map[0][0] = {"l": 0, "t": "elite", "f": "ember", "pw": "pw_kindle", "bn": "kindled"}; r.row = 0; r.lane = 0; r.path = [0]; r.st = "fight"; r.deck = ["spiderq", "kraken", "phoenix", "gv_oakwarden", "my_hare", "c_golem", "thornling", "archer", "boar", "gl_moss"]
+		road = true; foe = Cl.road_foe(rng); opp_name = String(foe.n); G.s.cg["mx"] = {"grove": 31}
+	if name in ["pick", "cpick"]: fast = false; _shot_save("shot_cards_" + name); return
 	start_game("grove")
-	if name == "open": fast = false; focus_on("hand:2"); _shot_save("shot_cards_open"); return
+	if name in ["open", "copen"]: fast = false; focus_on("hand:2" if name == "open" else "keep:<null>"); _shot_save("shot_cards_" + name); return
+	if name == "rboard":
+		mode = "play"; turn = 0; round_n = 4; p[0].energy = 8; p[0].max_e = 8; p[0].hand = ["spiderq", "kraken", "phoenix", "my_hare", "c_golem"]
+		for e in [[0, 1, "gl_moss"], [0, 2, "my_shogun"], [1, 1, "dragon"], [1, 2, "my_serpent"]]: put(e[0], e[1], e[2]).born = 0.0
+		fast = false; hand_seen = 5; focus_on("rpower:<null>"); _shot_save("shot_cards_rboard"); return
+	if name == "rdone":
+		mode = "play"; p[1].life = 0; test_mode = true; check_win(); test_mode = false; fast = false; _shot_save("shot_cards_rdone"); return
 	on_opening(false)
 	# a few turns of both sides so the board is busy
 	for t in 4:
@@ -1610,18 +1759,14 @@ func _shot(name: String) -> void:
 	_shot_save("shot_cards_%s" % name)
 
 # --padplay: a whole game through real pad events and nothing else, at the speed a person would see (dev only)
-func pad(b: int) -> void:
-	for on in [true, false]:
-		var e := InputEventJoypadButton.new(); e.button_index = b; e.pressed = on
-		Input.parse_input_event(e)
-		await get_tree().process_frame; await get_tree().process_frame
-
 func padplay() -> void:
-	Inp.rb = -1; opp_id = "wren"; opp_name = String(G.NPCS[opp_id].n); rng.randomize()
-	G.s["cg"] = {"quick": true}
+	Inp.rb = -1; rng.randomize()
+	if road: start_road()
+	else: opp_id = "wren"; opp_name = String(G.NPCS[opp_id].n); G.s["cg"] = {"quick": true}
 	await get_tree().create_timer(1.0).timeout
-	focus_on("play:<null>"); await frames()
-	await pad(JOY_BUTTON_A); print("PAD opening: ", mode)
+	if not road: focus_on("play:<null>"); await frames()
+	if not road: await pad(JOY_BUTTON_A)
+	print("PAD opening: ", mode)
 	await pad(JOY_BUTTON_A)
 	var presses := 0; var idle := 0
 	while mode != "done" and presses < 1500 and idle < 600:
@@ -1640,6 +1785,7 @@ func padplay() -> void:
 	print("PAD finished: %s, %s, round %d, %d presses, waited %d" % [mode, over, round_n, presses, idle])
 	await get_tree().create_timer(0.5).timeout
 	print("PAD end screen: ", hot.map(func(h): return h.act), " pointer on ", fkey)
+	if road: await pad(JOY_BUTTON_A); return
 	get_tree().quit()
 
 # ------------------------------------------------------------------ balance tool (dev only)
@@ -2083,6 +2229,7 @@ func selftest() -> void:
 	check("no game drags on past 40 rounds (longest %d)" % longest, longest <= 40)
 	await selftest_v12()
 	await selftest_art()
+	await selftest_v14()
 	# rewards
 	var gold0: int = int(G.s.gold)
 	var m1: String = G.card_reward("brann", "win")
@@ -2338,6 +2485,169 @@ func selftest_v12() -> void:
 	check("card book: a pack opens onto its own screen", bk.reveal.size() == 3 and bk.hot.size() == 2 and Cl.packs("ember") == 1)
 	bk.queue_free()
 	G.s = keep; G.s["cg"] = cg0; opp_id = ""
+
+# --roadsim=N: walks The Long Road N times a faction at rank 1, choosing sensibly, and fights each champion N times
+func roadsim(n: int) -> void:
+	fast = true; rng.randomize(); road = true
+	for ff in FACS:
+		var won := 0; var where := {}
+		for w in n:
+			G.s["cg"] = {}
+			Cl.road_new(ff, POWERS[ff][w % POWERS[ff].size()], 1, rng)
+			while not Cl.run().is_empty():
+				var r := Cl.run()
+				var hurt: bool = int(r.life) < int(r.max) * 0.65
+				match String(r.st):
+					"map":
+						var o: Array = Cl.road_open()
+						var val := func(l): var nd: Dictionary = r.map[int(r.row) + 1].filter(func(q): return int(q.l) == int(l))[0]; return {"camp": 5.0 if hurt else 1.0, "chest": 4.0, "event": 2.0, "elite": 0.0 if hurt else 3.0, "fight": 1.5, "boss": 1.0}[String(nd.t)]
+						o.shuffle(); o.sort_custom(func(a, b): return val.call(a) > val.call(b)); Cl.road_go(o[0], rng)
+					"fight": foe = Cl.road_foe(rng); my_f = ff; my_pw = String(r.pw); start_game(ff); await play_on()
+					"card":
+						var b := 0
+						for i in r.offer.size(): if Cl.rating(r.offer[i]) > Cl.rating(r.offer[b]): b = i
+						Cl.road_take(b, rng)
+					"relic": Cl.road_relic(r.roff[0]); Cl.road_step(rng)
+					"camp": Cl.road_camp(0 if hurt else 1, rng)
+					"event": Cl.road_event(1 if int(r.life) < 8 else 0, rng)
+					"pick": var ok: Array = range(r.deck.size()).filter(func(i): return r.pick != "train" or Cl.can_train(r.deck[i])); Cl.road_work(ok[rng.randi_range(0, ok.size() - 1)], rng)
+			if int(Cl.road_rec().wins) > 0: won += 1
+			else: where[int(Cl.road_rec().best)] = int(where.get(int(Cl.road_rec().best), 0)) + 1
+		print("%s: %d of %d roads walked; the rest ended after stop %s" % [ff, won, n, where])
+	road = false; G.s["cg"] = {}
+	for i in 8:
+		var w2 := 0
+		champ = i
+		for k in n:
+			my_f = FACS[k % 5]; start_game(my_f); p[0].deck = build_deck(my_f, Cl.mix(POOLS[my_f], rng)); p[0].hand = []; draw_cards(0, 4 if first == 0 else 5); await play_on()
+			if over == "win": w2 += 1
+		print("%s: beaten %d of %d" % [Cl.M.bosses[i].n, w2, n])
+
+# 1.4: champions and their rules, relics, mastery, The Long Road, moving pictures
+func selftest_v14() -> void:
+	var keep: Dictionary = G.s.get("cg", {}).duplicate(true)
+	var give_b := func(s: int, b: Array): p[s].boons = b; p[s].bs = {}
+	# each always-on effect does what it says, for whoever holds it
+	blank(); give_b.call(1, ["web"]); p[1].turns = 2; start_turn(1); check("Silk Spinner: a Spiderling every third turn", p[1].lanes.any(func(u): return u != null and u.id == "spiderling"))
+	p[1].turns = 3; var n0: int = each_unit(1).size(); start_turn(1); check("and not on the fourth", each_unit(1).size() == n0)
+	blank(); give_b.call(0, ["kindled"]); start_turn(0); summon(0, 0, "imp"); summon(0, 1, "imp"); check("Kindled Petal: the first unit each turn has +1 power", p[0].lanes[0].atk == p[0].lanes[1].atk + 1)
+	start_turn(0); summon(0, 2, "imp"); check("and again next turn", p[0].lanes[2].atk == p[0].lanes[0].atk)
+	blank(); give_b.call(1, ["bulwark"]); put(1, 0, "imp"); put(1, 1, "titan"); p[1].turns = 1; start_turn(1); check("Gilded Buckler: a Shield for the best unit every second turn", p[1].lanes[1].shield and not p[1].lanes[0].shield)
+	blank(); give_b.call(1, ["litter"]); boon_start(1); check("Fox Lantern: two Critters to start", p[1].lanes.filter(func(u): return u != null and u.id == "critter").size() == 2)
+	blank(); give_b.call(0, ["forge"]); p[0].energy = 9; p[0].hand = ["rites"]; put(0, 0, "imp"); var l0: int = p[1].life
+	await do_play(0, 0, valid_targets(0, "rites")[0]); check("Forge Scale: a spell burns the rival for 1", p[1].life <= l0 - 1)
+	blank(); give_b.call(0, ["risen"]); put(0, 0, "imp").hp = 0; put(0, 1, "imp").hp = 0; await settle(); check("Grave Bell: the first to fall leaves a Thrall, once a round", p[0].lanes.filter(func(u): return u != null and u.id == "thrall").size() == 1)
+	blank(); give_b.call(1, ["gale"]); put(0, 0, "imp"); put(0, 2, "titan"); p[1].turns = 3; start_turn(1); check("Moonlit Edge: the strongest goes back to hand on the fourth turn", p[0].lanes[2] == null and "titan" in p[0].hand and p[0].lanes[0] != null)
+	blank(); give_b.call(1, ["harvest"]); var hu := put(1, 0, "imp"); p[1].life = 16; start_turn(1); var h1: int = hu.atk; p[1].life = 15; start_turn(1); var h2: int = hu.atk; start_turn(1); check("Harvest Crown: once, at 15 life or less, +2/+2", h1 == int(C["imp"].a) and h2 == h1 + 2 and hu.atk == h2)
+	blank(); give_b.call(0, ["thrift"]); check("Focus Stone: the power costs 1 less", pcost(0) == int(POW[p[0].pw].c) - 1); p[0].energy = pcost(0); check("and can be paid for", can_power(0) or power_targets(0).is_empty())
+	blank(); give_b.call(0, ["spark", "scout"]); boon_start(0); start_turn(0); check("Storm in a Jar and Scout's Notes", p[0].max_e == 2 and p[0].hand.size() >= 1)
+	blank(); give_b.call(0, ["vanguard", "padded"]); summon(0, 0, "imp"); summon(0, 1, "imp"); summon(0, 2, "titan"); check("Vanguard Shield and Padded Vests", p[0].lanes[0].shield and not p[0].lanes[1].shield and p[0].lanes[1].hp == int(C["imp"].h) + 1 and p[0].lanes[2].hp == int(C["titan"].h))
+	blank(); give_b.call(0, ["whet"]); put(0, 0, "imp"); equip(0, 0, "blade"); check("Whetstone: gear gives 1 more power", p[0].lanes[0].atk == int(C["imp"].a) + int(C["blade"].eq.a) + 1)
+	blank(); give_b.call(0, ["leech"]); for i in 3: put(0, i, "imp")
+	p[0].life = 9; start_turn(0); check("Blood Charm: 1 life with three units", p[0].life == 10)
+	blank(); give_b.call(0, ["feather"]); p[0].life = -2; check("Phoenix Feather: back on 10 life", not check_win() and p[0].life == 10); p[0].life = 0; check("but only once", check_win() and over == "loss")
+	blank(); p[0].deck = []; p[0]["loop"] = ["imp", "imp", "titan"]; p[0].hand = ["imp"]; draw_cards(0, 2); check("a road deck starts again when it runs out", p[0].hand.size() == 3 and p[0].hand.count("titan") == 1 and not p[0].decked); draw_cards(0, 1); check("with nothing left it just stops", p[0].hand.size() == 3 and not p[0].decked)
+	# trained cards
+	var tp: String = Cl.plus("imp"); check("a trained unit has +1/+1", int(C[tp].a) == int(C["imp"].a) + 1 and int(C[tp].h) == int(C["imp"].h) + 1 and img(tp) == "imp")
+	check("a trained spell costs 1 less, and nothing trains twice", int(C[Cl.plus("inferno")].c) == int(C["inferno"].c) - 1 and not Cl.can_train(tp) and Cl.plus(tp) == tp)
+	check("trained cards never reach the collection", FACS.all(func(f): return not POOLS[f].any(func(id): return String(id).ends_with("_p"))))
+	# the data
+	check("eight champions, each with a deck of its own faction", Cl.M.bosses.size() == 8 and Cl.M.bosses.all(func(b): return b.sp.size() >= 11 and b.sp.all(func(id): return C.has(id) and C[id].f == b.f) and POWERS[b.f].has(b.pw) and Cl.M.boons[b.boon].has("x")))
+	check("every relic, stop and event has its words and picture", Cl.M.boons.keys().all(func(k): return k in Cl.M.icons and String(Cl.M.boons[k].r) != "") and Cl.M.events.all(func(e): return soft("cards/%s.png" % e.a) != null and e.o.size() == 2) and not JSON.stringify(Cl.M.events).to_lower().contains("gold"))
+	check("the painted legendaries move, ten frames each", Cl.M.live.size() == 18 and Cl.M.live.all(func(id): return C.has(id) and C[id].r == "legendary" and soft("cards/live/%s.webp" % id) != null and soft("cards/live/%s.webp" % id).get_width() == 2240))
+	# champions: a whole game each, and what the wins pay
+	G.s["cg"] = {}
+	var g0: int = int(G.s.gold)
+	for i in 8:
+		champ = i; my_f = FACS[i % 5]; my_pw = POWERS[my_f][0]; opp_name = String(Cl.M.bosses[i].n)
+		start_game(my_f); check("%s: the right deck, life and rule" % opp_name, p[1].f == Cl.M.bosses[i].f and p[1].life == Cl.champ_life(i, false) and p[1].boons == [Cl.M.bosses[i].boon] and String(Cl.M.bosses[i].sp[0]) in p[1].deck + p[1].hand)
+		await play_on(); check("and the game finishes", over != "")
+	G.s["cg"] = {}
+	for i in 8: Cl.champ_won(i, false)
+	check("beating all eight pays ten packs and seven cards, no gold", Cl.champ_n() == 8 and Cl.packs() == 10 and Cl.owned_n() == 7 and int(G.s.gold) == g0)
+	Cl.champ_won(3, false); Cl.champ_won(3, true); Cl.champ_won(3, true); check("a replay pays nothing, Heroic pays once", Cl.packs() == 11 and Cl.heroic(3) and not Cl.heroic(2))
+	champ = -1
+	# mastery
+	G.s["cg"] = {}
+	var said: Array = []
+	for i in 20: said.append_array(Cl.mastery("grove", 3))
+	check("mastery climbs to level 5 and pays on the way", Cl.mast_lv("grove") == 5 and said.size() == 4 and Cl.packs("grove") == 2 and Cl.owned("grove").size() == 1 and C[Cl.owned("grove")[0]].r == "epic")
+	check("other decks keep their own level", Cl.mast_lv("ember") == 1 and Cl.mast_part("ember") == 0.0 and Cl.mast_next("grove").contains("top"))
+	# the road, walked start to finish many times
+	var ends := {}; var stops := {}; var bad := 0; var fights := 0
+	road = true
+	for w in 40:
+		G.s["cg"] = {}
+		Cl.road_new(FACS[w % 5], POWERS[FACS[w % 5]][w % 3], 1 + w % 2, rng)
+		if Cl.run().deck.size() != 12 or Cl.run().map.size() != 12: bad += 1
+		for guard in 120:
+			if Cl.run().is_empty(): break
+			# as it would come back from a save file
+			if guard % 7 == 3: G.s.cg = JSON.parse_string(JSON.stringify(G.s.cg)); Cl.road_ready()
+			var r := Cl.run()
+			stops[r.st] = 1
+			match String(r.st):
+				"map":
+					var o: Array = Cl.road_open()
+					if o.is_empty(): bad += 1; break
+					Cl.road_go(o[rng.randi_range(0, o.size() - 1)], rng)
+				"fight":
+					foe = Cl.road_foe(rng); opp_name = String(foe.n); my_f = String(r.f); my_pw = String(r.pw); fights += 1
+					start_game(my_f)
+					if p[0].life != int(r.life) or p[1].life != int(foe.life) or p[0].deck.size() + p[0].hand.size() != r.deck.size(): bad += 1
+					await play_on()
+					if over == "": bad += 1; break
+				"card": Cl.road_take(rng.randi_range(-1, r.offer.size() - 1), rng)
+				"relic": Cl.road_relic(r.roff[0]); Cl.road_step(rng)
+				"camp": Cl.road_camp(w % 2, rng)
+				"event": Cl.road_event(rng.randi_range(0, 1), rng)
+				"pick":
+					var ok: Array = range(r.deck.size()).filter(func(i): return r.pick != "train" or Cl.can_train(r.deck[i]))
+					Cl.road_work(ok[0], rng)
+		if not Cl.run().is_empty(): bad += 1
+		var e: String = "end" if int(Cl.road_rec().wins) > 0 else str(int(Cl.road_rec().best))
+		ends[e] = int(ends.get(e, 0)) + 1
+	check("forty roads walked without a dead end (%d fights, every kind of stop)" % fights, bad == 0 and stops.size() == 7)
+	print("  roads ended at ", ends)
+	check("the road never pays gold", int(G.s.gold) == g0)
+	road = false
+	# the new screen: everything on it can be reached and pressed
+	G.s["cg"] = {"camp": 8}
+	var rd: Node = load("res://cardroad.tscn").instantiate()
+	get_tree().root.add_child(rd); rd.set_process(false); await frames(3)
+	check("champions: sixteen fights to choose from, all in reach", rd.hot.filter(func(h): return h.act in ["champ", "heroic"]).size() == 16 and reach_all(rd))
+	rd.set_tab("road"); rd.queue_redraw(); await frames(3)
+	check("the road's front page is all in reach", reach_all(rd))
+	rd.activate({"act": "new", "arg": null}); rd.queue_redraw(); await frames(3)
+	check("setting out draws the map with a first stop to choose", rd.hot.filter(func(h): return h.act == "go").size() == 3 and reach_all(rd))
+	var rr := Cl.run()
+	for st in [["card", 1], ["relic", 3], ["train", 1], ["cut", 1], ["copy", 1]]:
+		rr.st = "map"; rr.todo = [st.duplicate()]; Cl.road_step(rng); rd.home(); rd.queue_redraw(); await frames(3)
+		check("road: %s can be chosen and is all in reach" % st[0], reach_all(rd) and rd.hot.any(func(h): return h.act in ["card", "relic", "work"]))
+	rr.st = "map"; rr.todo = []; rd.activate({"act": "quit", "arg": null}); rd.queue_redraw(); await frames(3); check("giving up asks first", rd.hot.size() == 2 and not Cl.run().is_empty())
+	rd.queue_free(); await frames(2)
+	G.s["cg"] = keep
+
+# plays the game that's been dealt, both sides by the rival's own brain
+func play_on() -> void:
+	mode = "play"
+	var s := first
+	for t in 120:
+		start_turn(s); await settle()
+		if check_win(): return
+		for k in 12:
+			var m := best_move(s)
+			if not m.has("i"): break
+			await do_play(s, int(m.i), m.tg)
+			if over != "": return
+		var ptg := ai_power_target(s)
+		if not ptg.is_empty(): await do_power(s, ptg)
+		if over != "": return
+		for l in LANES: if p[s].lanes[l] != null and p[s].lanes[l].ready and ai_should_hold(s, l): p[s].lanes[l].hold = true
+		await combat(s)
+		for l in LANES: if p[s].lanes[l] != null: p[s].lanes[l].hold = false
+		if over != "" or check_win(): return
+		s = 1 - s
 
 func play_out(who_first: int) -> String:
 	over = ""; round_n = 0; first = who_first; mode = "play"

@@ -192,6 +192,7 @@ func activate(h: Dictionary) -> void:
 		"close": close_reveal()
 		"more": open_pack(reveal_n)
 		"back": leave()
+		"road": G.save(); G.card_duel = {}; Tr.scene("res://cardroad.tscn")
 
 func open_pack(f: String) -> void:
 	var got: Array = Cl.pack_open(f, rng)
@@ -213,12 +214,13 @@ func _draw() -> void:
 	_txt(tot, Vector2(214, 18), 160, 18, MUTED)
 	for i in FACS.size():
 		var f: String = FACS[i]
-		var r := Rect2(384 + i * 132, 10, 126, 40)
+		var r := Rect2(384 + i * 111, 10, 106, 40)
 		Art.button(self, r, false)
 		if f == fac: draw_rect(r.grow(-4), Color(FAC_COL[f], 0.28)); draw_rect(r, FAC_COL[f], false, 3.0)
-		_fit(FAC_N[f], r.position + Vector2(4, 5), 118, 20, FAC_COL[f])
+		_fit(FAC_N[f], r.position + Vector2(4, 5), 98, 19, FAC_COL[f])
 		_hot(r, "fac", f)
-	_btn(Rect2(1110, 8, 150, 44), "back", null, "Done")
+	if not G.card_duel.has("opp"): _btn(Rect2(948, 8, 184, 44), "road", null, "Play: %s" % ("your road" if not Cl.run().is_empty() else "champions"), true, not Cl.run().is_empty(), 18)
+	_btn(Rect2(1142, 8, 118, 44), "back", null, "Done")
 	# the filters: each one steps on when you press it
 	var chips: Array = [["show", SHOWS[f_show][1], f_show != 0], ["cost", COSTS[f_cost][1], f_cost != 0], ["type", TYPES[f_type][1], f_type != 0], ["rar", RARS[f_rar][1], f_rar != 0], ["tag", "Any ability" if f_tag == "" else Cl.TAG_N[f_tag], f_tag != ""], ["sort", SORTS[f_sort][1], false]]
 	for i in chips.size():

@@ -112,8 +112,9 @@ def hueto(im, col):
     o = a.copy(); o[..., :3] = np.array(col)*l[..., None]*(1-w)+255*w; return Image.fromarray(o.clip(0, 255).astype(np.uint8))
 import json
 META = {k: v['art'] for k, v in json.load(open(CARDS+'/cards.json'))['cards'].items()}
+VAL = '/home/claude/art_out/vunits/'
 def cell(cid, row=0, col=0):
-    im = load(f'{CARDS}/{cid}.png'); a = META[cid]; w, h = (im.width//5, im.height//4) if a.get('sheet') else (im.width//max(1, a.get('n', 1)), im.height)
+    v = os.path.exists(f'{VAL}{cid}.png'); im = load(f'{VAL}{cid}.png' if v else f'{CARDS}/{cid}.png'); a = {'sheet': 1} if v else META[cid]; w, h = (im.width//5, im.height//4) if a.get('sheet') else (im.width//max(1, a.get('n', 1)), im.height)
     if not a.get('sheet'): row = 0; col = min(col, max(1, a.get('n', 1))-1)
     c = im.crop((col*w, row*h, (col+1)*w, (row+1)*h)); return c.crop(c.getchannel('A').point(lambda v: 255 if v > 40 else 0).getbbox())
 def pfx(name, i, n=None):

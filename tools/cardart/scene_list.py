@@ -273,3 +273,92 @@ def dh_mimic():
     r = random.Random(4)
     for i in range(12): s.fx(rav(r.choice((0, 2)), 8), r.choice((r.randrange(14, 60), r.randrange(232, 276))), r.randrange(262, 304), 1.3)
     return s.motes(36, GOLD).vig()
+
+# ---------- The Valley (v84): crops, spells and the Harvest King ----------
+def field(icon, big=6.2, seed=3, sky=0):
+    s = country(sky); s.glow(144, 130, 170, (255, 244, 190), .55); s.ground((92, 58, 36), 232, 3); d = ImageDraw.Draw(s.im)
+    for y, h in ((244, 12), (268, 14), (296, 18)): d.rectangle([0, y, W, y+h], fill=(70, 42, 28, 255)); d.rectangle([0, y, W, y+2], fill=(116, 76, 46, 255))
+    for y, k, n, o in ((238, 1.1, 8, 0), (262, 1.35, 7, 14), (290, 1.7, 6, 4)):
+        for i in range(n): s.fx(icon, int((i+.5)*W/n)+o-6, y, k)
+    s.glow(144, 126, 110, (255, 236, 170), .8); s.fx(solid(up(icon, big), (40, 26, 20)), 144, 130, 1.0); return s.fx(icon, 144, 124, big*.96)
+def stalk(cells):   # a few icons as one bunch
+    im = Image.new('RGBA', (64, 64)); [im.alpha_composite(rav(c, r), (x, y)) for (c, r), x, y in cells]; return im.crop(im.getbbox())
+@scene
+def v_parsnip(): return field(rav(10, 35)).motes(14, GOLD).vig(.3)
+@scene
+def v_cauli():
+    im = Image.new('RGBA', (32, 32)); d = ImageDraw.Draw(im); g, gl, w1, w2, w3, k = (58, 120, 58), (104, 176, 82), (250, 244, 220), (222, 208, 170), (184, 164, 124), (38, 48, 34)
+    d.ellipse([3, 9, 28, 29], fill=k); d.ellipse([4, 10, 27, 28], fill=g); [d.ellipse(b, fill=gl) for b in ((4, 13, 11, 26), (20, 13, 27, 26), (9, 20, 22, 28))]; d.ellipse([7, 4, 24, 21], fill=k)
+    for x, y, r, c in ((12, 9, 4, w1), (18, 9, 4, w1), (10, 14, 4, w2), (15, 13, 5, w1), (20, 14, 4, w2), (13, 17, 3, w3), (18, 17, 3, w3)): d.ellipse([x-r, y-r, x+r, y+r], fill=c)
+    return field(im, sky=-20).motes(14, GOLD).vig(.3)
+@scene
+def v_melon(): return field(rav(12, 27), sky=12).motes(14, GOLD).vig(.3)
+@scene
+def v_pumpkin(): return field(rav(13, 27), sky=-30).grade(1.05, 1, .98).motes(14, GOLD).vig(.3)
+@scene
+def v_ancient():
+    s = haunt(20).shade((20, 14, 50), .3); s.ground((40, 28, 44), 240, 3); im = rav(4, 35); f = rav(5, 35)
+    for x, y, k in ((40, 262, 1.6), (100, 282, 1.8), (190, 280, 1.8), (250, 262, 1.6)): s.glow(x, y, 34, (110, 255, 214), .7); s.fx(f, x, y, k)
+    s.glow(144, 140, 150, (110, 255, 214), .95); s.rays(144, 140, (170, 255, 230), 12, .28); return s.fx(f, 144, 136, 6).motes(36, [(170, 255, 230)]).vig()
+@scene
+def v_starfruit():
+    s = dusk_red(10); s.ground((60, 32, 44), 246, 3); st = rav(11, 0)
+    for x, y, k in ((38, 268, 1.3), (92, 286, 1.5), (196, 284, 1.5), (250, 268, 1.3)): s.fx(st, x, y, k)
+    s.glow(144, 134, 150, (255, 220, 110), 1); s.rays(144, 134, (255, 240, 160), 14, .3); return s.fx(st, 144, 134, 5.6).motes(40, GOLD).vig()
+@scene
+def v_warp():
+    s = mistwood(-40).shade((20, 40, 80), .3); s.ground((30, 50, 40), 262, 4); s.glow(144, 180, 150, (130, 220, 255), .85); d = ImageDraw.Draw(s.im); c1, c2, c3 = (88, 96, 112), (122, 132, 150), (56, 62, 76)
+    d.polygon([(100, 276), (106, 120), (124, 88), (166, 84), (184, 116), (190, 276)], fill=c1); d.polygon([(100, 276), (106, 120), (124, 88), (132, 88), (116, 124), (112, 276)], fill=c2); d.polygon([(176, 112), (184, 116), (190, 276), (174, 276)], fill=c3)
+    s.circle(144, 170, 58, (150, 236, 255), a=1, marks=12, w=2); s.circle(144, 284, 110, (150, 236, 255), ry=24, a=.7); return s.motes(40, [(190, 240, 255)]).vig()
+@scene
+def v_bouquet():
+    s = country(-40); s.glow(144, 150, 180, (255, 214, 230), .7); r = random.Random(4); d = ImageDraw.Draw(s.im)
+    for i in range(13): x = 144+int(r.gauss(0, 34)); d.line([144, 268, x, 130+r.randrange(60)], fill=(58, 128, 60), width=5)
+    for x, y, q, c in [(144+int(r.gauss(0, 52)), 130+int(r.gauss(0, 30)), r.choice((14, 17, 20)), r.choice([(236, 86, 110), (250, 190, 90), (190, 120, 230), (250, 246, 240), (255, 140, 170)])) for _ in range(24)]:
+        for t in range(6): a = t*math.pi/3; px, py = x+math.cos(a)*q*.62, y+math.sin(a)*q*.62; d.ellipse([px-q*.46, py-q*.46, px+q*.46, py+q*.46], fill=c, outline=tuple(v*6//10 for v in c))
+        d.ellipse([x-q*.34, y-q*.34, x+q*.34, y+q*.34], fill=(255, 226, 120), outline=(150, 100, 30))
+    d.polygon([(92, 206), (196, 206), (162, 306), (126, 306)], fill=(222, 196, 150)); d.polygon([(92, 206), (128, 206), (140, 306), (126, 306)], fill=(246, 226, 186)); d.rectangle([116, 238, 172, 252], fill=(214, 66, 84)); d.polygon([(144, 244), (112, 226), (112, 264)], fill=(236, 92, 108)); d.polygon([(144, 244), (176, 226), (176, 264)], fill=(190, 48, 70))
+    return s.motes(24, [(255, 214, 230), (255, 255, 255)]).vig(.3)
+@scene
+def v_cherry():
+    s = canyon(30).shade((60, 10, 10), .25); s.glow(150, 170, 170, (255, 140, 60), .95); s.rays(150, 170, (255, 200, 110), 13, .3); s.fx(load(FXD+'Ground Explosion/sprites/explosion-animation4.png'), 200, 210, 1.3, a=.85); s.fx(rav(11, 47), 130, 170, 6); return s.motes(60, FIRE).vig()
+@scene
+def v_bundle():
+    s = under(); s = country(-10); s.glow(144, 200, 160, (255, 230, 150), .7); d = ImageDraw.Draw(s.im); items = [(13, 27), (8, 27), (15, 27), (10, 27), (0, 27), (12, 27), (6, 35), (10, 35)]
+    for (c, r0), x, y, k in zip([*items], (74, 112, 150, 188, 214, 96, 168, 136), (186, 164, 154, 164, 188, 190, 190, 182), (2.3,)*8): s.fx(rav(c, r0), x, y, k)
+    d = ImageDraw.Draw(s.im); d.polygon([(44, 204), (244, 204), (222, 292), (66, 292)], fill=(150, 100, 54))
+    for y in range(204, 292, 12):
+        t = (y-204)/88; x0, x1 = 44+22*t, 244-22*t
+        for i, x in enumerate(np.arange(x0, x1-6, 16)): d.rectangle([x, y, min(x+13, x1), y+9], fill=((188, 134, 76) if (i+y//12) % 2 else (124, 80, 42)))
+    d.rectangle([38, 198, 250, 210], fill=(206, 152, 90)); d.rectangle([38, 198, 250, 201], fill=(236, 190, 122)); return s.motes(26, GOLD).vig(.3)
+@scene
+def v_stardrop():
+    s = dusk_blue(60).shade((30, 14, 70), .35); s.glow(144, 160, 170, (255, 190, 240), 1); s.rays(144, 160, (255, 224, 250), 16, .3); d = ImageDraw.Draw(s.im)
+    k, c1, c2, c3 = (74, 30, 70), (236, 130, 200), (255, 190, 226), (180, 80, 160); d.ellipse([84, 140, 204, 252], fill=k); d.ellipse([104, 76, 184, 190], fill=k); d.ellipse([90, 146, 198, 246], fill=c1); d.ellipse([110, 82, 178, 186], fill=c1); d.ellipse([150, 170, 196, 240], fill=c3); d.ellipse([112, 96, 146, 170], fill=c2); d.ellipse([102, 164, 140, 214], fill=c2)
+    d.rectangle([140, 56, 148, 88], fill=(96, 62, 36)); d.polygon([(148, 70), (190, 52), (176, 84)], fill=(96, 190, 96)); s.fx(rav(11, 0), 150, 176, 2); return s.motes(60, [(255, 230, 250), (255, 240, 170)]).vig()
+@scene
+def v_flower():
+    s = country(6).shade((40, 20, 60), .12); d = ImageDraw.Draw(s.im); r = random.Random(2)
+    for y in (52, 92):
+        pts = [(x, y+int(18*math.sin(math.pi*x/W))) for x in range(0, W+1, 12)]; d.line(pts, fill=(90, 60, 40), width=2)
+        for i, (x, yy) in enumerate(pts[1::2]): c = [(236, 86, 110), (250, 200, 90), (120, 190, 240), (150, 210, 110)][i % 4]; d.polygon([(x-8, yy), (x+8, yy), (x, yy+18)], fill=c)
+    s.ground((90, 150, 70), 246, 3); d = ImageDraw.Draw(s.im)
+    for _ in range(70): x, y = r.randrange(W), r.randrange(256, H); d.rectangle([x, y, x+3, y+3], fill=r.choice([(255, 220, 230), (255, 230, 120), (250, 250, 250), (230, 120, 160)]))
+    for u, x, h, f in (('v_emily', 92, 128, 0), ('v_alex', 150, 122, 1), ('v_haley', 214, 122, 1), ('v_pam', 40, 116, 0)): s.unit(u, x, 296 if h > 120 else 284, h, flip=bool(f))
+    return s.motes(50, [(255, 210, 226), (255, 240, 200)]).vig(.25)
+@scene
+def bs_harvest():
+    s = dusk_red(-30); s.ground((74, 44, 30), 250, 3); d = ImageDraw.Draw(s.im); r = random.Random(7); s.glow(144, 120, 170, (255, 170, 80), .9); d = ImageDraw.Draw(s.im)
+    for x in range(-4, W, 9): h = r.randrange(50, 96); c = r.choice([(206, 150, 60), (180, 120, 44), (230, 180, 84)]); d.line([x, H, x+r.randrange(-6, 7), H-h], fill=c, width=3); d.ellipse([x-3, H-h-12, x+5, H-h+4], fill=c)
+    d.rectangle([138, 120, 150, 310], fill=(80, 50, 30)); d.rectangle([40, 156, 248, 166], fill=(80, 50, 30))
+    d.polygon([(76, 150), (212, 150), (226, 290), (62, 290)], fill=(84, 40, 34)); d.polygon([(76, 150), (112, 150), (100, 290), (62, 290)], fill=(120, 60, 46)); d.polygon([(40, 146), (84, 146), (84, 182), (30, 190)], fill=(110, 52, 40)); d.polygon([(248, 146), (204, 146), (204, 182), (258, 190)], fill=(70, 32, 30)); d.rectangle([118, 226, 172, 236], fill=(214, 160, 62))
+    for x0, q in ((28, -1), (260, 1)): [d.line([x0, 180, x0+q*r.randrange(4, 22), 180+r.randrange(-24, 26)], fill=(226, 184, 92), width=3) for _ in range(9)]
+    k = (60, 26, 12); d.ellipse([78, 44, 210, 156], fill=k)
+    for b, c in (((82, 48, 206, 152), (214, 100, 28)), ((96, 48, 192, 152), (238, 130, 40)), ((118, 48, 170, 152), (252, 160, 62))): d.ellipse(b, fill=c)
+    for q in ((104, 86, 132, 78, 136, 104, 110, 108), (184, 86, 156, 78, 152, 104, 178, 108)): d.polygon(list(q), fill=k); 
+    d.polygon([(100, 122), (118, 116), (126, 126), (138, 116), (150, 126), (162, 116), (170, 124), (188, 122), (172, 142), (144, 148), (116, 142)], fill=k)
+    for x in (120, 168): s.glow(x, 96, 26, (255, 210, 90), 1)
+    d = ImageDraw.Draw(s.im); d.polygon([(114, 100), (128, 88), (130, 102)], fill=(255, 230, 120)); d.polygon([(174, 100), (160, 88), (158, 102)], fill=(255, 230, 120)); d.polygon([(116, 126), (144, 142), (172, 126), (144, 134)], fill=(255, 200, 80))
+    g, gl = (214, 160, 62), (255, 222, 130); d.polygon([(94, 58), (86, 14), (112, 36), (128, 6), (144, 32), (160, 6), (176, 36), (202, 14), (194, 58)], fill=k); d.polygon([(98, 54), (92, 24), (114, 42), (128, 16), (144, 40), (160, 16), (174, 42), (196, 24), (190, 54)], fill=g); d.rectangle([98, 46, 190, 56], fill=gl)
+    for x, c in ((112, (210, 50, 70)), (144, (80, 170, 230)), (176, (90, 200, 110))): d.ellipse([x-5, 46, x+5, 56], fill=c)
+    return s.motes(50, GOLD).vig()

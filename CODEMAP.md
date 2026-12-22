@@ -28,6 +28,7 @@ Read this first. Find things with `grep -n 'func name' project/*.gd`, then read 
 | card_ui.gd | v1.2, base for the two card scenes: colours, words, `_draw_card` (framed since v1.3: `cards/frame_<faction>.png`) / `_draw_sprite` / `_card_words`, `soft()` (a mipmapped copy for paintings, frames and gear), `_cover`, `_backdrop(faction, dim)` (`cards/bg_<faction>.png`), `_glow`, and the `hot` list with focus kept by name (`hkey`, `focus_on`, `sync_focus`, `move_focus`, `nav_tick`). | 330 |
 | cards.gd | the card table: Summonforge played natively against a villager. Rules (op lists in `run_op`), villager AI (`ops_value`), `forecast` (what an attack will do), `why_not`, `aim` (pointer to the best target), forfeit, end screen, drawing. Entry: npc_menu -> world_core `card_table(id, night)`. Dev: `--shot=pick/open/board/hand/attack/aim/unit/hit/ask/done/rival`, `--powersim`, `--cardsim=<games> --simseed= --simout=` (per-card win rates), `--padplay` (a whole game through real pad events). | 1950 |
 | cardbook.gd | v1.2, the card book: grid, filters, sorts, missing-card hints, deck building, pack opening. Entry: world_core `card_book(pack)` or the table's Card book button (then it goes back there). `--shot=book/miss/leg/burrow/pack/packs`. | 330 |
+| cardroad.gd | v1.4, the solo card modes: Champions (eight bosses) and The Long Road (run mode). Drawing and input only; the rules are `champ_*`, `mast_*` and `road_*` in cardlib.gd and the `boon_*` hooks in cards.gd. Entry: the "Play" button in the card book. Games run in cards.tscn with `G.card_duel = {"champ": i, "hard": b}` or `{"road": 1}` and come back here. `--shot=champ/champall/new/map/card/relic/camp/event/train`, `--padplay` walks a road on the A button. | 330 |
 | hub.gd | title screen, options, in-game updater (stage_dir/copy_tree/write_helper/updtest) + its own --selftest | 659 |
 | art.gd | autoload Art: atlas lookups, Art.piece/person/panel/button | 542 |
 | save.gd | autoload Save | 93 |
@@ -123,10 +124,10 @@ Read this first. Find things with `grep -n 'func name' project/*.gd`, then read 
 ## Test and ship loop
 ```
 GD=/home/claude/tools/Godot_v4.3-stable_linux.x86_64   # from /home/claude/summonforge-descent/project
-timeout 170 $GD --headless --path . res://world.tscn --quit-after 60 -- --selftest   # 1856 PASS / 0 FAIL at v1.3.0 (prints a BALANCE line: farming year, quarry year, full-play year)
+timeout 170 $GD --headless --path . res://world.tscn --quit-after 60 -- --selftest   # 1856 PASS / 0 FAIL at v1.4.0 (prints a BALANCE line: farming year, quarry year, full-play year)
 timeout 120 $GD --headless --path . res://combat.tscn --quit-after 60 -- --selftest  # 159/0
 timeout 120 $GD --headless --path . res://hub.tscn --quit-after 30 -- --selftest     # 142/0
-timeout 170 $GD --headless --path . res://cards.tscn --quit-after 20000 -- --selftest # 112/0 at v1.3.0 (card table, book, decks, sources, pictures; ~1 min)
+timeout 170 $GD --headless --path . res://cards.tscn --quit-after 20000 -- --selftest # 169/0 at v1.4.0 (card table, book, decks, sources, pictures; ~1 min)
 ```
 Count with `grep -c '^PASS'` / `'^FAIL'`. Screenshot: `xvfb-run -a -s "-screen 0 1280x720x24" $GD --rendering-driver opengl3 --path . res://world.tscn -- --shot=<name>`. Delete shot_*.png and .godot before zipping.
 
@@ -240,3 +241,14 @@ Not ported yet (export skips them): Terrain (tr_*) and Set traps (set_*), the Va
 - Cards stay out of `valley_parts` (the record), on purpose. Packs only ever cost gold; nothing about cards pays more than the old 60g a day per villager.
 - The pointer: `hot` is rebuilt by every _draw, so focus is remembered by name ("hand:2", "slot:[0, 1]", "attack:<null>"), not by index. Move it with `focus_on(key)`.
 - Shortcuts at the table only move the pointer. Keep it that way: a stray X must never attack.
+
+## v1.4 / web v84: champions, The Long Road, mastery, moving legendaries, the Valley's own cast
+- One data file for both games: `tools/cardart/modes.json` (always-on effects "boons", bosses, road numbers, encounters). `web_v84.py` bakes it into the page; `modes_export.py` writes `project/art/cards/modes.json` (`Cl.M`) without gold, Sets, Terrain or Valley, plus relics.png, ev_*.png and `live/*.webp`. Change a number there, then run both.
+- Boons sit on a player (`p.boons`, counters in `p.bs`): the same ids and effects in `web_v84.js` (`boonTurn` ...) and cards.gd (`boon_turn` ...). A champion has one, a road deck has one per relic.
+- Road state is `SAVE.run` on the web and `G.s.cg.run` here (st: map, fight, card, relic, camp, event, pick; `todo` holds what a stop still owes). `loop` on a player means the deck reshuffles instead of losing. A trained card is `<id>_p`, made on demand by `plus()`; it shows the base card's picture and never enters the collection.
+- Rewards: web pays gold and packs; Descent pays packs and cards only, never gold, and stays out of the valley record.
+- Hero levels: per hero on the web (`SAVE.hx`, second power `SAVE.hp2`, `myPower(f)`), per faction here (`cg.mx`, `Cl.mastery`). Duels carry the chosen power, so `DUEL_V` is 5.
+- Moving legendaries: `live_v84.py` warps each painting into ten looping frames. Drawn by `_picture()` here and `.live>i` on the web (still in the collection grid until hovered, off with reduced motion).
+- The Valley (web only) used another game's characters until v83. `valley_v84.py` builds the replacements; ids, costs, stats and rules are unchanged. Do not bring the old names or sprites back.
+- Balance tools: `node tools/cardart/road_sim.js 150 1 <index.html>` (add `boss` for the champions) and `cards.tscn -- --roadsim=80`. A plain bot finishes a rank 1 road about 1 time in 5 on the web and 1 in 3 here.
+- Web build order: live v83 page -> `valley_v84.py`, `scenes.py`, `live_v84.py` -> `web_v84.py <v83 dir> <art out> <art_in> <out>`.

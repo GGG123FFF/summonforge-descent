@@ -156,7 +156,7 @@ func _btn(r: Rect2, act: String, arg, label: String, on: bool = true, primary: b
 
 # draws a card's sprite: unit sheets animate (row 0 idle, 1 attack, 2 hit, 3 death); spells and gear are single pictures
 func _draw_sprite(id: String, r: Rect2, flip: bool, phase: float, state: int, alpha: float = 1.0, tint: Color = Color.WHITE) -> void:
-	var tex: Texture2D = Art.tex("cards/%s.png" % id)
+	var tex: Texture2D = Art.tex("cards/%s.png" % img(id))
 	if tex == null: return
 	var mc := Color(tint, alpha)
 	var a: Dictionary = C[id].art
@@ -164,7 +164,7 @@ func _draw_sprite(id: String, r: Rect2, flip: bool, phase: float, state: int, al
 		var ts := tex.get_size()
 		var s: float = minf(r.size.x / ts.x, r.size.y / ts.y)
 		var sz := ts * s
-		draw_texture_rect(soft("cards/%s.png" % id), Rect2(r.get_center() - sz * 0.5, sz), false, mc)
+		draw_texture_rect(soft("cards/%s.png" % img(id)), Rect2(r.get_center() - sz * 0.5, sz), false, mc)
 		return
 	var fw: float = tex.get_width() / 5.0
 	var fh: float = tex.get_height() / 4.0
@@ -237,6 +237,31 @@ func _glow(r: Rect2, col: Color) -> void:
 		_glow_tex.fill = GradientTexture2D.FILL_RADIAL; _glow_tex.fill_from = Vector2(0.5, 0.55); _glow_tex.fill_to = Vector2(1.0, 0.55)
 	draw_texture_rect(_glow_tex, r, false, col)
 
+# a trained card on The Long Road shows the picture of the card it was
+func img(id: String) -> String: return String(C[id].get("img", id))
+
+# a painted card's picture. The legendary ones move: ten frames, a slow breath, embers going up
+func _picture(id: String, r: Rect2, mc: Color, up: float) -> void:
+	var k := img(id)
+	if not k in Cl.M.live: _cover(soft("cards/%s.png" % k), r, mc, up); return
+	var tex := soft("cards/live/%s.webp" % k)
+	if tex == null: return
+	var fr: int = int(fmod(t_ms / 170.0 + float(k.length()) * 1.7, 10.0))
+	var ts := Vector2(tex.get_width() / 10.0, tex.get_height())
+	var q: float = minf(ts.x / r.size.x, ts.y / r.size.y) * 0.985
+	var sz := r.size * q
+	draw_texture_rect_region(tex, r, Rect2(Vector2(fr * ts.x + (ts.x - sz.x) * 0.5, (ts.y - sz.y) * up), sz), mc)
+
+# one of the little relic and road pictures (relics.png, in the order modes.json lists them)
+func _icon(k: String, r: Rect2, mc: Color = Color.WHITE) -> void:
+	var i: int = Cl.M.icons.find(k)
+	if i >= 0: draw_texture_rect_region(Art.tex("cards/relics.png"), r, Rect2(i * 32, 0, 32, 32), mc)
+
+func _boon_text(b: String, mine: bool) -> String:
+	var q: Dictionary = Cl.M.boons[b]
+	if mine: return String(q.r)
+	return String(q.x) if q.has("x") else String(q.r).replace("Your ", "Your rival's ").replace("your ", "its ")
+
 func is_picture(id: String) -> bool: return int(C[id].art.get("spell", 0)) == 1 or int(C[id].art.get("paint", 0)) == 1
 
 # a whole card, in its faction's frame (the separate game's frames). `bright` = you can play it / you own it; `text` false
@@ -253,13 +278,13 @@ func _draw_card(id: String, r: Rect2, bright: bool, selected: bool = false, text
 	draw_rect(Rect2(r.position + Vector2(w * 0.035, h * 0.03), Vector2(w * 0.93, h * 0.94)), col.darkened(0.86))
 	# the picture
 	var win := Rect2(r.position + Vector2(w * 0.074, h * 0.182), Vector2(w * 0.852, h * 0.506))
-	if is_picture(id): _cover(soft("cards/%s.png" % id), win, Color(0.1, 0.14, 0.16) if veil else tint, 0.35)
+	if is_picture(id): _picture(id, win, Color(0.1, 0.14, 0.16) if veil else tint, 0.35)
 	else:
 		draw_rect(win, col.darkened(0.8) * tint)
 		_glow(win.grow(6 * k), Color(col, 0.5 * lit))
 		if int(c.art.get("sheet", 0)) == 1: _draw_sprite(id, Rect2(win.position + Vector2(5, 7) * k, win.size - Vector2(10, 11) * k), false, 0.0, 0, 1.0 if veil else lit, Color(0.12, 0.16, 0.18) if veil else Color.WHITE)
 		else:
-			var pic := soft("cards/%s.png" % id)
+			var pic := soft("cards/%s.png" % img(id))
 			if pic != null:
 				var room := win.grow(-9 * k)
 				var sz := pic.get_size() * minf(room.size.x / pic.get_width(), room.size.y / pic.get_height())
@@ -341,3 +366,10 @@ func _shot_save(name: String) -> void:
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png("res://%s.png" % name)
 	get_tree().quit()
+
+# tests: one press of a real pad button
+func pad(b: int) -> void:
+	for on in [true, false]:
+		var e := InputEventJoypadButton.new(); e.button_index = b; e.pressed = on
+		Input.parse_input_event(e)
+		await get_tree().process_frame; await get_tree().process_frame

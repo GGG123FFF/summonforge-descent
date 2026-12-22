@@ -60,7 +60,7 @@ n=0
 while IFS= read -r -d '' f; do
 	printf '[remap]\n\nimporter="keep"\n' > "$f.import"
 	n=$((n + 1))
-done < <(find "$STAGE" -type f \( -name '*.png' -o -name '*.ogg' -o -name '*.wav' -o -name '*.woff2' -o -name '*.ttf' \) -print0)
+done < <(find "$STAGE" -type f \( -name '*.png' -o -name '*.webp' -o -name '*.ogg' -o -name '*.wav' -o -name '*.woff2' -o -name '*.ttf' \) -print0)
 echo "   $n raw asset files packed as-is"
 
 # ---- 4. import, then export
