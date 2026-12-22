@@ -1,4 +1,4 @@
-extends "res://world_valley.gd"
+extends "res://world_wood.gd"
 # The overworld's test layer. world_core.gd holds the game itself (data, logic, drawing, HUD); this file
 # extends it with the screenshot presets (--shot=<name>) and the self-test (--selftest).
 # The scene attaches THIS script, so the game runs through here - core calls run_tests()/_setup_shot()
@@ -9,6 +9,17 @@ func _setup_shot() -> void:
 	Inp.rb = -1   # screenshots never need the first-launch controller card
 	G.s.intro = true
 	G.s.time = 10.0
+	if shot.begins_with("in_"):
+		# dev: --shot=in_ROOM-X_Y stands you in a room (in_hm_wren-640_520, in_thorn-760_900); add _e for evening, _n night
+		var rq := shot.substr(3).split("-")
+		var xy := rq[1].split("_")
+		G.s.ch1_done = true; G.s.day = 20; G.s.time = 12.0; G.s.wx = 0
+		if xy.size() > 2: G.s.time = 19.2 if xy[2] == "e" else (22.0 if xy[2] == "n" else 12.0); G.s.day = G.SEASON_DAYS * {"w": 3, "a": 2}.get(xy[2], 1) + 5
+		for nid in G.NPCS: G.s.friend[nid] = 60
+		for tf in ["thorn_open", "thorn_cut", "thorn_chest", "thorn_p0", "thorn_p1", "thorn_p2", "thorn_p3"]:
+			G.s.flags[tf] = "--open" in OS.get_cmdline_user_args() and tf in ["thorn_open", "thorn_cut"]
+		enter_room(rq[0]); P.pos = Vector2(float(xy[0]), float(xy[1])); P.face = Vector2.DOWN
+		return
 	if shot.begins_with("at_"):
 		# dev: --shot=at_X_Y stands you at (X, Y) at noon on a settled mid-game save
 		var q := shot.split("_")
@@ -720,7 +731,7 @@ func m_route(a: Vector2, b: Vector2, box: Rect2) -> float:
 
 # ---- dev: --perf walks the camera through every zone and times the script work of each frame
 var perf_only: String = ""
-var perf_zones := [["farm house and yard", Vector2(600, 800)], ["farm fields + paddocks", Vector2(1300, 900)], ["east fields, all planted", Vector2(2200, 1100)], ["south fields + wood", Vector2(2000, 1550)], ["village square", Vector2(1240, 2500)],
+var perf_zones := [["farm house and yard", Vector2(600, 800)], ["farm fields + paddocks", Vector2(1300, 900)], ["east fields, all planted", Vector2(2200, 1100)], ["south fields + wood", Vector2(2000, 1550)], ["Thornwood, by the oak", Vector2(760, 900)], ["Thornwood, in the trees", Vector2(1130, 1200)], ["village square", Vector2(1240, 2500)],
 	["Pond Green", Vector2(2150, 2600)], ["Garden Lane", Vector2(1600, 3160)], ["Brookside", Vector2(4122, 2690)], ["Lost Temple", Vector2(3628, 800)], ["Cinder Stair", Vector2(1280, 3880)],
 	["Gate Court + lava lake", Vector2(1280, 4230)], ["Harbour Road", Vector2(3612, 3880)], ["Lantern Quay", Vector2(3952, 4380)],
 	["village square, rain at night", Vector2(1240, 2500)], ["market (room)", Vector2(640, 450)]]
@@ -755,7 +766,9 @@ func _perf_goto(i: int) -> void:
 	if room != "": room = ""
 	G.s.wx = 0; G.s.time = 12.0
 	if String(z[0]).contains("rain"): G.s.wx = 1; G.s.time = 21.0
-	if String(z[0]).contains("room"):
+	if String(z[0]).begins_with("Thornwood"):
+		th_exit = "farm"; enter_room("thorn"); P.pos = z[1]
+	elif String(z[0]).contains("room"):
 		P.pos = ROOM_DOORS.market; enter_room("market"); P.pos = z[1]
 	else:
 		P.pos = z[1]
@@ -2012,7 +2025,7 @@ func run_tests() -> void:
 	G.fresh(); G.s.ch1_done = true; G.s.intro = true; G.s.crops = {}; G.s.chest = {}; mode = "play"; room = ""; _build_solids()
 	G.s.day = dsave; G.s.wx = wsave; G.s.time = tnow; npcs.clear(); npc_init()
 	P.pos = HOUSE_DOOR; enter_room("house"); G.s.pos = pos_arr()
-	check("saving inside a room keeps the outdoor position", Vector2(G.s.pos[0], G.s.pos[1]).distance_to(HOUSE_DOOR) < 5)
+	check("saving inside a room keeps the outdoor position", Vector2(G.s.pos[0], G.s.pos[1]).distance_to(door_out("house")) < 5)
 	sleep_now()
 	check("sleeping ends the day and you wake up in your house", room == "house" and room_out.distance_to(HOUSE_DOOR + Vector2(0, 40)) < 5)
 	leave_room()
@@ -2470,7 +2483,7 @@ func run_tests() -> void:
 		var wt: Dictionary = find_target()
 		check("%s: standing on a gather spot offers it" % wkx, String(wt.get("id", "")) == "w:node:0")
 		P.pos = Vector2(640, 600); leave_room()
-		check("%s: leaving puts you back outside, not in a crash" % wkx, room == "" and P.pos.distance_to(ORCHARD_DOOR if wkx == "orchard" else FEN_DOOR) < 40.0)
+		check("%s: leaving puts you back outside, not in a crash" % wkx, room == "" and P.pos.distance_to(ORCHARD_DOOR if wkx == "orchard" else FEN_DOOR) <= 40.0)
 	check("every wild area has six gather spots and three secrets", WILD_NODES.fen.size() == 6 and WILD_NODES.orchard.size() == 6 and WILD_SECRETS.fen.size() == 3 and WILD_SECRETS.orchard.size() == 3)
 	check("the gather tables line up with the data", G.WILDS.fen.nodes == WILD_NODES.fen.size() and G.SECRETS.orchard.size() == WILD_SECRETS.orchard.size())
 	# every new forage item carries a name, a price, a bag icon and a world sprite
@@ -2540,7 +2553,7 @@ func run_tests() -> void:
 	check("the valley secret is remembered and counted", G.osecret_found(String(G.OSECRETS[osc0].id)) and G.osecrets_found() >= 1)
 	check("it cannot be dug a second time", not bool(G.osecret_dig(osc0).ok))
 	check("today's scent has moved on", G.opet_scent() != osc0)
-	check("the ledger counts wild and valley secrets together", G.secrets_total() == 20 and G.secrets_found() >= 2)
+	check("the ledger counts wild and valley secrets together", G.secrets_total() == 23 and G.secrets_found() >= 2)
 	# digging costs energy, so an exhausted farmer is sent home empty-handed
 	G.s.en = 0.0
 	var tired: Dictionary = G.osecret_dig(G.opet_scent())
@@ -2550,7 +2563,7 @@ func run_tests() -> void:
 	for ose2 in G.OSECRETS: G.set_flag("sec_" + String(ose2.id))
 	for wk2 in G.SECRETS:
 		for wsx in G.SECRETS[wk2]: G.set_flag("sec_" + String(wsx.id))
-	check("with all twenty found there is nothing left to smell", G.opet_scent() < 0 and G.pet_scent("fen") < 0 and G.pet_scent("pasture") < 0 and G.secrets_found() == 20)
+	check("with all twenty-three found there is nothing left to smell", G.opet_scent() < 0 and G.pet_scent("fen") < 0 and G.pet_scent("pasture") < 0 and G.secrets_found() == 23)
 
 	# ---- companions: naming, the water bowl, love tiers and what each kind is good at
 	G.fresh(); G.s.gold = 9000; G.s.day = 5; room = ""
@@ -2840,6 +2853,9 @@ func run_tests() -> void:
 	test_land()
 	test_observatory()
 	test_feel()
+	test_travel()
+	test_homes()
+	test_thorn()
 
 # ---------------------------------------------------------------- v0.44: beyond the hedge
 func test_valley() -> void:
@@ -3712,6 +3728,233 @@ func test_phase5() -> void:
 	G.fresh(); _build_solids(); room = ""; mode = "play"
 
 # ---------------------------------------------------------------- v0.51: the remade valley
+# ---------------------------------------------------------------- the door audit (v0.60): --doors, and part of the tests
+# Goes through every link in the world the way a player does: stand at the trigger, take what A offers, look for the
+# way out on foot, leave by it, and see where that puts you.
+# rows: [area, trigger, where you stand, id A should offer, room you should be in, room the trigger is in]
+func door_rows() -> Array:
+	var rows: Array = [
+		["Farm", "House door", HOUSE_DOOR + Vector2(0, 40), "house", "house", ""],
+		["House", "Cellar trapdoor", Vector2(440, 560), "r:board", "cellar", "house"],
+		["Farm", "Barn", door_out("barn"), "door:barn", "barn", ""],
+		["Farm", "Companion stable", door_out("stable"), "door:stable", "stable", ""],
+		["Farm", "Deer path", GLADE_DOOR + Vector2(34, 0), "door:glade", "glade", ""],
+		["Farm", "Orchard gap", ORCHARD_DOOR + Vector2(34, 0), "orchard", "orchard", ""],
+		["Farm", "Pasture gate", PASTURE_DOOR + Vector2(0, 34), "vx:pasture", "pasture", ""],
+		["Farm", "Mountain road", MINE_DOOR + Vector2(0, 50), "pass", "pass", ""],
+		["Mountain pass", "Miner's camp", Vector2.ZERO, "camp", "camp", "pass"],
+		["Mountain pass", "Adventurers' Guild", Vector2.ZERO, "guild", "guild", "pass"],
+		["Mountain pass", "Quarry bridge", Vector2.ZERO, "vx:quarry", "quarry", "pass"],
+		["Village", "Market", ROOM_DOORS.market + Vector2(0, 30), "door:market", "market", ""],
+		["Village", "Smithy", ROOM_DOORS.smith + Vector2(0, 30), "door:smith", "smith", ""],
+		["Village", "Healer", ROOM_DOORS.healer + Vector2(0, 30), "door:healer", "healer", ""],
+		["Village", "Elder's house", ROOM_DOORS.elder + Vector2(0, 30), "door:elder", "elder", ""],
+		["Village", "Curator's Hall", MUSEUM_DOOR + Vector2(0, 30), "door:museum", "museum", ""],
+		["Village", "Old Seed House", SEEDHOUSE_DOOR + Vector2(0, 44), "vx:seedhouse", "seedhouse", ""],
+		["Brookside", "Fenn's observatory", OBS_DOOR + Vector2(0, 18), "lx:obs", "observatory", ""],
+		["Lantern Quay", "Pier", HARBOUR_DOOR + Vector2(0, -10), "door:harbour", "harbour", ""],
+		["Cinder Stair", "Fen path", FEN_DOOR + Vector2(40, 0), "fen", "fen", ""]]
+	return rows + more_door_rows()
+
+# the friends' homes, Thornwood's two ways in, its trails, and the places inside other places
+func more_door_rows() -> Array:
+	var rows: Array = []
+	for id in HOME_DOORS: rows.append(["Village", String(G.HOMES[id].n), HOME_DOORS[id] + Vector2(0, 34), "wd:home:" + id, "hm_" + id, ""])
+	rows.append(["Farm", "Thornwood arch", THORN_DOOR + Vector2(40, 0), "wd:thorn", "thorn", "", "", "th:farm"])
+	rows.append(["Village", "Thornwood track", THORN_SOUTH + Vector2(44, 0), "wd:south", "thorn", "", "", "th:vil"])
+	rows.append(["Thornwood", "Deer path to the Glade", Vector2.ZERO, "th:glade", "glade", "thorn"])
+	rows.append(["Thornwood", "Hedge gap to the Orchard", Vector2.ZERO, "th:orch", "orchard", "thorn"])
+	rows.append(["Harbour", "Ferry to Lantern Isle", Vector2.ZERO, "hb:ferry", "isle", "harbour"])
+	rows.append(["Old Quarry", "Guild vault", Vector2.ZERO, "q:lair", "vault", "quarry", "vault"])
+	return rows
+
+# ways that move you across the open valley rather than into a room: [area, trigger, from, id, to, id of the way back]
+func link_rows() -> Array:
+	var l: Array = [["Farm / village", "Gate road, down", FARM_GATE, "area:v", VIL_GATE, "area:f"], ["Farm / village", "Gate road, up", VIL_GATE, "area:f", FARM_GATE, "area:v"],
+		["Farm / temple", "Temple gate, in", TGATE_F, "area:t", TGATE_T, "area:tb"], ["Farm / temple", "Temple gate, out", TGATE_T, "area:tb", TGATE_F, "area:t"]]
+	var ks: Array = G.CART_STOPS.keys()
+	for i in ks.size():
+		var b: String = ks[(i + 1) % ks.size()]
+		l.append(["Mine cart", "%s to %s" % [G.CART_STOPS[ks[i]].n, G.CART_STOPS[b].n], G.CART_STOPS[ks[i]].pos + Vector2(0, 46), "cart:" + ks[i], G.CART_STOPS[b].pos, "cart:" + b, b])
+	return l
+
+func link_check(r: Array) -> Dictionary:
+	var f: Array = []
+	room = ""; mode = "play"; P.pos = r[2]
+	if blocked(P.pos): f.append("the near side is blocked")
+	var tg: Dictionary = find_target()
+	if String(tg.get("id", "")) != String(r[3]): f.append("A offers '%s'" % String(tg.get("id", "nothing")))
+	if String(tg.get("label", "")) == "": f.append("no prompt")
+	if r.size() > 6: cart_ride(String(r[6]))
+	else: interact(tg)
+	if P.pos.distance_to(r[4]) > 90.0: f.append("lands %d px off" % int(P.pos.distance_to(r[4])))
+	if blocked(P.pos): f.append("lands inside something")
+	if String(find_target().get("id", "")) != String(r[5]): f.append("no way back offered (A offers '%s')" % String(find_target().get("id", "nothing")))
+	var sp := "(%d, %d) facing %s" % [int(P.pos.x), int(P.pos.y), face_name(P.face)]
+	return {"area": r[0], "trigger": r[1], "spawn": sp, "back": "same place", "faults": f}
+
+# coming back from a fight or a card game started somewhere: [where from, room, spot, beaten?]
+func return_rows() -> Array:
+	return [["Descent gate, floor cleared", "", GATE + Vector2(0, -60), false], ["Lift, climbed back out", "", LIFT + Vector2(0, 40), false], ["Descent, beaten", "", GATE + Vector2(0, -60), true],
+		["Old Mine, cleared", "", MINE_DOOR + Vector2(0, 60), false], ["Guild arena", "guild", Vector2(430, 480), false], ["Quarry lair", "quarry", QY_LAIR + Vector2(0, 60), false],
+		["Vault trial", "vault", VT_RACK + Vector2(0, 40), false], ["Card table, the Market", "market", Vector2(640, 470), false]]
+
+func return_check(r: Array) -> Dictionary:
+	var f: Array = []
+	mode = "play"; room = String(r[1]); P.pos = r[2]; P.face = Vector2.UP
+	room_out = door_out(room) if room != "" else P.pos
+	G.ret = here(); G.fight_result = {"msg": "x", "lost": r[3]}
+	if not String(r[0]).begins_with("Card"): G.fight_result["fight"] = true
+	room = ""; P.pos = Vector2(900, 800)      # what the scene reloads to
+	come_back(); G.fight_result = {}
+	if bool(r[3]):
+		if room != "" or P.pos.distance_to(ROOM_DOORS.healer + Vector2(0, 30)) > 4.0: f.append("not carried to the Healer")
+	elif room != String(r[1]) or P.pos.distance_to(r[2]) > 4.0: f.append("comes back somewhere else")
+	if blocked(P.pos): f.append("comes back inside something")
+	var sp := "%s (%d, %d) facing %s" % [room if room != "" else "outside", int(P.pos.x), int(P.pos.y), face_name(P.face)]
+	room = ""
+	return {"area": "Returns", "trigger": r[0], "spawn": sp, "back": "", "faults": f}
+
+# everything that can be shut: it must say so on the approach, and say why when you try it
+func run_locks() -> Array:
+	var out: Array = []
+	var rows: Array = [["Fenn's observatory", OBS_DOOR + Vector2(0, 18), ""], ["The Old Seed House", SEEDHOUSE_DOOR + Vector2(0, 44), ""], ["The Hollow Fen", FEN_DOOR + Vector2(40, 0), ""],
+		["Descent gate", GATE + Vector2(0, -60), ""], ["The lift", LIFT + Vector2(0, 40), ""], ["Thornwood track", THORN_SOUTH + Vector2(44, 0), ""],
+		["Market, at night", ROOM_DOORS.market + Vector2(0, 30), "night"], ["Smithy, at night", ROOM_DOORS.smith + Vector2(0, 30), "night"], ["Healer, at night", ROOM_DOORS.healer + Vector2(0, 30), "night"]]
+	for id in HOME_DOORS: rows.append([G.HOMES[id].n, HOME_DOORS[id] + Vector2(0, 34), ""])
+	rows.append(["Quarry bridge", Vector2.ZERO, "vx:quarry", "pass"]); rows.append(["Ferry", Vector2.ZERO, "hb:ferry", "harbour"])
+	rows.append(["Grove brambles", Vector2.ZERO, "th:bram", "thorn"])
+	for r in rows:
+		G.fresh(); G.s.intro = true; G.s.day = 2; G.s.time = 23.0 if r[2] == "night" else 12.0; G.s.gold = 0
+		room = ""; room_via = {}; mode = "play"; tut = -1; _build_solids()
+		var f: Array = []
+		var stand: Vector2 = r[1]
+		if r.size() > 3:
+			if r[3] == "pass": enter_pass()
+			elif r[3] == "thorn": thorn_go("farm")
+			else: enter_room(r[3])
+			for c in room_walk(P.pos, 16.0):
+				P.pos = c
+				if String(room_target().get("id", "")) == String(r[2]): stand = c; break
+		P.pos = stand
+		var was := room
+		var tg: Dictionary = find_target()
+		if String(tg.get("label", "")) == "": f.append("no prompt on the approach")
+		toast_s = ""
+		interact(tg)
+		var says := ""
+		if mode == "dlg" and not dlg.is_empty(): says = String(dlg[0].text)
+		elif mode == "menu": says = menu_title
+		else: says = toast_s
+		if room != was: f.append("it let you in")
+		if says == "": f.append("says nothing")
+		mode = "play"; dlg = []
+		out.append({"place": r[0], "label": String(tg.get("label", "")), "says": says, "faults": f})
+	room = ""
+	return out
+
+func door_state() -> void:
+	G.fresh(); G.s.intro = true; G.s.ch1_done = true; G.s.chapter = 5; G.s.bosses = 4; G.s.descent_best = 20; G.s.day = 2; G.s.time = 12.0; G.s.wx = 0
+	G.s.elems = [true, true, true, true]; G.s.runes = [true, true, true, true]; G.s.gold = 9000; G.s.house = 2
+	for bk in G.FARM_BUILD_ORDER: G.set_flag(G.build_flag(String(bk)))
+	for fl in ["cellar_found", "quarry_open", "ledger_open", "ferry", "c3_done", "obs_done", "vault_done", "hs_done", "seedhouse_open", "ferry_fix", "quarry_bridge", "land_quarry", "thorn_open", "thorn_cut"]: G.set_flag(fl)
+	for sid in St.STORIES: St.st()[sid] = {"done": true}
+	G.s["cart_st"] = {}
+	for ck in G.CART_STOPS: G.s.cart_st[ck] = true
+	for nid in G.NPCS: G.s.friend[nid] = 100
+	mode = "play"; room = ""; room_via = {}; tut = -1; dlg = []; mounted = -1; flying = false
+	_build_solids(); pass_init(); sync_herd()
+	npcs.clear()      # nobody loitering on a doorstep
+
+# every cell you can walk to in the room you are in
+func room_walk(from: Vector2, step: float = 12.0) -> Array:
+	var seen := {}; var q: Array = [Vector2i.ZERO]; seen[Vector2i.ZERO] = true; var out: Array = [from]
+	while not q.is_empty() and out.size() < 40000:
+		var c: Vector2i = q.pop_back()
+		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var n: Vector2i = c + d
+			if seen.has(n): continue
+			seen[n] = true
+			var p: Vector2 = from + Vector2(n) * step
+			if room_blocked(p): continue
+			q.append(n); out.append(p)
+	return out
+
+# {area, trigger, offered, into, spawn, exit, back, faults}
+func door_check(r: Array) -> Dictionary:
+	var f: Array = []
+	var res := {"area": r[0], "trigger": r[1], "spawn": "", "back": "", "faults": f}
+	mode = "play"; room_via = {}
+	var exit_id: String = String(r[7]) if r.size() > 7 else ""
+	var stand: Vector2 = r[2]
+	if String(r[5]) != "":
+		room = String(r[5])
+		if room == "pass": room_out = MINE_DOOR + Vector2(0, 50); P.pos = PASS_PTS[0] + Vector2(0, -16)
+		else: room_out = door_out(room); P.pos = Vector2(640, 560)
+		vx_scene_enter(room)
+		if stand == Vector2.ZERO:
+			for c in room_walk(P.pos, 16.0):
+				P.pos = c
+				if String(room_target().get("id", "")) == String(r[3]): stand = c; break
+	else: room = ""
+	if stand == Vector2.ZERO: f.append("nowhere to stand offers it"); return res
+	P.pos = stand; P.face = Vector2.UP
+	if blocked(stand): f.append("the doorstep is blocked")
+	var tg: Dictionary = find_target(); target = tg
+	if String(tg.get("id", "")) != String(r[3]): f.append("A offers '%s', not this" % String(tg.get("id", "nothing")))
+	if String(tg.get("label", "")) == "": f.append("no prompt")
+	interact({"id": r[3], "pos": stand, "r": 60.0, "label": ""})
+	var guard := 0
+	while mode == "dlg" and guard < 12: advance_dlg(); advance_dlg(); guard += 1
+	if mode == "menu" and String(r[3]) != "q:lair":
+		for i in menu_items.size():
+			if String(menu_items[i].id) in ["in", "go", "enter", "walk"]: menu_pick(i); break
+	# the menus that go somewhere do it on the next idle frame: the audit takes that step itself
+	if room == String(r[5]) and String(r[3]) in ["vx:pasture", "q:lair", "hb:ferry"]: enter_room(String(r[4]))
+	if room != String(r[4]): f.append("led to '%s', not '%s'" % [room if room != "" else "outside", r[4]]); mode = "play"; return res
+	mode = "play"
+	res.spawn = "(%d, %d) facing %s" % [int(P.pos.x), int(P.pos.y), face_name(P.face)]
+	if room_blocked(P.pos): f.append("arrives inside something")
+	var cells: Array = room_walk(P.pos)
+	var ex := Vector2.ZERO
+	for c in cells:
+		P.pos = c
+		var oid: String = String(room_target().get("id", ""))
+		if (exit_id != "" and oid == exit_id) or (exit_id == "" and oid in ["r:out", "is:boat", "c:out", "cel:out"]): ex = c; break
+	if ex == Vector2.ZERO: f.append("no way out can be reached (trap)"); room = ""; return res
+	P.pos = ex
+	var ot: Dictionary = room_target()
+	if String(ot.get("label", "")) == "": f.append("no exit prompt")
+	interact(ot)
+	mode = "play"
+	if room != String(r[5]): f.append("leaves to '%s', not '%s'" % [room if room != "" else "outside", String(r[5]) if String(r[5]) != "" else "outside"]); return res
+	var away: float = P.pos.distance_to(tg.get("pos", stand))
+	res.back = "(%d, %d) facing %s" % [int(P.pos.x), int(P.pos.y), face_name(P.face)]
+	if away > 90.0: f.append("comes out %d px from the door" % int(away))
+	if room != "" and room_blocked(P.pos): f.append("comes back inside something")
+	if blocked(P.pos): f.append("comes out inside something")
+	if String(find_target().get("id", "")) != String(r[3]): f.append("can't go straight back in (A offers '%s')" % String(find_target().get("id", "nothing")))
+	return res
+
+func face_name(v: Vector2) -> String:
+	if absf(v.x) > absf(v.y): return "right" if v.x > 0.0 else "left"
+	return "down" if v.y >= 0.0 else "up"
+
+func run_doors() -> Array:
+	door_state()
+	var out: Array = []
+	for r in door_rows():
+		door_state()
+		out.append(door_check(r))
+	for r in link_rows():
+		door_state()
+		out.append(link_check(r))
+	for r in return_rows():
+		door_state()
+		out.append(return_check(r))
+	door_state(); room = ""
+	return out
+
 func land_reach(from: Vector2, goals: Array, box: Rect2, step: float = 16.0) -> Array:
 	var seen := {}
 	var q: Array = [Vector2i(int(from.x / step), int(from.y / step))]
@@ -3763,8 +4006,8 @@ func test_land() -> void:
 	check("Brookside: the stones remember you found them", G.flag_get("stones_found") and G.flag_get("brookside_found"))
 	mode = "play"
 	check("village: the square keeps one fountain and its well", FOUNTAINS.size() == 1 and not blocked(WELL + Vector2(0, 90)))
-	P.pos = SHACK + Vector2(0, 60); room = ""; mode = "play"
-	check("Pond Green: Tolly's chalkboard reads at his shack", String(find_target().get("id", "")) == "lx:shack" and not blocked(SHACK + Vector2(0, 60)) and blocked(SHACK + Vector2(0, -40)))
+	P.pos = SHACK + Vector2(74, 50); room = ""; mode = "play"
+	check("Pond Green: Tolly's chalkboard reads at his shack", String(find_target().get("id", "")) == "lx:shack" and not blocked(SHACK + Vector2(74, 50)) and blocked(SHACK + Vector2(0, -40)))
 	check("Tolly spends his mornings at the shack", ROUTINE["tolly"][0][1] == "shack" and NODES.has("shack"))
 	check("village: the high street is paved", paved.has(cell_of(Vector2(1180, 2280))) and paved.has(cell_of(Vector2(1280, 3405))))
 	# the Cinder Stair
@@ -3859,6 +4102,144 @@ func test_observatory() -> void:
 	G.fresh(); _build_solids(); room = ""; mode = "play"
 
 # ---------------------------------------------------------------- v0.53: the feel pass (combat, tools, hotbar, bag)
+# ---------------------------------------------------------------- v0.60: transitions, doors, homes, Thornwood
+func test_travel() -> void:
+	door_state()
+	for dr in run_doors():
+		check("doors: %s, %s" % [dr.area, dr.trigger], dr.faults.is_empty())
+		if not dr.faults.is_empty(): print("   " + "; ".join(PackedStringArray(dr.faults)))
+	for lr in run_locks(): check("locked: %s says so on the approach, and says why" % lr.place, lr.faults.is_empty())
+	# a real transition, stepped by hand
+	door_state(); Tr.finish(); Tr.instant = false
+	P.pos = HOUSE_DOOR + Vector2(0, 40); P.face = Vector2.UP
+	var n0: int = Tr.count
+	enter_room("house")
+	check("transition: the swap waits until the screen is covered", room == "" and Tr.busy() and Tr.phase == "out")
+	enter_room("barn"); leave_room()
+	check("transition: a second press while it closes does nothing", room == "" and Tr.phase == "out")
+	var p0: Vector2 = P.pos
+	mode = "play"; _process(0.016)
+	check("transition: play does not tick while it closes", P.pos.distance_to(p0) < 6.0)
+	var worst := 0.0
+	var g := 0
+	while Tr.phase == "out" and g < 200: Tr._process(0.016); g += 1
+	check("transition: the swap happens once, under full cover", room == "house" and Tr.count == n0 + 1 and Tr.cover() == 1.0)
+	check("transition: you arrive on the mat, facing in, with the camera already there", P.pos == Vector2(640, 560) and P.face == Vector2.UP and cam.position == cam_for(P.pos))
+	g = 0
+	while Tr.phase != "" and g < 300: Tr._process(0.016); worst += 0.016; g += 1
+	check("transition: it opens again and lets go of the controls", Tr.phase == "" and not Tr.busy() and Tr.cover() == 0.0 and worst < 0.8)
+	leave_room()
+	for i in 4: Tr._process(0.016)
+	check("transition: caught half closed", Tr.phase == "out" and room == "house")
+	Tr.finish()
+	check("transition: losing focus mid-way lands you, cleanly, on the far side", room == "" and Tr.phase == "" and not Tr.busy() and P.pos.distance_to(door_out("house")) < 2.0 and P.face == Vector2.DOWN)
+	Tr.finish()
+	check("transition: finishing twice changes nothing", room == "" and Tr.phase == "")
+	enter_room("house"); Tr.finish(); mode = "play"; leave_room()
+	while Tr.phase == "out": Tr._process(0.016)
+	while Tr.phase == "hold": Tr._process(0.016)
+	enter_room("house")
+	check("transition: a door used as the screen opens closes it from where it was", Tr.phase == "out" and Tr.cover() > 0.5)
+	Tr.finish(); Tr.instant = true; room = ""
+	# a fight in the guild once left the game stocking the wilds from indoors, where no ground is ever clear
+	door_state(); wilds.clear(); room = "guild"; P.pos = Vector2(640, 500); stock_wilds()
+	check("returns: stocking the wilds from indoors gives up instead of hanging", wilds.is_empty())
+	room = ""; stock_wilds()
+	check("returns: and outdoors it fills them", wilds.size() == wild_cap())
+	# five hearts with a shopkeeper
+	door_state(); G.s.time = 23.0; G.s.friend["marta"] = 40
+	check("shops: shut at night to most", not shop_open("market") and not shop_key("market"))
+	G.s.friend["marta"] = 50; enter_room("market")
+	npc_init()
+	check("shops: a five heart friend opens up for you after hours", shop_key("market") and room == "market")
+	room = ""
+
+func test_homes() -> void:
+	door_state()
+	var ids: Array = G.NPCS.keys().filter(func(k): return k != "ashe" and G.BDAYS.has(k) or k == "pip")
+	check("homes: everyone you can befriend has a front door (Ashe's is always open)", ids.all(func(k): return G.HOMES.has(k) and HOME_DOORS.has(k) and HOME_ROOMS.has(k) and ROOMS.has("hm_" + String(k))) and ROOM_DOORS.has("elder"))
+	for id in G.HOMES:
+		G.fresh(); G.s.time = 12.0; room = ""; mode = "play"
+		var need: int = int(G.HOMES[id].h)
+		G.s.friend[id] = need * 10 - 1
+		P.pos = HOME_DOORS[id] + Vector2(0, 34); interact(find_target())
+		var shut: bool = room == ""
+		mode = "play"; dlg = []
+		var mail0: int = G.s.mail.size()
+		G.add_friend(id, 1)
+		var letter: bool = G.s.mail.size() == mail0 + 1
+		interact(find_target())
+		check("homes: %s opens at %d hearts and not before, with a letter to say so" % [G.HOMES[id].n, need], shut and letter and room == "hm_" + id)
+		var hr: Dictionary = HOME_ROOMS[id]
+		var walk: Array = room_walk(P.pos, 8.0)
+		var seen := {}
+		for c in walk:
+			P.pos = c
+			seen[String(room_target().get("id", ""))] = true
+		G.s.time = 22.0
+		for c in walk:
+			P.pos = c
+			seen[String(room_target().get("id", ""))] = true
+		check("homes: %s, everything in it can be reached, and its owner is home at night" % G.HOMES[id].n, seen.has("hm:keep") and seen.has("hm:day") and seen.has("r:out") and seen.has("npc:" + id))
+		check("homes: %s is furnished from art that exists" % G.HOMES[id].n, hr.pieces.all(func(p): return Art.atlas.has(String(p[0]))))
+		var g0: int = int(G.s.gold); var st0: Dictionary = {}
+		for k in G.HOMES[id].fx: st0[k] = G.pstat(k)
+		home_interact(id, "hm:keep"); mode = "play"; dlg = []
+		var up: bool = G.HOMES[id].fx.keys().all(func(k): return G.pstat(k) > float(st0[k]))
+		home_interact(id, "hm:keep"); mode = "play"; dlg = []
+		check("homes: %s's keepsake is found once, and its bonus stays" % id, G.home_kept(id) and up and int(G.s.gold) == g0 and G.HOMES[id].fx.keys().all(func(k): return is_equal_approx(G.pstat(k), float(st0[k]) + float(G.HOMES[id].fx[k]))))
+		G.s.en = 10.0
+		var a: String = G.home_daily(id); var e1: float = float(G.s.en); var fd: int = int(G.s.feed)
+		var b: String = G.home_daily(id)
+		check("homes: %s's kindness is once a day and pays no gold" % id, a != "" and a != b and b.contains("morning") and float(G.s.en) == e1 and int(G.s.feed) == fd and int(G.s.gold) == g0)
+		G.s.day += 1
+		check("homes: and it's back tomorrow (%s)" % id, not G.home_today(id))
+	room = ""
+
+func test_thorn() -> void:
+	G.fresh(); G.s.intro = true; G.s.time = 12.0; G.s.en = 100.0; room = ""; mode = "play"; tut = -1; _build_solids()
+	thorn_go("farm")
+	check("thornwood: open from the first day, by the farm arch", room == "thorn" and P.pos.distance_to(TH_FARM) < 40.0 and P.face == Vector2.LEFT)
+	check("thornwood: the camera follows you and never shows past the edge", cam_for(Vector2(0, 0)) == Vector2(640, 360) and cam_for(TH) == TH - Vector2(640, 360))
+	var ids := {}
+	for c in room_walk(P.pos, 12.0): P.pos = c; ids[String(room_target().get("id", ""))] = true
+	check("thornwood: oak, pool, pages, trails and gather spots can all be walked to", ["th:oak", "th:fish", "th:page:0", "th:page:1", "th:page:2", "th:page:3", "th:glade", "th:orch", "th:farm", "th:cut", "th:bram"].all(func(k): return ids.has(k)) and range(4).all(func(i): return ids.has("w:node:%d" % i)))
+	check("thornwood: the grove and the south track are shut to begin with", not ids.has("th:chest") and not ids.has("th:vil") and not ids.has("w:node:4"))
+	thorn_interact("th:bram")
+	check("thornwood: a plain axe won't cut the brambles", not G.flag_get("thorn_open"))
+	G.s.tools[3] = 1; thorn_interact("th:bram"); thorn_interact("th:cut")
+	check("thornwood: a copper axe opens the grove, and the south track clears", G.flag_get("thorn_open") and G.flag_get("thorn_cut") and float(G.s.en) == 76.0)
+	thorn_go("farm"); ids = {}
+	for c in room_walk(P.pos, 12.0): P.pos = c; ids[String(room_target().get("id", ""))] = true
+	check("thornwood: then the altar, the grove's gather spots and the village track can be reached", ids.has("th:chest") and ids.has("th:vil") and ids.has("w:node:4") and ids.has("w:node:5"))
+	for i in WILD_SECRETS.thorn.size(): check("thornwood: secret %d is on open ground" % i, not thorn_blocked(WILD_SECRETS.thorn[i]))
+	thorn_leave("village")
+	check("thornwood: the south track comes out at the end of North Lane", room == "" and area_of(P.pos) == "village" and not blocked(P.pos) and String(find_target().get("id", "")) == "wd:south")
+	thorn_go("village")
+	check("thornwood: and back in by the same end", room == "thorn" and P.pos.distance_to(TH_VIL) < 40.0)
+	var ec: float = G.pstat("en_cost")
+	thorn_interact("th:chest"); mode = "play"; dlg = []
+	check("thornwood: the gloves make work a little lighter", is_equal_approx(G.pstat("en_cost"), ec + 0.05))
+	G.s.crops = {"holly": 1, "turnip": 3}; var me0: int = G.max_en()
+	thorn_interact("th:oak")
+	check("thornwood: the oak takes one foraged thing and blesses the week", G.max_en() == me0 + 15 and int(G.s.crops.get("holly", 0)) == 0 and int(G.s.crops.turnip) == 3)
+	G.s.day += 7
+	check("thornwood: and it wears off when the week turns", G.max_en() == me0)
+	var fr0: int = int(G.s.friend.get("wren", 0))
+	for i in 4: thorn_interact("th:page:%d" % i); mode = "play"; dlg = []
+	check("thornwood: four pages make Wren's book", G.flag_get("thorn_book") and int(G.s.friend.wren) == fr0 + 20)
+	for se in 4:
+		G.s.day = se * G.SEASON_DAYS + 3
+		check("thornwood: something to gather and to catch in season %d" % se, G.FORAGE.has(G.wnode_item("thorn", 0)) and (G.FORAGE[G.wnode_item("thorn", 0)].se as Array).has(se) and G.fish_in(G.fish_roll_wood(rng)))
+	th_make_trees() if th_trees.is_empty() else null
+	check("thornwood: no tree stands on the open ground or in front of it", th_trees.size() > 150 and th_trees.all(func(t): return th_d(t[0]) >= 24.0))
+	# the trails: in from the wood, out to the wood
+	enter_room("glade"); leave_room()
+	check("thornwood: the glade trail brings you back to the wood", room == "thorn")
+	room = ""; room_via = {}; th_exit = "farm"
+	P.pos = GLADE_DOOR + Vector2(34, 0); enter_room("glade"); leave_room()
+	check("thornwood: and the farm's own deer path still leads home", room == "" and P.pos.distance_to(GLADE_DOOR) < 60.0)
+
 func wm_make(at: Vector2, hp: float, st: String = "roam") -> Dictionary:
 	return {"pos": at, "hp": hp, "mhp": hp, "k": "tf_slime_black", "st": st, "t": 9.0, "face": Vector2.LEFT, "hurt": 0.0, "kb": Vector2.ZERO, "tgt": at}
 

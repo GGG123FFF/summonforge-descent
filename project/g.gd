@@ -601,7 +601,7 @@ func pet_day(news: Array) -> void:
 			s.gold += take
 			news.append("%s left %dg on the doorstep. You decide not to ask." % [p.name, take])
 
-const VERSION := "0.59.1"
+const VERSION := "0.60.0"
 const VERSION_DATE := "22 Dec 2026"
 # mine easter eggs by floor (found in the hidden chambers); EGGS holds what they say and give
 const MINE_EGGS := {2: "duck", 3: "frog", 4: "bell", 5: "ghost", 8: "cat", 9: "bat", 11: "totem", 13: "rock", 17: "bard", 21: "jon", 25: "map", 33: "dev", 42: "answer"}
@@ -760,6 +760,7 @@ const TALK := {
 var s := {}
 var fight := {}
 var fight_result := {}
+var ret := {}            # where the hero was standing when a fight or a card game began (v0.60): room, pos, face, out, via
 
 func _ready() -> void:
 	reload()
@@ -917,6 +918,138 @@ func card_reward(id: String, res: String) -> String:
 
 func add_friend(id: String, pts: int) -> void:
 	s.friend[id] = clampi(int(s.friend.get(id, 0)) + pts, 0, 100)
+	home_mail(id)
+
+# ---------------------------------------------------------------- friends' homes (v0.60)
+# Everybody in the valley who can be befriended has a front door, and it opens at `h` hearts. The first look
+# round finds a keepsake: a bit of who they are, a small gift, and a bonus (`fx`, read by pstat) that stays.
+# After that there is one small kindness a day. None of it pays gold.
+const HOMES := {
+	"tolly": {"h": 2, "n": "Tolly's shack", "keep": "Two floats on one hook", "give": [["seeds", "crab_pot", 1]], "fx": {"zone": 0.03},
+		"perk": "Your catch zone is wider when you fish.", "day": "Borrow a tin of bait", "dayfx": "Bites come faster until you sleep.",
+		"text": ["Two cork floats hang on one hook. One's painted red, and worn. The other has never touched the water.", "\"My boy's,\" says a label, in Tolly's round hand. \"Take the red one. It's lucky, and it's bored.\""]},
+	"wren": {"h": 3, "n": "Wren's cottage", "keep": "A press full of flowers", "give": [["crops", "bramblehoney", 2]], "fx": {"dbl": 0.05},
+		"perk": "A better chance of picking two when you forage.", "day": "Help yourself to a spoon of honey", "dayfx": "+25 energy.",
+		"text": ["A flower press, screwed down tight. Every page is dated, and every date has a line about the weather and nothing about the flowers.", "The last page has your name on it, and a daisy."]},
+	"fenn": {"h": 3, "n": "Fenn's cottage", "keep": "The drawer of unsent letters", "give": [["crops", "ancient_coin", 1]], "fx": {"rock": 0.10},
+		"perk": "You know where to strike: rocks and veins break faster.", "day": "Read Fenn's notes", "dayfx": "A hint at something still buried.",
+		"text": ["Letters to other museums, all finished, none posted. They ask for nothing. They just describe the valley.", "The newest one describes you, quite accurately, down to the hat."]},
+	"bree": {"h": 3, "n": "Bree's cottage", "keep": "A wall of paw prints", "give": [["feed", "", 10]], "fx": {"en_cost": 0.03},
+		"perk": "You waste less effort: work costs a little less energy.", "day": "Fill a bag from the feed bin", "dayfx": "+2 feed.",
+		"text": ["Paw prints in paint, hoof prints in clay, one enormous bird's foot in what looks like jam. Each has a name.", "There's a clean square at the bottom with a brush beside it, and the name of your farm."]},
+	"marta": {"h": 3, "n": "Marta's cottage", "keep": "The first ledger", "give": [["seeds", "", 5]], "fx": {"max_en": 5},
+		"perk": "Marta feeds you properly: +5 energy, for good.", "day": "Sit down to a bowl of stew", "dayfx": "+35 energy.",
+		"text": ["The shop's first ledger. Page one: three turnips sold, one given away. The one given away is underlined.", "\"That's the one that kept the shop open,\" Marta has written beside it, much later."]},
+	"brann": {"h": 3, "n": "Brann's cottage", "keep": "A very small horseshoe", "give": [["ore", "", 5]], "fx": {"dmg": 0.03},
+		"perk": "You hold a blade better: a little more damage below.", "day": "Use his good whetstone", "dayfx": "+5% damage until you sleep.",
+		"text": ["A horseshoe the size of a coin, badly made. The first thing he ever forged, for a mouse, he says, that never came back for a fitting.", "Under it, wrapped in cloth, the second. It's perfect."]},
+	"odo": {"h": 3, "n": "Odo's cottage", "keep": "A chart with no land on it", "give": [["seeds", "crab_pot", 2]], "fx": {"zone": 0.02},
+		"perk": "You read the water better: a slightly wider catch zone.", "day": "Check the tide table", "dayfx": "Shows what the sea is giving up today.",
+		"text": ["A sea chart, every depth inked in by hand, and not one coastline. The sea is the part he wanted to remember.", "A single lamp is drawn in the corner. It's been coloured in recently."]},
+	"wick": {"h": 3, "n": "Wick's cottage", "keep": "The jar marked 'for me'", "give": [["crops", "marshcap", 2]], "fx": {"max_en": 5},
+		"perk": "Wick's morning tonic: +5 energy, for good.", "day": "Take the tonic he's left out", "dayfx": "+1 heart in fights until you sleep.",
+		"text": ["Forty jars, each labelled for somebody in the valley. The one marked 'for me' is empty, and has been for a while.", "You fill it from the others. It takes a little from all of them."]},
+	"pip": {"h": 3, "n": "Pip's cottage", "keep": "The old padded vest", "give": [["crops", "geode", 1]], "fx": {"hp": 1},
+		"perk": "Pip's vest under your coat: +1 health in fights.", "day": "Look over the wall of maps", "dayfx": "Tells you about the next Descent floor.",
+		"text": ["Every map of the Descent anyone has ever drawn, pinned over one another. No two agree.", "Pip's vest hangs beside them, darned a dozen times over the heart. A note: \"Wear it. I'm done being brave, it's your go.\""]},
+}
+
+func home_open(id: String) -> bool:
+	return HOMES.has(id) and hearts(id) >= int(HOMES[id].h)
+
+func home_kept(id: String) -> bool: return flag_get("home_" + id)
+
+func home_stat(stat: String) -> float:
+	var t := 0.0
+	for id in HOMES:
+		if home_kept(id): t += float(HOMES[id].fx.get(stat, 0.0))
+	if stat == "en_cost" and flag_get("thorn_chest"): t += 0.05
+	if stat == "dbl" and flag_get("thorn_book"): t += 0.05
+	if stat == "max_en" and int(s.get("oak_week", -1)) == week(): t += 15.0
+	if stat == "hp" and home_today("wick"): t += 2.0
+	if stat == "dmg" and home_today("brann"): t += 0.05
+	return t
+
+func home_today(id: String) -> bool:
+	return int(s.get("home_day", {}).get(id, -1)) == int(s.day)
+
+# the letter that says the door is open, once
+func home_mail(id: String) -> void:
+	if not home_open(id) or flag_get("homemail_" + id) or not s.has("mail"): return
+	set_flag("homemail_" + id)
+	s.mail.append({"who": String(NPCS[id].n), "text": "The door's on the latch for you now, any hour. Mine's %s. Have a look round, and don't mind the mess." % HOME_AT[id]})
+
+const HOME_AT := {"tolly": "the shack by the pond on Pond Green", "fenn": "the pink cottage at the west end of North Lane", "marta": "the green cottage on North Lane, by the wall",
+	"bree": "the timber cottage at the east end of North Lane", "wren": "the timber cottage at the west end of Garden Lane", "brann": "the red house on Garden Lane",
+	"odo": "the pink cottage halfway along Garden Lane", "wick": "the white house on Garden Lane", "pip": "the green cottage at the east end of Garden Lane"}
+
+func home_keepsake(id: String) -> Array:
+	var h: Dictionary = HOMES[id]
+	set_flag("home_" + id)
+	var got: Array = []
+	for g in h.give:
+		match String(g[0]):
+			"ore": s.ore += int(g[2]); got.append("%d ore" % int(g[2]))
+			"feed": s.feed = int(s.feed) + int(g[2]); got.append("%d feed" % int(g[2]))
+			"seeds":
+				var k: String = String(g[1])
+				if k == "":
+					for c in CROP_ORDER:
+						if season() in CROPS[c].se: k = c; break
+					if k == "": k = "turnip"
+				inv_add("seeds", k, int(g[2])); got.append("%d %s" % [int(g[2]), seed_name(k).to_lower()])
+			_: inv_add("crops", String(g[1]), int(g[2])); got.append("%d %s" % [int(g[2]), item_name(String(g[1])).to_lower()])
+	add_friend(id, 5)
+	return [", ".join(PackedStringArray(got)), String(h.perk)]
+
+# one small kindness a day; returns what to say
+func home_daily(id: String) -> String:
+	if home_today(id): return "That's today's. It'll be there again in the morning."
+	if not s.has("home_day"): s["home_day"] = {}
+	s.home_day[id] = int(s.day)
+	match id:
+		"wren": s.en = minf(float(max_en()), float(s.en) + 25.0); return "Dark, sharp heather honey. +25 energy."
+		"marta": s.en = minf(float(max_en()), float(s.en) + 35.0); return "Leek and potato, and a heel of bread. +35 energy."
+		"bree": s.feed = int(s.feed) + 2; return "Two scoops, levelled off with a stick. +2 feed."
+		"brann": return "Eight strokes a side, the way he showed you. +5% damage until you sleep."
+		"wick": return "It tastes of pond. You feel better at once. +1 heart in fights until you sleep."
+		"tolly": return "The tin says LIVELY. It is. Bites come faster until you sleep."
+		"odo":
+			var fl: Array = []
+			for k in FISH:
+				if bool(FISH[k].get("sea", false)) and fish_ok(k, true): fl.append(item_name(k).to_lower())
+			return "The tide table for today: %s." % ", ".join(PackedStringArray(fl.slice(0, 8)))
+		"fenn":
+			for i in OSECRETS.size():
+				var o: Dictionary = OSECRETS[(i + int(s.day)) % OSECRETS.size()]
+				if not osecret_found(String(o.id)): return "A page of Fenn's notes: \"Something under %s. A good dog would find it.\"" % String(o.where)
+			return "Fenn's notes end with a line drawn under them. \"All found.\""
+		"pip":
+			var n: int = int(s.descent_best) + 1
+			if n % 5 == 0: return "The next floor down is %d: %s. Pip has drawn a skull, and underlined it." % [n, BOSSES[clampi(n / 5 - 1, 0, BOSSES.size() - 1)].n]
+			return "Floor %d, says the least burnt map: %s" % [n, ["winding halls, with more than one way round.", "one great hall, with pockets off it worth looking in.", "a string of rooms with narrow doors between them.", "a ring of rooms round a sealed vault. Look for the lever."][(n - 1) % 4]]
+	return ""
+
+# ---- Thornwood (v0.60)
+const THORN_PAGES := 4
+func thorn_page(i: int) -> int:
+	set_flag("thorn_p%d" % i)
+	var n := 0
+	for k in THORN_PAGES: if flag_get("thorn_p%d" % k): n += 1
+	if n >= THORN_PAGES and not flag_get("thorn_book"): set_flag("thorn_book"); add_friend("wren", 20)
+	return n
+
+# the woodland pool: cold, shaded water. Its own mix of fish the valley already has
+const WOOD_FISH := {"trout": 26.0, "grayling": 14.0, "perch": 20.0, "eel": 14.0, "burbot": 10.0, "minnow": 16.0, "tench": 10.0, "salmon": 8.0}
+func fish_roll_wood(rng: RandomNumberGenerator) -> String:
+	var tot := 0.0
+	for k in WOOD_FISH: if fish_in(k): tot += float(WOOD_FISH[k])
+	var r := rng.randf() * tot
+	for k in WOOD_FISH:
+		if not fish_in(k): continue
+		r -= float(WOOD_FISH[k])
+		if r <= 0.0: return k
+	return "trout"
 
 func dmg_mult() -> float:
 	return 1.0 + 0.05 * int(s.forge)
@@ -2035,9 +2168,14 @@ func fest_enter() -> String:
 const WILDS := {
 	"fen": {"n": "The Hollow Fen", "nodes": 6, "items": ["reedmace", "bogbean", "marshcap", "fenglass"]},
 	"orchard": {"n": "The Old Orchard", "nodes": 6, "items": ["crabapple", "quince", "orchardmint", "bramblehoney"]},
-	"pasture": {"n": "Thistledown Pasture", "nodes": 5, "items": ["dandelion", "sweetpea", "hazelnut", "winterroot", "berry"]}}
+	"pasture": {"n": "Thistledown Pasture", "nodes": 5, "items": ["dandelion", "sweetpea", "hazelnut", "winterroot", "berry"]},
+	"thorn": {"n": "Thornwood", "nodes": 6, "items": ["leek", "spiceberry", "mushroom", "hazelnut", "holly", "berry"]}}
 
 const SECRETS := {
+	"thorn": [
+		{"id": "th_axe", "n": "the woodcutter's cache", "item": "clay_idol", "text": "An axe head, a whetstone and a clay figure, wrapped in oilcloth and buried under a stump. He meant to come back for it."},
+		{"id": "th_name", "n": "the carved name", "item": "fossil_antler", "text": "Aldric's name is cut into a root, low down, at a child's height. An antler is laid under it like a bookmark."},
+		{"id": "th_lantern", "n": "the lost lantern", "item": "glass_orb", "text": "A lantern with a glass orb where the candle should be. Whoever carried it found their way home without it, or didn't."}],
 	"fen": [
 		{"id": "fen_boat", "n": "the sunken boat", "item": "old_relic", "text": "A hull sticks out of the peat, keel up. Odo's name is burnt into the transom, and a much older name under it."},
 		{"id": "fen_stone", "n": "the leaning stone", "item": "ancient_coin", "text": "A standing stone, half swallowed. Coins have been pressed into the moss by people who wanted something."},
@@ -4130,7 +4268,7 @@ func prof_have(id: String) -> bool:
 	return false
 
 func pstat(stat: String) -> float:
-	var t := 0.0
+	var t: float = home_stat(stat)
 	for k in s.get("prof", {}):
 		for id in s.prof[k]:
 			t += float(PROFS[id].fx.get(stat, 0.0))

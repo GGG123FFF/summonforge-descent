@@ -67,7 +67,7 @@ func opt_row(id: String) -> int:
 	return 0
 
 func _unhandled_input(ev: InputEvent) -> void:
-	if Inp.rb >= 0: return
+	if Inp.rb >= 0 or Tr.busy(): return
 	if page == "credits":
 		if (ev is InputEventKey or ev is InputEventJoypadButton or ev is InputEventMouseButton) and ev.pressed: page = "options"; sel = opt_row("credits")
 		return
@@ -103,11 +103,11 @@ func row(i: int) -> Rect2:
 
 func go(id: String) -> void:
 	match id:
-		"cont": get_tree().change_scene_to_file("res://world.tscn")
+		"cont": Tr.scene("res://world.tscn")
 		"newq":
 			if has_game(): page = "confirm"; sel = 1
 			else: go("new")
-		"new": G.fresh(); G.save(); get_tree().change_scene_to_file("res://world.tscn")
+		"new": G.fresh(); G.save(); Tr.scene("res://world.tscn")
 		"slot":
 			Save.use_slot(Save.slot % Save.SLOTS + 1); G.reload(); sel = 0
 		"back":
@@ -133,8 +133,8 @@ func go(id: String) -> void:
 		"full": Save.toggle_fullscreen()
 		"fps": Save.cycle_fps()
 		"desc": Save.toggle_auto_descend()
-		"arena": G.fight = {}; get_tree().change_scene_to_file("res://combat.tscn")
-		"walk": get_tree().change_scene_to_file("res://walk.tscn")
+		"arena": G.fight = {}; Tr.scene("res://combat.tscn")
+		"walk": Tr.scene("res://walk.tscn")
 		"quit": get_tree().quit()
 
 # ---------------------------------------------------------------- auto-update

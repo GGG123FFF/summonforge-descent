@@ -4,12 +4,13 @@ config_version=5
 config/name="Summonforge Descent (Godot port)"
 run/main_scene="res://hub.tscn"
 config/features=PackedStringArray("4.3", "GL Compatibility")
-config/version="0.59.1"
+config/version="0.60.0"
 boot_splash/bg_color=Color(0.04, 0.07, 0.08, 1)
 boot_splash/show_image=false
 
 [autoload]
 Inp="*res://inp.gd"
+Tr="*res://transit.gd"
 Save="*res://save.gd"
 G="*res://g.gd"
 Art="*res://art.gd"

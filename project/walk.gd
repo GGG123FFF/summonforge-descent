@@ -26,8 +26,9 @@ func _ready() -> void:
 		get_viewport().get_texture().get_image().save_png("res://shot.png"); get_tree().quit(0)
 
 func _unhandled_input(ev: InputEvent) -> void:
+	if Tr.busy(): return
 	if not art_on and Inp.rb < 0 and (ev.is_action_pressed("ui_cancel") or ev.is_action_pressed("attack")):
-		get_tree().change_scene_to_file("res://hub.tscn"); return
+		Tr.scene("res://hub.tscn"); return
 	if (ev is InputEventKey and ev.pressed and ev.physical_keycode == KEY_F3) or (ev is InputEventJoypadButton and ev.pressed and ev.button_index == JOY_BUTTON_START):
 		art_on = not art_on
 	if art_on and ev.is_action_pressed("right"): art_page = (art_page + 1) % maxi(1, ceili(art_files.size() / float(PER)))

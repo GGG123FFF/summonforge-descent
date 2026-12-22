@@ -157,6 +157,8 @@ func in_water(p: Vector2) -> bool:
 # ---------------------------------------------------------------- paths
 # extra lanes, laid as ordinary dirt (lane_cells) so they get the same soft fringe as every road
 const FARM_LANES := [
+	# v0.60: the track out of the south-west corner to Thornwood
+	[Vector2(416, 1205), Vector2(416, 1450), Vector2(396, 1472), Vector2(110, 1472)],
 	# round the mill and up the paddocks' west side to the meadow, the greenhouse, the pasture gate and the temple gate
 	[Vector2(1196, 1236), Vector2(1262, 1190), Vector2(1280, 1060), Vector2(1280, 900), Vector2(1300, 800), Vector2(1400, 770), Vector2(1520, 772), Vector2(1660, 786), Vector2(1800, 800), Vector2(2100, 812), Vector2(2420, 790), Vector2(2700, 800)],
 	# v0.56: the south field lane, east from the gate road along the new fields to the wood
@@ -356,7 +358,7 @@ func lx_targets(list: Array, pp: Vector2) -> void:
 		list.append({"id": "lx:fish", "pos": pp + Vector2(0, -4), "r": 30.0, "label": "Fish the river"})
 	elif pp.y < BAND_Y0 and duck_d(pp) > -2.0 and duck_d(pp) < 40.0:
 		list.append({"id": "lx:fish", "pos": pp + Vector2(0, -4), "r": 30.0, "label": "Fish the duck pond"})
-	if pp.distance_to(SHACK) < 150.0: list.append({"id": "lx:shack", "pos": SHACK + Vector2(0, 26), "r": 60.0, "label": "Read Tolly's chalkboard"})
+	if pp.distance_to(SHACK) < 150.0: list.append({"id": "lx:shack", "pos": SHACK + Vector2(74, 30), "r": 46.0, "label": "Read Tolly's chalkboard"})
 	harbour_targets(list, pp)
 	if pp.x > 3462.0 and pp.y >= BAND_Y0 and pp.y < 3576.0:
 		if not G.flag_get("brookside_found"):

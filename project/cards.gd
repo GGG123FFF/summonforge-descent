@@ -968,7 +968,7 @@ func _process(d: float) -> void:
 	queue_redraw()
 
 func _unhandled_input(ev: InputEvent) -> void:
-	if test_mode: return
+	if test_mode or Tr.busy(): return
 	if ev is InputEventMouseMotion:
 		mouse_mode = true
 		for i in hot.size():
@@ -1114,7 +1114,7 @@ func leave() -> void:
 	G.fight_result = {"msg": reward_msg if reward_msg != "" else "You left the table."}
 	G.card_duel = {}
 	G.save()
-	get_tree().change_scene_to_file("res://world.tscn")
+	Tr.scene("res://world.tscn")
 
 # ------------------------------------------------------------------ drawing
 func _draw() -> void:

@@ -12,7 +12,9 @@ Read this first. Find things with `grep -n 'func name' project/*.gd`, then read 
 | stories.gd | autoload St: storylines (STORIES/ORDER). Stage kinds talk/bring/visit/count/flag/wait; `count` may read a live G function (`"live"`). Hooks: `St.bump(key)`, `St.on_visit(room)`, `St.refresh()`, `St.day_tick(news)` (offers by letter), `St.npc_option/npc_act` (villager menu "Story"), `St.journal()`. State in `G.s.story`. | 301 |
 | scenes.gd | autoload Sc (v0.46): the scene engine. `SCENES` table (trig enter/morning/hour, at, hours, seasons, wx, hearts, flag, chance, once/per, cast, lines, fx) or a `make` function (births, Wick's check-up). `Sc.due(trig, room)`, `Sc.apply(d)`. Played by world_valley.gd `scene_play` (from `vx_tick` and `vx_scene_enter`). State in `G.s.scenes`, births in `G.s.births`. | 230 |
 | world_land.gd | v0.51 "the remade valley": sits between world_core and world_valley and overrides core's `lx_*` hooks (grep `hooks for world_land.gd` in core). Owns the land shape: the Hearth river (`RIVER` control points, `river_d`, `in_water`), waterfall, timber bridge (`BRIDGE`), ford (`FORD`), the farm duck pond, extra lanes (`FARM_LANES`/`VILLAGE_LANES`/`BROOK_LANES` via `lx_roads`), the paved high street (`paved`), Brookside (`BROOKSIDE`, `HILL` + Fenn's observatory `OBS_*`, standing stones `STONES_C`, boathouse, meadow), hand-placed groves and set dressing (`GROVES`, `*_DECO`), the ragged forest edges and farm hedgerow (`build_fringe`), and the Cinder Stair's ground (`lx_cinder`, wandering walls `cin_x0/cin_x1`, `lava_pools`, `MARSH`). | 640 |
-| world.gd | test layer ONLY: extends world_valley (which extends world_land, which extends world_core). `_setup_shot()` presets (--shot=name) and `run_tests()` (--selftest, ~1900 checks in one function; use unique local names). The scene attaches this file. | 2232 |
+| world_wood.gd | v0.60: friends' homes (`HOME_DOORS`, `HOME_ROOMS`) and Thornwood (`TH_*`). Extends world_valley, overrides the same `vx_*` hooks | 560 |
+| transit.gd | autoload Tr (v0.60): the one screen transition. `Tr.go(swap, kind, at)`, `Tr.scene(path, kind)`, `Tr.busy()`, `Tr.finish()` | 130 |
+| world.gd | test layer ONLY: extends world_wood (which extends world_valley, then world_land, then world_core). `_setup_shot()` presets (--shot=name) and `run_tests()` (--selftest, ~1900 checks in one function; use unique local names). The scene attaches this file. | 2232 |
 | g.gd | autoload G: save state `G.s`, all data tables (crops, fish, dishes, pets, villagers, heart events, achievements), economy rules | 2761 |
 | combat.gd | combat scene (Descent floors, bosses) + its own --selftest | 2442 |
 | cards.gd | the card table: Summonforge (the web card game) played natively vs a villager. Rules engine (op-list effects, Burn/Poison, tribes, hero powers incl. passives), villager AI (ops_value scoring), board drawing, mouse+pad input, collection (win a villager's card; G.s.cg.own), --selftest (56 checks incl. 120 AI-vs-AI games) and --shot=board/pick/hand. Data+art: art/cards/cards.json + <id>.png, 528 cards. Entry: npc_menu -> world_core card_table(id). Prize/decks: G.CARD_RIVALS, G.CARD_PRIZE, G.card_reward, cards.gd win_card. | 1500 |
@@ -111,10 +113,10 @@ Read this first. Find things with `grep -n 'func name' project/*.gd`, then read 
 ## Test and ship loop
 ```
 GD=/home/claude/tools/Godot_v4.3-stable_linux.x86_64   # from /home/claude/summonforge-descent/project
-timeout 170 $GD --headless --path . res://world.tscn --quit-after 60 -- --selftest   # 1395 PASS / 0 FAIL at v0.54.1 (prints a BALANCE line: farming year, quarry year, full-play year)
-timeout 120 $GD --headless --path . res://combat.tscn --quit-after 60 -- --selftest  # 104/0
-timeout 120 $GD --headless --path . res://hub.tscn --quit-after 30 -- --selftest     # 129/0
-timeout 170 $GD --headless --path . res://cards.tscn --quit-after 600 -- --selftest # 63/0 (card table, ~3 min incl. balance sims)
+timeout 170 $GD --headless --path . res://world.tscn --quit-after 60 -- --selftest   # 1583 PASS / 0 FAIL at v0.60 (prints a BALANCE line: farming year, quarry year, full-play year)
+timeout 120 $GD --headless --path . res://combat.tscn --quit-after 60 -- --selftest  # 159/0
+timeout 120 $GD --headless --path . res://hub.tscn --quit-after 30 -- --selftest     # 141/0
+timeout 170 $GD --headless --path . res://cards.tscn --quit-after 20000 -- --selftest # 63/0 (card table, ~3 min incl. balance sims)
 ```
 Count with `grep -c '^PASS'` / `'^FAIL'`. Screenshot: `xvfb-run -a -s "-screen 0 1280x720x24" $GD --rendering-driver opengl3 --path . res://world.tscn -- --shot=<name>`. Delete shot_*.png and .godot before zipping.
 
@@ -148,3 +150,19 @@ Not ported yet (export skips them): Terrain (tr_*) and Set traps (set_*), the Va
 
 ## Lava (v0.59.1)
 - Baked by `tools/bake_lava.py` (numpy, Pillow) into `art/lava_lake.png`, `art/lava_streams.png` and `art/lava.json`; drawn by `draw_lava` in world_land.gd. `lava_solid()` and `lava_pools()` read the collision points from the json. To move a stream, edit `STREAMS` and re-bake.
+
+## Moving between places (v0.60)
+- Never set `room` or `P.pos` directly from an interaction. Write the swap as a `..._now()` function and call `travel(swap, kind)`; for another scene, `Tr.scene(path, kind)`. Kinds: fade, iris, left/right/up/down. `ROOM_WIPE` picks the kind per room.
+- `Tr.instant` is on for tests, soaks and screenshots: the swap happens inside the call.
+- Anything that reads input or ticks must stop on `Tr.busy()`. Focus loss calls `Tr.finish()` before pausing.
+- `door_out(r)` / `door_face(r)` are the ONE table of where a place lets you out. Valley rooms: `vx_door_out`. Do not put positions in `vx_leave`.
+- `room_via`: set when you enter a room from Thornwood, so leaving takes you back to the same trail.
+- Fights and card games: set `G.ret = here()` before the scene change; `come_back()` restores it. `G.fight_result.lost` sends you to the Healer's door.
+- `--doors` prints the audit (`DOOR|` and `LOCK|` rows). Add a row to `door_rows`, `more_door_rows`, `link_rows`, `return_rows` or `run_locks` with every new way in or out: the selftest runs them all.
+
+## Friends' homes and Thornwood (v0.60)
+- Rules in g.gd: `HOMES` (hearts, keepsake, `fx`, daily), `home_open`, `home_keepsake`, `home_daily`, `home_stat` (feeds `pstat`), `home_mail`. A new friend needs `HOMES`, `HOME_AT`, `HOME_DOORS`, `HOME_ROOMS`, `ROOMS["hm_x"]` and `ROOM_MUSIC`.
+- Shops after hours: `shop_key` (5 hearts, not on a rest day).
+- Thornwood is room "thorn" with its own coordinates (`TH` 1536 x 1664) and camera (`vx_cam`). Open ground is `TH_AREAS` + `TH_WAYS` (`th_d` = distance outside it); paths are `TH_PATHS`, laid in `zone_dirt` and drawn with the valley's earth tiles while `zone_on`. The ground is baked once per season into `th_vp` by wood_ground.gd. Trees: `th_make_trees`, kept back from walkable ground.
+- Flags: `thorn_open` (brambles), `thorn_cut` (south track), `thorn_chest`, `thorn_p0..3`, `thorn_book`; `s.oak_week`.
+- Dev: `--shot=in_ROOM-X_Y[_e|_n|_w|_a] [--open]`; `--perfzone=thornwood`.

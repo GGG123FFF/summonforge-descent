@@ -306,7 +306,6 @@ func vx_pass_interact(id: String) -> bool:
 		say_lines(lines)
 		return true
 	enter_room("quarry")
-	room_out = MINE_DOOR + Vector2(0, 50)   # if you leave from a fight, you come home at the pass foot
 	return true
 
 func vx_pass_pieces(behind: Array, front: Array) -> void:
@@ -315,25 +314,22 @@ func vx_pass_pieces(behind: Array, front: Array) -> void:
 	(behind if qg.y + 30.0 < P.pos.y else front).append(["a11_sign" if G.quarry_open() else "cl_signw2", qg + Vector2(44, 24), 0.9])
 
 # ---------------------------------------------------------------- rooms: shared plumbing
+func vx_door_out(r: String) -> Vector2:
+	match r:
+		"seedhouse": return SEEDHOUSE_DOOR + Vector2(0, 44)
+		"observatory": return OBS_DOOR + Vector2(0, 18)      # 40 was over the edge of the hill: you came out inside the cliff
+		"pasture": return PASTURE_DOOR + Vector2(0, 34)
+	return P.pos
+
 func vx_leave() -> bool:
 	if room == "quarry":
 		room = "pass"; P.pos = quarry_gate() + Vector2(12, 52); P.face = Vector2.DOWN
 		if pass_blocked(P.pos): P.pos = PASS_PTS[7]
-		fade = 1.0; fade_to = 0.0
-		return true
-	if room == "seedhouse":
-		room = ""; P.pos = SEEDHOUSE_DOOR + Vector2(0, 44); P.face = Vector2.DOWN
-		fade = 1.0; fade_to = 0.0
 		return true
 	if room == "vault":
 		room = "quarry"; P.pos = QY_LAIR + Vector2(0, 70); P.face = Vector2.DOWN
-		fade = 1.0; fade_to = 0.0
 		return true
-	if room == "observatory":
-		room = ""; P.pos = OBS_DOOR + Vector2(0, 40); P.face = Vector2.DOWN
-		fade = 1.0; fade_to = 0.0
-		return true
-	return false   # the pasture is a wild room: core sends you back to where you came in
+	return false   # every other room here lets you out where vx_door_out says
 
 func vx_room_target(pp: Vector2) -> Dictionary:
 	var list: Array = []
@@ -767,8 +763,7 @@ func vault_interact(id: String) -> bool:
 	return false
 
 func vault_trial() -> void:
-	room = "quarry"; P.pos = QY_LAIR + Vector2(0, 70)
-	G.s.pos = [float(MINE_DOOR.x), float(MINE_DOOR.y) + 50.0]
+	room = "quarry"; P.pos = QY_LAIR + Vector2(0, 70); P.face = Vector2.UP; room_out = door_out("quarry")
 	go_fight("land", G.trial_land())
 	G.fight["trial"] = true
 
@@ -887,7 +882,6 @@ func vx_draw_panel(o: Vector2, f: Font) -> void:
 	hs(f, o, Vector2(0, 708), "Press any button to look away", 13, Art.UI_MUTED, HORIZONTAL_ALIGNMENT_CENTER, 1280.0)
 
 func quarry_fight() -> void:
-	G.s.pos = [float(MINE_DOOR.x), float(MINE_DOOR.y) + 50.0]
 	go_fight("land", 4)
 
 func draw_quarry_back() -> void:

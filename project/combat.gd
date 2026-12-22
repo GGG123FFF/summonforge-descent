@@ -51,6 +51,7 @@ var done_msg := ""
 var soak := false
 var soak_n := 0
 var soak_runs := 0
+var soak_run_n := 0      # frames into this run
 var boss_info := {}
 var mod := ""
 # ---- mine expedition (the mine is a delve mini-game: explore, find the stairs down, loot chests, break into hidden chambers)
@@ -879,8 +880,10 @@ func mine_interact() -> bool:
 			ftext(P.pos + Vector2(0, -50), "+3 health", Color("8affa0")); say("The glowing mushrooms mend your wounds.", 2.0); return true
 		"cart":
 			var o: Dictionary = cart_far(bi)
-			P.pos = o.pos + Vector2(0, -30); seen_t = Vector2i(-99, -99); mine_reveal()
-			say("The cart rattles along the old rails to %s." % cart_name(o), 2.6); burst(P.pos, Color("ffd890"), 14); return true
+			var ride := func():
+				P.pos = o.pos + Vector2(0, -30); seen_t = Vector2i(-99, -99); mine_reveal()
+				say("The cart rattles along the old rails to %s." % cart_name(o), 2.6); burst(P.pos, Color("ffd890"), 14)
+			Tr.go(ride, "right"); return true
 		"ladder":
 			end_fight(true); return true
 		"lever": open_gate(gates[bi]); return true
@@ -936,6 +939,9 @@ func boss_alive() -> bool:
 	return false
 
 func mine_descend() -> void:
+	Tr.go(mine_descend_now, "down")
+
+func mine_descend_now() -> void:
 	G.fight["cleared"] = ffloor
 	G.s.mine_best = maxi(int(G.s.mine_best), ffloor)
 	ffloor += 1
@@ -1136,7 +1142,7 @@ func spawn_rocks() -> void:
 
 func end_fight(won: bool) -> void:
 	done_msg = G.finish_fight(won, kills, ore_got)
-	G.fight_result = {"msg": done_msg}
+	G.fight_result = {"msg": done_msg, "fight": true, "lost": not won and fmode in ["mine", "descent"]}
 	state = "won" if won else "dead"
 	msg_t = 0.0
 
@@ -1159,6 +1165,9 @@ func ad_tick(dt: float, stay: bool) -> void:
 
 func go_down() -> void:
 	ad_t = -1.0
+	Tr.go(go_down_now, "down")
+
+func go_down_now() -> void:
 	var m: String = G.finish_fight(true, kills, ore_got)
 	G.start_fight("descent", ffloor + 1); _reset()
 	say(m.trim_prefix("Descent floor").strip_edges().insert(0, "Floor "), 3.5)
@@ -1474,10 +1483,10 @@ func soak_start() -> void:
 	var md: String = modes[soak_runs % 4]
 	G.start_fight(md, (soak_runs / 4) % 4 if md == "land" else fl[soak_runs % 12])
 	_reset()
-	soak_runs += 1
+	soak_runs += 1; soak_run_n = 0
 
 func soak_tick() -> void:
-	soak_n += 1
+	soak_n += 1; soak_run_n += 1
 	if state != "play":
 		print("soak run %d ended: %s  %s" % [soak_runs, state, done_msg])
 		if soak_runs >= 32:
@@ -1491,12 +1500,15 @@ func soak_tick() -> void:
 		if rng.randf() < 0.06:
 			if Input.is_action_pressed(a): Input.action_release(a)
 			else: Input.action_press(a)
-	if soak_n % 1500 == 0:
+	# a floor ends at its stairs, which random presses never find: clear it, let it breathe, then finish it
+	if soak_run_n == 700:
 		for e in enemies: e.hp = 0.0
+	elif soak_run_n >= 900: paused = false; end_fight(true)
 	if soak_n > 60000: print("SOAK TIMEOUT"); get_tree().quit(1)
 
 # losing the window (the Steam menu, its keyboard, alt-tab) pauses a fight, as it already did on the surface
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT: Tr.finish()
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and state == "play" and not soak and not test_mode and not shot_mode: paused = true; psel = 0
 
 func _process(delta: float) -> void:
@@ -1506,6 +1518,8 @@ func _process(delta: float) -> void:
 		if frames == 20:
 			get_viewport().get_texture().get_image().save_png("res://shot.png")
 			get_tree().quit(0)
+	if Tr.busy():      # the screen is covered: nothing moves, and no press gets through
+		queue_redraw(); return
 	if hitstop > 0.0:
 		hitstop -= delta
 		queue_redraw()
@@ -1535,12 +1549,12 @@ func tick(dt: float) -> void:
 	if state != "play":
 		if fmode != "":
 			if Input.is_action_just_pressed("interact") or Input.is_action_just_pressed("attack") or Input.is_action_just_pressed("restart") or Input.is_action_just_pressed("ui_cancel") or Input.is_action_just_pressed("advance"):
-				get_tree().change_scene_to_file("res://world.tscn"); return
+				Tr.scene("res://world.tscn"); return
 		else:
 			if Input.is_action_just_pressed("interact") or Input.is_action_just_pressed("restart") or Input.is_action_just_pressed("advance"):
 				_reset(); return
 			if Input.is_action_just_pressed("attack") or Input.is_action_just_pressed("ui_cancel"):
-				get_tree().change_scene_to_file("res://hub.tscn"); return
+				Tr.scene("res://hub.tscn"); return
 	if state == "play":
 		player_tick(dt)
 		ad_tick(dt, Input.is_action_just_pressed("block"))
@@ -2543,9 +2557,9 @@ func pause_tick() -> void:
 				if fmode != "":
 					# ore you leave behind is still there tomorrow, and still there today
 					if deep: G.s["vein_n"] = maxi(0, int(G.s.get("vein_n", 0)) - ore_got)
-					G.fight = {}; G.fight_result = {"msg": "You climbed back out. Nothing gained, nothing lost."}
-					get_tree().change_scene_to_file("res://world.tscn")
-				else: get_tree().change_scene_to_file("res://hub.tscn")
+					G.fight = {}; G.fight_result = {"msg": "You climbed back out. Nothing gained, nothing lost.", "fight": true}
+					Tr.scene("res://world.tscn")
+				else: Tr.scene("res://hub.tscn")
 
 func draw_pause() -> void:
 	var f := ThemeDB.fallback_font

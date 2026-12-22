@@ -105,12 +105,12 @@ const BUILD := [
 	# Hall Green: the Elder's house, with the Curator's Hall across the green
 	{"p": "cl_hall", "at": Vector2(560, 2560), "s": 0.62, "n": "Elder's house"},
 	# North Lane: three cottages along the lane under the forest wall
-	{"p": "cl_hs7", "at": Vector2(440, 2060), "s": 0.5, "n": ""}, {"p": "cl_hs9", "at": Vector2(1900, 2060), "s": 0.55, "n": ""},
-	{"p": "cl_hs8", "at": Vector2(2440, 2060), "s": 0.5, "n": ""},
+	{"p": "cl_hs7", "at": Vector2(440, 2060), "s": 0.5, "n": "", "dx": 31}, {"p": "cl_hs9", "at": Vector2(1900, 2060), "s": 0.55, "n": "", "dx": -10},
+	{"p": "cl_hs8", "at": Vector2(2440, 2060), "s": 0.5, "n": "", "dx": -16},
 	# Garden Lane: five cottages facing the lane, their gardens across it backing onto the town wall
-	{"p": "cl_hs8", "at": Vector2(420, 3110), "s": 0.5, "n": ""}, {"p": "cl_hs5", "at": Vector2(880, 3110), "s": 0.45, "n": ""},
-	{"p": "cl_hs7", "at": Vector2(1720, 3110), "s": 0.5, "n": ""}, {"p": "cl_hs6", "at": Vector2(2180, 3110), "s": 0.5, "n": ""},
-	{"p": "cl_hs9", "at": Vector2(2640, 3110), "s": 0.55, "n": ""},
+	{"p": "cl_hs8", "at": Vector2(420, 3110), "s": 0.5, "n": "", "dx": -16}, {"p": "cl_hs5", "at": Vector2(880, 3110), "s": 0.45, "n": "", "dx": -36},
+	{"p": "cl_hs7", "at": Vector2(1720, 3110), "s": 0.5, "n": "", "dx": 31}, {"p": "cl_hs6", "at": Vector2(2180, 3110), "s": 0.5, "n": "", "dx": -48},
+	{"p": "cl_hs9", "at": Vector2(2640, 3110), "s": 0.55, "n": "", "dx": -10},
 ]
 
 const TEMPLE_PROPS := [
@@ -761,6 +761,11 @@ func _ready() -> void:
 		call("run_measure")   # dev: zone sizes and walk times, world.gd
 		get_tree().quit(0)
 		return
+	if "--doors" in a:
+		for dr in call("run_doors"): print("DOOR|%s|%s|%s|%s|%s" % [dr.area, dr.trigger, dr.spawn, dr.back, "ok" if dr.faults.is_empty() else "; ".join(PackedStringArray(dr.faults))])
+		for lr in call("run_locks"): print("LOCK|%s|%s|%s|%s" % [lr.place, lr.label, lr.says, "ok" if lr.faults.is_empty() else "; ".join(PackedStringArray(lr.faults))])
+		get_tree().quit(0)
+		return
 	if test_mode:
 		call("run_tests")   # defined in world.gd, the layer above this one
 		get_tree().quit(0)
@@ -771,12 +776,15 @@ func _ready() -> void:
 	var p: Array = G.s.pos
 	P.pos = Vector2(p[0], p[1])
 	cam_pos = P.pos
+	wh = wmax()
+	# the valley is stocked before you're put back in a room: indoors, blocked() answers for the room, no open
+	# ground is ever found, and this would never end
+	stock_wilds()
+	forage_spawn()
+	come_back()
 	cam.position = cam_for(cam_pos)   # set the real camera before the first frame renders, so a fresh
 	# load (Continue, or returning here from a fight/mine floor) never shows one frame drawn from
 	# the Camera2D's default (0,0), which reads as a big black void cut into the top-left of the screen
-	wh = wmax()
-	while wilds.size() < wild_cap(): wild_spawn()
-	forage_spawn()
 	if shot != "":
 		call("_setup_shot")
 		return
@@ -1162,6 +1170,10 @@ func hfmt(t: float) -> String:
 const SHOP_HOURS := {"market": Vector2(6.5, 21.0), "smith": Vector2(6.5, 21.0), "healer": Vector2(6.5, 21.0)}
 const SHOP_NPC_NAME := {"market": "Marta", "smith": "Brann", "healer": "Wick"}
 
+# v0.60: at five hearts a shopkeeper opens up for you after hours (their day off is still their day off)
+func shop_key(rn: String) -> bool:
+	return SHOP_HOURS.has(rn) and not is_rest_day(String(ROOMS[rn].npc)) and G.hearts(String(ROOMS[rn].npc)) >= 5
+
 func shop_open(rn: String) -> bool:
 	if not SHOP_HOURS.has(rn): return true
 	var h: Vector2 = SHOP_HOURS[rn]
@@ -1259,7 +1271,8 @@ func find_target() -> Dictionary:
 	list.append({"id": "house", "pos": HOUSE_DOOR, "r": 70.0, "label": "Go inside (bed, wardrobe, furniture)"})
 	for rn in ["market", "smith", "healer", "elder"]:
 		var open_lbl: String = "Go into the %s" % ROOMS[rn].n
-		if SHOP_HOURS.has(rn) and not shop_open(rn): open_lbl = ("%s is closed today" % ROOMS[rn].n.capitalize()) if is_rest_day(String(ROOMS[rn].npc)) else ("%s is closed (back %s)" % [ROOMS[rn].n.capitalize(), hfmt(SHOP_HOURS[rn].x)])
+		if SHOP_HOURS.has(rn) and not shop_open(rn) and shop_key(rn): open_lbl = "Knock  (%s opens up for a friend)" % SHOP_NPC_NAME[rn]
+		elif SHOP_HOURS.has(rn) and not shop_open(rn): open_lbl = ("%s is closed today" % ROOMS[rn].n.capitalize()) if is_rest_day(String(ROOMS[rn].npc)) else ("%s is closed (back %s)" % [ROOMS[rn].n.capitalize(), hfmt(SHOP_HOURS[rn].x)])
 		list.append({"id": "door:" + rn, "pos": ROOM_DOORS[rn], "r": 60.0, "label": open_lbl})
 	for bb in BUILD:
 		var bid: String = String(bb.get("id", ""))
@@ -1316,7 +1329,7 @@ func find_target() -> Dictionary:
 		list.append({"id": "osec", "pos": OSPOTS[osc], "r": 62.0,
 			"label": "%s is digging at something here" % pn if tool_now() in ["auto", "shovel"] else "%s is digging here (needs the shovel)" % pn})
 	list.append({"id": "orchard", "pos": ORCHARD_DOOR, "r": 80.0, "label": "The Old Orchard"})
-	if G.wild_open("fen"): list.append({"id": "fen", "pos": FEN_DOOR, "r": 80.0, "label": "The Hollow Fen"})
+	list.append({"id": "fen", "pos": FEN_DOOR, "r": 80.0, "label": "The Hollow Fen" if G.wild_open("fen") else "The Hollow Fen  (the path is under water)"})
 	vx_world_targets(list, pp)
 	lx_targets(list, pp)
 	var names := ["Ember", "Tide", "Gale", "Stone"]
@@ -1494,7 +1507,9 @@ func interact(t: Dictionary) -> void:
 			if i.begins_with("f"): go_fight("mine", int(i.substr(1)))
 			return false)
 	elif id == "orchard": enter_room("orchard")
-	elif id == "fen": enter_room("fen")
+	elif id == "fen":
+		if G.wild_open("fen"): enter_room("fen")
+		else: toast("Black water, right over the path. Ashe says it falls back once the first temple circle wakes.", 3.0); Sfx.play("cancel")
 	elif vx_world_interact(id): pass
 	elif lx_interact(id): pass
 	elif id == "gate":
@@ -1540,10 +1555,12 @@ func go_fight(mode_s: String, fl: int) -> void:
 	if not G.hostile_open():
 		say_lines([{"who": "", "text": "Not yet. The wilds below are too dangerous until the first circle has answered. Wake the Ember circle in the Lost Temple, east of the farm."}]); return
 	flying = false
+	if Tr.busy(): return
+	G.ret = here()
 	G.s.pos = pos_arr()
 	G.save()
 	G.start_fight(mode_s, fl)
-	get_tree().change_scene_to_file("res://combat.tscn")
+	Tr.scene("res://combat.tscn", "iris", hero_screen())
 
 func rad_menu() -> void:
 	G.rad_refresh()
@@ -1710,8 +1727,8 @@ func wake_up() -> void:
 	for k in G.s.plots:
 		var p: Dictionary = G.s.plots[k]
 		if p.crop != "" and p.age >= G.CROPS[p.crop].days: ripe += 1
-	room = ""; wh = wmax(); flying = false; mounted = -1
-	while wilds.size() < wild_cap(): wild_spawn()
+	room = ""; room_via = {}; wh = wmax(); flying = false; mounted = -1
+	stock_wilds()
 	forage_spawn()
 	# wake up in bed, like a real morning
 	room = "house"; room_out = HOUSE_DOOR + Vector2(0, 40); P.pos = Vector2(400, 420); P.face = Vector2.DOWN
@@ -1864,6 +1881,12 @@ func wild_kind() -> String:
 func wild_cap() -> int:
 	return 6 if G.hostile_open() else 0
 
+# fills the wilds up. Bounded: if there is no open ground to be found it gives up rather than hang the game
+func stock_wilds() -> void:
+	for _i in 80:
+		if wilds.size() >= wild_cap(): return
+		wild_spawn()
+
 func wild_spawn() -> void:
 	for _t in 24:
 		var p := Vector2(rng.randf_range(WILD.position.x + 40, WILD.end.x - 40), rng.randf_range(WILD.position.y + 40, WILD.end.y - 40))
@@ -1983,8 +2006,8 @@ func wild_hurt(m: Dictionary) -> void:
 		var loss: int = int(float(G.s.gold) * 0.1)
 		G.s.gold -= loss
 		wh = wmax(); w_inv = 2.5; flying = false; w_kb = Vector2.ZERO; w_hurt_fx = 0.0
-		P.pos = HOUSE_DOOR + Vector2(0, 40)
-		fade = 1.0; fade_to = 0.0
+		var carried := func(): P.pos = HOUSE_DOOR + Vector2(0, 40); P.face = Vector2.DOWN; autosave()
+		travel(carried, "fade", false)
 		toast("You blacked out. A villager carried you home (-%dg)." % loss, 3.5)
 
 func wild_swing() -> void:
@@ -2081,10 +2104,12 @@ func wild_kill(m: Dictionary) -> void:
 
 
 # every room has its own tune; the pack tracks (n_*) suit the newer places, the supplied MIDI renders the original ones
-const ROOM_MUSIC := {"house": ["22"], "market": ["22"], "smith": ["22"], "healer": ["18"], "elder": ["28"], "pass": ["10"], "camp": ["10"],
+const ROOM_MUSIC := {"hm_tolly": ["n_aquatic"], "hm_odo": ["n_aquatic"], "hm_wren": ["n_peaceful"], "hm_fenn": ["n_quiet"], "hm_bree": ["n_goodtime"],
+	"hm_marta": ["22"], "hm_brann": ["22"], "hm_wick": ["18"], "hm_pip": ["n_adventure"],
+	"house": ["22"], "market": ["22"], "smith": ["22"], "healer": ["18"], "elder": ["28"], "pass": ["10"], "camp": ["10"],
 	"glade": ["n_peaceful", "n_sunny"], "barn": ["n_goodtime"], "stable": ["n_goodtime"], "guild": ["n_adventure"], "cellar": ["n_quiet"],
 	"museum": ["n_calmvillage"], "harbour": ["n_boat", "n_aquatic"], "isle": ["n_mystical"],
-	"fen": ["n_mystical", "n_quiet"], "orchard": ["n_peaceful", "n_sunny"],
+	"fen": ["n_mystical", "n_quiet"], "thorn": ["n_mystical", "n_peaceful"], "orchard": ["n_peaceful", "n_sunny"],
 	"pasture": ["n_sunny", "n_goodtime"], "quarry": ["10", "n_adventure"], "seedhouse": ["n_calmvillage", "n_quiet"], "vault": ["10", "n_adventure"], "observatory": ["n_quiet", "n_calmvillage"]}
 
 func world_music() -> void:
@@ -2109,6 +2134,7 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
 		if mode != "cs": G.s.pos = pos_arr(); G.save()
 	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		Tr.finish()      # arrive first, then pause: never paused between two places
 		if mode == "play": pause_menu()
 
 func prof_menu(k: String) -> void:
@@ -2734,6 +2760,13 @@ const ROOMS := {
 	"seedhouse": {"n": "the Old Seed House", "fl": "ci_parq"},
 	"vault": {"n": "the guild vault", "fl": "ci_sbrick"},
 	"observatory": {"n": "Fenn's observatory", "fl": "ci_parq"},
+	# v0.60: the friends' homes (world_wood.gd) and Thornwood
+	"hm_tolly": {"n": "Tolly's shack", "fl": "ci_plank", "home": "tolly"}, "hm_wren": {"n": "Wren's cottage", "fl": "ci_plank", "home": "wren"},
+	"hm_fenn": {"n": "Fenn's cottage", "fl": "ci_parq", "home": "fenn"}, "hm_bree": {"n": "Bree's cottage", "fl": "ci_plank", "home": "bree"},
+	"hm_marta": {"n": "Marta's cottage", "fl": "ci_brick", "home": "marta"}, "hm_brann": {"n": "Brann's cottage", "fl": "ci_stone", "home": "brann"},
+	"hm_odo": {"n": "Odo's cottage", "fl": "ci_plank", "home": "odo"}, "hm_wick": {"n": "Wick's cottage", "fl": "ci_sbrick", "home": "wick"},
+	"hm_pip": {"n": "Pip's cottage", "fl": "ci_parq", "home": "pip"},
+	"thorn": {"n": "Thornwood", "fl": "ci_plank"},
 }
 const HARBOUR_DOOR := Vector2(3952, 4406)   # v0.55: the foot of the pier on Lantern Quay, at the end of the Harbour Road
 const MUSEUM_DOOR := Vector2(880, 2720)   # v0.57: across Hall Green from the Elder
@@ -2918,19 +2951,23 @@ func pass_interact(id: String) -> bool:
 	return false
 
 func enter_pass() -> void:
+	travel(enter_pass_now, "up")
+
+func enter_pass_now() -> void:
 	if mounted >= 0: mounted = -1
 	flying = false
-	room_out = P.pos; room = "pass"
+	room_out = MINE_DOOR + Vector2(0, 50); room = "pass"
 	P.pos = PASS_PTS[0] + Vector2(0, -16); P.face = Vector2.UP
 	pass_init()
-	fade = 1.0; fade_to = 0.0
 	toast("You climb the cliff trail up into the mountain pass.", 2.2)
 	autosave()
 
 func cross_gate(down: bool) -> void:
+	travel(cross_gate_now.bind(down), "down" if down else "up")
+
+func cross_gate_now(down: bool) -> void:
 	P.pos = VIL_GATE + Vector2(0, 26) if down else FARM_GATE + Vector2(0, -26)
 	P.face = Vector2.DOWN if down else Vector2.UP
-	fade = 1.0; fade_to = 0.0
 	toast("Lanternrest village" if down else "Hearthfield farm", 2.0)
 	autosave()
 
@@ -2969,14 +3006,17 @@ func area_of(p: Vector2) -> String:
 	return "temple" if p.x >= TWALL.end.x else "farm"
 
 func cross_temple(into: bool) -> void:
+	travel(cross_temple_now.bind(into), "right" if into else "left")
+
+func cross_temple_now(into: bool) -> void:
 	P.pos = TGATE_T + Vector2(30, 0) if into else TGATE_F + Vector2(-30, 0)
 	P.face = Vector2.RIGHT if into else Vector2.LEFT
-	fade = 1.0; fade_to = 0.0
 	toast("The Lost Temple" if into else "Hearthfield farm", 2.0)
 	autosave()
 
 func room_blocked(p: Vector2) -> bool:
 	if room == "pass": return pass_blocked(p)
+	if room == "thorn": return vx_blocked(p)
 	if p.x < RM_X0 or p.x > RM_X1 or p.y < RM_Y0 or p.y > RM_Y1: return true
 	if vx_owns(room) and vx_blocked(p): return true
 	if room == "glade" and (G.hs_open() or St.status("spring") == "active") and ((p - (HS_POS + Vector2(0, 8))) / Vector2(58, 40)).length() < 1.0: return true
@@ -2997,15 +3037,24 @@ func room_blocked(p: Vector2) -> bool:
 
 func enter_room(r: String) -> void:
 	if not ROOMS.has(r): return
-	if SHOP_HOURS.has(r) and not shop_open(r):
+	if SHOP_HOURS.has(r) and not shop_open(r) and not shop_key(r):
 		if is_rest_day(String(ROOMS[r].npc)): toast("%s has the day off. Back tomorrow." % SHOP_NPC_NAME[r], 2.5)
 		else: toast("%s has closed up for the night. Back by %s." % [SHOP_NPC_NAME[r], hfmt(SHOP_HOURS[r].x)], 2.5)
 		return
+	Sfx.play("door")
+	travel(enter_room_now.bind(r), String(ROOM_WIPE.get(r, "fade")))
+
+func enter_room_now(r: String) -> void:
 	if mounted >= 0: mounted = -1
 	flying = false
-	Sfx.play("door"); room_out = P.pos; room = r
+	# where you come back to on the overworld is the door itself, not wherever you happened to stand. A place
+	# inside another place (the vault off the quarry) keeps the overworld spot it already had
+	if room == "":
+		room_via = {}
+		room_out = door_out(r)
+	elif room == "thorn" and r != "thorn": room_via = {"room": room, "pos": P.pos, "face": -P.face}
+	room = r
 	P.pos = Vector2(640, 560); P.face = Vector2.UP
-	fade = 1.0; fade_to = 0.0
 	if r == "glade": G.s.flags["glade_found"] = true
 	if r == "harbour": G.s.flags["harbour_found"] = true
 	var rn: String = String(ROOMS[r].n)
@@ -3016,31 +3065,97 @@ func enter_room(r: String) -> void:
 	autosave()
 
 func leave_room() -> void:
+	travel(leave_room_now, {"up": "down", "left": "right", "right": "left", "down": "up"}.get(String(ROOM_WIPE.get(room, "")), "fade"))
+
+func leave_room_now() -> void:
 	if vx_leave(): return
-	if room == "cellar":
-		room = "house"; P.pos = Vector2(440, 540); P.face = Vector2.DOWN
-		fade = 1.0; fade_to = 0.0
+	if not room_via.is_empty():
+		# in from a place inside another place (the Thornwood's trails): back out onto the same trail
+		var v: Dictionary = room_via
+		room_via = {}
+		room = String(v.room); P.pos = v.pos; P.face = v.face
 		return
-	if room == "isle":
-		room = "harbour"; P.pos = Vector2(560, 470); P.face = Vector2.DOWN
-		fade = 1.0; fade_to = 0.0
-		return
-	if room == "barn" or room == "stable" or room == "glade" or room == "harbour" or room == "museum" or WILD_NODES.has(room):
-		var ob: Vector2 = room_out
-		room = ""; P.pos = ob; P.face = Vector2.DOWN
-		fade = 1.0; fade_to = 0.0
-		return
-	if room == "guild":
-		room = "pass"; P.pos = pass_sp.guild + Vector2(0, 70); P.face = Vector2.DOWN
-		fade = 1.0; fade_to = 0.0
-		return
-	if room == "camp":
-		room = "pass"; P.pos = PASS_PTS[14] + Vector2(-10, 30); P.face = Vector2.DOWN
-		fade = 1.0; fade_to = 0.0
-		return
-	var back: Vector2 = HOUSE_DOOR + Vector2(0, 40) if room == "house" else (MINE_DOOR + Vector2(0, 50) if room == "pass" else ROOM_DOORS[room] + Vector2(0, 30))
-	room = ""; P.pos = back
-	fade = 1.0; fade_to = 0.0
+	match room:
+		"cellar": room = "house"; P.pos = Vector2(440, 540); P.face = Vector2.DOWN
+		"isle": room = "harbour"; P.pos = Vector2(612, 346); P.face = Vector2.DOWN      # off the ferry onto the pier, not over by Odo
+		"guild": room = "pass"; P.pos = pass_sp.guild + Vector2(0, 70); P.face = Vector2.DOWN
+		"camp": room = "pass"; P.pos = PASS_PTS[14] + Vector2(-10, 30); P.face = Vector2.DOWN
+		_:
+			var r := room
+			room = ""; P.pos = door_out(r); P.face = door_face(r)
+
+# ---- doors (v0.60): the one table of where each place lets you out, and which way you face when it does
+# which way the screen wipes going in; anything not here is a plain door and fades
+const ROOM_WIPE := {"glade": "left", "orchard": "left", "fen": "left", "pasture": "up", "harbour": "down", "quarry": "up", "vault": "down", "pass": "up", "thorn": "left"}
+
+func door_out(r: String) -> Vector2:
+	match r:
+		"house": return HOUSE_DOOR + Vector2(0, 40)
+		"pass", "quarry", "vault", "guild", "camp": return MINE_DOOR + Vector2(0, 50)
+		"glade": return GLADE_DOOR + Vector2(34, 0)
+		"orchard": return ORCHARD_DOOR + Vector2(34, 0)
+		"fen": return FEN_DOOR + Vector2(40, 0)
+		"harbour", "isle": return HARBOUR_DOOR + Vector2(0, -10)
+		"museum": return MUSEUM_DOOR + Vector2(0, 30)
+		"cellar": return HOUSE_DOOR + Vector2(0, 40)
+		"barn", "stable":
+			for b in BUILD:
+				if String(b.get("id", "")) == r: return bat(b) + Vector2(0, 44)
+	if ROOM_DOORS.has(r): return ROOM_DOORS[r] + Vector2(0, 30)
+	return vx_door_out(r)
+
+func door_face(r: String) -> Vector2:
+	if r in ["glade", "orchard", "fen", "thorn"]: return Vector2.RIGHT
+	if r == "harbour": return Vector2.UP
+	return Vector2.DOWN
+
+# ---- travelling: the hero takes a step towards the door as the screen closes, then the swap runs under cover
+var room_via: Dictionary = {}
+var tr_step := Vector2.ZERO
+
+func hero_screen() -> Vector2:
+	return P.pos - cam.position + Vector2(640, 344) if cam != null else Vector2(640, 360)
+
+func travel(swap: Callable, kind: String = "fade", step: bool = true) -> void:
+	var from: Vector2 = P.pos
+	var land := func():
+		P.pos = from; tr_step = Vector2.ZERO      # the step was only for show: the swap sees where you really stood
+		swap.call()
+		P.moving = false; w_kb = Vector2.ZERO; w_buf = 0.0; w_roll = 0.0; w_stop = 0.0; w_block = false
+		charge_tool = ""; charge_time = 0.0
+		target = {}
+		if not cam_over: cam_pos = P.pos
+		cam.position = cam_for(cam_pos if cam_over else P.pos)
+		last_area = area_of(P.pos) if room == "" else ""
+		if pet_follows(): pet_pos = P.pos + Vector2(-26, 8)
+	var ok: bool = Tr.go(land, kind, hero_screen())
+	if ok and Tr.active():
+		tr_step = {"left": Vector2.LEFT, "right": Vector2.RIGHT, "up": Vector2.UP, "down": Vector2.DOWN}.get(kind, P.face) if step else Vector2.ZERO
+		if tr_step != Vector2.ZERO: P.face = tr_step
+
+func travel_tick(dt: float) -> void:
+	pops_tick(dt); fx_tick(dt); weather_tick(dt)
+	P.moving = Tr.phase == "out" and tr_step != Vector2.ZERO
+	if P.moving: P.pos += tr_step * 70.0 * dt; P.walk += dt * 9.0
+
+# where the hero is, for coming back to after a fight or a card game
+func here() -> Dictionary:
+	return {"room": room, "pos": P.pos, "face": P.face, "out": room_out, "via": room_via}
+
+# back from a fight or the card table: the same room and the same spot. Carried home beaten, it's Wick's door
+func come_back() -> void:
+	var r: Dictionary = G.ret
+	G.ret = {}
+	if r.is_empty(): return
+	if bool(G.fight_result.get("lost", false)):
+		room = ""; room_via = {}; P.pos = ROOM_DOORS["healer"] + Vector2(0, 30); P.face = Vector2.DOWN
+	else:
+		room = String(r.room); room_out = r.out; room_via = r.via
+		P.pos = r.pos; P.face = -Vector2(r.face)      # you come out of a gate with your back to it
+		if room != "": pass_init(); vx_scene_enter(room)
+		if room == "guild": G.guild_refresh()
+		if not G.fight_result.has("fight"): P.face = r.face   # a card game: you never left the table
+	cam_pos = P.pos
 
 # inside, the companion is still a companion: you can always reach down and make a fuss of it
 func room_pet_target(pp: Vector2, best: Dictionary) -> Dictionary:
@@ -3093,9 +3208,11 @@ const CAMP_COST := [[600, 0], [1800, 150], [5000, 400]]   # gold, stone (v0.45: 
 const CAMP_N := ["Rusted camp", "Miner's camp", "Foreman's camp", "Master's camp"]
 
 func enter_camp() -> void:
+	travel(enter_camp_now)
+
+func enter_camp_now() -> void:
 	room = "camp"
 	P.pos = Vector2(640, 560); P.face = Vector2.UP
-	fade = 1.0; fade_to = 0.0
 	toast("A lamplit cave workshop, hollowed out of the mountain.", 2.2)
 
 # ---------------------------------------------------------------- the barn (upgrade and house animals) and the companion stable
@@ -3177,7 +3294,10 @@ func vx_room_target(_pp: Vector2) -> Dictionary: return {}
 func vx_interact(_id: String) -> bool: return false
 func vx_blocked(_p: Vector2) -> bool: return false
 func vx_leave() -> bool: return false
+func vx_door_out(_r: String) -> Vector2: return P.pos
 func vx_draw_back() -> void: pass
+func vx_cam(focus: Vector2) -> Vector2: return focus
+func vx_draw_zone(_f: Font) -> void: pass
 func vx_room_ds(_ds: Array) -> void: pass
 func vx_draw_ds(_e: Dictionary, _f: Font, _tms: float) -> void: pass
 # ---- hooks for world_land.gd (the remade valley, v0.51): empty stand-ins here, overridden there
@@ -3236,11 +3356,13 @@ func story_talk(id: String) -> void:
 const WILD_NODES := {
 	"fen": [Vector2(380, 330), Vector2(560, 470), Vector2(820, 300), Vector2(930, 470), Vector2(430, 560), Vector2(760, 560)],
 	"orchard": [Vector2(300, 352), Vector2(470, 256), Vector2(620, 462), Vector2(890, 352), Vector2(386, 576), Vector2(884, 576)],
-	"pasture": [Vector2(330, 300), Vector2(520, 250), Vector2(300, 560), Vector2(560, 590), Vector2(980, 300)]}
+	"pasture": [Vector2(330, 300), Vector2(520, 250), Vector2(300, 560), Vector2(560, 590), Vector2(980, 300)],
+	"thorn": [Vector2(1290, 640), Vector2(520, 1440), Vector2(300, 700), Vector2(1110, 1420), Vector2(620, 170), Vector2(900, 190)]}
 const WILD_SECRETS := {
 	"fen": [Vector2(320, 470), Vector2(1000, 330), Vector2(640, 250)],
 	"orchard": [Vector2(978, 468), Vector2(300, 262), Vector2(466, 506)],
-	"pasture": [Vector2(420, 430), Vector2(1000, 560)]}
+	"pasture": [Vector2(420, 430), Vector2(1000, 560)],
+	"thorn": [Vector2(1000, 700), Vector2(400, 1390), Vector2(1260, 1440)]}
 
 # the gatherables, and the one spot your companion has decided is interesting today
 func draw_wild_room() -> void:
@@ -3677,8 +3799,10 @@ func harbour_interact(id: String) -> bool:
 		if not G.ferry_fixed(): toast("The hull is rotten through. Odo could mend it for %dg." % G.FERRY_COST, 3.0); return true
 		open_menu("Ferry to Lantern Isle", [{"label": "Sail now", "id": "go"}, {"label": "Stay", "id": "no"}], func(c):
 			if c == "go":
-				room = "isle"; P.pos = Vector2(640, 560); P.face = Vector2.UP; fade = 1.0; fade_to = 0.0
-				toast("The ferry glides across the black water to Lantern Isle.", 2.5); G.save()
+				var sail := func():
+					room = "isle"; P.pos = Vector2(640, 560); P.face = Vector2.UP
+					toast("The ferry glides across the black water to Lantern Isle.", 2.5); G.save()
+				travel(sail, "right", false)
 			return false)
 		return true
 	return false
@@ -3846,8 +3970,10 @@ func stable_colour(k: String) -> void:
 
 # ---------------------------------------------------------------- the Adventurers' Guild: contracts, ranks, guildmaster Pip
 func enter_guild() -> void:
+	travel(enter_guild_now)
+
+func enter_guild_now() -> void:
 	room = "guild"; P.pos = Vector2(640, 560); P.face = Vector2.UP
-	fade = 1.0; fade_to = 0.0
 	G.guild_refresh()
 	toast("The Adventurers' Guild. Rank: %s." % G.GUILD_RANKS[G.guild_rank()][0], 2.2)
 
@@ -3910,8 +4036,10 @@ func cellar_enter() -> void:
 		cellar_go()
 
 func cellar_go() -> void:
+	travel(cellar_go_now, "down", false)
+
+func cellar_go_now() -> void:
 	room = "cellar"; P.pos = Vector2(640, 560); P.face = Vector2.UP
-	fade = 1.0; fade_to = 0.0
 	toast("A forgotten root cellar under your house.", 2.2)
 
 func cellar_target(pp: Vector2) -> Dictionary:
@@ -3996,8 +4124,11 @@ func cart_use(k: String) -> void:
 		return false)
 
 func cart_ride(k: String) -> void:
+	Sfx.play("move", -4.0)
+	travel(cart_ride_now.bind(k), "left" if G.CART_STOPS[k].pos.x < P.pos.x else "right", false)
+
+func cart_ride_now(k: String) -> void:
 	P.pos = G.CART_STOPS[k].pos + Vector2(0, 46); P.face = Vector2.DOWN
-	fade = 1.0; fade_to = 0.0
 	toast("The cart rattles along the rails to %s." % G.CART_STOPS[k].n, 2.2)
 	autosave()
 
@@ -4094,7 +4225,7 @@ func draw_wild_gates() -> void:
 		Art.piece(self, "cl_pear", ORCHARD_DOOR + Vector2(46, 2), 1.1)
 		Art.piece(self, "a13_post", ORCHARD_DOOR + Vector2(0, 6), 0.9)
 		draw_string(ThemeDB.fallback_font, ORCHARD_DOOR + Vector2(-80, -58), "The Old Orchard", HORIZONTAL_ALIGNMENT_CENTER, 160, 13, Color("ffe08a"))
-	if G.wild_open("fen") and vr.has_point(FEN_DOOR):
+	if vr.has_point(FEN_DOOR):
 		for rd in 7:
 			var rp: Vector2 = FEN_DOOR + Vector2(-52.0 + float(rd) * 17.0, 10.0 + sin(float(rd)) * 6.0)
 			Art.piece(self, "cl_tuft", rp, 0.8, Color(0.78, 0.84, 0.56))
@@ -4363,8 +4494,8 @@ func draw_room_light() -> void:
 	var h: float = fposmod(float(G.s.time), 24.0)
 	var day: float = clampf((h - 5.5) / 2.0, 0.0, 1.0) * clampf((20.5 - h) / 2.0, 0.0, 1.0)
 	# daylight falls through the windows onto the boards
-	if day > 0.05 and (room == "house" or room == "elder"):
-		for wx2 in [512.0, 832.0]:
+	if day > 0.05 and (room == "house" or room == "elder" or room.begins_with("hm_")):
+		for wx2 in ([340.0, 940.0] if room.begins_with("hm_") else [512.0, 832.0]):
 			for i in 7:
 				var k: float = float(i) / 6.0
 				var ww: float = 58.0 + k * 92.0
@@ -4388,6 +4519,8 @@ func draw_room_light() -> void:
 func draw_room(f: Font) -> void:
 	if room == "pass":
 		draw_pass(f); return
+	if room == "thorn":
+		vx_draw_zone(f); return
 	draw_rect(Rect2(0, 0, 1280, 720), Color("15110e"))
 	var rd: Dictionary = ROOMS[room]
 	if room == "camp": draw_camp_back()
@@ -4534,7 +4667,8 @@ func card_table(id: String) -> void:
 	G.s.pos = pos_arr()
 	G.save()
 	G.card_duel = {"opp": id}
-	get_tree().change_scene_to_file("res://cards.tscn")
+	G.ret = here()
+	Tr.scene("res://cards.tscn")
 
 func npc_talk(id: String) -> void:
 	var n: Dictionary = G.NPCS[id]
@@ -5005,6 +5139,7 @@ func start_fish(sea: bool = false) -> void:
 	var wait_mod: float = 1.0 - rod_tier * 0.15  # Iridium: 40% faster bite
 	if G.pet_perk_is("parrot"): wait_mod *= 1.0 - 0.35 * G.pet_power()  # a lookout on your shoulder
 	if G.flag_get("tolly_lure"): wait_mod *= G.LURE_BITE  # Tolly's lure, for a full catch log
+	if G.home_today("tolly"): wait_mod *= 0.75
 	var zone_bonus: float = rod_tier * 0.03  # +0.03 zone width per tier
 	fs = {"sea": sea, "phase": "wait", "t": 0.0, "wait": rng.randf_range(1.5, 4.0) * wait_mod, "need": 1, "got": 0, "cur": 0.0, "zone": 0.5, "zw": 0.24 + 0.015 * G.skill("fish") + G.pstat("zone") + zone_bonus + (0.05 * G.pet_power() if G.pet_perk_is("parrot") else 0.0), "fish": "", "rod_tier": rod_tier}
 	mode = "fish"; Sfx.play("splash")
@@ -5042,9 +5177,9 @@ func fish_press() -> void:
 	match fs.phase:
 		"wait": fish_end("Too early. Nothing was biting.")
 		"bite":
-			var lg: String = "" if bool(fs.get("river", false)) else G.leg_bite(G.water_of(bool(fs.get("sea", false)), bool(fs.get("pond", false))), rng)
+			var lg: String = "" if bool(fs.get("river", false)) or bool(fs.get("wood", false)) else G.leg_bite(G.water_of(bool(fs.get("sea", false)), bool(fs.get("pond", false))), rng)
 			if lg != "": fs.fish = lg
-			else: fs.fish = G.fish_roll_pond(rng) if bool(fs.get("pond", false)) else G.fish_roll(rng, bool(fs.get("sea", false)))
+			else: fs.fish = G.fish_roll_wood(rng) if bool(fs.get("wood", false)) else G.fish_roll_pond(rng) if bool(fs.get("pond", false)) else G.fish_roll(rng, bool(fs.get("sea", false)))
 			fs.need = int(G.FISH[fs.fish].rd); fs.got = 0; fs.phase = "reel"; fs.t = 0.0
 			fs.zone = rng.randf_range(0.2, 0.8)
 			if lg != "":
@@ -5475,7 +5610,7 @@ func puzzle_tick(dt: float) -> void:
 var qb_drag_i := -1   # hotbar slot index pressed on, for Minecraft-style drag-to-swap; -1 = no drag in progress
 
 func _unhandled_input(ev: InputEvent) -> void:
-	if Inp.rb >= 0: return
+	if Inp.rb >= 0 or Tr.busy(): return
 	# the mouse wheel steps along the hotbar, as in Stardew and Terraria
 	if ev is InputEventMouseButton and ev.pressed and mode == "play" and act.is_empty() and (ev.button_index == MOUSE_BUTTON_WHEEL_UP or ev.button_index == MOUSE_BUTTON_WHEEL_DOWN):
 		hb_step(-1 if ev.button_index == MOUSE_BUTTON_WHEEL_UP else 1); get_viewport().set_input_as_handled(); return
@@ -5733,7 +5868,7 @@ func _process_all(delta: float) -> void:
 			charge_time = 0.0
 			charge_tool = ""
 	
-	if frames % 60 == 0 and mode == "play" and not soak and shot == "":
+	if frames % 60 == 0 and mode == "play" and not Tr.active() and not soak and shot == "":
 		var newly: Array = G.ach_check()
 		if not newly.is_empty():
 			toast("Achievement unlocked: %s" % ", ".join(newly), 4.0); Sfx.play("coin", -2.0); G.save()
@@ -5747,7 +5882,7 @@ func _process_all(delta: float) -> void:
 			G.s.time_warns[day_key + "_23"] = true; toast("11 PM. Be in bed by midnight or you will collapse where you stand.", 3.5)
 		elif t >= 23.5 and not G.s.time_warns.get(day_key + "_2330", false):
 			G.s.time_warns[day_key + "_2330"] = true; toast("Half past eleven. Get home now.", 3.0)
-	if frames % 30 == 0 and mode == "play" and not soak and shot == "" and G.prof_due() != "":
+	if frames % 30 == 0 and mode == "play" and not Tr.active() and not soak and shot == "" and G.prof_due() != "":
 		prof_menu(G.prof_due())
 	if bool(G.s.get("creative", false)):
 		if int(G.s.gold) < 99999: G.s.gold = 99999
@@ -5799,7 +5934,9 @@ func _process_all(delta: float) -> void:
 	if Inp.rb >= 0 or Inp.warn_up:
 		chunk_tick(); queue_redraw(); return
 	match mode:
-		"play": play_tick(delta)
+		"play":
+			if Tr.busy(): travel_tick(delta)
+			else: play_tick(delta)
 		"dlg":
 			var full := dlg_text().length()
 			var before := int(dlg_c)
@@ -5843,6 +5980,7 @@ func _process_all(delta: float) -> void:
 
 func cam_for(focus: Vector2) -> Vector2:
 	if room == "pass": return Vector2(640, clampf(focus.y, 360.0, PASS_H - 360.0))
+	if room == "thorn": return vx_cam(focus)
 	if room != "": return Vector2(640, 360)
 	var xmax: float = W - 640.0
 	return Vector2(clampf(focus.x, 640.0, xmax), clampf(focus.y, 360.0, H - 360.0))
@@ -5970,7 +6108,7 @@ func pause_menu() -> void:
 			"opt": call_deferred("options_menu")
 			"quit":
 				if not soak:
-					G.s.pos = pos_arr(); G.save(); get_tree().change_scene_to_file("res://hub.tscn")
+					G.s.pos = pos_arr(); G.save(); Tr.scene("res://hub.tscn")
 		return false)
 
 func options_menu() -> void:
@@ -8574,7 +8712,12 @@ func _ready_ui_stub() -> void:
 	mode = "play"
 
 # bare ground (roads, lanes, plaza, mine apron) - grass is laid over its edges with the Craftland edge pieces
+# a scrolling zone (Thornwood) lays its own paths with the same tiles: its cells, while it draws its ground
+var zone_dirt := {}
+var zone_on := false
+
 func is_dirt(cell: Vector2i) -> bool:
+	if zone_on: return zone_dirt.has(cell)
 	if road_cells.has(cell) or lane_cells.has(cell): return true
 	var cp := Vector2(float(cell.x) * 32.0 + 16.0, float(cell.y) * 32.0 + 16.0)
 	if Rect2(1110, 1780, 140, 60).has_point(cp): return true
@@ -8584,12 +8727,12 @@ func is_dirt(cell: Vector2i) -> bool:
 
 func dirt_edges(cell: Vector2i, at: Vector2, h: float, mod: Color = Color.WHITE) -> void:
 	var v := int(h * 30.0) % 3
-	var up := not is_dirt(cell + Vector2i(0, -1)) and at.y > 300.0
+	var up := not is_dirt(cell + Vector2i(0, -1)) and (at.y > 300.0 or zone_on)
 	var dn := not is_dirt(cell + Vector2i(0, 1))
 	var lf := not is_dirt(cell + Vector2i(-1, 0))
 	var rt := not is_dirt(cell + Vector2i(1, 0))
 	var wl := false; var wr := false
-	if cell.y >= 11 and cell.y <= 14 and (cell.x == 24 or cell.x == 26):
+	if not zone_on and cell.y >= 11 and cell.y <= 14 and (cell.x == 24 or cell.x == 26):
 		# the ramp meets the stone wall on both sides, so no grass fringe there
 		if cell.x == 24: lf = false; wl = true
 		else: rt = false; wr = true
@@ -8674,7 +8817,7 @@ func draw_door_stones(vis: Rect2) -> void:
 		var k := 0
 		var garden_rects: Array = VIL_GARDENS
 		while k < 6:
-			var c := Vector2(at.x, y)
+			var c := Vector2(at.x + float(b.get("dx", 0.0)), y)      # a cottage's door isn't always in the middle
 			if is_dirt(cell_of(c + Vector2(0, 10))): break
 			var in_g := false
 			for gr in garden_rects:
