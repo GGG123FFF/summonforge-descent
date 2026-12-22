@@ -270,8 +270,52 @@ const STORIES := {
 			{"t": "Go to the standing stones in Brookside after dark (7pm or later).", "do": "count", "key": "eighth_night", "goal": 1}],
 		"reward": {"friend": {"wren": 30, "brann": 10}, "flag": "eighth_done",
 			"text": "Garrick cuts a wheel with eight spokes by your peg in the lodge: the masons' mark. Every quarry face gives you one more stone. And the ring's warm at night now."}},
+	# v1.6: Marta's sister went east with the salt eleven years ago, over the price of a sack of flour
+	"price": {"n": "A Price Agreed", "who": "marta", "sys": "The Saltmarket", "hearts": 3, "day": 10, "need": "waste_seen",
+		"blurb": "You've been out on the Salt Road. You've sand in your cuffs. Did you... no. Never mind. Did you see anybody?",
+		"stages": [
+			{"t": "Ask Marta who she's asking about.", "do": "talk", "npc": "marta",
+				"lines": [["Marta", "My sister. Sefa. We had the shop between us. A man came in one bad winter who couldn't pay for flour, and I said half price, and she said give it him, and we had words."],
+					["Marta", "Eleven years. It was one sack of flour. We were on the same side, near enough. That's what makes it so stupid."],
+					["Marta", "She went out east with the salt carts. If she's anywhere, she's somewhere hot, telling people what to do."]]},
+			{"t": "Find Sefa in the Great Dome, in the Amber Waste (the Salt Road, east end of Brookside).", "do": "flag", "flag": "sefa_told"},
+			{"t": "Sefa says she'll talk to somebody who's made something. Blow a good piece at her bench (2 sunglass, 3 good breaths out of 5).", "do": "flag", "flag": "blown_any"},
+			{"t": "Show Sefa what you made.", "do": "flag", "flag": "sefa_pan"},
+			{"t": "Take the brass pan to Marta.", "do": "talk", "npc": "marta",
+				"lines": [["Marta", "That's off the shop scales. I've had one pan for eleven years. I've been weighing things with a saucer."],
+					["Marta", "She could have thrown it in a dune. She's kept it polished. Oh, the great daft..."],
+					["Marta", "Right. I'm not going empty-handed. She was always one for dates. Four, so it comes out even. She'll check."]]},
+			{"t": "Bring Marta 4 dates from the Amber Waste.", "do": "bring", "npc": "marta", "items": {"date": 4},
+				"lines": [["Marta", "Two each. There. I've closed early twice in my life, and this is the second."],
+					["Marta", "I'll go as far as the end of the road. The gate, where the sand starts. If she wants to come the other half, that's up to her. You'll come, won't you? Stand near the back."]]},
+			{"t": "Go to the Salt Road gate in Brookside of an evening (5pm to 10pm).", "do": "count", "key": "price_eve", "goal": 1}],
+		"reward": {"friend": {"marta": 30}, "flag": "price_done",
+			"text": "The scales in Marta's shop have two pans. Idra puts out a fourth swap for you every day at the Saltmarket, and Sefa's sent a rug: it's on your build list."}},
+	# v1.6: whose boat it is, under the sheet in the old boathouse. T.B. is Tolly, and he only had to carve it once
+	"sheet": {"n": "Under the Sheet", "who": "tolly", "sys": "The boathouse", "hearts": 5, "day": 12, "need": "boathouse_seen",
+		"blurb": "You've been looking through the boards at the boathouse. It's all right. I would. I'll tell you what's in there, if you like.",
+		"stages": [
+			{"t": "Ask Tolly what's in the boathouse.", "do": "talk", "npc": "tolly",
+				"lines": [["Tolly", "T.B. That's me. It's my lad as well. Tom. I thought, that's handy, I'll only have to carve it the once."],
+					["Tolly", "I built him a boat. She was nearly done when he took the fever. He was six. It was February. There wasn't a wave in it. People always think it was the sea."],
+					["Tolly", "I put the sheet over her and I nailed the doors. Eleven nails. I counted, so I'd know what it would take."],
+					["Tolly", "I'd like them out. I don't think I can do it. I think I could stand it if they were out already."]]},
+			{"t": "Draw the eleven nails from the old boathouse door, in Brookside.", "do": "flag", "flag": "bh_open"},
+			{"t": "Go in, and look under the sheet.", "do": "flag", "flag": "tom_boat"},
+			{"t": "Tell Tolly she's all right.", "do": "talk", "npc": "tolly",
+				"lines": [["Tolly", "Is she dry? She'll have opened up. They do, if nobody wets them. She'll want caulking."],
+					["Tolly", "What did you say? Paint, inside, up under the seat? I never painted under the seat."],
+					["Tolly", "He was in there with me every day that winter, till he wasn't. He'd be lying in the bottom of her. He said she had a name and he'd not tell me till she was afloat."],
+					["Tolly", "Don't you tell me either. I'll wait."]]},
+			{"t": "Bring Tolly 3 driftwood and 2 lampglass, to make her tight and give her a light.", "do": "bring", "npc": "tolly", "items": {"driftwood": 3, "lampglass": 2},
+				"lines": [["Tolly", "That'll do her. I've got the pitch on. The whole shack stinks of it. It's wonderful."],
+					["Tolly", "Give me a day. Then come first thing, before anybody's about. Odo's coming. I didn't ask him. He just said, 'What time?'"]]},
+			{"t": "Tolly's caulking her. Give him a day.", "do": "wait", "days": 1},
+			{"t": "Be at the old boathouse first thing (5am to 10am).", "do": "count", "key": "tom_launch", "goal": 1}],
+		"reward": {"friend": {"tolly": 30, "odo": 10}, "flag": "tom_done",
+			"text": "The boathouse is open, and Tolly says to use it. There's always a tin of bait on the bench: a bite comes quicker for the day. And he's told you where to look: a slightly wider catch zone, for good."}},
 }
-const ORDER := ["seed", "stray", "quarry", "mirror", "leg_dawn", "leg_lion", "leg_queen", "leg_frost", "vault", "spring", "obs", "seat", "skerry", "rota", "lilies", "names", "eighth"]
+const ORDER := ["seed", "stray", "quarry", "mirror", "leg_dawn", "leg_lion", "leg_queen", "leg_frost", "vault", "spring", "obs", "seat", "skerry", "rota", "lilies", "names", "eighth", "price", "sheet"]
 
 # ---------------------------------------------------------------- state
 func st() -> Dictionary:

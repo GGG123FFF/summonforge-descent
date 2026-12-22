@@ -29,8 +29,6 @@ const PA_RING := Vector2(430, 392)
 const PA_RING_R := Vector2(104, 56)
 const PA_POST := Vector2(960, 548)
 const PA_GRAZE := Rect2(330, 470, 560, 90)
-const PA_LO := Color(0.56, 0.72, 0.40)
-const PA_HI := Color(0.96, 1.02, 0.70)
 
 # quarry layout
 const QY_SEAM := Vector2(1900, 262)          # the Old Quarry itself is in world_dig.gd since v1.5
@@ -567,30 +565,8 @@ func vx_pond_catch(fish: String) -> String:
 
 func draw_pasture_back() -> void:
 	var tms := float(Time.get_ticks_msec()) / 1000.0
-	var winter_pond: bool = G.season() == 3
-	draw_rect(Rect2(0, 0, 1280, 720), Color("10180a"))
-	for ty in 15:
-		for tx in 24:
-			var at := Vector2(256 + tx * 32, 140 + ty * 32)
-			var dk: float = vnoise(float(tx) / 5.0 + 21.0, float(ty) / 5.0 + 7.0) * 0.75 + vnoise(float(tx) / 1.6, float(ty) / 1.6) * 0.25
-			var gc: Color = PA_LO.lerp(PA_HI, dk)
-			if winter_pond: gc = gc.lerp(Color(1.25, 1.3, 1.35), 0.7)   # snow lies on the pasture as it does on the farm
-			_tile_tint("gr%d" % (int(hash_f(tx * 3 + 11, ty * 5 + 1) * 977.0) % 5), at, gc)
-	# a hedge along the back and the fell rising beyond it
-	draw_rect(Rect2(256, 140, 768, 56), Color(0.30, 0.42, 0.26))
-	for hx in 20:
-		Art.piece(self, "cl_tuft", Vector2(268.0 + float(hx) * 40.0, 196.0 + hash_f(hx, 3) * 6.0), 1.3, Color(0.52, 0.70, 0.40))
-	# the millpond: a dark bed, the water, a bright rim and slow rings where the fish rise
-	var pts := PackedVector2Array()
-	var rim := PackedVector2Array()
-	for k in 33:
-		var a: float = float(k) / 32.0 * TAU
-		var wob: float = 1.0 + 0.04 * sin(a * 3.0 + 1.0)
-		pts.append(PA_POND + Vector2(cos(a) * PA_POND_R.x, sin(a) * PA_POND_R.y) * wob)
-		rim.append(PA_POND + Vector2(cos(a) * (PA_POND_R.x + 8.0), sin(a) * (PA_POND_R.y + 6.0)) * 1.0)
-	draw_colored_polygon(rim, Color(0.42, 0.36, 0.24))
+	draw_out_room()
 	var frozen: bool = G.season() == 3
-	draw_colored_polygon(pts, Color(0.78, 0.86, 0.90) if frozen else Color(0.18, 0.32, 0.36))
 	if frozen:
 		# cracks in the ice, and the hole you fish through
 		for ck in 7:
@@ -607,11 +583,7 @@ func draw_pasture_back() -> void:
 		var lp := PA_POND + Vector2(-90.0 + float(li) * 46.0, 20.0 + sin(float(li) * 2.1) * 24.0)
 		draw_circle(lp, 7.0, Color(0.36, 0.56, 0.30))
 		draw_line(lp, lp + Vector2(6, -2), Color(0.18, 0.32, 0.36), 2.0)
-	if not frozen: draw_rect(Rect2(PA_POND.x - PA_POND_R.x * 0.6, PA_POND.y - 8.0, PA_POND_R.x * 1.2, 3), Color(1, 1, 1, 0.08 + 0.04 * sin(tms)))
-	for rd in 6:
-		Art.piece(self, "a13_reedL" if rd % 2 == 0 else "a13_reedS", PA_POND + Vector2(PA_POND_R.x * (0.55 + 0.08 * float(rd % 3)), -10.0 + float(rd) * 9.0), 0.7)
-	# the show ring: a trodden oval and a ring of hurdles
-	draw_colored_polygon(_oval(PA_RING, PA_RING_R), Color(0.62, 0.54, 0.36, 0.55))
+	# the show ring: hurdles round the trodden oval
 	for hk in 14:
 		var ha: float = float(hk) / 14.0 * TAU
 		if absf(ha - PI * 0.5) < 0.3: continue   # the gap you walk in by
@@ -628,13 +600,6 @@ func draw_pasture_back() -> void:
 				var fp := a0.lerp(a1, q) + Vector2(0, sin(q * PI) * 10.0)
 				var cols := [Color("3a6ad0"), Color("d04a3a"), Color("f0f0e8")]
 				draw_colored_polygon(PackedVector2Array([fp + Vector2(-5, 0), fp + Vector2(5, 0), fp + Vector2(0, 9)]), cols[fl % 3])
-	# a few wildflowers in the grass
-	for u in 40:
-		var up := Vector2(270.0 + hash_f(u, 51) * 740.0, 230.0 + hash_f(u, 53) * 370.0)
-		if ((up - PA_POND) / (PA_POND_R + Vector2(20, 20))).length() < 1.0: continue
-		if ((up - PA_RING) / PA_RING_R).length() < 1.1: continue
-		Art.piece(self, "cl_tuftg", up, 0.5 + hash_f(u, 55) * 0.4, Color(0.86, 0.96, 0.66))
-		if hash_f(u, 57) < 0.4: draw_circle(up + Vector2(4, -10), 2.5, [Color("f0e070"), Color("e8a0c8"), Color("f8f8f0")][u % 3])
 
 func _oval(c: Vector2, r: Vector2) -> PackedVector2Array:
 	var out := PackedVector2Array()
@@ -1020,7 +985,7 @@ func journal_book_cells() -> Array:
 		var leg: bool = G.is_leg(String(fk))
 		var hint := "Not caught yet."
 		if leg: hint = "A legend. %s has heard of it." % String(G.NPCS[String(St.STORIES[String(G.LEGENDS[fk].story)].who)].n)
-		elif bool(G.FISH[fk].get("tide", false)): hint = "Not caught yet. Only in the still pool of the sea cave, past Tidal Cove." if fk == "crescentfin" else "Not caught yet. The tarn on Highland Ridge%s." % (", mostly when it's snowing" if fk == "skyfin" else "") if G.OWN_FISH.ridge.has(fk) else "Not caught yet. Sunken Hollow%s." % (", after dark" if fk in G.NIGHT_FISH else "") if G.OWN_FISH.hollow.has(fk) else "Not caught yet. The flooded end of the Old Quarry." if G.OWN_FISH.quarry.has(fk) else "Not caught yet. Tidal Cove's rock pools, at low water."
+		elif bool(G.FISH[fk].get("tide", false)): hint = "Not caught yet. Only in the still pool of the sea cave, past Tidal Cove." if fk == "crescentfin" else "Not caught yet. The tarn on Highland Ridge%s." % (", mostly when it's snowing" if fk == "skyfin" else "") if G.OWN_FISH.ridge.has(fk) else "Not caught yet. Sunken Hollow%s." % (", after dark" if fk in G.NIGHT_FISH else "") if G.OWN_FISH.hollow.has(fk) else "Not caught yet. The flooded end of the Old Quarry." if G.OWN_FISH.quarry.has(fk) else "Not caught yet. The oasis in the Amber Waste." if G.OWN_FISH.waste.has(fk) else "Not caught yet. Tidal Cove's rock pools, at low water."
 		elif bool(G.FISH[fk].get("pot", false)): hint = "Not caught yet. Crab pots only."
 		elif G.FISH[fk].has("se"):
 			var sn: Array = []

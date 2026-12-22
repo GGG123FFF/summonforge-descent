@@ -2272,7 +2272,7 @@ const ROOM_MUSIC := {"hm_tolly": ["n_aquatic"], "hm_odo": ["n_aquatic"], "hm_wre
 	"glade": ["n_peaceful", "n_sunny"], "barn": ["n_goodtime"], "stable": ["n_goodtime"], "guild": ["n_adventure"], "cellar": ["n_quiet"],
 	"museum": ["n_calmvillage"], "harbour": ["n_boat", "n_aquatic"], "isle": ["n_mystical"],
 	"fen": ["n_mystical", "n_quiet"], "thorn": ["n_mystical", "n_peaceful"], "cove": ["n_aquatic", "n_boat"], "seacave": ["n_mystical"], "ridge": ["n_quiet", "n_peaceful"], "hollow": ["n_mystical", "n_quiet"], "fallcave": ["n_mystical"], "skerry": ["n_aquatic"], "choir": ["n_mystical"], "orchard": ["n_peaceful", "n_sunny"],
-	"pasture": ["n_sunny", "n_goodtime"], "quarry": ["10", "n_adventure"], "carvers": ["n_quiet"], "seedhouse": ["n_calmvillage", "n_quiet"], "vault": ["10", "n_adventure"], "observatory": ["n_quiet", "n_calmvillage"]}
+	"pasture": ["n_sunny", "n_goodtime"], "quarry": ["10", "n_adventure"], "carvers": ["n_quiet"], "waste": ["n_adventure", "n_sunny"], "dome": ["n_calmvillage"], "noon": ["n_quiet"], "boathouse": ["n_quiet"], "seedhouse": ["n_calmvillage", "n_quiet"], "vault": ["10", "n_adventure"], "observatory": ["n_quiet", "n_calmvillage"]}
 
 func world_music() -> void:
 	if room != "":
@@ -2931,6 +2931,7 @@ const ROOMS := {
 	"thorn": {"n": "Thornwood", "fl": "ci_plank"},
 	"ridge": {"n": "Highland Ridge", "fl": "ci_stone"}, "hollow": {"n": "Sunken Hollow", "fl": "ci_stone"}, "fallcave": {"n": "The cave behind the fall", "fl": "ci_stone"}, "choir": {"n": "The Drowned Choir", "fl": "ci_stone"},
 	"cove": {"n": "Tidal Cove", "fl": "ci_plank"}, "seacave": {"n": "The sea cave", "fl": "ci_stone"}, "skerry": {"n": "The Skerry", "fl": "ci_plank"}, "carvers": {"n": "The carvers' room", "fl": "ci_stone"},
+	"waste": {"n": "The Amber Waste", "fl": "ci_stone"}, "dome": {"n": "The Great Dome", "fl": "ci_stone"}, "noon": {"n": "The Hall of Noon", "fl": "ci_stone"}, "boathouse": {"n": "The old boathouse", "fl": "ci_plank"},
 }
 const HARBOUR_DOOR := Vector2(3952, 4406)   # v0.55: the foot of the pier on Lantern Quay, at the end of the Harbour Road
 const MUSEUM_DOOR := Vector2(880, 2720)   # v0.57: across Hall Green from the Elder
@@ -3189,6 +3190,7 @@ func room_blocked(p: Vector2) -> bool:
 		var onpier: bool = p.x >= 596.0 and p.x <= 684.0 or (p.y <= 350.0 and p.x >= 560.0 and p.x <= 720.0)
 		if p.y < 440.0 and not onpier: return true
 		if p.distance_to(HB_ODO) < 26.0 and room_staffed(room) and P.pos.distance_to(HB_ODO) >= 26.0: return true
+	elif room == "fen" and fen_deep(p): return true
 	elif room == "isle":
 		var e: Vector2 = (p - Vector2(640, 470)) / Vector2(270, 130)
 		if e.length() > 1.0: return true
@@ -3254,8 +3256,8 @@ func leave_room_now() -> void:
 # ---- doors (v0.60): the one table of where each place lets you out, and which way you face when it does
 # which way the screen wipes going in; anything not here is a plain door and fades
 # rooms bigger than a screen, with their own coordinates and camera (world_wood.gd, world_cove.gd)
-const ZONES := ["thorn", "cove", "ridge", "hollow", "quarry"]
-const ROOM_WIPE := {"ridge": "up", "hollow": "up", "fallcave": "up", "choir": "up", "cove": "right", "seacave": "up", "glade": "left", "orchard": "left", "fen": "left", "pasture": "up", "harbour": "down", "quarry": "right", "carvers": "up", "vault": "up", "pass": "up", "thorn": "left"}
+const ZONES := ["thorn", "cove", "ridge", "hollow", "quarry", "waste"]
+const ROOM_WIPE := {"ridge": "up", "hollow": "up", "fallcave": "up", "choir": "up", "cove": "right", "seacave": "up", "glade": "left", "orchard": "left", "fen": "left", "pasture": "up", "harbour": "down", "quarry": "right", "carvers": "up", "waste": "right", "dome": "up", "noon": "up", "boathouse": "up", "vault": "up", "pass": "up", "thorn": "left"}
 
 func door_out(r: String) -> Vector2:
 	match r:
@@ -3397,7 +3399,6 @@ func enter_camp_now() -> void:
 
 # ---------------------------------------------------------------- the barn (upgrade and house animals) and the companion stable
 const GLADE_BANK := Vector2(690, 330)
-const GLADE_LO := Color(0.58, 0.74, 0.54)
 # Twelve places in the valley with something under them, in the same order as G.OSECRETS.
 # You will never find these by walking over them: your companion smells one out per day.
 const OSPOTS := [
@@ -3405,11 +3406,6 @@ const OSPOTS := [
 	Vector2(3158, 1160), Vector2(900, 3900), Vector2(1540, 4010), Vector2(300, 3480),
 	Vector2(2900, 2860), Vector2(3872, 4410), Vector2(4172, 4430), Vector2(1180, 4270)]   # v0.55: the harbour's two on Lantern Quay, the gate's at the new gate
 
-const FEN_LO := Color(0.34, 0.44, 0.34)
-const FEN_HI := Color(0.60, 0.68, 0.48)
-const ORCH_LO := Color(0.52, 0.68, 0.40)
-const ORCH_HI := Color(0.92, 1.00, 0.72)
-const GLADE_HI := Color(0.94, 1.04, 0.84)
 
 func glade_herb_pos(i: int) -> Vector2:
 	return [Vector2(400, 540), Vector2(640, 530), Vector2(900, 550)][clampi(i, 0, 2)]
@@ -3551,6 +3547,7 @@ const WILD_NODES := {
 	"thorn": [Vector2(1290, 640), Vector2(520, 1440), Vector2(300, 700), Vector2(1110, 1420), Vector2(620, 170), Vector2(900, 190)],
 	"ridge": [Vector2(470, 330), Vector2(860, 320), Vector2(1240, 300), Vector2(2260, 320), Vector2(330, 860), Vector2(1000, 1050), Vector2(2150, 830), Vector2(2700, 1040)],
 	"hollow": [Vector2(180, 1050), Vector2(300, 1200), Vector2(980, 1200), Vector2(1140, 1230), Vector2(1880, 900), Vector2(1740, 1060), Vector2(1600, 380), Vector2(1730, 460)],
+	"waste": [Vector2(330, 1210), Vector2(1210, 1090), Vector2(1900, 1190), Vector2(1500, 330), Vector2(2560, 470), Vector2(1050, 1340), Vector2(2180, 1260), Vector2(640, 420)],
 	"cove": [Vector2(240, 430), Vector2(520, 390), Vector2(790, 450), Vector2(1000, 370), Vector2(110, 500), Vector2(560, 780), Vector2(1110, 730), Vector2(1470, 660)]}
 const WILD_SECRETS := {
 	"fen": [Vector2(320, 470), Vector2(1000, 330), Vector2(640, 250)],
@@ -3559,6 +3556,7 @@ const WILD_SECRETS := {
 	"thorn": [Vector2(1000, 700), Vector2(400, 1390), Vector2(1260, 1440)],
 	"ridge": [Vector2(760, 830), Vector2(1880, 340), Vector2(2560, 860)],
 	"hollow": [Vector2(1700, 350), Vector2(1050, 1240), Vector2(1900, 1020)],
+	"waste": [Vector2(220, 640), Vector2(1700, 1270), Vector2(2000, 380)],
 	"cove": [Vector2(380, 500), Vector2(900, 480), Vector2(640, 320)]}
 
 # the gatherables, and the one spot your companion has decided is interesting today
@@ -3629,87 +3627,39 @@ func wild_interact(id: String) -> bool:
 		Sfx.play("secret", -3.0); G.save(); return true
 	return false
 
-# which fen cells hold standing water. Cached: it never changes, and the gather spots are
-# forced dry so you are never asked to pick reedmace out of open water.
-var _fen_wet: Array = []
-func fen_wet() -> Array:
-	if not _fen_wet.is_empty(): return _fen_wet
-	for ty in 15:
-		var row: Array = []
-		for tx in 24:
-			row.append(vnoise(float(tx) / 3.4 + 5.0, float(ty) / 3.4 + 2.0) > 0.62)
-		_fen_wet.append(row)
-	var dry: Array = []
-	dry.append_array(WILD_NODES["fen"]); dry.append_array(WILD_SECRETS["fen"])
-	dry.append(Vector2(640, 600))
-	for d in dry:
-		var cx: int = int((float(d.x) - 256.0) / 32.0)
-		var cy: int = int((float(d.y) - 140.0) / 32.0)
-		for oy in range(cy - 1, cy + 2):
-			for ox in range(cx - 1, cx + 2):
-				if oy >= 0 and oy < 15 and ox >= 0 and ox < 24: _fen_wet[oy][ox] = false
-	return _fen_wet
+# the pools you'd go in up to the neck: the same three shapes as tools/bake_rooms.py
+const FEN_POOLS := [[Vector2(690, 385), Vector2(86, 38)], [Vector2(452, 428), Vector2(52, 26)], [Vector2(880, 392), Vector2(48, 22)]]
+func fen_deep(p: Vector2) -> bool:
+	for q in FEN_POOLS: if ((p - Vector2(q[0])) / (Vector2(q[1]) + Vector2(2, 2))).length() < 1.0: return true
+	return false
 
-func fen_is_wet(tx: int, ty: int) -> bool:
-	if tx < 0 or tx > 23 or ty < 0 or ty > 14: return false
-	return bool(fen_wet()[ty][tx])
+# the four outdoor places that fit on one screen (v1.6): a whole picture each, right to the edges, with a snowy one for winter
+const OUT_ROOMS := ["glade", "orchard", "pasture", "fen"]
+func draw_out_room() -> void:
+	var se: int = G.season()
+	var nm: String = "room_%s%s.png" % [room, "_w" if se == 3 and room != "fen" else ""]
+	draw_texture(Art.tex(nm), Vector2.ZERO, [Color(1.0, 1.0, 0.96), Color.WHITE, Color(1.0, 0.90, 0.74), Color(0.90, 0.94, 1.0) if room == "fen" else Color.WHITE][se])
 
 # The Hollow Fen: standing water, peat hummocks, reeds and a low mist. Nothing stands up straight.
 func draw_fen_back() -> void:
 	var tms := float(Time.get_ticks_msec()) / 1000.0
-	var wet: Array = fen_wet()
-	draw_rect(Rect2(0, 0, 1280, 720), Color("0a1410"))
-	# peat first, everywhere, so the water has a bed to sit in
-	for ty in 15:
-		for tx in 24:
-			var at := Vector2(256 + tx * 32, 140 + ty * 32)
-			var dk: float = vnoise(float(tx) / 3.4 + 5.0, float(ty) / 3.4 + 2.0)
-			_tile_tint("gr%d" % (int(hash_f(tx * 3 + 7, ty * 5 + 1) * 977.0) % 5), at, FEN_LO.lerp(FEN_HI, dk))
-	# the bank: a mud lip drawn on the dry side of every waterline
-	for ty in 15:
-		for tx in 24:
-			if bool(wet[ty][tx]): continue
-			var at2 := Vector2(256 + tx * 32, 140 + ty * 32)
-			if fen_is_wet(tx, ty + 1): draw_rect(Rect2(at2.x, at2.y + 25, 32, 7), Color(0.26, 0.23, 0.16, 0.55))
-			if fen_is_wet(tx, ty - 1): draw_rect(Rect2(at2.x, at2.y, 32, 6), Color(0.26, 0.23, 0.16, 0.45))
-			if fen_is_wet(tx - 1, ty): draw_rect(Rect2(at2.x, at2.y, 6, 32), Color(0.26, 0.23, 0.16, 0.45))
-			if fen_is_wet(tx + 1, ty): draw_rect(Rect2(at2.x + 26, at2.y, 6, 32), Color(0.26, 0.23, 0.16, 0.45))
-	# then the water, with its own depth and a pale rim where it meets the peat
-	for ty in 15:
-		for tx in 24:
-			if not bool(wet[ty][tx]): continue
-			var at3 := Vector2(256 + tx * 32, 140 + ty * 32)
-			water_cell(1, 1, at3)
-			var deep: float = 0.0
-			for o in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
-				if fen_is_wet(tx + o.x, ty + o.y): deep += 0.25
-			draw_rect(Rect2(at3, Vector2(32, 32)), Color(0.10, 0.17, 0.16, 0.30 + deep * 0.26))
-			if deep < 1.0: draw_rect(Rect2(at3, Vector2(32, 32)), Color(0.58, 0.70, 0.62, 0.10))
-			# slow ripple, so the pools are not sheets of paint
-			var rr: float = sin(tms * 1.1 + float(tx) * 0.7 + float(ty) * 0.4)
-			if rr > 0.86: draw_rect(Rect2(at3.x + 6, at3.y + 12 + rr * 4.0, 20, 2), Color(0.76, 0.86, 0.82, 0.20))
-	draw_rect(Rect2(256, 140, 768, 90), Color(0.06, 0.12, 0.10, 0.6))
-	for i in 13:
-		Art.piece(self, "cl_pineT" if i % 3 == 0 else "a11_pine", Vector2(272.0 + float(i) * 60.0 + hash_f(i, 3) * 14.0, 212.0 + hash_f(i, 9) * 14.0), 0.9, Color(0.70, 0.78, 0.70))
-	# reeds, thicker at the waterline
-	for r in 110:
-		var rp := Vector2(264.0 + hash_f(r, 11) * 748.0, 240.0 + hash_f(r, 13) * 360.0)
-		var rtx: int = int((rp.x - 256.0) / 32.0)
-		var rty: int = int((rp.y - 140.0) / 32.0)
-		var edge: bool = not fen_is_wet(rtx, rty) and (fen_is_wet(rtx + 1, rty) or fen_is_wet(rtx - 1, rty) or fen_is_wet(rtx, rty + 1) or fen_is_wet(rtx, rty - 1))
-		if fen_is_wet(rtx, rty) and not edge and hash_f(r, 37) > 0.35: continue
-		var sway: float = sin(tms * 0.8 + hash_f(r, 17) * 6.3) * 2.0
-		if edge and hash_f(r, 41) > 0.45:
-			Art.piece(self, "g_n_reed", rp + Vector2(sway, 0), 0.8 + hash_f(r, 23) * 0.3, Color(0.78, 0.86, 0.62))
-		else:
-			Art.piece(self, "cl_tuft" if hash_f(r, 19) < 0.5 else "cl_tuftg", rp + Vector2(sway, 0), 0.55 + hash_f(r, 23) * 0.5, Color(0.80, 0.82, 0.56))
-	# mist lying in the hollows, kept inside the clearing
-	for m in 9:
-		var mx: float = 330.0 + fposmod(tms * 5.0 + float(m) * 140.0, 620.0)
-		var my: float = 300.0 + hash_f(m, 29) * 260.0
+	draw_out_room()
+	for i in 14:                 # the water moves, a little
+		var rr: float = sin(tms * 0.9 + hash_f(i, 3) * 6.3)
+		var rp := Vector2(40.0 + hash_f(i, 5) * 1200.0, 240.0 + hash_f(i, 7) * 440.0)
+		if i < 6: rp = Vector2(FEN_POOLS[i % 3][0]) + Vector2((hash_f(i, 5) - 0.5) * 60.0, (hash_f(i, 7) - 0.5) * 22.0)
+		elif rp.x > 200.0 and rp.x < 1080.0: continue
+		if rr > 0.0: draw_arc(rp, 4.0 + rr * 14.0, 0, TAU, 16, Color(0.70, 0.86, 0.80, 0.22 * (1.0 - rr)), 1.5)
+	# two big reeds by each pool, leaning about
+	for i in 6:
+		var q: Array = FEN_POOLS[i / 2]
+		Art.piece(self, "a13_reedS", Vector2(q[0]) + Vector2((-1.0 if i % 2 == 0 else 1.0) * (Vector2(q[1]).x + 6.0) + sin(tms * 0.8 + float(i)) * 2.0, 8), 0.8, Color(0.80, 0.86, 0.70))
+	# mist, on its way across
+	for m in 16:
+		var mx: float = fposmod(tms * 6.0 + float(m) * 140.0, 1480.0) - 100.0
+		var my: float = 200.0 + hash_f(m, 29) * 460.0
 		for lump in 6:
 			var lx: float = mx + float(lump) * 26.0 - 65.0
-			if lx < 296.0 or lx > 984.0: continue
 			draw_circle(Vector2(lx, my + sin(float(lump)) * 5.0), 30.0, Color(0.80, 0.88, 0.86, 0.045))
 	# will-o-the-wisps over the water
 	for q in 5:
@@ -3720,37 +3670,14 @@ func draw_fen_back() -> void:
 
 # The Old Orchard: rows gone crooked, long grass, windfalls under every tree.
 func draw_orchard_back() -> void:
+	draw_out_room()
 	var tms := float(Time.get_ticks_msec()) / 1000.0
-	draw_rect(Rect2(0, 0, 1280, 720), Color("121a0c"))
-	for ty in 15:
-		for tx in 24:
-			var at := Vector2(256 + tx * 32, 140 + ty * 32)
-			var dk: float = vnoise(float(tx) / 4.5 + 9.0, float(ty) / 4.5 + 4.0)
-			_tile_tint("gr%d" % (int(hash_f(tx * 7 + 2, ty * 3 + 6) * 977.0) % 5), at, ORCH_LO.lerp(ORCH_HI, dk))
-	draw_rect(Rect2(256, 140, 768, 84), Color(0.07, 0.12, 0.05, 0.62))
-	# the old wall along the back
-	for bx in 24:
-		var wy: float = 212.0 + sin(float(bx) * 0.8) * 3.0
-		draw_rect(Rect2(256.0 + float(bx) * 32.0, wy, 32, 26), Color(0.44, 0.41, 0.35))
-		draw_rect(Rect2(256.0 + float(bx) * 32.0, wy, 32, 4), Color(0.60, 0.57, 0.50))
-		for st in 3:
-			draw_rect(Rect2(256.0 + float(bx) * 32.0 + float(st) * 11.0, wy + 6.0 + float(st % 2) * 9.0, 9, 7), Color(0.38, 0.36, 0.31))
-	# four crooked rows of fruit trees, each leaning its own way
-	for rowi in 3:
-		for ti in 5:
-			var tp := Vector2(340.0 + float(ti) * 155.0 + float(rowi) * 26.0, 300.0 + float(rowi) * 112.0)
-			var lean: float = sin(tms * 0.5 + hash_f(ti, rowi) * 6.3) * 2.0
-			draw_circle(tp + Vector2(0, 12), 20, Color(0, 0, 0, 0.18))
-			Art.piece(self, ["cl_apple", "cl_pear", "cl_cherry"][(ti + rowi) % 3], tp + Vector2(lean, 0), 1.25)
-			# windfalls in the grass
-			for wf in 3:
-				if hash_f(ti * 5 + wf, rowi) > 0.55: continue
-				var wp := tp + Vector2((hash_f(wf, ti) - 0.5) * 60.0, 14.0 + hash_f(wf, rowi) * 16.0)
-				draw_circle(wp + Vector2(0, 1), 3.0, Color(0, 0, 0, 0.18))
-				draw_circle(wp, 3.0, [Color("c23a2e"), Color("c8a232"), Color("8e2a3a")][(ti + wf) % 3])
-	for u in 46:
-		var up := Vector2(268.0 + hash_f(u, 37) * 744.0, 250.0 + hash_f(u, 41) * 350.0)
-		Art.piece(self, "cl_tuftg", up, 0.6 + hash_f(u, 43) * 0.5, Color(0.86, 0.94, 0.70))
+	var se: int = G.season()
+	if se == 3: return
+	for i in 16:                 # petals in spring, leaves the rest of the year
+		var u: float = fposmod(tms * (0.05 + hash_f(i, 3) * 0.04) + hash_f(i, 5), 1.0)
+		var at := Vector2(280.0 + hash_f(i, 7) * 720.0 + sin(tms * 0.9 + float(i)) * 22.0 + u * 60.0, 250.0 + hash_f(i, 11) * 220.0 + u * 130.0)
+		draw_rect(Rect2((at / 2.0).round() * 2.0, Vector2(4, 2)), Color([Color("f8d0e0"), Color("8ec860"), Color("e0903c")][se], 0.9 * sin(u * PI)))
 
 # Wick's hot spring (v0.50): the game's pool art among the glade's trees, steaming once it's open
 const HS_POS := Vector2(620, 300)
@@ -3775,30 +3702,8 @@ func draw_hot_spring(tms: float) -> void:
 		draw_circle(sp, sr, Color(1, 1, 1, 0.24 * (1.0 - ph) * (1.25 if G.season() == 3 else 1.0)))
 
 func draw_glade_back() -> void:
-	# Greenwood Glade was two flat green rectangles with a noise wash. It is the one place in the
-	# game that is meant to feel like a clearing in old woodland, so it gets real turf, a canopy
-	# edge, dappled light through the leaves and bees working whatever is in flower.
-	draw_rect(Rect2(0, 0, 1280, 720), Color("0c1a10"))
+	draw_out_room()
 	var tms := float(Time.get_ticks_msec()) / 1000.0
-	for ty in 15:
-		for tx in 24:
-			var at := Vector2(256 + tx * 32, 140 + ty * 32)
-			var dk: float = vnoise(float(tx) / 5.0 + 3.0, float(ty) / 5.0 + 8.0) * 0.72 + vnoise(float(tx) / 1.8, float(ty) / 1.8) * 0.28
-			_tile_tint("gr%d" % (int(hash_f(tx * 5 + 1, ty * 3 + 2) * 977.0) % 5), at, GLADE_LO.lerp(GLADE_HI, dk))
-	# the clearing is ringed by trees: a dark canopy band at the back and trunks down both sides
-	draw_rect(Rect2(256, 140, 768, 96), Color(0.05, 0.14, 0.07, 0.72))
-	for i in 15:
-		var tx2: float = 268.0 + float(i) * 52.0 + hash_f(i, 5) * 18.0
-		Art.piece(self, "cl_oak%d" % (1 + int(hash_f(i, 9) * 4.0) % 4), Vector2(tx2, 214.0 + hash_f(i, 3) * 16.0), 1.15)
-	for sdy in 7:
-		var syy: float = 262.0 + float(sdy) * 46.0 + hash_f(sdy, 11) * 20.0
-		Art.piece(self, "cl_pineT", Vector2(276.0 + hash_f(sdy, 2) * 14.0, syy), 1.0)
-		Art.piece(self, "cl_pineS", Vector2(1004.0 - hash_f(sdy, 7) * 14.0, syy + 22.0), 1.0)
-	# undergrowth round the edges so the grass does not just stop at the trees
-	for u in 40:
-		var up := Vector2(272.0 + hash_f(u, 13) * 736.0, 250.0 + hash_f(u, 17) * 350.0)
-		if up.x > 330.0 and up.x < 950.0 and up.y > 300.0: continue
-		Art.piece(self, "cl_tuftg" if hash_f(u, 23) < 0.7 else "a11_fern", up, 0.8 + hash_f(u, 29) * 0.5, Color(0.80, 0.95, 0.76))
 	# the wildflower bank, once it is sown: a drift of colour the bees work over
 	if G.bank_built():
 		for bf in 54:
@@ -4731,13 +4636,14 @@ func draw_room(f: Font) -> void:
 					_tile_tint(String(rd.fl), at, FLOOR_LO.lerp(FLOOR_HI, fk2))
 	for wx in [480.0, 800.0]:
 		if room == "house" or room == "elder": Art.piece_tl(self, "fu_T_win", Vector2(wx, 172), Vector2(64, 64))
-	# the way out: a worn mat on a stone sill, rather than a brown box
-	draw_rect(Rect2(598, 592, 84, 30), Color("4a4036"))
-	draw_rect(Rect2(602, 596, 76, 22), Color("6a4a26"))
-	for mi in 6:
-		draw_rect(Rect2(606.0 + float(mi) * 12.0, 598, 7, 18), Color("7d5a30"))
-	draw_rect(Rect2(598, 592, 84, 30), Color("241a10"), false, 2.0)
-	draw_string(f, Vector2(540, 134), rd.n.capitalize(), HORIZONTAL_ALIGNMENT_CENTER, 200, 16, Color("f0e0c0"))
+	if not OUT_ROOMS.has(room):
+		# the way out: a worn mat on a stone sill, rather than a brown box
+		draw_rect(Rect2(598, 592, 84, 30), Color("4a4036"))
+		draw_rect(Rect2(602, 596, 76, 22), Color("6a4a26"))
+		for mi in 6:
+			draw_rect(Rect2(606.0 + float(mi) * 12.0, 598, 7, 18), Color("7d5a30"))
+		draw_rect(Rect2(598, 592, 84, 30), Color("241a10"), false, 2.0)
+		draw_string(f, Vector2(540, 134), rd.n.capitalize(), HORIZONTAL_ALIGNMENT_CENTER, 200, 16, Color("f0e0c0"))
 	if room == "glade":
 		for hi2 in G.GLADE_HERBS:
 			if G.glade_herb_ready(hi2): Art.piece(self, G.forage_node(String(G.glade_herb_item(hi2))), glade_herb_pos(hi2), 1.6)
@@ -4788,7 +4694,10 @@ func draw_room(f: Font) -> void:
 				else:
 					draw_circle(P.pos + Vector2(0, 2), 12, Color(0, 0, 0, 0.22))
 					draw_me(P.pos + Vector2(0, 8), tms)
-	if room != "skerry": draw_room_light()      # out of doors
+	if OUT_ROOMS.has(room):
+		var sky: Color = sky_tint()
+		if sky.a > 0.004: draw_rect(Rect2(0, 0, 1280, 720), sky)
+	elif room != "skerry": draw_room_light()      # out of doors
 
 # ---------------------------------------------------------------- npc menus
 func c2_feast() -> void:
@@ -5388,6 +5297,7 @@ func start_fish(sea: bool = false) -> void:
 	if G.pet_perk_is("parrot"): wait_mod *= 1.0 - 0.35 * G.pet_power()  # a lookout on your shoulder
 	if G.flag_get("tolly_lure"): wait_mod *= G.LURE_BITE  # Tolly's lure, for a full catch log
 	if G.home_today("tolly"): wait_mod *= 0.75
+	elif int(G.s.get("bh_bait", -1)) == int(G.s.day): wait_mod *= 0.8      # the tin on the boathouse bench (world_shed.gd)
 	if int(G.s.get("river_day", -1)) == int(G.s.day): wait_mod *= 0.7      # you fished with them this morning (world_folk.gd)
 	if sea and G.flag_get("cave_float"): wait_mod *= 0.9
 	var zone_bonus: float = rod_tier * 0.03  # +0.03 zone width per tier

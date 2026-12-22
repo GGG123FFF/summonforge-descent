@@ -22,7 +22,9 @@ Read this first. Find things with `grep -n 'func name' project/*.gd`, then read 
 | world_reach.gd | v1.1: Highland Ridge and Sunken Hollow (zones "ridge", "hollow"; rooms "fallcave", "choir"), their ways in and out, seams, lamps puzzle, sledge and ladder (`glide_go`). Extends world_end | 640 |
 | world_works.gd | v1.1: works board, Long Table, lamp hooks, small days, vow stone, the Skerry, later-story scenes, the pin, "who's where" map page. Extends world_reach | 560 |
 | world_dig.gd | v1.5: the Old Quarry as a zone (`OG_*`), the carvers' room, block tram, banker bench, "The Eighth Stone", the shipping bin (`draw_bin`), and where a fishing line lands (`cast_water`, `cast_spot`). Extends world_works | 620 |
-| world.gd | test layer ONLY: extends world_dig (then world_works, world_reach, world_end, world_quay, world_folk, world_cove, world_wood, world_valley, world_land, world_core). `_setup_shot()` presets (--shot=name) and `run_tests()` (--selftest, ~1900 checks in one function; use unique local names). The scene attaches this file. | 2232 |
+| world_waste.gd | v1.6: the Amber Waste as a zone (`AW_*`), the Great Dome ("dome") and the Hall of Noon ("noon"), Salt Road and Glass Stair, the dig and the sun floor, Saltmarket, glass bench, the heat, "A Price Agreed". Extends world_dig | 640 |
+| world_shed.gd | v1.6: inside the old boathouse ("boathouse"), "Under the Sheet", Tolly's boat on the river, Sefa in the dome. Extends world_waste | 150 |
+| world.gd | test layer ONLY: extends world_shed (then world_waste, world_dig, world_works, world_reach, world_end, world_quay, world_folk, world_cove, world_wood, world_valley, world_land, world_core). `_setup_shot()` presets (--shot=name) and `run_tests()` (--selftest, ~2100 checks in one function; use unique local names). The scene attaches this file. | 2232 |
 | g.gd | autoload G: save state `G.s`, all data tables (crops, fish, dishes, pets, villagers, heart events, achievements), economy rules | 2761 |
 | combat.gd | combat scene (Descent floors, bosses) + its own --selftest | 2442 |
 | cardlib.gd | v1.2, autoload "Cl": card data, what you own (G.s.cg), where each card comes from (`_home` lists per villager, `FEATS` for the 50 legendaries, `hint`), packs, guardian/vow cards, tags, strength, decks (`deck_for`, `toggle`, `build` quick decks, `readout`, `advice`). | 330 |
@@ -30,7 +32,8 @@ Read this first. Find things with `grep -n 'func name' project/*.gd`, then read 
 | cards.gd | the card table: Summonforge played natively against a villager. Rules (op lists in `run_op`), villager AI (`ops_value`), `forecast` (what an attack will do), `why_not`, `aim` (pointer to the best target), forfeit, end screen, drawing. Entry: npc_menu -> world_core `card_table(id, night)`. Dev: `--shot=pick/open/board/hand/attack/aim/unit/hit/ask/done/rival`, `--powersim`, `--cardsim=<games> --simseed= --simout=` (per-card win rates), `--padplay` (a whole game through real pad events). | 1950 |
 | cardbook.gd | v1.2, the card book: grid, filters, sorts, missing-card hints, deck building, pack opening. Entry: world_core `card_book(pack)` or the table's Card book button (then it goes back there). `--shot=book/miss/leg/burrow/pack/packs`. | 330 |
 | cardroad.gd | v1.4, the solo card modes: Champions (eight bosses) and The Long Road (run mode). Drawing and input only; the rules are `champ_*`, `mast_*` and `road_*` in cardlib.gd and the `boon_*` hooks in cards.gd. Entry: the "Play" button in the card book. Games run in cards.tscn with `G.card_duel = {"champ": i, "hard": b}` or `{"road": 1}` and come back here. `--shot=champ/champall/new/map/card/relic/camp/event/train`, `--padplay` walks a road on the A button. | 330 |
-| hub.gd | title screen, options, in-game updater (stage_dir/copy_tree/write_helper/updtest) + its own --selftest | 659 |
+| hub.gd | title screen, options, in-game updater (`check_update`, `_on_fetched`, `install_packed`; zip fallback `start_zip`) + its own --selftest | 830 |
+| upd.gd | v1.6: fetches an update: file list from the GitHub API, git fingerprints, only what changed; `install_exe` builds, tries and swaps the packed Deck build | 240 |
 | art.gd | autoload Art: atlas lookups, Art.piece/person/panel/button | 542 |
 | save.gd | autoload Save | 93 |
 | inp.gd | autoload Inp (keyboard/pad) | 292 |
@@ -76,7 +79,7 @@ Read this first. Find things with `grep -n 'func name' project/*.gd`, then read 
 - Eating in fights (v0.54.1, combat.gd): `food_in_hand`, `food_heal`, `try_eat` (`EAT_GAP`, `EAT_LOCK`, `eat_cd`); A calls `mine_pick`/`mine_interact` first in the mine. Item pictures: `G.item_icon` (dishes via `DISH_ICON` or main ingredient + plate flag, `PRODUCT_ICON`, machine goods via their input, quality via the plain id); `art/food_icons.png` (`na_*`, Ninja Adventure CC0 + a drawn cheese); `icon_tests()` in world.gd.
 - Placement (v0.54): `keep_*` / `tree_blocked` (world_core, above `draw_tree`) hide any tree whose trunk lands in a structure's base. Structures register from the `ds` queue each frame (`keep_scan`), plus cart stops, the board and the temple ruins. `placement_tests()` in world.gd guards cart stops, prop overlaps and button clashes. The sweep audit: `--shot=atlasb --audit` writes `res://audit_atlasb.json` (each record tagged with its sweep tile) for an offline overlap check.
 - Game data / balance: g.gd (`G.SEASON_DAYS`, `CROPS`, `FISH`, `DISHES`, `PET_*`, `HEART_EVENTS`, `BDAYS`).
-- Updater: hub.gd (`_on_zip_done`, `copy_tree`, `same_file`, `write_helper`, `upd_report`).
+- Updater: upd.gd (`start`, `line`, `pct`, `make_pack`, `make_exe`, `install_exe`) and hub.gd (`_on_fetched`, `install_packed`, `upd_applied`, `start_zip` when there's no file list, `upd_report`).
 - A new screenshot preset: `_setup_shot()` in world.gd (add a `"name":` arm). Start it with `G.fresh()`: the selftest leaves its last save on disk.
 - A new storyline: add it to `St.STORIES` + `St.ORDER`; hook its counters with `St.bump("key")` where the thing happens; tests in world.gd `test_valley()`.
 - A collection screen (bag, a Journal book, the market stall): the paged grid in world_core (grep `the paged grid`): cells `{n, c, icon, dim, pad, lines}`, `pg_step`/`pg_jump`/`pg_settle` for the d-pad and LT/RT (actions `pg_prev`/`pg_next`, checked before block/attack in `panel_tick`), `pg_draw` for the page + detail box + counter. Journal sections: `JOURNAL_SUBS` in core, drawn and driven by `vx_draw_journal`/`vx_journal_input` in world_valley.gd; books come from `journal_book_cells()`.
@@ -125,10 +128,10 @@ Read this first. Find things with `grep -n 'func name' project/*.gd`, then read 
 ## Test and ship loop
 ```
 GD=/home/claude/tools/Godot_v4.3-stable_linux.x86_64   # from /home/claude/summonforge-descent/project
-timeout 170 $GD --headless --path . res://world.tscn --quit-after 60 -- --selftest   # 1961 PASS / 0 FAIL at v1.5.0 (prints a BALANCE line: farming year, quarry year, full-play year)
-timeout 120 $GD --headless --path . res://combat.tscn --quit-after 60 -- --selftest  # 184/0 at v1.5.0
-timeout 120 $GD --headless --path . res://hub.tscn --quit-after 30 -- --selftest     # 148/0 at v1.5.0
-timeout 170 $GD --headless --path . res://cards.tscn --quit-after 20000 -- --selftest # 169/0 at v1.5.0 (card table, book, decks, sources, pictures; ~1 min)
+timeout 170 $GD --headless --path . res://world.tscn --quit-after 60 -- --selftest   # 2130 PASS / 0 FAIL at v1.6.0 (prints a BALANCE line: farming year, quarry year, full-play year)
+timeout 120 $GD --headless --path . res://combat.tscn --quit-after 60 -- --selftest  # 184/0 at v1.6.0
+timeout 120 $GD --headless --path . res://hub.tscn --quit-after 30 -- --selftest     # 153/0 at v1.6.0
+timeout 170 $GD --headless --path . res://cards.tscn --quit-after 20000 -- --selftest # 169/0 at v1.6.0 (card table, book, decks, sources, pictures; ~1 min)
 ```
 Count with `grep -c '^PASS'` / `'^FAIL'`. Screenshot: `xvfb-run -a -s "-screen 0 1280x720x24" $GD --rendering-driver opengl3 --path . res://world.tscn -- --shot=<name>`. Delete shot_*.png and .godot before zipping.
 
@@ -266,3 +269,13 @@ Not ported yet (export skips them): Terrain (tr_*) and Set traps (set_*), the Va
 - hub.gd `click_at` returns after ONE press. A press can change the page, and with it every row's position, so never carry on down a list after `go()`. The selftest clicks every page from top to bottom.
 - `Save.setting/set_setting` keep one ConfigFile in memory. Don't open settings.cfg anywhere else.
 - Dev shots: `--shot=in_quarry-X_Y[_n]`, `in_carvers-X_Y`, `cast_u|d|l|r|river|quarry`, `arm_spear|hammer|wind|sword`; hub `--shot=main|options|...`.
+
+## v1.6: the Amber Waste, whole pictures for the one-screen places, the boathouse, an updater that works on the Deck
+- Zone "waste" 2816 x 1664. Ground and sprites: `python3 -I tools/bake_waste.py <TilesetDesert.png> <Reef Content> project/art` -> waste_ground.png, waste.png (`wa_*`, `f_i_*`). `SQUARE/OASIS/SUN/DIG/PATHS` in the tool match `AW_*` in world_waste.gd. The three people (`npc_sefa/idra/haddo.png`) are at the end of tools/bake_folk.py.
+- Data in g.gd ("the Amber Waste"): `waste_open()` (Stone circle), `dig_brush`, `tiles_lay`, `stair_mend`, `blow_next/blow_finish`, `SALT_SWAPS`. State: `s.tiles`, `s.tiles_laid`, `s.tile_day`, `s.wdig`, `s.salt_day`, `s.well_day`, `s.dome_day`. Flags: waste_seen, sun_floor, noon_seen, noon_chest, glass_stair, blown_*, price_done, bh_open, tom_boat, tom_done.
+- The heat: `heat_on()` (10am to 4pm, clear or rain, not after the well) and `ws_shade(p)`; one energy every 6 s in the open, never below 15. Soft sand: `in_soft(p)`, through `mount_mult()`.
+- The gap in the wood for the Salt Road: `salt_gap(p)`, through `forest_hole` / `forest_floor_hole`.
+- One-screen places: `python3 -I tools/bake_rooms.py project/art` -> room_<glade|orchard|pasture|fen>.png (`_w` for snow, not the fen), room_dome/noon/boathouse.png, shed.png (`bh_*`). `OUT_ROOMS` + `draw_out_room()` in world_core draw them right to the edges and give them the sky's colour at night. `FEN_POOLS` is solid and must match the tool. Run bake_waste before bake_rooms (it borrows `wa_rug`).
+- Updater test: `SummonforgeDescent.x86_64 --headless -- --updtest --updbase=http://127.0.0.1:PORT` against a server giving `/tree.json` (the GitHub trees reply) and `/raw/<repo>/<sha>/project/...`. Every build must answer `-- --bootok` with `BOOTOK <version>`: that's how an old build decides a new one is fit to replace it. Don't remove it.
+- Packed builds made by the updater hold raw .gd/.tscn/project.godot, not the exporter's converted ones. Both run the same.
+- Shots: `in_waste-X_Y`, `in_dome-X_Y`, ... with `EXTRA="--wx=2 --tiles=5 --hr=18 --story=price:6 --flags=a,b"`; hub `updating`, `updated`.

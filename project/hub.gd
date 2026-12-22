@@ -10,9 +10,9 @@ var secret_msg := ""
 var secret_t := 0.0
 const KONAMI := ["up", "up", "down", "down", "left", "right", "left", "right", "b", "a"]
 
-# ---- update checker: reads the live VERSION off the public GitHub repo and, if it's newer,
-# downloads the repo zip and drops its project/ files straight over this running copy. Only
-# works once the repo is public (an anonymous request to a private repo just gets refused).
+# ---- update checker: reads the live VERSION off the public GitHub repo and, if it's newer, fetches the files that
+# changed (upd.gd) and puts them in place: over the project folder, or as a new executable for the packed Deck build.
+# If GitHub won't give out the file list, it falls back to the zip of the whole repo. Only works while the repo is public.
 const UPD_REPO := "GGG123FFF/summonforge-descent"
 const UPD_BRANCH := "main"
 var http_ver: HTTPRequest
@@ -21,6 +21,9 @@ var upd_state := "idle"   # idle, checking, uptodate, avail, downloading, extrac
 var upd_remote_ver := ""
 var upd_msg := ""
 var upd_pct := 0.0
+var upd: Node = null
+var upd_base := ""
+var upd_swapped := false   # a new build is in place, waiting for the game to be started again
 var upd_diag := ""        # the technical line, shown on the details page
 
 func has_game() -> bool:
@@ -38,7 +41,7 @@ func items() -> Array:
 				"uptodate": return [["Check again", "upd_check"], ["Show update details", "upd_diag"], ["Back", "back"]]
 				"avail": return [["Download and install v%s" % upd_remote_ver, "upd_install"], ["Show update details", "upd_diag"], ["Not now", "back"]]
 				"downloading", "extracting": return [["Back", "back"]]
-				"done": return [["Show update details", "upd_diag"], ["Back", "back"]]
+				"done": return ([["Close the game", "quit"]] if upd_swapped else []) + [["Show update details", "upd_diag"], ["Back", "back"]]
 				_: return [["Try again", "upd_check"], ["Show update details", "upd_diag"], ["Back", "back"]]
 		"upddiag": return [["Copy this to the clipboard", "upd_copy"], ["Back", "updback"]]
 	var out: Array = []
@@ -53,10 +56,16 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--shot="): shot = a.substr(7)
 	if shot != "": Inp.rb = -1   # screenshots never need the first-launch controller card (see world.gd's _setup_shot)
+	upd = load("res://upd.gd").new(); add_child(upd); upd.finished.connect(_on_fetched)
+	for a3 in OS.get_cmdline_user_args():      # dev: try the updater against a copy of the repo on this machine
+		if a3.begins_with("--updbase="): upd_base = a3.substr(10); upd.api = upd_base + "/tree.json?%s%s"; upd.raw = upd_base + "/raw/%s/%s/%s"
 	for a2 in OS.get_cmdline_user_args():
+		if a2 == "--bootok": call_deferred("bootok"); return
 		if a2 == "--selftest": call_deferred("selftest"); return
 		if a2 == "--updtest": call_deferred("updtest"); return
 	if shot == "options": page = "options"
+	if shot == "updating": page = "update"; upd_state = "downloading"; upd_remote_ver = "1.7.0"; upd.step = "fetch"; upd.bytes_all = 5242880; upd.bytes_done = 2150000; upd.left = 17
+	if shot == "updated": page = "update"; upd_state = "done"; upd_swapped = true; upd_msg = "Version 1.7.0 is in. Close the game and start it again to play it.\n\nThe old one's still there, next to it, with .previous on the end."
 	if shot == "credits": page = "credits"
 	if shot == "update": page = "update"
 	if shot == "upddiag": page = "upddiag"
@@ -156,6 +165,7 @@ func go(id: String) -> void:
 func check_update() -> void:
 	upd_state = "checking"; upd_msg = ""
 	var url := "https://raw.githubusercontent.com/%s/%s/project/g.gd" % [UPD_REPO, UPD_BRANCH]
+	if upd_base != "": url = upd_base + "/raw/x/y/project/g.gd"
 	if http_ver.request(url) != OK:
 		upd_state = "error"; upd_msg = "Could not reach GitHub to check for updates."
 
@@ -232,11 +242,60 @@ func upd_report() -> String:
 func upd_why() -> String:
 	if OS.has_feature("editor"): return ""
 	if exported_build() and not upd_writable():
-		return "This is an exported build, so the game files live inside the .pck and cannot be replaced from in here. The update will still download, and the game will tell you where it put it."
+		return "The game can't write to the folder it's in, so it can't replace itself. Move it somewhere like Home or Games."
 	return ""
 
 func start_install() -> void:
 	upd_state = "downloading"; upd_pct = 0.0; upd_diag = ""
+	upd.start(UPD_REPO, UPD_BRANCH, stage_dir())
+
+# everything that changed is in the staging folder, and every file of it has been checked
+func _on_fetched(ok: bool) -> void:
+	if not ok:
+		upd_diag = upd.why
+		if upd.step == "failed" and upd.commit == "": start_zip(); return      # no file list to be had: the long way
+		upd_state = "error"; upd_msg = "The download stopped part way. Try again and it'll carry on from where it got to."; return
+	upd_state = "extracting"
+	for i in 3: await get_tree().process_frame      # let the screen say so first: the next part takes a few seconds
+	if exported_build(): install_packed(); return
+	var fails: Array = []
+	var n := 0
+	for e in upd.need:
+		var dp: String = upd_target().path_join(e[0])
+		DirAccess.make_dir_recursive_absolute(dp.get_base_dir())
+		var dh := FileAccess.open(dp, FileAccess.WRITE)
+		if dh == null: fails.append("%s (write error %d)" % [dp, FileAccess.get_open_error()]); continue
+		dh.store_buffer(FileAccess.get_file_as_bytes(stage_dir().path_join(e[0]))); dh.close(); n += 1
+	upd_applied(upd.need.size(), n, upd.files.size() - upd.need.size(), fails)
+
+func install_packed() -> void:
+	var m: String = upd.install_exe(OS.get_executable_path(), upd_remote_ver)
+	upd_diag = m if m != "" else "swapped in a new build: %d of %d files were new" % [upd.need.size(), upd.files.size()]
+	if m == "":
+		wipe(stage_dir()); upd_swapped = true; upd_state = "done"
+		upd_msg = "Version %s is in. Close the game and start it again to play it.\n\nThe old one's still there, next to it, with .previous on the end." % upd_remote_ver
+	else:
+		upd_state = "error"
+		upd_msg = "Everything downloaded, but the new build couldn't be put in place. Nothing's been changed.\n%s" % m
+
+func wipe(d: String) -> void:
+	if not d.begins_with(OS.get_user_data_dir().path_join("update")): return
+	var da := DirAccess.open(d)
+	if da == null: return
+	for f in da.get_files(): DirAccess.remove_absolute(d.path_join(f))
+	for s2 in da.get_directories(): wipe(d.path_join(s2))
+	DirAccess.remove_absolute(d)
+
+# the new build is asked to say this before it's allowed to replace the old one
+func bootok() -> void:
+	for sc in ["world", "combat", "cards", "hub"]:
+		var ps: PackedScene = load("res://%s.tscn" % sc)
+		if ps == null or not ps.can_instantiate() or not (load("res://%s.gd" % sc) as GDScript).can_instantiate(): print("BOOT FAILED at %s" % sc); get_tree().quit(1); return
+	if Art.tex("title_land.png") == null or not Art.atlas.has("cl_oak1"): print("BOOT FAILED at the art"); get_tree().quit(1); return
+	print("BOOTOK %s" % G.VERSION); get_tree().quit(0)
+
+func start_zip() -> void:
+	upd.step = "idle"; upd_state = "downloading"
 	http_zip.download_file = zip_path()
 	var url := "https://github.com/%s/archive/refs/heads/%s.zip" % [UPD_REPO, UPD_BRANCH]
 	if http_zip.request(url) != OK:
@@ -343,28 +402,38 @@ func _on_zip_done(result: int, code: int, _headers: PackedStringArray, _body: Pa
 			upd_msg = "The download had no project files in it. The repo layout may have changed."
 			upd_diag = "zip contained no /project/ entries"
 		return
-	# 2. then try to put it where the game actually reads from. An exported build carries the game
-	# inside its executable, so it can't patch itself: keep the download and say how to rebuild.
+	# 2. then put it where the game actually reads from: a new executable for the packed build, the project folder otherwise
 	if exported_build():
-		upd_state = "done"
-		upd_msg = "This build packs the game inside its executable, so it can't patch itself.\n\nv%s is downloaded to:\n%s\n\nRebuild it with build_steamdeck.sh (and deploy_steamdeck.sh) to play it." % [upd_remote_ver, stage_dir()]
-		upd_diag = "exported build: staged %d files, nothing copied" % staged
-		return
+		upd.files = []; upd.need = []; upd.stage = stage_dir()
+		list_stage(stage_dir(), "")
+		install_packed(); return
 	var fails: Array = []
 	copy_skipped = 0
 	var applied: int = copy_tree(stage_dir(), upd_target(), fails)
+	upd_applied(staged, applied, copy_skipped, fails)
+
+func list_stage(d: String, rel: String) -> void:
+	var da := DirAccess.open(d)
+	if da == null: return
+	for f in da.get_files():
+		if rel + f in upd.LEAVE_OUT: continue
+		var b := FileAccess.get_file_as_bytes(d.path_join(f))
+		upd.files.append([rel + f, upd.git_sha(b), b.size()])
+	for s2 in da.get_directories(): list_stage(d.path_join(s2), rel + s2 + "/")
+
+func upd_applied(staged: int, applied: int, skipped: int, fails: Array) -> void:
 	if fails.is_empty():
 		upd_state = "done"
 		if applied == 0:
 			upd_msg = "You already had every file of v%s. Nothing needed changing." % upd_remote_ver
 		else:
-			upd_msg = "Updated to v%s. %d file%s changed, %d already matched. Restart the game to play it." % [upd_remote_ver, applied, "" if applied == 1 else "s", copy_skipped]
-		upd_diag = "copied %d changed files in place, skipped %d identical" % [applied, copy_skipped]
+			upd_msg = "Updated to v%s. %d file%s changed, %d already matched. Restart the game to play it." % [upd_remote_ver, applied, "" if applied == 1 else "s", skipped]
+		upd_diag = "copied %d changed files in place, skipped %d identical" % [applied, skipped]
 		return
 	# 3. and if it cannot, leave something behind that can
 	var helper := write_helper()
 	upd_state = "done"
-	upd_diag = "staged %d, copied %d, skipped %d identical, %d would not write: %s" % [staged, applied, copy_skipped, fails.size(), String(fails[0]) if not fails.is_empty() else "-"]
+	upd_diag = "staged %d, copied %d, skipped %d identical, %d would not write: %s" % [staged, applied, skipped, fails.size(), String(fails[0]) if not fails.is_empty() else "-"]
 	if helper != "":
 		upd_msg = "v%s is mostly in: %d of %d files updated.\n\n%d would not overwrite while the game is running - Windows locks the art files it has open.\n\nClose the game, then run:\n%s" % [upd_remote_ver, applied, applied + fails.size(), fails.size(), helper]
 	else:
@@ -377,8 +446,7 @@ func _process(d: float) -> void:
 		cred_hold -= d
 		if cred_hold <= 0.0: cred_y = minf(cred_max, cred_y + d * 26.0)
 	frames += 1
-	if upd_state == "downloading" and http_zip.get_body_size() > 0:
-		upd_pct = float(http_zip.get_downloaded_bytes()) / float(http_zip.get_body_size())
+	if upd_state == "downloading": upd_pct = upd.pct()
 	if shot != "" and frames == 20:
 		get_viewport().get_texture().get_image().save_png("res://shot_title_%s.png" % shot); get_tree().quit(0)
 	queue_redraw()
@@ -536,8 +604,8 @@ func draw_update(f: Font) -> void:
 		"checking": status = "Checking GitHub for a newer version..."
 		"uptodate": status = "You're already on the latest version."
 		"avail": status = "Version %s is available." % upd_remote_ver; col = Art.UI_BRASS
-		"downloading": status = "Downloading update... %d%%" % int(upd_pct * 100.0)
-		"extracting": status = "Installing update files..."
+		"downloading": status = upd.line() if upd.step != "idle" else "Downloading everything... %.1f MB so far" % (float(http_zip.get_downloaded_bytes()) / 1048576.0)
+		"extracting": status = "Putting it in place. This takes a few seconds..."
 		"done": status = upd_msg; col = Art.UI_BRASS
 		_: status = upd_msg; col = Color("e08a5a")
 	# long diagnostics need wrapping, or the useful half of the message runs off the panel
@@ -545,6 +613,15 @@ func draw_update(f: Font) -> void:
 	for line in wrap_text(f, status, 860.0, 17):
 		draw_string(f, Vector2(190, y), line, HORIZONTAL_ALIGNMENT_CENTER, 900, 17, col)
 		y += 22.0
+	if upd_state == "downloading":                      # something that moves, so you can see it hasn't stopped
+		var bar := Rect2(390, y - 8.0, 500, 14)
+		draw_rect(bar.grow(3), Color("0c1a1c")); draw_rect(bar, Color("24464a"))
+		if upd.step == "fetch": draw_rect(Rect2(bar.position, Vector2(bar.size.x * upd_pct, 14)), Color("e8b04a")); draw_rect(Rect2(bar.position, Vector2(bar.size.x * upd_pct, 4)), Color("ffe08a"))
+		var gx: float = fposmod(t * 260.0, 560.0) - 60.0
+		var x0: float = maxf(0.0, gx); var x1: float = minf(500.0, gx + 60.0)
+		if x1 > x0: draw_rect(Rect2(bar.position + Vector2(x0, 0), Vector2(x1 - x0, 14)), Color(1, 1, 1, 0.16))
+		y += 26.0
+	if not upd_state in ["idle", "checking", "uptodate", "avail"]: return
 	draw_string(f, Vector2(190, y + 8.0), "Installs into: %s" % upd_target(), HORIZONTAL_ALIGNMENT_CENTER, 900, 11, Art.UI_MUTED)
 	draw_string(f, Vector2(190, y + 26.0), "Needs an internet connection. Your saves are kept either way.", HORIZONTAL_ALIGNMENT_CENTER, 900, 12, Art.UI_MUTED)
 
@@ -629,7 +706,7 @@ func updtest() -> void:
 	print("UPDTEST --- downloading and installing ---")
 	start_install()
 	waited = 0.0
-	while (upd_state == "downloading" or upd_state == "extracting") and waited < 240.0:
+	while (upd_state == "downloading" or upd_state == "extracting") and waited < 600.0:
 		await get_tree().create_timer(0.5).timeout
 		waited += 0.5
 	print("UPDTEST install: state=%s after %.0fs" % [upd_state, waited])
@@ -734,6 +811,20 @@ func selftest() -> void:
 		DirAccess.remove_absolute(tsrc.path_join(tf2)); DirAccess.remove_absolute(tdst.path_join(tf2))
 	DirAccess.remove_absolute(tsrc.path_join("sub")); DirAccess.remove_absolute(tdst.path_join("sub"))
 	DirAccess.remove_absolute(tsrc); DirAccess.remove_absolute(tdst)
+	# fetching only what changed (upd.gd), and building a packed copy of the game
+	tcheck("a file's fingerprint is the one git gives it", upd.git_sha("hello\n".to_utf8_buffer()) == "ce013625030ba8dba906f756967f9e9ca394464a" and upd.git_sha(PackedByteArray()) == "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391")
+	upd.step = "list"; upd._on_list(HTTPRequest.RESULT_SUCCESS, 403, PackedStringArray(), PackedByteArray())
+	tcheck("no file list: it says so, and tries the zip", upd.why.contains("403") and upd_state == "downloading" and http_zip.download_file != "")
+	http_zip.cancel_request(); http_zip.download_file = ""; upd_state = "idle"
+	var big: Array = []
+	for i in 60: big.append({"path": "project/f%d.gd" % i, "type": "blob", "sha": "x", "size": 10})
+	big.append({"path": "project/../../evil.sh", "type": "blob", "sha": "x", "size": 10}); big.append({"path": "README.txt", "type": "blob", "sha": "x", "size": 10})
+	upd.files = []; upd.step = "list"; upd._on_list(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(), JSON.stringify({"sha": "abc", "tree": big}).to_utf8_buffer())
+	tcheck("the file list: the game's own files, and nothing that climbs out of the folder", upd.step == "compare" and upd.files.size() == 60)
+	upd.step = "fetch"; upd.bytes_all = 200; upd.bytes_done = 50; upd.left = 3
+	tcheck("the progress line moves with the bytes", int(upd.pct() * 100.0) == 25 and upd.line().contains("25%") and upd.line().contains("3 files"))
+	upd.step = "idle"; upd.files = []; upd.commit = ""
+	tcheck("a file with no pack in it is never cut up", upd.pack_at(tsrc) == 0)
 	# the helper script, which is the whole fix for a copy that cannot overwrite itself
 	var hp := write_helper()
 	tcheck("a helper script gets written somewhere", hp != "" and FileAccess.file_exists(hp))

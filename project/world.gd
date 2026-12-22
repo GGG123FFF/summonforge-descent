@@ -1,4 +1,4 @@
-extends "res://world_dig.gd"
+extends "res://world_shed.gd"
 # The overworld's test layer. world_core.gd holds the game itself (data, logic, drawing, HUD); this file
 # extends it with the screenshot presets (--shot=<name>) and the self-test (--selftest).
 # The scene attaches THIS script, so the game runs through here - core calls run_tests()/_setup_shot()
@@ -22,6 +22,7 @@ func _setup_shot() -> void:
 		if "--boat" in OS.get_cmdline_user_args(): G.set_flag("cove_boat")
 		else: G.s.flags["cove_boat"] = false
 		for ua3 in OS.get_cmdline_user_args(): if ua3.begins_with("--flags="): for fk3 in ua3.substr(8).split(","): G.set_flag(fk3)
+		shot_extra()
 		if rq[0] == "pass": enter_pass()
 		else: enter_room(rq[0])
 		P.pos = Vector2(float(xy[0]), float(xy[1])); P.face = Vector2.DOWN
@@ -31,7 +32,7 @@ func _setup_shot() -> void:
 		G.fresh(); G.s.intro = true; G.s.ch1_done = true; G.s.bosses = 2; G.s.day = 20; G.s.time = 12.0; G.s.wx = 0; G.s.elems = [true, true, true, true]
 		for f0 in ["quarry_bridge", "quarry_open", "ridge_seen", "hollow_seen", "vow_seen"]: G.set_flag(f0)
 		_build_solids(); npc_init()
-		for c0 in ["turnip", "potato", "perch", "trout", "carp", "skysilver", "lampglass", "bluestone"]: G.inv_add("crops", c0, 4)
+		for c0 in ["turnip", "potato", "perch", "trout", "carp", "skysilver", "lampglass", "bluestone", "sunglass", "date"]: G.inv_add("crops", c0, 4)
 		G.work_begin("road"); G.work_begin("table"); G.s.stone = 24
 		P.pos = WORKS_BOARD + Vector2(0, 40)
 		match shot:
@@ -105,6 +106,7 @@ func _setup_shot() -> void:
 		_build_solids()
 		P.pos = Vector2(float(q[1]), float(q[2])); P.face = Vector2.DOWN
 		if "--lift" in OS.get_cmdline_user_args(): G.s.descent_best = 13; G.s.bosses = 2; G.s.cart_st = {"landing": true}   # dev: the lift running
+		shot_extra()
 		if q.size() > 3 and q[3] == "w": G.s.day = G.SEASON_DAYS * 3 + 5
 		if q.size() > 3 and q[3] == "e": G.s.time = 19.2
 		if q.size() > 3 and q[3] == "a": G.s.day = G.SEASON_DAYS * 2 + 5
@@ -810,7 +812,7 @@ func m_route(a: Vector2, b: Vector2, box: Rect2) -> float:
 
 # ---- dev: --perf walks the camera through every zone and times the script work of each frame
 var perf_only: String = ""
-var perf_zones := [["farm house and yard", Vector2(600, 800)], ["farm fields + paddocks", Vector2(1300, 900)], ["east fields, all planted", Vector2(2200, 1100)], ["south fields + wood", Vector2(2000, 1550)], ["Old Quarry, the crane", Vector2(1400, 1250)], ["Old Quarry, the lodge", Vector2(2100, 800)], ["Highland Ridge, the fall", Vector2(1530, 700)], ["Highland Ridge, the beacon", Vector2(1960, 440)], ["Sunken Hollow, the court", Vector2(1056, 700)], ["Tidal Cove, low water", Vector2(900, 620)], ["Tidal Cove, high water", Vector2(900, 460)], ["Thornwood, by the oak", Vector2(760, 900)], ["Thornwood, in the trees", Vector2(1130, 1200)], ["village square", Vector2(1240, 2500)], ["Lantern Quay", Vector2(4560, 4330)],
+var perf_zones := [["farm house and yard", Vector2(600, 800)], ["farm fields + paddocks", Vector2(1300, 900)], ["east fields, all planted", Vector2(2200, 1100)], ["south fields + wood", Vector2(2000, 1550)], ["Amber Waste, the market", Vector2(900, 800)], ["Amber Waste, the oasis", Vector2(1560, 1240)], ["Hollow Fen (room)", Vector2(640, 520)], ["Old Quarry, the crane", Vector2(1400, 1250)], ["Old Quarry, the lodge", Vector2(2100, 800)], ["Highland Ridge, the fall", Vector2(1530, 700)], ["Highland Ridge, the beacon", Vector2(1960, 440)], ["Sunken Hollow, the court", Vector2(1056, 700)], ["Tidal Cove, low water", Vector2(900, 620)], ["Tidal Cove, high water", Vector2(900, 460)], ["Thornwood, by the oak", Vector2(760, 900)], ["Thornwood, in the trees", Vector2(1130, 1200)], ["village square", Vector2(1240, 2500)], ["Lantern Quay", Vector2(4560, 4330)],
 	["Pond Green", Vector2(2150, 2600)], ["Garden Lane", Vector2(1600, 3160)], ["Brookside", Vector2(4122, 2690)], ["Lost Temple", Vector2(3628, 800)], ["Cinder Stair", Vector2(1280, 3880)],
 	["Gate Court + lava lake", Vector2(1280, 4230)], ["Harbour Road", Vector2(3612, 3880)], ["Lantern Quay", Vector2(3952, 4380)],
 	["village square, rain at night", Vector2(1240, 2500)], ["market (room)", Vector2(640, 450)]]
@@ -851,6 +853,8 @@ func _perf_goto(i: int) -> void:
 		th_exit = "farm"; enter_room("thorn"); P.pos = z[1]
 	elif String(z[0]).begins_with("Highland") or String(z[0]).begins_with("Sunken") or String(z[0]).begins_with("Old Quarry"):
 		G.s.time = 20.0; reach_go("ridge" if String(z[0]).begins_with("Highland") else ("quarry" if String(z[0]).begins_with("Old") else "hollow"), "x"); P.pos = z[1]
+	elif String(z[0]).begins_with("Amber"): G.s.time = 21.0; reach_go("waste", "salt"); P.pos = z[1]
+	elif String(z[0]).begins_with("Hollow Fen"): enter_room("fen"); P.pos = z[1]
 	elif String(z[0]).contains("room"):
 		P.pos = ROOM_DOORS.market; enter_room("market"); P.pos = z[1]
 	else:
@@ -2645,7 +2649,7 @@ func run_tests() -> void:
 	check("the valley secret is remembered and counted", G.osecret_found(String(G.OSECRETS[osc0].id)) and G.osecrets_found() >= 1)
 	check("it cannot be dug a second time", not bool(G.osecret_dig(osc0).ok))
 	check("today's scent has moved on", G.opet_scent() != osc0)
-	check("the ledger counts wild and valley secrets together", G.secrets_total() == 32 and G.secrets_found() >= 2)
+	check("the ledger counts wild and valley secrets together", G.secrets_total() == 35 and G.secrets_found() >= 2)
 	# digging costs energy, so an exhausted farmer is sent home empty-handed
 	G.s.en = 0.0
 	var tired: Dictionary = G.osecret_dig(G.opet_scent())
@@ -2655,7 +2659,7 @@ func run_tests() -> void:
 	for ose2 in G.OSECRETS: G.set_flag("sec_" + String(ose2.id))
 	for wk2 in G.SECRETS:
 		for wsx in G.SECRETS[wk2]: G.set_flag("sec_" + String(wsx.id))
-	check("with all thirty-two found there is nothing left to smell", G.opet_scent() < 0 and G.pet_scent("fen") < 0 and G.pet_scent("pasture") < 0 and G.secrets_found() == 32)
+	check("with all thirty-five found there is nothing left to smell", G.opet_scent() < 0 and G.pet_scent("fen") < 0 and G.pet_scent("pasture") < 0 and G.secrets_found() == 35)
 
 	# ---- companions: naming, the water bowl, love tiers and what each kind is good at
 	G.fresh(); G.s.gold = 9000; G.s.day = 5; room = ""
@@ -2795,7 +2799,7 @@ func run_tests() -> void:
 	check("a recipe gated on hearts still explains itself", G.dish_why("gratin").contains("hearts") and G.dish_why("gratin").contains("Marta"))
 	check("a recipe with no gate needs no explaining", G.dish_why("stew") == "")
 	# the fish
-	check("the fish table: fifty to catch, plus the four legendaries", G.FISH.size() == 54 and G.FISH.keys().filter(func(k): return G.is_leg(String(k))).size() == 4)
+	check("the fish table: fifty-three to catch, plus the four legendaries", G.FISH.size() == 57 and G.FISH.keys().filter(func(k): return G.is_leg(String(k))).size() == 4)
 	var fish_ok := true
 	var by_season := [0, 0, 0, 0]
 	for fk in G.FISH:
@@ -2953,6 +2957,8 @@ func run_tests() -> void:
 	test_quay()
 	test_reach()
 	test_dig()
+	test_waste()
+	test_shed()
 	test_cast()
 	test_works()
 	test_cards()
@@ -3633,7 +3639,7 @@ func test_fish_round() -> void:
 	for k in G.LOG_ORDER: lo[k] = true
 	check("catch log: lists every species exactly once", lo.size() == G.FISH.size() and G.LOG_ORDER.size() == G.FISH.size())
 	check("fish art: roe and aged roe have icons, and the koi sheet loads", Art.atlas.has("f_i_roe") and Art.atlas.has("f_i_aroe") and Art.tex("koi.png") != null)
-	check("fish art: 54 species, the four legendaries among them", G.FISH.size() == 54 and G.is_leg("dawnkoi") and G.is_leg("frostfin") and not G.is_leg("carp"))
+	check("fish art: 57 species, the four legendaries among them", G.FISH.size() == 57 and G.is_leg("dawnkoi") and G.is_leg("frostfin") and not G.is_leg("carp"))
 	# sizes and records
 	var sz_ok := true
 	for k2 in G.FISH:
@@ -3878,6 +3884,11 @@ func more_door_rows() -> Array:
 	rows.append(["Old Quarry", "Guild vault", Vector2.ZERO, "q:lair", "vault", "quarry", "vault"])
 	rows.append(["Old Quarry", "The carvers' room", Vector2.ZERO, "og:block", "carvers", "quarry", "", "cr:out"])
 	rows.append(["Village", "Block tram to the Old Quarry", TRAM_DOOR + Vector2(0, 50), "wd:tram", "quarry", "", "", "og:tram"])
+	rows.append(["Brookside", "Salt Road to the Amber Waste", SALT_DOOR + Vector2(-44, 0), "wd:salt", "waste", "", "", "aw:out"])
+	rows.append(["Cinder Stair", "Glass Stair to the Amber Waste", GLASS_DOOR + Vector2(0, 50), "wd:glass", "waste", "", "", "aw:stair"])
+	rows.append(["Amber Waste", "The Great Dome", Vector2.ZERO, "aw:dome", "dome", "waste", "", "dm:out"])
+	rows.append(["Amber Waste", "The Hall of Noon", Vector2.ZERO, "aw:noon", "noon", "waste", "", "nn:out"])
+	rows.append(["Brookside", "The old boathouse", SHED_DOOR + Vector2(0, 30), "wd:shed", "boathouse", "", "", "bh:out"])
 	return rows
 
 # ways that move you across the open valley rather than into a room: [area, trigger, from, id, to, id of the way back]
@@ -3939,6 +3950,7 @@ func run_locks() -> Array:
 	rows.append(["Grove brambles", Vector2.ZERO, "th:bram", "thorn"])
 	rows.append(["Goat track", Vector2.ZERO, "wr:ridge", "pass"]); rows.append(["Fen arch", Vector2.ZERO, "wr:hollow", "fen"])
 	rows.append(["Goods line", LINE_DOOR + Vector2(0, 44), ""]); rows.append(["Drowned stair", STAIR_DOOR + Vector2(0, 46), ""])
+	rows.append(["Salt Road", SALT_DOOR + Vector2(-44, 0), ""]); rows.append(["Glass Stair", GLASS_DOOR + Vector2(0, 50), ""]); rows.append(["Glass Stair, top end", Vector2.ZERO, "aw:stair", "waste"]); rows.append(["Hall of Noon", Vector2.ZERO, "aw:noon", "waste"])
 	rows.append(["Block tram", TRAM_DOOR + Vector2(0, 50), ""]); rows.append(["Block tram, top end", Vector2.ZERO, "og:tram", "quarry"])
 	rows.append(["Goods line, top end", Vector2.ZERO, "hr:line", "ridge"]); rows.append(["Temple door", Vector2.ZERO, "sh:door", "hollow"]); rows.append(["Ridge ladder", Vector2.ZERO, "hr:ladfoot", "ridge"])
 	for r in rows:
@@ -3975,7 +3987,7 @@ func door_state() -> void:
 	G.fresh(); G.s.intro = true; G.s.ch1_done = true; G.s.chapter = 5; G.s.bosses = 4; G.s.descent_best = 20; G.s.day = 2; G.s.time = 12.0; G.s.wx = 0
 	G.s.elems = [true, true, true, true]; G.s.runes = [true, true, true, true]; G.s.gold = 9000; G.s.house = 2
 	for bk in G.FARM_BUILD_ORDER: G.set_flag(G.build_flag(String(bk)))
-	for fl in ["cellar_found", "quarry_open", "ledger_open", "ferry", "c3_done", "obs_done", "vault_done", "hs_done", "seedhouse_open", "ridge_line", "hollow_dry", "hollow_stair", "ridge_ladder", "ferry_fix", "quarry_bridge", "land_quarry", "thorn_open", "thorn_cut", "cove_boat", "quarry_tram", "carver_open"]: G.set_flag(fl)
+	for fl in ["cellar_found", "quarry_open", "ledger_open", "ferry", "c3_done", "obs_done", "vault_done", "hs_done", "seedhouse_open", "ridge_line", "hollow_dry", "hollow_stair", "ridge_ladder", "ferry_fix", "quarry_bridge", "land_quarry", "thorn_open", "thorn_cut", "cove_boat", "glass_stair", "sun_floor", "bh_open", "waste_seen", "quarry_tram", "carver_open"]: G.set_flag(fl)
 	for sid in St.STORIES: St.st()[sid] = {"done": true}
 	G.s["cart_st"] = {}
 	for ck in G.CART_STOPS: G.s.cart_st[ck] = true
@@ -4491,9 +4503,9 @@ func run_fuzz() -> void:
 		for ff in ["lantern_lit", "ferry_fix", "ending", "thorn_open", "thorn_cut", "quarry_bridge", "seedhouse_open"]: G.set_flag(ff)
 	if stage >= 2:
 		for f2 in ["quarry_open", "quarry_bridge", "ridge_seen", "hollow_seen", "vow_seen"]: G.set_flag(f2)
-		for c2 in ["skysilver", "bluestone", "lampglass", "driftwood", "watercress", "perch", "trout", "carp"]: G.inv_add("crops", c2, 12)
+		for c2 in ["skysilver", "bluestone", "sunglass", "date", "lampglass", "driftwood", "watercress", "perch", "trout", "carp"]: G.inv_add("crops", c2, 12)
 	if stage >= 3:
-		for f3 in ["ridge_line", "hollow_dry", "hollow_stair", "lass_afloat", "cove_boat", "ridge_ladder", "quarry_tram", "carver_open"]: G.set_flag(f3)
+		for f3 in ["ridge_line", "hollow_dry", "hollow_stair", "lass_afloat", "cove_boat", "ridge_ladder", "quarry_tram", "carver_open", "waste_seen", "boathouse_seen", "glass_stair"]: G.set_flag(f3)
 		G.s["finale_who"] = ["me", "ashe", "dani", "all"][seed_n / 4 % 4]; G.s["vow_marks"] = 12
 	_build_solids(); build_roads(); sync_herd()
 	var pts: Array = audit_points().values()
@@ -4513,7 +4525,7 @@ func run_fuzz() -> void:
 			"play":
 				if room == "": P.pos = pts[rng.randi() % pts.size()] + Vector2(rng.randf_range(-30, 30), rng.randf_range(-20, 20))
 				else:
-					var zs: Vector2 = {"thorn": TH, "cove": CV, "ridge": HR, "hollow": SH, "quarry": OG, "pass": Vector2(1280, PASS_H)}.get(room, Vector2(1280, 720))
+					var zs: Vector2 = {"thorn": TH, "cove": CV, "ridge": HR, "hollow": SH, "quarry": OG, "waste": AW, "pass": Vector2(1280, PASS_H)}.get(room, Vector2(1280, 720))
 					for q in 30:
 						var p := Vector2(rng.randf_range(60, zs.x - 60), rng.randf_range(100, zs.y - 40))
 						if not blocked(p): P.pos = p; break
@@ -4529,7 +4541,7 @@ func run_fuzz() -> void:
 				if not tg.is_empty(): interact(tg)
 				if did == "r:out" and room == rm0 and mode == "play": bad["cannot leave " + rm0] = n
 				if rng.randf() < 0.02: open_inventory()
-				if rng.randf() < 0.006 and mode == "play": room = ""; room_via = {}; enter_room_now(["observatory", "fen", "pasture", "vault", "quarry", "orchard", "camp", "seedhouse", "ridge", "hollow", "choir", "fallcave", "quarry", "carvers"][rng.randi() % 14])
+				if rng.randf() < 0.006 and mode == "play": room = ""; room_via = {}; enter_room_now(["observatory", "fen", "pasture", "vault", "quarry", "orchard", "camp", "seedhouse", "ridge", "hollow", "choir", "fallcave", "quarry", "carvers", "waste", "waste", "dome", "noon", "boathouse", "glade"][rng.randi() % 20])
 				if rng.randf() < 0.05: act_finish()
 			"menu":
 				did = "pick %s" % (String(menu_items[0].id) if not menu_items.is_empty() else "none")
@@ -5099,6 +5111,148 @@ func test_dig() -> void:
 	room = ""; P.pos = BIN + Vector2(0, 40); check("bin: you can stand in front of it and use it", not blocked(P.pos) and String(find_target().get("id", "")) == "bin" and blocked(Vector2(560, 764)))
 	room = ""; room_via = {}; mode = "play"; reach_by = ""
 
+# dev, with in_ and at_: --wx=2 the weather, --tiles=5 laid in the sun floor, --story=price:6 a story and its stage, --hr=18.5 the hour
+func shot_extra() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--wx="): G.s.wx = int(a.substr(5))
+		if a.begins_with("--hr="): G.s.time = float(a.substr(5))
+		if a.begins_with("--tiles="): G.s["tiles_laid"] = int(a.substr(8))
+		if a.begins_with("--story="): St.st()[a.substr(8).split(":")[0]] = {"st": int(a.get_slice(":", 1)), "t0": int(G.s.day), "n": 0}
+
+# ---- the Amber Waste (v1.6)
+func test_waste() -> void:
+	G.fresh(); G.s.ch1_done = true; G.s.intro = true; room = ""; room_via = {}; mode = "play"; G.s.wx = 0; G.s.time = 12.0; G.s.day = 9; _build_solids(); pass_init(); npc_init()
+	check("waste: art's all there", ["wa_great", "wa_tower", "wa_dome", "wa_flat", "wa_long", "wa_step", "wa_terr", "wa_shop", "wa_well", "wa_pil", "wa_pilf", "wa_lion", "wa_st_r", "wa_st_g", "wa_st_b", "wa_st_y", "wa_basin", "wa_palm0", "wa_palm1", "wa_palm3", "wa_dead", "wa_dry", "wa_dry2", "wa_rock", "wa_vein", "wa_sun", "wa_lampsun", "wa_lampsea", "wa_chime", "wa_rug", "wa_bench",
+		"wa_sunglass", "wa_date", "wa_pear", "wa_rose", "wa_aloe", "wa_ribs", "wa_skull", "wa_bone", "wa_bkr", "wa_bky", "wa_pot0", "wa_pot1", "f_i_pupfish", "f_i_mirrorback", "f_i_sunscale"].all(func(k): return Art.atlas.has(k)) and Art.tex("waste_ground.png") != null and Art.tex("room_dome.png") != null and Art.tex("room_noon.png") != null)
+	G.s.elems = [true, true, true, false]; check("salt road: under a dune until the stone's awake", not G.waste_open())
+	P.pos = SALT_DOOR + Vector2(-44, 0); interact(find_target()); talk_out(); check("salt road: and it says why", room == "")
+	G.s.elems = [true, true, true, true]; interact(find_target()); check("salt road: through the gap in the trees onto open ground", room == "waste" and not room_blocked(P.pos) and G.flag_get("waste_seen"))
+	var cells: Array = room_walk(P.pos, 16.0)
+	var reach := func() -> Dictionary:
+		var hit := {}
+		for c in cells:
+			P.pos = c
+			var l: Array = []
+			waste_targets(l, c)
+			for t in l: if c.distance_to(t.pos) <= float(t.r): hit[String(t.id)] = true
+		return hit
+	var hit: Dictionary = reach.call()
+	for id in ["aw:out", "aw:stair", "aw:dome", "aw:well", "aw:lion", "aw:bones", "aw:noon", "aw:sun", "aw:idra", "aw:haddo", "aw:fish"] + AW_LODES.keys().map(func(k): return "seam:%s:sunglass" % k): check("waste: %s can be walked to" % id, hit.has(id))
+	for i in AW_DIGS.size(): check("dig: patch %d is on open ground you can reach" % i, not waste_blocked(AW_DIGS[i]) and cells.any(func(c): return c.distance_to(AW_DIGS[i]) < 40.0))
+	for i in WILD_NODES.waste.size(): check("waste: gather spot %d is on open ground you can reach" % i, not waste_blocked(WILD_NODES.waste[i]) and cells.any(func(c): return c.distance_to(WILD_NODES.waste[i]) < 40.0))
+	for i in 3: check("waste: secret %d is on open ground you can reach" % i, not waste_blocked(WILD_SECRETS.waste[i]) and cells.any(func(c): return c.distance_to(WILD_SECRETS.waste[i]) < 40.0))
+	check("waste: you can't walk through the dome, the pool, a house or the cliff", [AW_DOME + Vector2(0, -40), AW_OASIS, Vector2(560, 700), Vector2(900, 200), Vector2(2140, 850)].all(func(q): return waste_blocked(q)))
+	check("waste: the gather table and the places line up", int(G.WILDS.waste.nodes) == WILD_NODES.waste.size() and G.SECRETS.waste.size() == WILD_SECRETS.waste.size())
+	for d in 40:
+		G.s.day = 9 + d
+		var ds2: Array = dig_spots(); var uq := {}
+		for i in ds2: uq[i] = true
+		if uq.size() != G.DIG_N: check("dig: five different patches on day %d" % (9 + d), false)
+	G.s.day = 9
+	# the heat, the shade and the well
+	G.s.time = 12.0; G.s.en = 80.0; P.pos = Vector2(1980, 620); check("heat: noon in the open's hot, and by the pool it isn't", heat_on() and not ws_shade(P.pos) and ws_shade(AW_OASIS + Vector2(0, 170)))
+	for i in 13: vx_tick(1.0)
+	check("heat: about a point of energy every six seconds", float(G.s.en) <= 79.0 and float(G.s.en) >= 77.0)
+	G.s.en = 15.0; for i in 40: vx_tick(1.0)
+	check("heat: it never runs you right down", float(G.s.en) == 15.0)
+	G.s.time = 18.0; check("heat: not after four", not heat_on()); G.s.time = 12.0; G.s.wx = 2; check("heat: not in a sandstorm", not heat_on()); G.s.wx = 0
+	interact({"id": "aw:well"}); check("well: +20, and the sun lets you be", float(G.s.en) == 35.0 and not heat_on()); interact({"id": "aw:well"}); check("well: once a day", float(G.s.en) == 35.0)
+	P.pos = AW_SAND[0][0] + Vector2(60, 0); check("soft sand: slow, but it lets you go", mount_mult() < 0.5 and not waste_blocked(P.pos)); P.pos = Vector2(1980, 620); check("soft sand: and only there", mount_mult() == 1.0)
+	# sunglass
+	var g0: int = int(G.s.gold)
+	G.s.en = 200.0; P.pos = Vector2(AW_LODES.aw0) + Vector2(0, 26); interact(find_target()); talk_out()
+	check("sunglass: one, and three days' rest", G.crops_of("sunglass") == 1 and not G.lode_ready("aw0"))
+	check("sunglass: worth next to nothing in gold", G.item_sell("sunglass") <= 8 and int(G.s.gold) == g0)
+	# the dig, the floor and the door
+	var days := 0
+	while G.tiles_out() < G.SUN_TILES and days < 30:
+		var t0: int = G.tiles_out()
+		G.s.en = 200.0
+		for i in dig_spots(): P.pos = Vector2(AW_DIGS[i]) + Vector2(0, 14); interact({"id": "aw:dig:%d" % i})
+		if G.tiles_out() - t0 > 2: check("dig: no more than two tiles a day", false)
+		if days == 2: P.pos = AW_SUN; interact({"id": "aw:sun"}); check("sun floor: part laid", int(G.s.tiles_laid) == 6 and not G.flag_get("sun_floor") and int(G.s.tiles) == 0)
+		G.s.day += 1; days += 1
+	check("dig: twelve tiles in six days, and no gold in it", days == 6 and G.tiles_out() == 12 and int(G.s.gold) == g0)
+	P.pos = AW_NOON + Vector2(0, 40); interact({"id": "aw:noon"}); talk_out(); check("noon: shut until the floor's whole", room == "waste")
+	P.pos = AW_SUN; interact({"id": "aw:sun"}); talk_out(); check("sun floor: whole, and the door's open", G.flag_get("sun_floor") and int(G.s.tiles_laid) == 12)
+	G.s.en = 200.0; interact({"id": "aw:dig:%d" % dig_spots()[0]}); check("dig: no thirteenth tile", G.tiles_out() == 12)
+	P.pos = AW_NOON + Vector2(0, 40); interact({"id": "aw:noon"}); check("noon: in you go", room == "noon" and not room_blocked(P.pos))
+	var ids := {}
+	for c in room_walk(P.pos, 16.0): P.pos = c; ids[String(room_target().get("id", ""))] = true
+	for id in ["nn:out", "nn:chest", "nn:wall", "seam:aw5:sunglass"]: check("noon: %s can be walked to" % id, ids.has(id))
+	var me0: int = int(G.max_en()); interact({"id": "nn:chest"}); talk_out(); interact({"id": "nn:chest"}); check("noon: the chest, once", int(G.max_en()) == me0 + 5 and G.crops_of("sunglass") == 4); interact({"id": "nn:wall"}); talk_out()
+	interact({"id": "nn:out"}); check("noon: and out by the cliff", room == "waste" and P.pos.distance_to(AW_NOON) < 80.0 and not room_blocked(P.pos))
+	# the second way in
+	P.pos = AW_STAIR + Vector2(0, 40); G.s.stone = 0; interact({"id": "aw:stair"}); talk_out(); check("glass stair: it wants glass and stone", room == "waste" and not G.flag_get("glass_stair"))
+	G.s.stone = 40; interact({"id": "aw:stair"}); talk_out(); check("glass stair: mended, and paid for", G.flag_get("glass_stair") and G.crops_of("sunglass") == 1 and G.stone() == 0)
+	interact({"id": "aw:stair"}); check("glass stair: down to the Landing", room == "" and not blocked(P.pos) and String(find_target().get("id", "")) == "wd:glass"); interact(find_target()); check("glass stair: and back up", room == "waste" and P.pos.distance_to(AW_STAIR) < 80.0 and not room_blocked(P.pos))
+	# the Saltmarket: every swap works, once a day, for things and not for gold
+	for i in G.SALT_SWAPS.size():
+		var w: Array = G.SALT_SWAPS[i]
+		G.inv_add("crops", w[0], int(w[1])); var h0: int = G.crops_of(w[0]); G.salt_do(i); check("saltmarket: %s" % G.salt_text(i), G.crops_of(w[0]) == h0 - int(w[1]) and G.salt_done(i) and G.salt_do(i).begins_with("That one"))
+	check("saltmarket: no gold changes hands", int(G.s.gold) == g0)
+	for d in 60:
+		G.s.day = 60 + d; var sw: Array = G.salt_swaps(); var u2 := {}
+		for i in sw: u2[i] = true
+		if u2.size() != 3: check("saltmarket: three different swaps on day %d" % G.s.day, false)
+	G.s.day = 20; G.s.time = 22.0; hit = reach.call(); check("waste: Idra and Haddo go home at night", not hit.has("aw:idra") and not hit.has("aw:haddo")); G.s.time = 12.0
+	P.pos = AW_HADDO + Vector2(0, 30); interact({"id": "aw:haddo"}); talk_out(); for id in ["aw:lion", "aw:bones"]: interact({"id": id}); talk_out()
+	# Marta's sister, start to finish, with the glass bench in the middle of it
+	G.s.friend["marta"] = 60; St.st().erase("price"); check("price: Marta has something to ask", St.status("price") == "ready" and String(St.npc_option("marta").get("id", "")) != "")
+	St.start("price"); St.npc_act("marta", "price"); check("price: off to find Sefa", St.stage_i("price") == 1)
+	P.pos = AW_DOME + Vector2(0, 20); interact({"id": "aw:dome"}); check("dome: you can go in", room == "dome" and not room_blocked(P.pos))
+	ids = {}
+	for c in room_walk(P.pos, 16.0): P.pos = c; ids[String(room_target().get("id", ""))] = true
+	for id in ["dm:out", "dm:sefa", "dm:bench", "dm:shelf", "dm:rug"]: check("dome: %s can be walked to" % id, ids.has(id))
+	interact({"id": "dm:sefa"}); talk_out(); check("price: Sefa wants to see you make something", St.stage_i("price") == 2)
+	interact({"id": "dm:sefa"}); talk_out(); interact({"id": "dm:shelf"}); talk_out()
+	for k in G.BLOWN + [""]:
+		G.s.crops["sunglass"] = 2; blow_menu(); check("bench: offers the next piece (%s)" % (k if k != "" else "a clear pane"), String(menu_items[0].id) == (k if k != "" else "pane")); mode = "play"
+		if k == G.BLOWN[0]:
+			blow_start(k); for j in 5: fs.cur = fposmod(float(fs.zone) + 0.5, 1.0); fair_press()
+			check("bench: a bad go's a puddle", not G.decor_known(k) and G.crops_of("sunglass") == 0 and St.stage_i("price") == 2); G.s.crops["sunglass"] = 2
+		var lg: int = G.crops_of("lampglass"); blow_start(k)
+		for j in 5: fs.cur = fs.zone; fair_press()
+		check("bench: five good breaths (%s)" % (k if k != "" else "a clear pane"), mode == "play" and (G.decor_known(k) if k != "" else G.crops_of("lampglass") == lg + 1) and G.crops_of("sunglass") == 0)
+	check("price: on to the next bit", St.stage_i("price") == 3); interact({"id": "dm:sefa"}); talk_out(); check("price: the brass pan", G.flag_get("sefa_pan") and St.stage_i("price") == 4)
+	interact({"id": "dm:out"}); check("dome: and out by the door", room == "waste" and P.pos.distance_to(AW_DOME) < 80.0 and not room_blocked(P.pos))
+	St.npc_act("marta", "price"); G.s.crops["date"] = 4; St.npc_act("marta", "price"); check("price: four dates", St.stage_i("price") == 6 and G.crops_of("date") == 0)
+	room = ""; G.s.time = 12.0; check("price: not till evening", not price_waiting()); G.s.time = 18.0; check("price: Marta's at the gate, and nowhere else", price_waiting() and vx_npc_away("marta"))
+	P.pos = SALT_DOOR + Vector2(-110, 30); check("price: you can stand near the back", not blocked(P.pos) and String(find_target().get("id", "")) == "wd:price"); interact(find_target()); talk_out()
+	check("price: agreed, and no gold in it", St.status("price") == "done" and G.flag_get("price_done") and int(G.s.gold) == g0 and G.decor_known("gl_rug") and G.salt_swaps().size() == 4 and not price_waiting())
+	room = ""; room_via = {}; mode = "play"; reach_by = ""
+
+# ---- the boathouse, and the four places that are one screen big (v1.6)
+func test_shed() -> void:
+	G.fresh(); G.s.ch1_done = true; G.s.intro = true; room = ""; room_via = {}; mode = "play"; G.s.wx = 0; G.s.time = 12.0; G.s.day = 20; _build_solids(); npc_init(); var g0: int = int(G.s.gold)
+	check("boathouse: art's all there", ["bh_sheet", "bh_boat", "bh_lit", "bh_bench"].all(func(k): return Art.atlas.has(k)) and Art.tex("room_boathouse.png") != null)
+	P.pos = SHED_DOOR + Vector2(0, 30); check("boathouse: you can stand at the door", not blocked(P.pos)); check("boathouse: nailed up, and nobody's asked you to", String(find_target().get("id", "")) != "wd:shed")
+	interact({"id": "lx:boathouse"}); talk_out(); G.s.friend["tolly"] = 100; St.st().erase("sheet"); check("sheet: Tolly has something to say", St.status("sheet") == "ready")
+	St.start("sheet"); St.npc_act("tolly", "sheet"); check("sheet: eleven nails", St.stage_i("sheet") == 1 and String(find_target().get("id", "")) == "wd:shed")
+	interact(find_target()); talk_out(); check("sheet: out they come", G.flag_get("bh_open") and St.stage_i("sheet") == 2 and room == "")
+	P.pos = SHED_DOOR + Vector2(0, 30); interact(find_target()); check("boathouse: in", room == "boathouse" and not room_blocked(P.pos))
+	var ids := {}
+	for c in room_walk(P.pos, 16.0): P.pos = c; ids[String(room_target().get("id", ""))] = true
+	for id in ["bh:out", "bh:bench", "bh:post", "bh:boat"]: check("boathouse: %s can be walked to" % id, ids.has(id))
+	check("boathouse: you can't walk into the river or through the boat", room_blocked(Vector2(920, 420)) and room_blocked(BH_BOAT + Vector2(0, -14)))
+	interact({"id": "bh:boat"}); talk_out(); check("sheet: she's all right", G.flag_get("tom_boat") and St.stage_i("sheet") == 3); interact({"id": "bh:bench"}); talk_out(); interact({"id": "bh:post"}); talk_out(); check("boathouse: no bait yet", int(G.s.get("bh_bait", -1)) == -1)
+	interact({"id": "bh:out"}); check("boathouse: and out", room == "" and P.pos.distance_to(SHED_DOOR) < 60.0 and not blocked(P.pos))
+	St.npc_act("tolly", "sheet"); G.s.crops["driftwood"] = 3; G.s.crops["lampglass"] = 2; St.npc_act("tolly", "sheet"); check("sheet: driftwood and lampglass", St.stage_i("sheet") == 5 and G.crops_of("lampglass") == 0)
+	G.s.day += 1; St.refresh(); G.s.time = 12.0; check("sheet: not at noon", St.stage_i("sheet") == 6 and not launch_time()); G.s.time = 6.0; check("sheet: first thing, and they're both there", launch_time() and vx_npc_away("tolly") and vx_npc_away("odo"))
+	P.pos = SHED_DOOR + Vector2(0, 30); check("sheet: down to the water", String(find_target().get("id", "")) == "wd:launch"); var z0: float = G.pstat("zone"); interact(find_target()); talk_out()
+	check("sheet: afloat, and no gold in it", St.status("sheet") == "done" and G.flag_get("tom_done") and int(G.s.gold) == g0 and not launch_time()); check("sheet: a slightly wider catch zone", is_equal_approx(G.pstat("zone"), z0 + 0.02))
+	enter_room("boathouse"); check("boathouse: the trestles are empty", not boat_ashore() and not room_blocked(BH_BOAT + Vector2(0, -14))); interact({"id": "bh:tres"}); talk_out(); interact({"id": "bh:bench"}); check("boathouse: a tin of bait a day", int(G.s.bh_bait) == int(G.s.day)); interact({"id": "bh:out"})
+	# the four outdoor rooms: a picture for each, snow for three of them, and everything still where it was
+	for r in OUT_ROOMS:
+		check("%s: a picture that fills the screen" % r, Art.tex("room_%s.png" % r) != null and Art.tex("room_%s.png" % r).get_size() == Vector2(1280, 720) and (r == "fen" or Art.tex("room_%s_w.png" % r) != null))
+		if not WILD_NODES.has(r): continue
+		room = r; P.pos = Vector2(640, 560)
+		var cells: Array = room_walk(P.pos, 16.0)
+		for i in WILD_NODES[r].size(): check("%s: gather spot %d can be reached" % [r, i], cells.any(func(c): return c.distance_to(WILD_NODES[r][i]) < 56.0))
+		for i in WILD_SECRETS[r].size(): check("%s: secret %d can be reached" % [r, i], cells.any(func(c): return c.distance_to(WILD_SECRETS[r][i]) < 62.0))
+	room = "fen"; check("fen: the pools are deep and the path's dry", room_blocked(Vector2(690, 385)) and not room_blocked(Vector2(590, 480)) and not room_blocked(Vector2(520, 340)))
+	room = ""; room_via = {}; mode = "play"; reach_by = ""
+
 # ---- a cast always goes into the water you're facing (v1.5)
 func test_cast() -> void:
 	G.fresh(); G.s.ch1_done = true; G.s.intro = true; room = ""; room_via = {}; mode = "play"; G.s.wx = 0; G.s.time = 9.0; G.s.day = 9; G.s.tool = "rod"; _build_solids(); pass_init(); npc_init()
@@ -5106,7 +5260,7 @@ func test_cast() -> void:
 	G.s.elems = [true, true, true, true]
 	var where := [["the village pond", "", POND + Vector2(0, -140), "fish"], ["the river", "", Vector2.ZERO, "lx:fish"], ["the duck pond", "", DUCK_POND + Vector2(0, -DUCK_POND_R.y - 20.0), "lx:fish"], ["the quay jetty", "", Q_JETTY, "wq:fish"],
 		["the harbour pier", "harbour", Vector2(640, 330), "hb:fish"], ["Lantern Isle", "isle", Vector2(470, 440), "is:fish"], ["the Skerry", "skerry", Vector2(400, 470), "sk:fish"], ["the millpond", "pasture", Vector2.ZERO, "pa:fish"], ["Thornwood pool", "thorn", Vector2.ZERO, "th:fish"],
-		["the surf", "cove", Vector2.ZERO, "cv:surf"], ["a rock pool", "cove", Vector2.ZERO, "cv:pool:0"], ["the still pool", "seacave", Vector2.ZERO, "sc:pool"], ["the tarn", "ridge", Vector2.ZERO, "hr:fish"], ["Sunken Hollow", "hollow", Vector2.ZERO, "sh:fish"], ["the quarry sump", "quarry", Vector2.ZERO, "og:fish"]]
+		["the surf", "cove", Vector2.ZERO, "cv:surf"], ["a rock pool", "cove", Vector2.ZERO, "cv:pool:0"], ["the still pool", "seacave", Vector2.ZERO, "sc:pool"], ["the tarn", "ridge", Vector2.ZERO, "hr:fish"], ["Sunken Hollow", "hollow", Vector2.ZERO, "sh:fish"], ["the quarry sump", "quarry", Vector2.ZERO, "og:fish"], ["the oasis", "waste", Vector2.ZERO, "aw:fish"]]
 	var total := 0
 	for w in where:
 		var spots: Array = []

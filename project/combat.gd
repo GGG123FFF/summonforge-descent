@@ -2702,6 +2702,7 @@ func check(name: String, ok: bool) -> void:
 func run_tests() -> void:
 	# the older checks predate the backpack and add far more kinds of thing than 30 slots hold; they run
 	# with room for everything, and the backpack tests switch the limit back on
+	G.fresh(); G.s.elems = [true, true, true, true];      # not whatever save this machine happens to have
 	G.pack_unbounded = true
 	enemies.clear(); projs.clear(); state = "play"; wave = 99
 	elem = 2  # Gale: no damage modifier against Ember grunts, so the damage numbers below are plain

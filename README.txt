@@ -1,5 +1,5 @@
 Engine: run-linux.sh / run-windows.bat expect Godot 4.3 at linux/godot or windows\godot.exe (not in git, too big; get them from the zip or godotengine.org).
-Summonforge Descent 1.5 - the whole game: farm, village, mine, Descent, and the story from the first morning to the last lamp.
+Summonforge Descent 1.6 - the whole game: farm, village, mine, Descent, and the story from the first morning to the last lamp.
 Run: Linux/Deck ./run-linux.sh   Windows run-windows.bat
 
 STEAM DECK STANDALONE BUILD (no editor needed)
@@ -10,7 +10,8 @@ STEAM DECK STANDALONE BUILD (no editor needed)
   with steamos-add-to-steam. One-time on the Deck: passwd; sudo systemctl enable --now sshd.
 - By hand instead: copy build/steamdeck/ to the Deck, then Steam > Add a Non-Steam Game > SummonforgeDescent.x86_64.
 - The exported game starts fullscreen (1280x800 shows the 1280x720 game with thin bars), saves to ~/.local/share/godot/app_userdata/,
-  and can't patch itself from the in-game updater: rebuild and redeploy instead.
+  and updates itself from Options > Check for updates (v1.6 on): it fetches only the files that changed, builds a new
+  executable next to the old one, makes sure it starts, and swaps them. The old one is kept as SummonforgeDescent.x86_64.previous.
 Title screen: Continue, New game (asks before replacing your save), Options (music, fullscreen, controls, set buttons), Extras (combat arena, art browser), Quit.
 First launch shows the CONTROLLER LAYOUT card (Steam Deck / Xbox): A, Enter or click keeps it, Y sets buttons one by one, X resets. F2 reopens it any time (View/Back is now the backpack).
 Pad (v0.54): A interact, X attack with the weapon in hand (sword swings, bow shoots), Y block / parry, B dodge (back in menus), LB / RB previous / next hotbar slot, LT / RT previous / next hotbar row, View/Back the backpack, L3 lock-on / Cloudwing, R3 next element (skips the tutorial), Start menu.

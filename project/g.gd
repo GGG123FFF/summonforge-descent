@@ -328,6 +328,9 @@ const MODS := {"swarm": "Swarm: more foes", "champ": "Champions: one tough foe",
 const HOUSE_NAMES := ["Cottage", "Homestead", "Manor"]
 const DANI_TIERS := [{"n": "Waterer", "cost": 150, "wage": 12}, {"n": "Harvester", "cost": 400, "wage": 25}, {"n": "Planter", "cost": 800, "wage": 40}]
 const DECOR := {"fern": {"n": "Green tuft", "cost": 15, "p": "cl_tuft", "sc": 0.9}, "flowers": {"n": "Golden grass", "cost": 20, "p": "cl_tuftg", "sc": 0.9}, "tuftb": {"n": "Wheat patch", "cost": 30, "p": "cl_tuftb", "sc": 0.9}, "stump": {"n": "Stump", "cost": 30, "p": "cl_stump", "sc": 1.0}, "log": {"n": "Log", "cost": 35, "p": "cl_log", "sc": 1.1}, "log2": {"n": "Branch", "cost": 35, "p": "cl_log2", "sc": 1.1}, "post": {"n": "Signpost", "cost": 40, "p": "cl_post", "sc": 0.8}, "boulder": {"n": "Boulder", "cost": 60, "p": "cl_boulder", "sc": 0.95}, "rock2": {"n": "Ore rock", "cost": 70, "p": "cl_rock2", "sc": 0.95}, "pine2": {"n": "Young pine", "cost": 70, "p": "cl_pine2", "sc": 0.8}, "pine": {"n": "Pine", "cost": 90, "p": "cl_pine", "sc": 0.75}, "apple": {"n": "Apple tree", "cost": 150, "p": "cl_apple", "sc": 0.9}, "cherry": {"n": "Cherry tree", "cost": 150, "p": "cl_cherry", "sc": 0.9},
+	# blown at Sefa's bench in the Amber Waste (v1.6), and the rug she gives you when she and Marta are speaking again
+	"gl_sun": {"n": "Sunglass lamp", "stone": 25, "p": "wa_lampsun", "sc": 0.9, "need": "blown_gl_sun"}, "gl_sea": {"n": "Oasis lamp", "stone": 25, "p": "wa_lampsea", "sc": 0.9, "need": "blown_gl_sea"},
+	"gl_chime": {"n": "Glass chimes", "stone": 30, "p": "wa_chime", "sc": 0.9, "need": "blown_gl_chime"}, "gl_rug": {"n": "Saltmarket rug", "stone": 15, "p": "wa_rug", "sc": 0.9, "need": "price_done"},
 	# cut at the banker bench in the Old Quarry: once you've made one you can have as many as you've stone for
 	"st_hare": {"n": "Stone hare", "stone": 25, "p": "og_hare", "sc": 0.8, "need": "cut_st_hare"}, "st_owl": {"n": "Stone owl", "stone": 25, "p": "og_owl", "sc": 0.8, "need": "cut_st_owl"},
 	"st_dial": {"n": "Sundial", "stone": 35, "p": "og_dial", "sc": 0.9, "need": "cut_st_dial"}, "st_needle": {"n": "Lamp needle", "stone": 50, "p": "og_needle", "sc": 0.9, "need": "cut_st_needle"}, "pear": {"n": "Pear tree", "cost": 150, "p": "cl_pear", "sc": 0.9}, "rockb": {"n": "Big rock", "cost": 40, "p": "cl_rockb", "sc": 0.9}, "rockb2": {"n": "Mossy rock", "cost": 40, "p": "cl_rockb2", "sc": 0.9}}
@@ -367,6 +370,8 @@ const FISH := {
 	"vendace": {"n": "Vendace", "sell": 34, "w": 34.0, "rd": 1, "tide": true}, "char": {"n": "Mountain char", "sell": 48, "w": 18.0, "rd": 2, "tide": true}, "skyfin": {"n": "Skyfin", "sell": 230, "w": 1.0, "rd": 3, "tide": true},
 	"mudloach": {"n": "Mud loach", "sell": 26, "w": 30.0, "rd": 1, "tide": true}, "glasseel": {"n": "Glass eel", "sell": 38, "w": 18.0, "rd": 1, "tide": true},
 	"moonbream": {"n": "Moon bream", "sell": 52, "w": 14.0, "rd": 2, "tide": true}, "lampeye": {"n": "Lampeye", "sell": 236, "w": 1.0, "rd": 3, "tide": true},
+	# the oasis in the Amber Waste (v1.6)
+	"pupfish": {"n": "Oasis pupfish", "sell": 24, "w": 30.0, "rd": 1, "tide": true}, "mirrorback": {"n": "Mirrorback", "sell": 48, "w": 16.0, "rd": 2, "tide": true}, "sunscale": {"n": "Sunscale", "sell": 238, "w": 1.0, "rd": 3, "tide": true},
 	# the Old Quarry's flooded sump (v1.5)
 	"chalkdace": {"n": "Chalk dace", "sell": 22, "w": 30.0, "rd": 1, "tide": true}, "stoneperch": {"n": "Stone perch", "sell": 46, "w": 16.0, "rd": 2, "tide": true}, "oldswimmer": {"n": "Quarry wyrmling", "sell": 232, "w": 1.0, "rd": 3, "tide": true},
 	# the four legendaries (v0.49): never rolled. Each is hunted through its own storyline, and the first
@@ -614,7 +619,7 @@ func pet_day(news: Array) -> void:
 			s.gold += take
 			news.append("%s left %dg on the doorstep. You decide not to ask." % [p.name, take])
 
-const VERSION := "1.5.0"
+const VERSION := "1.6.0"
 const VERSION_DATE := "22 Dec 2026"
 # mine easter eggs by floor (found in the hidden chambers); EGGS holds what they say and give
 const MINE_EGGS := {2: "duck", 3: "frog", 4: "bell", 5: "ghost", 8: "cat", 9: "bat", 11: "totem", 13: "rock", 17: "bard", 21: "jon", 25: "map", 33: "dev", 42: "answer"}
@@ -978,6 +983,7 @@ func home_stat(stat: String) -> float:
 	var t := 0.0
 	for id in HOMES:
 		if home_kept(id): t += float(HOMES[id].fx.get(stat, 0.0))
+	if stat == "zone" and flag_get("tom_done"): t += 0.02
 	if stat == "en_cost" and flag_get("thorn_chest"): t += 0.05
 	if stat == "dbl" and flag_get("thorn_book"): t += 0.05
 	if stat == "max_en" and int(s.get("oak_week", -1)) == week(): t += 15.0
@@ -1130,7 +1136,8 @@ func hollow_open() -> bool: return bool(s.ch1_done) and bool(s.elems[1])
 # their own fish. A night fish only bites from dusk to dawn; the trophies are rare whatever the hour
 const OWN_FISH := {"ridge": {"vendace": 34.0, "char": 18.0, "trout": 16.0, "salmon": 4.0, "skyfin": 1.6},
 	"hollow": {"mudloach": 30.0, "eel": 16.0, "tench": 14.0, "glasseel": 20.0, "moonbream": 15.0, "lampeye": 1.6},
-	"quarry": {"chalkdace": 34.0, "stoneperch": 20.0, "perch": 14.0, "tench": 10.0, "oldswimmer": 1.4}}
+	"quarry": {"chalkdace": 34.0, "stoneperch": 20.0, "perch": 14.0, "tench": 10.0, "oldswimmer": 1.4},
+	"waste": {"pupfish": 34.0, "mirrorback": 20.0, "carp": 14.0, "tench": 10.0, "sunscale": 1.4}}
 const NIGHT_FISH := ["glasseel", "moonbream", "lampeye"]
 func is_dark() -> bool: return fposmod(float(s.time), 24.0) >= 19.0 or fposmod(float(s.time), 24.0) < 5.0
 
@@ -1171,6 +1178,84 @@ func tram_mend() -> String:
 		return "The tram's road has slipped. It wants %d bluestone for the setts and %d stone to pack behind them. You have %d and %d." % [TRAM_BLUE, TRAM_STONE, crops_of("bluestone"), stone()]
 	inv_take("crops", "bluestone", TRAM_BLUE); stone_take(TRAM_STONE); set_flag("quarry_tram")
 	return "You bed the setts, pack the back, and lean on the car. It rolls. It goes all the way down to the yard behind Brann's forge, and the horse brings it up again."
+
+# ---- the Amber Waste (v1.6), east of Brookside. Sunglass rests like the other lodes, and like them it isn't worth selling.
+#   the dig      five soft patches a day in the buried street. Twelve tiles come out of them, no more than two a day
+#   the floor    twelve tiles laid at the old sun floor open the door in the cliff behind it: the Hall of Noon
+#   the bench    Sefa's: five breaths, three good ones and the piece is yours to have on the farm
+#   the stair    the second way in, mended from the desert end, down to Delvers' Landing
+const SUN_TILES := 12
+const DIG_N := 5
+const STAIR_GLASS := 3
+const STAIR_STONE := 40
+const BLOWN := ["gl_sun", "gl_sea", "gl_chime"]
+const BLOW_GLASS := 2
+func waste_open() -> bool: return bool(s.ch1_done) and bool(s.elems[3])
+
+func dig_done(i: int) -> bool: return int(s.get("wdig", {}).get(str(i), -1)) == int(s.day)
+func tiles_out() -> int: return int(s.get("tiles", 0)) + int(s.get("tiles_laid", 0))
+func dig_brush(i: int) -> Dictionary:
+	if dig_done(i): return {"k": "", "text": "You've had that one up already today."}
+	if not spend(3.0): return {"k": "", "text": "Too tired to dig."}
+	if not s.has("wdig"): s["wdig"] = {}
+	s.wdig[str(i)] = int(s.day); xp_add("mine", 4)
+	if tiles_out() < SUN_TILES and int(s.get("tile_day", -1)) != int(s.day) * 10 + 2:
+		s["tile_day"] = int(s.day) * 10 + (2 if int(s.get("tile_day", -1)) == int(s.day) * 10 + 1 else 1)
+		s["tiles"] = int(s.get("tiles", 0)) + 1; stat_add("sun_tiles")
+		return {"k": "tile", "text": "A piece of tile, the colour of toast. (%d of %d)" % [tiles_out(), SUN_TILES]}
+	match (int(s.day) * 7 + i * 3) % 4:
+		0: stone_add(5); return {"k": "stone", "text": "A course of somebody's wall. (+5 stone)"}
+		1: inv_add("seeds", "fert_basic", 1); return {"k": "bone", "text": "Old bones, dry as biscuits. They'll do the garden good. (+1 basic fertilizer)"}
+		2: s.feed = int(s.feed) + 2; return {"k": "feed", "text": "A jar of barley, sealed with wax. The hens won't ask how old it is. (+2 feed)"}
+	stone_add(3); return {"k": "stone", "text": "Sand, and then different sand. (+3 stone)"}
+
+func tiles_lay() -> int:
+	var n: int = int(s.get("tiles", 0))
+	s["tiles"] = 0; s["tiles_laid"] = mini(SUN_TILES, int(s.get("tiles_laid", 0)) + n)
+	if int(s.tiles_laid) >= SUN_TILES: set_flag("sun_floor")
+	return n
+
+func stair_mend() -> String:
+	if crops_of("sunglass") < STAIR_GLASS or stone() < STAIR_STONE:
+		return "Half the steps have gone. It wants %d sunglass to fuse new ones and %d stone to stand them on. You have %d and %d." % [STAIR_GLASS, STAIR_STONE, crops_of("sunglass"), stone()]
+	inv_take("crops", "sunglass", STAIR_GLASS); stone_take(STAIR_STONE); set_flag("glass_stair")
+	return "You pack the stone, set the glass along the edges, and wait for noon. It runs, and settles, and goes hard with a noise like a finger round a cup. There are steps. They go down a very long way, and it's warm at the bottom."
+
+func blow_next() -> String:
+	for k in BLOWN: if not flag_get("blown_" + k): return k
+	return ""
+
+func blow_finish(job: String, score: int) -> String:
+	xp_add("mine", 6 + score * 2); stat_add("glass_blown"); inv_take("crops", "sunglass", BLOW_GLASS)
+	if score < 3: return "%d good breaths out of 5. It sags, and then it's a puddle. Sefa says hers did that for a year." % score
+	if job == "": inv_add("crops", "lampglass", 1); return "%d out of 5. Clear, and even all the way round: good enough to put a flame behind. (+1 lampglass)" % score
+	set_flag("blown_" + job); set_flag("blown_any")
+	return "%s! It's yours to put out on the farm: Build, or the farm editor, %d stone each." % [String(DECOR[job].n), int(DECOR[job].stone)]
+
+# the Saltmarket: three swaps a day, four once Marta and her sister are speaking. No money changes hands here either
+const SALT_SWAPS := [["date", 3, "feed", "feed", 5], ["aloe", 3, "seeds", "fert_basic", 3], ["pricklypear", 3, "seeds", "fert_quality", 3], ["sandrose", 3, "seeds", "fert_quality", 2], ["pupfish", 3, "feed", "feed", 5], ["mirrorback", 2, "seeds", "fert_quality", 2], ["sunglass", 2, "stone", "stone", 14]]
+func salt_swaps() -> Array:
+	var ok: Array = range(SALT_SWAPS.size()).filter(func(i): return FISH.has(SALT_SWAPS[i][0]) or (FORAGE[SALT_SWAPS[i][0]].se as Array).is_empty() or season() in (FORAGE[SALT_SWAPS[i][0]].se as Array))
+	var out: Array = []
+	for j in mini(ok.size(), 4 if flag_get("price_done") else 3): out.append(ok[(int(s.day) + j * 2) % ok.size()] if ok.size() % 2 == 1 else ok[(int(s.day) + j) % ok.size()])
+	return out
+func salt_done(i: int) -> bool: return int(s.get("salt_day", {}).get(str(i), -1)) == int(s.day)
+func salt_text(i: int) -> String:
+	var w: Array = SALT_SWAPS[i]
+	var got: String = String(FERTILIZERS[w[3]].n).to_lower() if FERTILIZERS.has(w[3]) else {"feed": "animal feed", "stone": "stone"}[w[3]]
+	return "%d %s for %d %s" % [int(w[1]), item_name(String(w[0])).to_lower(), int(w[4]), got]
+func salt_do(i: int) -> String:
+	var w: Array = SALT_SWAPS[i]
+	if salt_done(i): return "That one's gone for today."
+	if crops_of(String(w[0])) < int(w[1]): return "You need %d %s. You have %d." % [int(w[1]), item_name(String(w[0])).to_lower(), crops_of(String(w[0]))]
+	take_any(String(w[0]), int(w[1]))
+	match String(w[2]):
+		"feed": s.feed = int(s.feed) + int(w[4])
+		"stone": stone_add(int(w[4]))
+		_: inv_add(String(w[2]), String(w[3]), int(w[4]))
+	if not s.has("salt_day"): s["salt_day"] = {}
+	s.salt_day[str(i)] = int(s.day)
+	return "Idra spits on her palm, thinks better of it, and nods. (%s)" % salt_text(i)
 
 # the banker bench: plug and feather, five taps. Three good ones and the block comes away clean
 const CUTS := ["st_hare", "st_owl", "st_dial", "st_needle"]
@@ -2633,9 +2718,14 @@ const WILDS := {
 	"cove": {"n": "Tidal Cove", "nodes": 8, "items": ["cockle", "periwinkle", "scallop", "topshell", "razorshell", "cowrie", "sanddollar", "wentletrap", "driftwood", "coconut"]},
 	"ridge": {"n": "Highland Ridge", "nodes": 8, "items": ["snowbell", "cloudberry", "frostmoss", "skyfeather"]},
 	"hollow": {"n": "Sunken Hollow", "nodes": 8, "items": ["moonlily", "lanterncap", "watercress", "votive"]},
+	"waste": {"n": "The Amber Waste", "nodes": 8, "items": ["date", "aloe", "pricklypear", "sandrose"]},
 	"thorn": {"n": "Thornwood", "nodes": 6, "items": ["leek", "spiceberry", "mushroom", "hazelnut", "holly", "berry"]}}
 
 const SECRETS := {
+	"waste": [
+		{"id": "aw_cup", "n": "a tea glass", "item": "glass_orb", "text": "A little tea glass, not a chip on it, wrapped in a sock and buried on purpose. Somebody was going to be back for it by teatime."},
+		{"id": "aw_bell", "n": "a camel bell", "item": "ancient_coin", "text": "A brass bell, and the coin's been folded over to make the clapper. It still works. Something a long way off answers it, and you stop ringing."},
+		{"id": "aw_map", "n": "a map on a tile", "item": "clay_idol", "text": "A map scratched on a tile: a dome, a pool, a lion, and an arrow off the edge that says LANTERNREST, NICE PEOPLE, BRING SALT."}],
 	"ridge": [
 		{"id": "hr_boot", "n": "the climber's boot", "item": "fossil_antler", "text": "One boot, laced, with a bit of antler tucked down inside it for luck. There's no other boot. You decide he hopped."},
 		{"id": "hr_tin", "n": "the summit tin", "item": "ancient_coin", "text": "A biscuit tin of names on scraps of paper, every one with a date. The oldest says only 'windy'. The coin was holding them down."},
@@ -3846,7 +3936,7 @@ func valley_pct() -> float:
 
 # ---------------------------------------------------------------- the catch log, the legendaries and the fish pond (v0.49)
 # a typical length in cm for each species. A catch rolls around it, and Tolly's catch log keeps your biggest.
-const FISH_CM := {"chalkdace": 18, "stoneperch": 32, "oldswimmer": 58, "vendace": 22, "char": 42, "skyfin": 34, "mudloach": 16, "glasseel": 48, "moonbream": 30, "lampeye": 26, "blenny": 12, "wrasse": 30, "boxfish": 20, "pipefish": 28, "crescentfin": 24, "minnow": 7, "carp": 45, "perch": 25, "trout": 40, "pike": 80, "goldfin": 30, "bass": 40, "sunfish": 18,
+const FISH_CM := {"pupfish": 8, "mirrorback": 34, "sunscale": 41, "chalkdace": 18, "stoneperch": 32, "oldswimmer": 58, "vendace": 22, "char": 42, "skyfin": 34, "mudloach": 16, "glasseel": 48, "moonbream": 30, "lampeye": 26, "blenny": 12, "wrasse": 30, "boxfish": 20, "pipefish": 28, "crescentfin": 24, "minnow": 7, "carp": 45, "perch": 25, "trout": 40, "pike": 80, "goldfin": 30, "bass": 40, "sunfish": 18,
 	"salmon": 70, "eel": 60, "icefish": 25, "sardine": 18, "herring": 28, "mackerel": 35, "squid": 40, "seabass": 55,
 	"lobster": 35, "tuna": 140, "lanternfin": 45, "crayfish": 10, "crab": 18, "roach": 22, "rudd": 24, "gudgeon": 13,
 	"tench": 45, "grayling": 38, "burbot": 50, "mirrorcarp": 60, "mooneye": 32, "pollack": 55, "gurnard": 35,
@@ -3855,7 +3945,7 @@ const FISH_CM := {"chalkdace": 18, "stoneperch": 32, "oldswimmer": 58, "vendace"
 const LOG_ORDER := ["minnow", "roach", "rudd", "gudgeon", "perch", "carp", "tench", "bass", "sunfish", "trout", "grayling",
 	"salmon", "pike", "eel", "icefish", "burbot", "mirrorcarp", "mooneye", "goldfin",
 	"sardine", "herring", "mackerel", "pollack", "gurnard", "squid", "seabass", "halibut", "tuna", "anglerfish", "lanternfin",
-	"crayfish", "crab", "prawn", "whelk", "lobster", "blenny", "wrasse", "boxfish", "pipefish", "crescentfin", "vendace", "char", "skyfin", "mudloach", "glasseel", "moonbream", "lampeye", "chalkdace", "stoneperch", "oldswimmer", "dawnkoi", "lionmane", "millqueen", "frostfin"]
+	"crayfish", "crab", "prawn", "whelk", "lobster", "blenny", "wrasse", "boxfish", "pipefish", "crescentfin", "vendace", "char", "skyfin", "mudloach", "glasseel", "moonbream", "lampeye", "chalkdace", "stoneperch", "oldswimmer", "pupfish", "mirrorback", "sunscale", "dawnkoi", "lionmane", "millqueen", "frostfin"]
 
 # water: "pond" the village pond, "sea" the pier and the isle, "mill" the Thistledown millpond.
 # koi: which swimming sprite shows it (0 orange, 1 dark, 2 silver, 3 red dragon, 4 cyan dragon)
@@ -4707,6 +4797,10 @@ const FORAGE := {
 	"moonlily": {"n": "Moon lily", "sell": 32, "en": 8, "se": [0, 1], "icon": "sh_moonlily", "beach": true}, "lanterncap": {"n": "Lantern cap", "sell": 34, "en": 18, "se": [2, 3], "icon": "sh_glowcap", "beach": true},
 	"watercress": {"n": "Watercress", "sell": 16, "en": 14, "se": [0, 1, 2, 3], "icon": "sh_cress", "beach": true}, "votive": {"n": "Votive coin", "sell": 22, "en": 0, "se": [0, 1, 2, 3], "icon": "sh_votive", "beach": true},
 	"skysilver": {"n": "Skysilver", "sell": 12, "en": 0, "se": [], "icon": "hr_skysilver", "beach": true}, "lampglass": {"n": "Lampglass", "sell": 12, "en": 0, "se": [], "icon": "sh_lampglass", "beach": true},
+	# the Amber Waste (v1.6)
+	"date": {"n": "Dates", "sell": 24, "en": 18, "se": [0, 1, 2, 3], "icon": "wa_date", "beach": true}, "pricklypear": {"n": "Prickly pear", "sell": 34, "en": 16, "se": [1, 2], "icon": "wa_pear", "beach": true},
+	"sandrose": {"n": "Sand rose", "sell": 30, "en": 0, "se": [0, 3], "icon": "wa_rose", "beach": true}, "aloe": {"n": "Aloe", "sell": 22, "en": 10, "se": [0, 1, 2, 3], "icon": "wa_aloe", "beach": true},
+	"sunglass": {"n": "Sunglass", "sell": 6, "en": 0, "se": [], "icon": "wa_sunglass", "beach": true},
 	"bluestone": {"n": "Bluestone", "sell": 6, "en": 0, "se": [], "icon": "og_bluestone", "beach": true},
 	# the Old Orchard, gone wild behind the farm
 	"crabapple": {"n": "Crab apple", "sell": 28, "en": 12, "se": [2, 3], "icon": "g_m_berry", "node": "g_n_berry1"},

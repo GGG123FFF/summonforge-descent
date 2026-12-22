@@ -38,3 +38,28 @@ for who, (sheet, ramp, band) in WHO.items():
                     p[x, y] = n + (255,)
     im.save(D + '/npc_%s.png' % who)
     print(who, seen)
+
+# the Saltmarket's three (v1.6): the same walk, with the straw brim taken in to make a wrapped scarf
+WRAP = {"sefa": ("hl_F321", [(10, 44, 54), (22, 96, 108), (44, 148, 150), (112, 206, 194)], (252, 214, 110)),
+        "idra": ("hl_F410", [(60, 16, 30), (140, 36, 50), (190, 62, 62), (232, 118, 88)], (252, 214, 110)),
+        "haddo": ("hl_M412", [(84, 64, 44), (196, 176, 138), (232, 218, 186), (255, 250, 232)], (60, 110, 160))}
+for who, (sheet, ramp, band) in WRAP.items():
+    im = Image.open(D + '/%s.png' % sheet).convert('RGBA').crop((0, 0, 512, 256)).copy(); p = im.load()
+    for by in range(0, 256, 32):
+        for bx in range(0, 512, 32):
+            ys = [y for y in range(by, by + 32) if any(p[x, y][3] for x in range(bx, bx + 32))]
+            if not ys: continue
+            top = ys[0]; rows = {y: sum(1 for x in range(bx, bx + 32) if straw(p[x, y])) for y in range(top, min(top + 9, by + 32))}
+            brim = max(rows, key=lambda y: (rows[y], y)); xs = [x for x in range(bx, bx + 32) if p[x, brim][3]]; mid = (min(xs) + max(xs)) / 2.0
+            for y in range(top, min(brim + 3, by + 32)):
+                for x in range(bx, bx + 32):
+                    c = p[x, y]
+                    if not c[3]: continue
+                    if y >= brim - 1 and abs(x - mid) > 6.4 and (straw(c) or max(c[:3]) < 70) and y <= brim + 1: p[x, y] = (0, 0, 0, 0); continue
+                    if not straw(c) or (y > brim and c[0] > 90): continue
+                    lum = c[0] * 0.5 + c[1] * 0.4 + c[2] * 0.1
+                    p[x, y] = (band if y == brim - 1 else ramp[0 if lum < 62 else 1 if lum < 122 else 2 if lum < 168 else 3]) + (255,)
+            for y in (brim - 1, brim):           # an outline where the brim was
+                row = [x for x in range(bx, bx + 32) if p[x, y][3]]
+                if row: p[row[0], y] = p[row[-1], y] = (34, 24, 34, 255)
+    im.save(D + '/npc_%s.png' % who)

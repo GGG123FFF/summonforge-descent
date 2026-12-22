@@ -188,6 +188,7 @@ const BROOK_LANES := [
 	[Vector2(3861, 2592), Vector2(3821, 2779), Vector2(3738, 2940), Vector2(3677, 3029)],       # down to the boathouse
 	[Vector2(3465, 3337), Vector2(3570, 3269), Vector2(3643, 3137), Vector2(3677, 3029)],       # the ford to the boathouse
 	[Vector2(4061, 2622), Vector2(4230, 2854), Vector2(4414, 3083), Vector2(4522, 3201)],       # the woodland path to the stones
+	[Vector2(4436, 2597), Vector2(4600, 2622), Vector2(4780, 2618), Vector2(4980, 2640)],       # the Salt Road, east out of the valley (v1.6)
 ]
 
 func lane_line(pts: Array, rad: float) -> void:
@@ -292,7 +293,7 @@ const GROVES := [
 	[Vector2(3969, 2190), "a11_oak", 1.05], [Vector2(4169, 2333), "cl_oak1", 0.9], [Vector2(3815, 2333), "cl_pineT", 0.9],
 	[Vector2(4061, 3065), "a11_oak", 1.0], [Vector2(4291, 3333), "cl_oak3", 0.95], [Vector2(3907, 3315), "cl_pineM", 0.9],
 	[Vector2(3800, 3458), "cl_pineS", 0.95], [Vector2(3600, 3494), "cl_pineU", 0.9], [Vector2(4015, 3494), "cl_oak4", 0.9],
-	[Vector2(4860, 2761), "a11_oak", 1.1], [Vector2(4737, 2904), "cl_pineT", 0.95], [Vector2(4921, 3047), "cl_pineM", 0.9],
+	[Vector2(4850, 2880), "a11_oak", 1.1], [Vector2(4737, 2904), "cl_pineT", 0.95], [Vector2(4921, 3047), "cl_pineM", 0.9],
 	[Vector2(4399, 3422), "cl_pineS", 0.95], [Vector2(4875, 3458), "cl_oak1", 0.95], [Vector2(4522, 2833), "cl_oak2", 0.9],
 	[Vector2(4215, 2011), "cl_pineU", 0.9], [Vector2(4276, 2083), "cl_pineT", 0.85], [Vector2(4253, 2261), "a11_pine", 0.9],
 	# the village's east bank: a pair of willows-by-the-water
@@ -699,7 +700,7 @@ const BROOK_DECO := [
 	[Vector2(4089, 2640), "a11_sign", 1.3], [Vector2(3493, 2833), "a13_reedL", 0.9], [Vector2(3358, 2354), "a13_reedS", 0.9],
 	[Vector2(3600, 3144), "a11_log", 1.0], [Vector2(4430, 3137), "a11_fern", 1.2], [Vector2(4783, 3137), "a11_fern2", 1.2],
 	[Vector2(4199, 2869), "a11_stump", 1.2], [Vector2(4476, 2994), "cm_mush2", 1.4], [Vector2(4798, 3387), "cm_mush6", 1.4],
-	[Vector2(3800, 2029), "a11_bramble", 1.0], [Vector2(4768, 2654), "a11_bramble", 1.0],
+	[Vector2(3800, 2029), "a11_bramble", 1.0], [Vector2(4700, 2740), "a11_bramble", 1.0],
 ]
 
 func _deco(ds: Array, vis: Rect2, list: Array) -> void:
