@@ -2942,23 +2942,23 @@ func in_cinder(p: Vector2) -> bool:
 const CINDER_ROAD := [Vector2(1280, 3610), Vector2(1280, 4220)]
 # the branch west from Delvers' Landing to the Hollow Fen, and the three cobbled landings on the way down
 const CINDER_FEN := [Vector2(1240, 3724), Vector2(1080, 3748), Vector2(946, 3750)]
+# v0.59: a paved apron from the road to the front of the lift
+const CINDER_LIFT := [Vector2(1300, 3800), Vector2(1400, 3884), Vector2(1500, 3890)]
 const CINDER_LANDINGS := [[Vector2(1280, 3716), 118.0], [Vector2(1280, 3970), 84.0], [Vector2(1280, 4152), 150.0]]
 # lava keeps to the ravine's sides, well off the road, and the last two runs spill over the lip into the lake
-const LAVA := [[Vector2(790, 3900), Vector2(860, 3970), Vector2(826, 4070)], [Vector2(1770, 3750), Vector2(1700, 3850), Vector2(1756, 3960)],
+const LAVA := [[Vector2(790, 3900), Vector2(860, 3970), Vector2(826, 4070)], [Vector2(1786, 3860), Vector2(1716, 3930), Vector2(1756, 4016)],
 	[Vector2(1640, 4060), Vector2(1700, 4160), Vector2(1660, 4270)], [Vector2(840, 4210), Vector2(800, 4270)]]
-# columns pair up either side of the road: once at the head of the stair, once at the mouth of the Gate Court
+# v0.59: matched pairs only, so the eye runs down the road to the gate: skull signs at the stair head (landing_ds),
+# the four braziers, and two winged guardians at the gate itself
 const CINDER_PROPS := [
-	{"p": "tf_col", "at": Vector2(1150, 3850), "s": 2.4, "n": ""}, {"p": "tf_colb", "at": Vector2(1410, 3850), "s": 2.4, "n": ""},
-	{"p": "tf_pilb", "at": Vector2(1160, 4070), "s": 2.4, "n": ""}, {"p": "tf_col2", "at": Vector2(1400, 4070), "s": 2.4, "n": ""},
-	{"p": "tf_colb", "at": Vector2(980, 3920), "s": 2.4, "n": ""}, {"p": "tf_col2", "at": Vector2(1580, 3920), "s": 2.4, "n": ""},
-	{"p": "tf_statue", "at": Vector2(1560, 4220), "s": 2.4, "n": ""},
+	{"p": "tf_statue", "at": Vector2(1168, 4240), "s": 2.0, "n": ""}, {"p": "tf_statue", "at": Vector2(1392, 4240), "s": 2.0, "n": ""},
 ]
 # two element braziers on the middle landing, two flanking the court (kept 180px+ from the gate's prompt)
 const BRAZIERS := [Vector2(1150, 3980), Vector2(1410, 3980), Vector2(1100, 4160), Vector2(1460, 4160)]
 
 func cinder_road_d(p: Vector2) -> float:
 	var best := 1e9
-	for path in [CINDER_ROAD, CINDER_FEN]:
+	for path in [CINDER_ROAD, CINDER_FEN, CINDER_LIFT]:
 		for i in path.size() - 1:
 			var a: Vector2 = path[i]; var b: Vector2 = path[i + 1]
 			var t: float = clampf((p - a).dot(b - a) / maxf((b - a).length_squared(), 1.0), 0.0, 1.0)
@@ -6047,7 +6047,7 @@ func pause_menu() -> void:
 
 func options_menu() -> void:
 	open_menu("Options", [{"label": Mus.label(), "id": "mus"}, {"label": Sfx.label(), "id": "sfx"}, {"label": "Window: %s" % ("fullscreen" if Save.is_fullscreen() else "windowed"), "id": "full"},
-		{"label": Save.fps_label(), "id": "fps"}, {"label": "Controls", "id": "ctl"}, {"label": "Set your own buttons", "id": "rb"}, {"label": Inp.check_label(), "id": "chk"}, {"label": "Your name: %s" % (G.hero_name() if G.hero_name() != "" else "(none)"), "id": "nm"}, {"label": "Replay the tutorial", "id": "tut"}, {"label": "Credits", "id": "cred"}, {"label": "Save now", "id": "save"}, {"label": "Back", "id": "b"}], func(a):
+		{"label": Save.fps_label(), "id": "fps"}, {"label": Save.descend_label(), "id": "desc"}, {"label": "Controls", "id": "ctl"}, {"label": "Set your own buttons", "id": "rb"}, {"label": Inp.check_label(), "id": "chk"}, {"label": "Your name: %s" % (G.hero_name() if G.hero_name() != "" else "(none)"), "id": "nm"}, {"label": "Replay the tutorial", "id": "tut"}, {"label": "Credits", "id": "cred"}, {"label": "Save now", "id": "save"}, {"label": "Back", "id": "b"}], func(a):
 		match a:
 			"mus": Mus.cycle(); call_deferred("options_menu")
 			"sfx": Sfx.cycle(); Sfx.play("coin", -4.0); call_deferred("options_menu")
@@ -6059,6 +6059,7 @@ func options_menu() -> void:
 			"full":
 				Save.toggle_fullscreen()
 				call_deferred("options_menu")
+			"desc": Save.toggle_auto_descend(); call_deferred("options_menu")
 			"fps":
 				Save.cycle_fps()
 				call_deferred("options_menu")
@@ -7363,7 +7364,6 @@ func draw_world(o: Vector2, f: Font) -> void:
 	# gate
 	draw_rect(Rect2(GATE.x - 46, GATE.y - 96, 92, 100), Color("0c0814") if G.s.ch1_done else Color("2a2a34"))
 	Art.piece(self, "tf_secret", GATE + Vector2(0, 10), 2.6, Color.WHITE if G.s.ch1_done else Color(0.7, 0.7, 0.8))
-	draw_string(f, Vector2(GATE.x - 120, GATE.y - 100), "THE DESCENT" if G.s.ch1_done else "SEALED", HORIZONTAL_ALIGNMENT_CENTER, 240, 16, Color(1, 1, 1, 0.8))
 	# drawables sorted by y
 	for b in BUILD:
 		if not bmove.is_empty() and b.get("id", "") == bmove.id: continue
@@ -8511,10 +8511,9 @@ func draw_goal_arrow(o: Vector2, f: Font) -> void:
 	var d: Vector2 = (sp - c).normalized()
 	var t: float = minf(absf(560.0 / maxf(absf(d.x), 0.001)), absf(270.0 / maxf(absf(d.y), 0.001)))
 	var at: Vector2 = c + d * t
-	# keep it off the bottom-centre controls (hotbar, its name plate, the interact pill): an arrow
-	# pointing south slides out to whichever side of the hotbar is nearer
-	if at.y > 520.0 and absf(at.x - 640.0) < 440.0:
-		at = Vector2(640.0 + (450.0 if at.x >= 640.0 else -450.0), minf(at.y, 610.0))
+	# keep it off the bottom-centre controls (hotbar, its name plate, the interact pill): an arrow pointing south
+	# stops just above them, still in line with where it points (it used to jump out to one side)
+	if at.y > 520.0 and absf(at.x - 640.0) < 440.0: at.y = 520.0
 	var pulse: float = 1.0 + 0.12 * sin(float(Time.get_ticks_msec()) / 180.0)
 	var tip := at + d * 18.0 * pulse
 	draw_colored_polygon(PackedVector2Array([o + tip, o + at + d.orthogonal() * 12.0, o + at - d.orthogonal() * 12.0]), Art.UI_BRASS)

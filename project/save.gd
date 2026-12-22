@@ -50,6 +50,16 @@ func cycle_fps() -> void:
 	set_setting("video", "fps", FPS_CAPS[(FPS_CAPS.find(fps_cap()) + 1) % FPS_CAPS.size()])
 	apply_fps()
 
+# v0.59: once a Descent floor is clear, go on down by yourself (off unless asked for)
+func auto_descend() -> bool:
+	return bool(setting("play", "auto_descend", false))
+
+func toggle_auto_descend() -> void:
+	set_setting("play", "auto_descend", not auto_descend())
+
+func descend_label() -> String:
+	return "Auto-descend: %s" % ("on" if auto_descend() else "off")
+
 func fps_label() -> String:
 	return "Frame rate: %d%s" % [fps_cap(), "  (battery saver)" if fps_cap() < 60 else ""]
 

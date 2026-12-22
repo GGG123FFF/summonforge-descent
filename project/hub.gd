@@ -29,7 +29,7 @@ func has_game() -> bool:
 func items() -> Array:
 	match page:
 		"confirm": return [["Yes, start over", "new"], ["No, keep my save", "back"]]
-		"options": return [[Mus.label(), "music"], [Sfx.label(), "sfx"], ["Window: %s" % ("fullscreen" if Save.is_fullscreen() else "windowed"), "full"], [Save.fps_label(), "fps"], ["Controls", "controls"], ["Set your own buttons", "rebind"], [Inp.check_label(), "padcheck"], ["Updating the game", "update"], ["Credits", "credits"], ["Back", "back"]]
+		"options": return [[Mus.label(), "music"], [Sfx.label(), "sfx"], ["Window: %s" % ("fullscreen" if Save.is_fullscreen() else "windowed"), "full"], [Save.fps_label(), "fps"], [Save.descend_label(), "desc"], ["Controls", "controls"], ["Set your own buttons", "rebind"], [Inp.check_label(), "padcheck"], ["Updating the game", "update"], ["Credits", "credits"], ["Back", "back"]]
 		"extras": return [["Combat arena (practice waves)", "arena"], ["Walk and art browser", "walk"], ["Back", "back"]]
 		"update":
 			match upd_state:
@@ -132,6 +132,7 @@ func go(id: String) -> void:
 		"sfx": Sfx.cycle(); Sfx.play("coin", -4.0)
 		"full": Save.toggle_fullscreen()
 		"fps": Save.cycle_fps()
+		"desc": Save.toggle_auto_descend()
 		"arena": G.fight = {}; get_tree().change_scene_to_file("res://combat.tscn")
 		"walk": get_tree().change_scene_to_file("res://walk.tscn")
 		"quit": get_tree().quit()

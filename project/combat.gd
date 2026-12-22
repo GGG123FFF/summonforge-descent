@@ -173,7 +173,7 @@ func _reset() -> void:
 		"roll_t": 0.0, "roll_cd": 0.0, "roll_dir": Vector2.RIGHT, "invul": 0.0, "block": false, "parry_t": 0.0,
 		"flurry": 0.0, "swing_t": 0.0, "swing_step": 1, "swing_a": 0.0, "bow_cd": 0.0, "spin_cd": 0.0, "vel": Vector2.ZERO}
 	enemies.clear(); projs.clear(); fx.clear(); wave = 0; kills = 0; lock = null; state = "play"
-	rocks.clear(); ore_got = 0; done_msg = ""
+	rocks.clear(); ore_got = 0; done_msg = ""; atk_buf = 0.0; hitstop = 0.0
 	if "--mine" in OS.get_cmdline_user_args(): G.fight = {"mode": "mine", "floor": 12 if "--deep" in OS.get_cmdline_user_args() else 3}
 	fmode = G.fight.get("mode", ""); ffloor = int(G.fight.get("floor", 1))
 	G.fight["toff"] = false
@@ -282,7 +282,7 @@ func prop_add(k: String, at: Vector2, solid: bool = true) -> void:
 
 func build_layout() -> void:
 	props.clear(); ledges.clear(); plateaus.clear(); gen_clear()
-	crates.clear(); gates.clear(); floor_clear = false
+	crates.clear(); gates.clear(); floor_clear = false; ad_t = -1.0
 	deep = fmode == "descent" and ffloor % 5 != 0
 	var mbig: bool = fmode == "mine"
 	GW = 144 if mbig else (52 if deep else 36)
@@ -818,8 +818,9 @@ func open_chest(c: Dictionary) -> void:
 	var g: int = (80 + ffloor * 8) if c.gold else (20 + ffloor * 3)
 	g += rng.randi() % 20
 	var o: int = (3 + rng.randi() % 3) if c.gold else (1 + rng.randi() % 2)
+	if deep: o = vein_ore(o)
 	mine_gold(g); ore_got += o
-	var txt := "Chest: +%dg, +%d ore" % [g, o]
+	var txt := "Chest: +%dg" % g + (", +%d ore" % o if o > 0 else "")
 	if rng.randf() < (0.7 if c.gold else 0.3):
 		var pool := ["mushroom", "hazelnut", "winterroot", "holly", "spiceberry"]
 		var it: String = pool[rng.randi() % pool.size()]
@@ -886,7 +887,9 @@ func mine_interact() -> bool:
 		"stairs":
 			if deep:
 				if not floor_clear: say("Sealed. %d foe%s still on this floor." % [foes_left(), "" if foes_left() == 1 else "s"], 2.4); return true
-				end_fight(true); return true
+				if auto_on(): go_down()
+				else: end_fight(true)
+				return true
 			if boss_alive(): say("The way down is sealed. The guardian must fall first.", 2.4); return true
 			mine_descend(); return true
 	return false
@@ -1137,6 +1140,29 @@ func end_fight(won: bool) -> void:
 	state = "won" if won else "dead"
 	msg_t = 0.0
 
+# ---- auto-descend (v0.59, an Options and pause-menu switch, off by default)
+# A cleared floor counts down and takes you to the next one with its pay banked. Y stays to loot, and then the
+# stairs go down when you do. It never drops you in on a guardian: that floor always waits for the stairs.
+const AD_WAIT := 5.0
+var ad_t := -1.0
+var ad_test := false
+
+func auto_on() -> bool:
+	return fmode == "descent" and (ad_test or (not soak and not test_mode and Save.auto_descend()))
+
+func ad_tick(dt: float, stay: bool) -> void:
+	if ad_t < 0.0: return
+	if ad_t < AD_WAIT - 0.4 and stay:
+		ad_t = -1.0; say("Staying. The stairs go down when you're ready.", 2.5); return
+	ad_t -= dt
+	if ad_t <= 0.0: go_down()
+
+func go_down() -> void:
+	ad_t = -1.0
+	var m: String = G.finish_fight(true, kills, ore_got)
+	G.start_fight("descent", ffloor + 1); _reset()
+	say(m.trim_prefix("Descent floor").strip_edges().insert(0, "Floor "), 3.5)
+
 func next_wave() -> void:
 	if fmode == "mine":
 		wave = 1; mine_populate(); say("Find the stairs down. A at the ladder climbs out with your haul.", 4.0); return
@@ -1163,10 +1189,12 @@ func next_wave() -> void:
 	if deep:
 		if wave == 0:
 			wave = 1; deep_populate()
-			say("Clear the floor and the stairs open. Sacks, pots and ore veins are yours to break.", 3.5)
+			say("You have picked this floor over today. Clear it and the stairs open." if G.descent_picked(ffloor) else "Clear the floor and the stairs open. Sacks, pots and ore veins are yours to break.", 3.5)
 		elif not floor_clear:
-			floor_clear = true
-			say("Floor clear. The way down is open: follow the green arrow.", 3.5); Sfx.play("levelup", -8.0)
+			floor_clear = true; Sfx.play("levelup", -8.0)
+			if auto_on() and (ffloor + 1) % 5 != 0: ad_t = AD_WAIT; msg_t = 0.0   # the count takes the banner's place
+			elif auto_on(): say("Floor clear. A guardian waits below: take the stairs when you're ready.", 4.0)
+			else: say("Floor clear. The way down is open: follow the green arrow.", 3.5)
 		return
 	if fmode != "":
 		wave += 1
@@ -1515,6 +1543,7 @@ func tick(dt: float) -> void:
 				get_tree().change_scene_to_file("res://hub.tscn"); return
 	if state == "play":
 		player_tick(dt)
+		ad_tick(dt, Input.is_action_just_pressed("block"))
 	enemy_tick(dt)
 	proj_tick(dt)
 	if state == "play" and fmode != "mine" and enemies.filter(func(e): return e.hp > 0.0).is_empty():
@@ -2139,8 +2168,8 @@ func deep_fill(lr: RandomNumberGenerator, rects: Array, pockets: Array, vault: R
 		rocks.append({"pos": vp, "hp": 3.0, "hit": 0.0, "ore": true}); nveins += 1
 	# a chest, a gold chest where there is somewhere worth hiding one, a mushroom
 	if not rooms.is_empty():
-		chests.append({"pos": spot(groom[rooms[lr.randi() % rooms.size()]], lr), "open": false, "gold": false, "secret": false})
-		shrooms.append({"pos": spot(groom[rooms[lr.randi() % rooms.size()]], lr), "used": false})
+		chests.append({"pos": deep_spot(rooms, lr), "open": false, "gold": false, "secret": false})
+		shrooms.append({"pos": deep_spot(rooms, lr), "used": false})
 	if vault.size.x > 0:
 		var vr := Rect2(ARENA.position + Vector2(vault.position) * GT, Vector2(vault.size) * GT)
 		chests.append({"pos": vr.get_center() + Vector2(-34, 6), "open": false, "gold": true, "secret": true})
@@ -2149,6 +2178,15 @@ func deep_fill(lr: RandomNumberGenerator, rects: Array, pockets: Array, vault: R
 	elif not pockets.is_empty():
 		var pr2: Rect2 = veins[lr.randi() % veins.size()]
 		chests.append({"pos": pr2.get_center() + Vector2(0, 6), "open": false, "gold": true, "secret": false})
+	if G.descent_picked(ffloor): crates.clear(); chests.clear()
+
+# a spot in one of the rooms that A won't confuse with the Ring's lever
+func deep_spot(rooms: Array, lr: RandomNumberGenerator) -> Vector2:
+	var p := Vector2.ZERO
+	for _t in 16:
+		p = spot(groom[rooms[lr.randi() % rooms.size()]], lr)
+		if gates.all(func(g): return p.distance_to(g.lever) > 110.0): break
+	return p
 
 # foes spread through the rooms; those far from the start doze until you come near
 func deep_populate() -> void:
@@ -2233,9 +2271,10 @@ func draw_deep_things() -> void:
 func draw_deep_hud() -> void:
 	if not deep: return
 	var f := ThemeDB.fallback_font
-	var txt := "The way down is open: follow the green arrow" if floor_clear else deep_kind.capitalize()
+	var txt := "The way down is open" if floor_clear else deep_kind.capitalize()
+	if ad_t >= 0.0: Art.otext(self, f, Vector2(640, 98), "Going down in %d   ·   %s: stay and loot" % [int(ceil(ad_t)), Inp.glyph("block")], 20, Color("9affb8"), 560.0)
 	# the message banner sits on this line while it is up, so the name waits for it
-	if msg_t <= 0.0: Art.otext(self, f, Vector2(640, 86), txt, 15, Color("9affb8") if floor_clear else Color("ffd8a0"), 420.0)
+	elif msg_t <= 0.0: Art.otext(self, f, Vector2(640, 86), txt, 15, Color("9affb8") if floor_clear else Color("ffd8a0"), 420.0)
 	if floor_clear:
 		var sp: Vector2 = stairs - cam_o
 		if not Rect2(40, 40, 1200, 640).has_point(sp):
@@ -2424,9 +2463,10 @@ func draw_hud() -> void:
 		var left := enemies.filter(func(e): return e.hp > 0.0).size()
 		tx = ("The Old Mine: floor %d" % ffloor) if fmode == "mine" else ("%s  ·  Floor %d" % [G.realm(ffloor).n, ffloor])
 		if fmode == "land": tx = G.LANDS[ffloor].n
-		sub = "Foes left %d" % left
+		sub = "Foes left %d" % left if left > 0 or not deep else "Floor clear"
 		if fmode == "mine":
 			sub = "Ore %d   ·   Gold %d   ·   Chests %d" % [ore_got, int(G.fight.get("gold", 0)), run_chests]
+		elif deep: sub += "   ·   %dg   ·   %d ore" % [int(G.fight.get("gold", 0)), ore_got]
 		if mod != "": sub += "   ·   " + G.MODS[mod].split(":")[0]
 	var tw: float = maxf(f.get_string_size(tx, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x, f.get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x) + 36.0
 	Art.panel(self, Rect2(1268 - tw, 10, tw, 56), 0.86, false)
@@ -2470,8 +2510,17 @@ func draw_hud() -> void:
 var paused := false
 var psel := 0
 var pshow_ctl := false
+# [label, id] rows
+func pause_opts() -> Array:
+	var out: Array = [["Resume", "resume"], ["Controls", "ctl"]]
+	if fmode == "descent": out.append([Save.descend_label(), "auto"])
+	if deep and floor_clear: out.append(["Climb out with your haul", "climb"])
+	elif fmode == "": out.append(["Back to the title", "leave"])
+	else: out.append(["Abandon the delve (no haul)" if fmode == "mine" else "Leave the fight (no reward)", "leave"])
+	return out
+
 func pause_items() -> Array:
-	return ["Resume", "Controls", ("Abandon the delve (no haul)" if fmode == "mine" else "Leave the fight (no reward)") if fmode != "" else "Back to the title"]
+	return pause_opts().map(func(o): return o[0])
 
 func pause_tick() -> void:
 	if pshow_ctl:
@@ -2483,11 +2532,17 @@ func pause_tick() -> void:
 	elif Input.is_action_just_pressed("down"): psel = (psel + 1) % n
 	elif Input.is_action_just_pressed("restart") or Input.is_action_just_pressed("ui_cancel") or Input.is_action_just_pressed("attack"): paused = false
 	elif Input.is_action_just_pressed("interact") or (Input.is_action_just_pressed("advance") and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)):
-		match psel:
-			0: paused = false
-			1: pshow_ctl = true
-			2:
+		match String(pause_opts()[psel][1]):
+			"resume": paused = false
+			"ctl": pshow_ctl = true
+			"auto":
+				Save.toggle_auto_descend()
+				if not Save.auto_descend(): ad_t = -1.0
+			"climb": paused = false; end_fight(true)
+			"leave":
 				if fmode != "":
+					# ore you leave behind is still there tomorrow, and still there today
+					if deep: G.s["vein_n"] = maxi(0, int(G.s.get("vein_n", 0)) - ore_got)
 					G.fight = {}; G.fight_result = {"msg": "You climbed back out. Nothing gained, nothing lost."}
 					get_tree().change_scene_to_file("res://world.tscn")
 				else: get_tree().change_scene_to_file("res://hub.tscn")
@@ -2896,6 +2951,53 @@ func run_tests() -> void:
 	check("descent: clearing the floor opens the stairs, the fight goes on", floor_clear and state == "play")
 	P.pos = stairs + Vector2(0, 20); mine_interact()
 	check("descent: the open stairs end the floor with its haul", state == "won")
+	# v0.59: the haul is really paid, once a day per floor; the ore cap covers veins and chests together
+	G.s.picked_day = -1; G.s.vein_day = -1
+	G.start_fight("descent", 3); _reset()
+	check("descent: a fresh floor has sacks and chests", not crates.is_empty() and not chests.is_empty())
+	mine_gold(50); mine_item("mushroom"); ore_got = 4
+	var pg0: int = G.s.gold; var po0: int = G.s.ore; var pm0: int = int(G.s.crops.get("mushroom", 0))
+	G.s.totem = 1
+	end_fight(true)
+	check("descent: gold, ore and finds picked up are paid out", G.s.gold - pg0 >= 50 + 39 and G.s.ore - po0 == 4 and int(G.s.crops.get("mushroom", 0)) == pm0 + 1 and done_msg.contains("+4 ore"))
+	G.start_fight("descent", 3); _reset()
+	check("descent: the same floor the same day is picked clean, its foes are not", crates.is_empty() and chests.is_empty() and not enemies.is_empty())
+	G.s.day = int(G.s.day) + 1; _reset()
+	check("descent: it refills overnight", not crates.is_empty() and not chests.is_empty())
+	G.s.vein_day = int(G.s.day); G.s.vein_n = VEIN_CAP - 1; ore_got = 0
+	open_chest({"pos": P.pos, "open": false, "gold": true, "secret": false})
+	check("descent: chest ore counts against the same 12 a day", ore_got == 1 and vein_ore(5) == 0)
+	fmode = "mine"; deep = false; ore_got = 0
+	open_chest({"pos": P.pos, "open": false, "gold": true, "secret": false})
+	check("the Old Mine has no daily ore cap", ore_got >= 3)
+	# auto-descend
+	G.start_fight("descent", 2); _reset()
+	for e in enemies: e.hp = 0.0
+	tick(0.016)
+	check("auto-descend is off unless asked for", floor_clear and ad_t < 0.0)
+	check("pause: a cleared floor lets you climb out with the haul", pause_opts().any(func(o): return o[1] == "climb") and not pause_opts().any(func(o): return o[1] == "leave"))
+	ad_test = true
+	G.start_fight("descent", 2); _reset()
+	for e in enemies: e.hp = 0.0
+	tick(0.016)
+	check("auto-descend: a cleared floor starts the count", ad_t > 4.0 and state == "play")
+	var ag0: int = G.s.gold
+	for k in 60: ad_tick(0.1, false)
+	check("auto-descend: the next floor starts with the last one's pay banked", ffloor == 3 and state == "play" and not floor_clear and G.s.gold > ag0 and G.s.descent_best >= 2)
+	G.start_fight("descent", 2); _reset()
+	for e in enemies: e.hp = 0.0
+	tick(0.016)
+	for k in 10: ad_tick(0.1, false)
+	ad_tick(0.016, true)
+	for k in 60: ad_tick(0.1, false)
+	check("auto-descend: Y stays to loot", ad_t < 0.0 and ffloor == 2 and floor_clear)
+	P.pos = stairs + Vector2(0, 20); mine_interact()
+	check("auto-descend: the stairs then go down, not out", ffloor == 3 and state == "play")
+	G.start_fight("descent", 4); _reset()
+	for e in enemies: e.hp = 0.0
+	tick(0.016)
+	check("auto-descend: it never drops you in on a guardian", ad_t < 0.0 and ffloor == 4 and floor_clear)
+	ad_test = false
 	enemies.clear(); projs.clear(); crates.clear()
 	# stress: on several big mine floors a foe from the farthest room reaches the hero every time
 	var arrived := 0; var tries := 0

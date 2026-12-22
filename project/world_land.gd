@@ -311,6 +311,7 @@ func lx_tree_ok(v: Vector2) -> bool:
 func lx_solids() -> Array:
 	var s: Array = []
 	s.append(Rect2(5000, BAND_Y1, W - 5000, 3576 - BAND_Y1))   # v0.56: the wood east of Brookside
+	s.append(Rect2(LIFT.x - 66.0, LIFT.y - 128.0, 132.0, 114.0))   # the lift shaft
 	s.append(Rect2(SHACK.x - 62.0, SHACK.y - 74.0, 124.0, 58.0))   # Tolly's shack
 	# the hill's cliff face, open at the ramp; its west shoulder is boulders and trees
 	s.append(Rect2(HILL.position.x, HILL_FACE_Y, HILL_RAMP_X - HILL.position.x, 120))
@@ -373,6 +374,11 @@ func lx_interact(id: String) -> bool:
 			shack_board(); return true
 		"lx:depth":
 			depth_board(); return true
+		"lx:lift":
+			lift_menu(); return true
+		"lx:warn":
+			say_lines([{"who": "", "text": "A skull on red tin, and paint under it: NO LIGHT BELOW THE COURT. EAT FIRST. TELL SOMEONE."},
+				{"who": "", "text": "Someone has scratched a line of tallies beneath. The last one isn't crossed off."}]); return true
 		"lx:stash":
 			chest_menu(); return true
 		"lx:fish":
@@ -752,17 +758,13 @@ func lx_village_edges(vis: Rect2, ds: Array) -> void:
 # by the fen mouth, dead trees, and the skull of something that died here long before the gate.
 const MARSH := [[Vector2(796, 3716), Vector2(44, 22)], [Vector2(824, 3820), Vector2(34, 17)]]
 const CINDER_DECO := [
-	# Delvers' Landing: the burnt camp under the wall is a working one now (tent, seats, a woodpile)
-	[Vector2(1104, 3662), "a11_tent", 1.2, Color(0.96, 0.9, 0.84)], [Vector2(1168, 3708), "a11_log", 1.0, Color(0.9, 0.84, 0.78)],
-	[Vector2(1050, 3708), "cl_log1", 1.0, Color(0.9, 0.84, 0.78)], [Vector2(1196, 3656), "pk_sacks", 1.7, Color(0.95, 0.9, 0.86)],
-	[Vector2(1384, 3750), "pk_pots", 1.1, Color(0.95, 0.9, 0.86)],
-	# webs and fallen rock against the walls, clear of the road
-	[Vector2(1730, 3840), "a11_web", 1.3, Color(0.5, 0.42, 0.42)], [Vector2(860, 4040), "a11_web", 1.2, Color(0.46, 0.4, 0.4)], [Vector2(1720, 4140), "a11_web", 1.2, Color(0.5, 0.42, 0.42)],
-	[Vector2(1560, 3890), "cl_bigrock2", 1.2, Color(0.55, 0.44, 0.42)], [Vector2(1010, 3820), "cl_rock2", 1.2, Color(0.52, 0.42, 0.4)],
-	[Vector2(1650, 4000), "cl_bigrock", 1.3, Color(0.5, 0.4, 0.38)], [Vector2(920, 3980), "cc_rock2", 1.4, Color(0.6, 0.5, 0.48)],
-	[Vector2(1520, 4110), "cc_rock4", 1.3, Color(0.6, 0.5, 0.48)],
-	# the skull of something that died here long before the gate, at the edge of the drop
-	[Vector2(1020, 4280), "dp_pa51", 2.0, Color(0.86, 0.8, 0.74)],
+	# v0.59: Delvers' Landing is one tidy camp west of the road (tent, a seat by the fire, the stash), the lift
+	# east of it, and nothing on the road itself
+	[Vector2(1010, 3686), "a11_tent", 1.2, Color(0.96, 0.9, 0.84)],
+	# three things only below the Landing, kept to the walls: a dead tree, a rockfall, and the skull of something
+	# that died here long before the gate
+	[Vector2(960, 3960), "a11_web", 1.3, Color(0.42, 0.37, 0.42)], [Vector2(1650, 3990), "cl_bigrock", 1.3, Color(0.40, 0.35, 0.40)],
+	[Vector2(1020, 4280), "dp_pa51", 2.0, Color(0.80, 0.76, 0.76)],
 	[Vector2(770, 3740), "a13_reedL", 0.9, Color(0.72, 0.7, 0.5)], [Vector2(850, 3700), "a13_reedS", 0.9, Color(0.72, 0.7, 0.5)], [Vector2(860, 3840), "a13_reedS", 0.9, Color(0.72, 0.7, 0.5)],
 ]
 
@@ -784,25 +786,16 @@ func lx_cinder(vis: Rect2) -> void:
 	var tms := float(Time.get_ticks_msec())
 	if gs():
 		cinder_floor(r, tm, tms)
+		cinder_steps(vis)
 		cinder_lip_still(vis)
 	if chunk_pass: return
 	cinder_lip(vis)
+	draw_lift_shaft(vis)
 	# the dark of the ruins doorway, behind its arch
 	if vis.grow(80).has_point(RUINS_POS): cv.draw_rect(Rect2(RUINS_POS.x - 26.0, RUINS_POS.y - 74.0, 52, 72), Color(0.06, 0.04, 0.05))
 	# the marsh at the fen's mouth
 	for mp in MARSH:
 		if vis.grow(80).has_point(mp[0]): draw_pool(mp[0], mp[1], true)
-	# stone stair ledges across the road on the steep parts
-	for i in CINDER_ROAD.size() - 1:
-		var a: Vector2 = CINDER_ROAD[i]; var b: Vector2 = CINDER_ROAD[i + 1]
-		var n := int(a.distance_to(b) / 44.0)
-		var dir := (b - a).normalized()
-		if absf(dir.y) < 0.75: continue
-		for k in range(1, n):
-			var q: Vector2 = a.lerp(b, float(k) / float(n))
-			if not vis.grow(60).has_point(q): continue
-			cv.draw_line(q + Vector2(-40, 0), q + Vector2(40, 0), Color(0.2, 0.15, 0.14, 0.8), 4.0)
-			cv.draw_line(q + Vector2(-40, -3), q + Vector2(40, -3), Color(0.85, 0.76, 0.7, 0.55), 2.0)
 	# lava: crusted channels with molten cores that pulse and flow, ending in pools
 	var pulse := 0.75 + 0.25 * sin(tms / 420.0)
 	for ln in LAVA:
@@ -830,16 +823,18 @@ func lx_cinder(vis: Rect2) -> void:
 	# braziers
 	for bz in BRAZIERS:
 		if not vis.grow(80).has_point(bz): continue
-		Art.piece(cv, "sw_pil", bz + Vector2(0, 8), 2.0)
+		Art.piece(cv, "tf_colb", bz + Vector2(0, 8), 2.0)
+		Art.piece(cv, "na_firepit", bz + Vector2(0, -34), 1.1, Color(0.62, 0.58, 0.66))
 		var fl := sin(tms / 90.0 + bz.x) * 2.0
 		var bi2: int = BRAZIERS.find(bz)
+		var ec: Color = G.EL_COL[bi2]
 		if G.braz_lit(bi2):
-			var ec: Color = G.EL_COL[bi2]
-			cv.draw_circle(bz + Vector2(0, -60), 38.0, Color(ec.r, ec.g, ec.b, 0.16))
-			cv.draw_circle(bz + Vector2(0, -50 + fl * 0.3), 10.0, ec)
-			cv.draw_circle(bz + Vector2(0, -55 + fl), 6.0, ec.lightened(0.5))
+			cv.draw_circle(bz + Vector2(0, -56), 38.0, Color(ec.r, ec.g, ec.b, 0.16))
+			cv.draw_circle(bz + Vector2(0, -54 + fl * 0.3), 10.0, ec)
+			cv.draw_circle(bz + Vector2(0, -60 + fl), 6.0, ec.lightened(0.5))
 		else:
-			cv.draw_circle(bz + Vector2(0, -48), 5.0, Color(0.35, 0.18, 0.12))
+			cv.draw_circle(bz + Vector2(0, -51), 7.0, Color(0.10, 0.08, 0.10))
+			cv.draw_circle(bz + Vector2(0, -51), 3.5, Color(ec, 0.35 + 0.2 * sin(tms / 500.0 + bz.x)))
 	# embers drift up out of the ravine
 	for i in 30:
 		var ph := fposmod(tms / 4200.0 + float(i) * 0.137, 1.0)
@@ -850,9 +845,12 @@ func lx_cinder(vis: Rect2) -> void:
 
 # ---------------------------------------------------------------- Phase 8 (v0.55): Delvers' Landing, the Gate Court's lip, the Harbour Road and Lantern Quay
 # Delvers' Landing, under the town wall: a working camp to get ready at before the Descent
-const LANDING_FIRE := Vector2(1110, 3704)
-const DEPTH_BOARD := Vector2(1430, 3684)
-const CAMP_STASH := Vector2(1520, 3758)
+const LANDING_FIRE := Vector2(1106, 3700)
+const DEPTH_BOARD := Vector2(1430, 3676)
+const CAMP_STASH := Vector2(1176, 3682)
+# v0.59: the lift. LIFT is the bottom-centre of its stone shaft
+const LIFT := Vector2(1500, 3862)
+const WARN_SIGNS := [Vector2(1186, 3856), Vector2(1374, 3856)]
 
 # the ravine floor: ash, basalt and scorched earth, the road, the crust of the lake (drawn into the ground chunks)
 func cinder_floor(r: Rect2, tm: Texture2D, tms: float) -> void:
@@ -868,24 +866,21 @@ func cinder_floor(r: Rect2, tm: Texture2D, tms: float) -> void:
 			if c.y > CIN_END + 10.0 and c.y < 4660.0 and c.x >= wl - 16.0 and c.x <= wr + 16.0:
 				cinder_lake_tile(at, c, hv, tms); continue
 			if c.x < wl - 16.0 or c.x > wr + 16.0 or c.y > 4660.0:
-				if tm != null: cv.draw_texture_rect_region(tm, Rect2(at, Vector2(32, 32)), Rect2(224 + 32 * (int(hv * 977.0) % 4), 352 + 32 * (int(hash_f(ty, tx) * 977.0) % 3), 32, 32), Color(0.58, 0.47, 0.45))
+				if tm != null: cv.draw_texture_rect_region(tm, Rect2(at, Vector2(32, 32)), Rect2(224 + 32 * (int(hv * 977.0) % 4), 352 + 32 * (int(hash_f(ty, tx) * 977.0) % 2), 32, 32), Color(0.46, 0.40, 0.46))
 				continue
-			# three grounds by broad noise: pale ash, dark basalt flags, and scorched earth
-			var m: float = vnoise(float(tx) / 7.0 + 40.0, float(ty) / 7.0 + 9.0) + (hv - 0.5) * 0.16
+			# one cold ash that darkens towards the gate and under the walls (three hard-edged patches of colour before v0.59)
 			var rd := cinder_road_d(c)
-			if m < 0.42: _tile_tint("sd%d" % (int(hv * 10.0) % 4), at, Color(0.55, 0.49, 0.47))
-			elif m < 0.68: _tile_tint("sd%d" % (int(hv * 10.0) % 4), at, Color(0.44, 0.41, 0.44))
-			else: _tile_tint("sd%d" % (int(hv * 10.0) % 4), at, Color(0.40, 0.34, 0.32))
+			var dn: float = clampf((c.y - 3640.0) / 620.0, 0.0, 1.0)
+			var wd: float = clampf(0.80 + minf(c.x - wl, wr - c.x) / 900.0, 0.80, 1.0)
+			var gc: Color = Color(0.50, 0.50, 0.66).lerp(Color(0.27, 0.25, 0.36), dn) * (wd * (0.96 + hv * 0.06))
+			_tile_tint("sd%d" % (int(hv * 10.0) % 4), at, Color(gc, 1.0))
+			var rc: Color = Color(0.80, 0.72, 0.72).lerp(Color(0.52, 0.44, 0.50), dn)
 			if rd < 46.0:
-				Art.piece_tl(cv, "cl_cobble", at, Vector2(32, 32), Color(0.8, 0.7, 0.66))
+				Art.piece_tl(cv, "cl_cobble", at, Vector2(32, 32), rc)
 			elif rd < 70.0:
-				Art.piece_tl(cv, "cl_cobble", at, Vector2(32, 32), Color(0.72, 0.62, 0.58, clampf((70.0 - rd) / 24.0, 0.0, 1.0) * 0.8))
+				Art.piece_tl(cv, "cl_cobble", at, Vector2(32, 32), Color(rc.r * 0.9, rc.g * 0.9, rc.b * 0.9, clampf((70.0 - rd) / 24.0, 0.0, 1.0) * 0.8))
 				if hv < 0.2: Art.piece(cv, "e2_rock%d" % (1 + int(hv * 100.0) % 3), c + Vector2(hv * 20.0 - 6.0, 12), 0.55, Color(0.62, 0.55, 0.52))
-			elif hv > 0.94: Art.piece(cv, "e2_rock%d" % (1 + int(hv * 1000.0) % 3), c + Vector2(0, 12), 0.6, Color(0.55, 0.48, 0.46))
-		# the ravine's lip: a shadow along the foot of each wall, following its wander
-		if cy < CIN_END:
-			cv.draw_rect(Rect2(wl - 18.0, float(ty) * 32.0, 10.0, 32.0), Color(0.12, 0.08, 0.07, 0.55))
-			cv.draw_rect(Rect2(wr + 8.0, float(ty) * 32.0, 10.0, 32.0), Color(0.12, 0.08, 0.07, 0.55))
+			elif hv > 0.975: Art.piece(cv, "e2_rock%d" % (1 + int(hv * 1000.0) % 3), c + Vector2(0, 12), 0.6, Color(0.55, 0.48, 0.46))
 
 # the lava lake below the Gate Court: crusted plates drifting on a molten sea, brighter towards the gate
 func cinder_lake_tile(at: Vector2, c: Vector2, hv: float, _tms: float) -> void:
@@ -1094,7 +1089,8 @@ func lx_harbour(vis: Rect2, ds: Array) -> void:
 
 func harbour_rounds() -> Array:
 	return [[LIGHTHOUSE + Vector2(0, -8), 34.0], [QUAY_CRANE + Vector2(0, -6), 18.0], [QUAY_NET + Vector2(0, -4), 16.0],
-		[LANDING_FIRE + Vector2(0, -6), 22.0], [DEPTH_BOARD + Vector2(0, -6), 18.0], [CAMP_STASH + Vector2(0, -6), 14.0]]
+		[LANDING_FIRE + Vector2(0, -6), 22.0], [DEPTH_BOARD + Vector2(0, -6), 18.0], [CAMP_STASH + Vector2(0, -6), 14.0],
+		[LIFT + Vector2(-86, -62), 10.0], [LIFT + Vector2(86, -62), 10.0], [WARN_SIGNS[0] + Vector2(0, -4), 8.0], [WARN_SIGNS[1] + Vector2(0, -4), 8.0]]
 
 # Delvers' Landing: the fire, the depth board and the stash (drawn y-sorted with the rest)
 func landing_ds(ds: Array, vis: Rect2) -> void:
@@ -1104,10 +1100,55 @@ func landing_ds(ds: Array, vis: Rect2) -> void:
 		if G.flag_get("c3_done"): queue_tag(Rect2(RUINS_POS.x - 70.0, RUINS_POS.y - 150.0, 140, 22), RUINS_POS + Vector2(-70, -134), "Forge Ruins", 140)
 	if not vis.grow(200).has_point(LANDING_FIRE): return
 	ds.append({"y": LANDING_FIRE.y, "k": "ftree", "nm": "na_firepit", "p": LANDING_FIRE, "sc": 1.5, "mod": Color(0.85, 0.8, 0.75)})
-	ds.append({"y": DEPTH_BOARD.y, "k": "ftree", "nm": "tf_board", "p": DEPTH_BOARD, "sc": 2.0, "mod": Color.WHITE})
-	ds.append({"y": CAMP_STASH.y, "k": "ftree", "nm": "cr_chest", "p": CAMP_STASH, "sc": 1.6, "mod": Color.WHITE})
+	ds.append({"y": DEPTH_BOARD.y, "k": "ftree", "nm": "tf_board2", "p": DEPTH_BOARD, "sc": 2.0, "mod": Color.WHITE})
+	ds.append({"y": CAMP_STASH.y, "k": "ftree", "nm": "cr_chest", "p": CAMP_STASH, "sc": 1.0, "mod": Color.WHITE})
+	# the lift's headframe, and a skull sign either side of the stair head
+	ds.append({"y": LIFT.y - 56.0, "k": "ftree", "nm": "lift_frame", "p": LIFT + Vector2(0, -56), "sc": 1.0, "mod": Color.WHITE})
+	for lx2 in [-58.0, 58.0]:
+		ds.append({"y": LIFT.y - 55.0, "k": "ftree", "nm": "lan_on" if lift_running() else "lan_off", "p": LIFT + Vector2(lx2, -118), "sc": 1.0, "mod": Color.WHITE})
+	for ws in WARN_SIGNS:
+		ds.append({"y": ws.y, "k": "ftree", "nm": "cl_signw2", "p": ws, "sc": 1.2, "mod": Color(0.7, 0.66, 0.68)})
+		ds.append({"y": ws.y + 0.5, "k": "ftree", "nm": "warn_plate", "p": ws + Vector2(0, -24), "sc": 1.6, "mod": Color.WHITE})
+
+func lift_running() -> bool:
+	return not G.lift_stops().is_empty()
+
+# worn stone steps across the full width of the road, on the two drops between the landings
+func cinder_steps(vis: Rect2) -> void:
+	for y in [3842.0, 3866.0, 3890.0, 4048.0, 4072.0, 4096.0]:
+		if y < vis.position.y - 20.0 or y > vis.end.y + 20.0: continue
+		var dn: float = clampf((y - 3640.0) / 620.0, 0.0, 1.0)
+		cv.draw_rect(Rect2(1216, y, 128, 10), Color(0.05, 0.03, 0.06, 0.62))
+		cv.draw_rect(Rect2(1216, y + 10.0, 128, 6), Color(0.05, 0.03, 0.06, 0.25))
+		cv.draw_rect(Rect2(1216, y - 4.0, 128, 4), Color(0.47, 0.39, 0.37).lerp(Color(0.30, 0.25, 0.29), dn))
+
+# the shaft and what hangs in it: a plank cage on four ropes once a guardian is down, boards and a skull till then
+func draw_lift_shaft(vis: Rect2) -> void:
+	if not vis.grow(200).has_point(LIFT): return
+	Art.piece(cv, "lift_pit", LIFT, 1.0)
+	if not lift_running():
+		Art.piece(cv, "lift_boards", LIFT + Vector2(0, -28), 1.5)
+		return
+	var sway: float = sin(float(Time.get_ticks_msec()) / 900.0) * 1.0
+	var dk: Vector2 = LIFT + Vector2(0, -28.0 + sway)
+	Art.piece(cv, "lift_rail", dk + Vector2(0, -44), 1.0)
+	Art.piece(cv, "lift_deck", dk, 1.0)
+	for rx in [-36.0, 36.0]:
+		cv.draw_line(Vector2(LIFT.x + rx * 0.8, LIFT.y - 160.0), dk + Vector2(rx, -60), Color("3a2a1c"), 4.0)
+		cv.draw_line(Vector2(LIFT.x + rx * 0.8, LIFT.y - 160.0), dk + Vector2(rx, -60), Color("b89868"), 2.0)
+
+# the approach gets darker as you go down; lit braziers and the lake below the gate are what's left to see by
+func cinder_dark() -> void:
+	var vr := Rect2(cam.position - Vector2(640, 360), Vector2(1280, 720))
+	if vr.end.y < 3820.0 or room != "": return
+	var c0 := Color(0.03, 0.02, 0.07, 0.0); var c1 := Color(0.03, 0.02, 0.07, 0.40)
+	draw_polygon(PackedVector2Array([Vector2(CIN_X0 - 200, 3820), Vector2(CIN_X1 + 200, 3820), Vector2(CIN_X1 + 200, CIN_END), Vector2(CIN_X0 - 200, CIN_END)]), PackedColorArray([c0, c0, c1, c1]))
+	if G.s.ch1_done:
+		var pu: float = 0.5 + 0.5 * sin(float(Time.get_ticks_msec()) / 800.0)
+		for k in 3: draw_circle(GATE + Vector2(0, -44), 60.0 + float(k) * 34.0, Color(0.62, 0.45, 1.0, 0.045 + 0.015 * pu))
 
 func landing_fx() -> void:
+	cinder_dark()
 	if not Rect2(cam.position - Vector2(700, 420), Vector2(1400, 840)).has_point(LANDING_FIRE): return
 	var tms := float(Time.get_ticks_msec())
 	for k in 5:
@@ -1115,6 +1156,8 @@ func landing_fx() -> void:
 		var fp: Vector2 = LANDING_FIRE + Vector2(sin(tms / 150.0 + float(k) * 2.0) * 6.0, -14.0 - ph * 26.0)
 		draw_circle(fp, 6.0 * (1.0 - ph) + 1.0, Color(1.0, 0.75 - ph * 0.5, 0.2, 0.9 * (1.0 - ph)))
 	draw_circle(LANDING_FIRE + Vector2(0, -12), 46.0, Color(1.0, 0.6, 0.2, 0.08))
+	if lift_running():
+		for lx2 in [-58.0, 58.0]: draw_circle(LIFT + Vector2(lx2, -130), 26.0, Color(1.0, 0.8, 0.35, 0.10 + 0.03 * sin(tms / 260.0 + lx2)))
 
 # Tolly's chalkboard: where they're biting today, by season, weather and hour, and how the catch log stands
 func shack_board() -> void:
@@ -1133,7 +1176,24 @@ func shack_board() -> void:
 func harbour_targets(list: Array, pp: Vector2) -> void:
 	if pp.y < 3580.0: return
 	if pp.distance_to(DEPTH_BOARD) < 140.0: list.append({"id": "lx:depth", "pos": DEPTH_BOARD + Vector2(0, 30), "r": 56.0, "label": "Read the depth board"})
+	if pp.distance_to(LIFT) < 170.0: list.append({"id": "lx:lift", "pos": LIFT + Vector2(0, 20), "r": 84.0, "label": "Ride the lift" if lift_running() else "The lift (boarded up)"})
+	for ws in WARN_SIGNS:
+		if pp.distance_to(ws) < 90.0: list.append({"id": "lx:warn", "pos": ws + Vector2(0, 14), "r": 44.0, "label": "Read the warning"})
 	if pp.distance_to(CAMP_STASH) < 140.0: list.append({"id": "lx:stash", "pos": CAMP_STASH + Vector2(0, 30), "r": 56.0, "label": "Open the camp stash (your farm chest)"})
+
+# the lift: every guardian you beat opens the stop below it. Deepest first, so A takes you back to where you were
+func lift_menu() -> void:
+	var stops: Array = G.lift_stops()
+	if stops.is_empty():
+		say_lines([{"who": "", "text": "The shaft is boarded over, with a skull nailed to the boards."},
+			{"who": "", "text": "It opens when the floor 5 guardian falls: %s. After that it stops below every guardian you beat." % G.BOSSES[0].n}]); return
+	var its: Array = []
+	stops.reverse()
+	for fl in stops: its.append({"label": "Floor %d   ·   %s" % [fl, G.realm(int(fl)).n], "id": "f%d" % fl})
+	its.append({"label": "Not now", "id": "no"})
+	open_menu("The lift", its, func(i):
+		if String(i).begins_with("f"): Sfx.play("open"); go_fight("descent", int(String(i).substr(1)))
+		return false)
 
 func depth_board() -> void:
 	var db: int = int(G.s.descent_best)
@@ -1142,7 +1202,8 @@ func depth_board() -> void:
 	if db <= 0: lines.append({"who": "", "text": "Your name isn't up yet. The first guardian waits on floor 5: %s." % G.BOSSES[0].n})
 	else:
 		lines.append({"who": "", "text": "Your deepest: floor %d, in %s. Next guardian: floor %d, %s." % [db, G.realm(db).n, nb, G.BOSSES[clampi(nb / 5 - 1, 0, G.BOSSES.size() - 1)].n]})
-	lines.append({"who": "", "text": "The Old Mine, up on the farm: your deepest is floor %d. Checkpoints every five floors in both." % int(G.s.mine_best)})
+	lines.append({"who": "", "text": "The Old Mine, up on the farm: your deepest is floor %d." % int(G.s.mine_best)})
+	lines.append({"who": "", "text": ("The lift stops at floors %s." % ", ".join(PackedStringArray(G.lift_stops().map(func(x): return str(x))))) if lift_running() else "The lift opens once the floor 5 guardian is beaten."})
 	say_lines(lines)
 
 func lx_after_world() -> void:

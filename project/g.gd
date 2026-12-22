@@ -601,7 +601,7 @@ func pet_day(news: Array) -> void:
 			s.gold += take
 			news.append("%s left %dg on the doorstep. You decide not to ask." % [p.name, take])
 
-const VERSION := "0.58.2"
+const VERSION := "0.59.0"
 const VERSION_DATE := "22 Dec 2026"
 # mine easter eggs by floor (found in the hidden chambers); EGGS holds what they say and give
 const MINE_EGGS := {2: "duck", 3: "frog", 4: "bell", 5: "ghost", 8: "cat", 9: "bat", 11: "totem", 13: "rock", 17: "bard", 21: "jon", 25: "map", 33: "dev", 42: "answer"}
@@ -2438,7 +2438,7 @@ const CART_STOPS := {
 	"village": {"n": "Lanternrest plaza", "pos": Vector2(940, 2560)},
 	"pass": {"n": "Mountain pass", "pos": Vector2(1336, 466)},
 	"temple": {"n": "Temple gate", "pos": Vector2(1760, 900)},
-	"landing": {"n": "Delvers' Landing", "pos": Vector2(1660, 3736)}}
+	"landing": {"n": "Delvers' Landing", "pos": Vector2(1690, 3724)}}
 const CART_COST_STONE := 30
 const CART_COST_GOLD := 120
 
@@ -3945,6 +3945,23 @@ func start_fight(mode: String, floor_n: int) -> void:
 	fight = {"mode": mode, "floor": floor_n}
 	fight_result = {}
 
+# ---- the Descent's lift and its daily pickings (v0.59)
+# the lift at Delvers' Landing stops below every guardian you have beaten: floors 6, 11, 16... and the top
+func lift_stops() -> Array:
+	var out: Array = []
+	if int(s.descent_best) < 5: return out
+	out.append(1)
+	for k in range(1, int(s.descent_best) / 5 + 1): out.append(k * 5 + 1)
+	return out
+
+# a floor's sacks, pots and chests refill overnight, so running one floor over and over pays its clear only
+func descent_mark(fl: int) -> void:
+	if int(s.get("picked_day", -1)) != int(s.day): s["picked_day"] = int(s.day); s["picked"] = []
+	if not (s.picked as Array).any(func(x): return int(x) == fl): s.picked.append(fl)
+
+func descent_picked(fl: int) -> bool:
+	return int(s.get("picked_day", -1)) == int(s.day) and (s.get("picked", []) as Array).any(func(x): return int(x) == fl)
+
 func finish_fight(won: bool, kills: int, ore: int) -> String:
 	var mode: String = fight.get("mode", "")
 	var fl: int = fight.get("floor", 1)
@@ -3990,12 +4007,16 @@ func finish_fight(won: bool, kills: int, ore: int) -> String:
 		elif mode == "descent":
 			var first: bool = fl > int(s.descent_best)
 			s.descent_best = max(int(s.descent_best), fl)
-			var g2 := int((15 + fl * 8) * gm)
-			s.gold += g2
-			out = "Descent floor %d cleared. +%dg." % [fl, g2]
+			# v0.59: what you pick up down there is paid out too (v0.58 showed it and then dropped it)
+			var g2 := int((15 + fl * 8) * gm) + int(fight.get("gold", 0))
+			s.gold += g2; s.ore += ore
+			var its: Array = fight.get("items", [])
+			for it2 in its: inv_add("crops", it2)
+			descent_mark(fl)
+			out = "Descent floor %d cleared. +%dg%s%s." % [fl, g2, ", +%d ore" % ore if ore > 0 else "", ", %d find%s" % [its.size(), "" if its.size() == 1 else "s"] if not its.is_empty() else ""]
 			if fl % 5 == 0 and first:
 				s.bosses = mini(8, max(int(s.bosses), fl / 5))
-				out += " A guardian has fallen."
+				out += " A guardian has fallen. The lift stops at floor %d now." % (fl + 1)
 		elif mode == "arena":
 			var g3: int = int(fight.get("gold", 0)) + 150
 			s.gold += g3
@@ -4009,6 +4030,9 @@ func finish_fight(won: bool, kills: int, ore: int) -> String:
 			var keep := ore / 2
 			s.ore += keep; s.mine_best = max(int(s.mine_best), int(fight.get("cleared", 0)))
 			out += " You kept %d ore." % keep
+		elif mode == "descent" and ore > 0:
+			s.ore += ore / 2
+			out += " You kept %d ore." % (ore / 2)
 		elif mode == "arena":
 			var held: int = maxi(0, int(fight.get("wave", 1)) - 1)
 			s.arena_best = max(int(s.get("arena_best", 0)), held)

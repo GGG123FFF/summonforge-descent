@@ -16,6 +16,7 @@ func _setup_shot() -> void:
 		for bk in G.FARM_BUILD_ORDER: G.set_flag(G.build_flag(String(bk)))
 		_build_solids()
 		P.pos = Vector2(float(q[1]), float(q[2])); P.face = Vector2.DOWN
+		if "--lift" in OS.get_cmdline_user_args(): G.s.descent_best = 13; G.s.bosses = 2; G.s.cart_st = {"landing": true}   # dev: the lift running
 		if q.size() > 3 and q[3] == "w": G.s.day = G.SEASON_DAYS * 3 + 5
 		if q.size() > 3 and q[3] == "e": G.s.time = 19.2
 		if q.size() > 3 and q[3] == "a": G.s.day = G.SEASON_DAYS * 2 + 5
@@ -3777,6 +3778,26 @@ func test_land() -> void:
 	check("Cinder Stair: one straight road, the gate in line with the town's south gate", CINDER_ROAD.size() == 2 and is_equal_approx(CINDER_ROAD[0].x, GATE.x) and GATE.y - CINDER_Y0 <= 640.0)
 	check("Cinder Stair: below the Gate Court is the lava lake, not ground", blocked(Vector2(1280, CIN_END + 60.0)) and blocked(Vector2(1000, 4480)))
 	check("Gate Court: the Forge Ruins door's prompt stays clear of the gate's and the braziers'", RUINS_POS.distance_to(GATE) >= 240.0 and BRAZIERS.all(func(bz): return (bz + Vector2(0, 36)).distance_to(GATE) >= 160.0 and (bz + Vector2(0, 36)).distance_to(RUINS_POS) >= 150.0))
+	# v0.59: the lift
+	var lbest: int = int(G.s.descent_best); var lch: bool = G.s.ch1_done
+	G.s.ch1_done = true; G.s.descent_best = 4
+	check("lift: boarded up until the first guardian falls", G.lift_stops().is_empty() and not lift_running())
+	mode = "play"; lift_menu(); check("lift: boarded up, it says why", mode == "dlg"); mode = "play"
+	G.s.descent_best = 5; check("lift: floor 5 opens the stop at 6", G.lift_stops() == [1, 6])
+	G.s.descent_best = 13; check("lift: a stop below every guardian beaten", G.lift_stops() == [1, 6, 11])
+	lift_menu(); check("lift: deepest stop first", mode == "menu" and String(menu_items[0].id) == "f11" and menu_items.size() == 4); mode = "play"
+	P.pos = LIFT + Vector2(0, 44); room = ""; target = find_target()
+	check("lift: standing in front of it offers the ride", not blocked(P.pos) and String(target.get("id", "")) == "lx:lift")
+	check("lift: you can't walk into the shaft", blocked(LIFT + Vector2(0, -60)))
+	var lrch: Array = land_reach(Vector2(1280, 3640), [LIFT + Vector2(0, 40), WARN_SIGNS[0] + Vector2(0, 24), WARN_SIGNS[1] + Vector2(0, 24)], Rect2(CIN_X0, CINDER_Y0, CIN_X1 - CIN_X0, CIN_END - CINDER_Y0))
+	check("lift: it and both warning signs are reachable from the town gate", lrch.all(func(x): return x))
+	var lpt: Array = [LIFT + Vector2(0, 20), DEPTH_BOARD + Vector2(0, 30), CAMP_STASH + Vector2(0, 30), G.CART_STOPS["landing"].pos, GATE] + BRAZIERS.map(func(bz): return bz + Vector2(0, 36))
+	var lclose := 0
+	for li in lpt.size():
+		for lj in range(li + 1, lpt.size()):
+			if Vector2(lpt[li]).distance_to(lpt[lj]) < 100.0: lclose += 1
+	check("Landing: no two prompts crowd each other", lclose == 0)
+	G.s.descent_best = lbest; G.s.ch1_done = lch
 	check("the harbour door is no longer in the lava ravine", HARBOUR_DOOR.x > CIN_X1 + 200.0)
 	var hrch: Array = land_reach(Vector2(3631, 3405), [HARBOUR_DOOR + Vector2(0, -10), PIER.get_center(), LIGHTHOUSE + Vector2(-60, 30), OSPOTS[9], OSPOTS[10]], Rect2(HB_X0, 3380, W - HB_X0, H - 3380))
 	check("Harbour Road: Lantern Quay, the pier, the lighthouse and both harbour secrets are reachable from Brookside", hrch.all(func(x): return x))

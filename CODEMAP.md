@@ -138,3 +138,10 @@ Not ported yet (export skips them): Terrain (tr_*) and Set traps (set_*), the Va
 - On Steam's DESKTOP button layout X means "show keyboard". Steam keeps the press, so the game never hears X. `note_input` spots a Deck that sends desktop keys and no pad, and raises `warn_up` (`_draw_warn`) once per launch; world and combat wait behind it.
 - Options > Controller check: `toggle_check`, `check_lines`, `_draw_check`, in both Options menus.
 - combat.gd `_notification`: a fight pauses when the window loses focus.
+
+## Delvers' Landing, the lift, auto-descend (v0.59)
+- Place: world_land.gd `LANDING_FIRE`, `CAMP_STASH`, `DEPTH_BOARD`, `LIFT` (bottom-centre of the shaft), `WARN_SIGNS`; `draw_lift_shaft`, `cinder_steps` (still, in chunks), `cinder_dark` (after the world), `lift_running()`, `lift_menu()`. Art: `art/cl_lift.png` + rects in cl_mine.png (`lift_*`, `warn_plate`, `lan_on/off`).
+- Stops: `G.lift_stops()` from `descent_best`. Daily pickings: `G.descent_mark` / `descent_picked` (`s.picked_day`, `s.picked`).
+- Pay: `G.finish_fight` descent branch pays `fight.gold`, `fight.items` and ore. Chest ore in the Descent goes through `vein_ore` (12 a day).
+- Auto-descend: `Save.auto_descend()`, combat.gd `auto_on`, `ad_t`, `ad_tick`, `go_down`. Pause rows: `pause_opts()` (id based).
+- Dev: `--shot=at_X_Y --lift` shows the lift running.
