@@ -79,17 +79,25 @@ func _unhandled_input(ev: InputEvent) -> void:
 		return
 	konami_feed(ev)
 	var its := items()
+	sel = clampi(sel, 0, its.size() - 1)
 	if ev.is_action_pressed("up"): sel = (sel - 1 + its.size()) % its.size()
 	elif ev.is_action_pressed("down"): sel = (sel + 1) % its.size()
 	elif ev.is_action_pressed("interact") or (ev is InputEventKey and ev.pressed and ev.physical_keycode == KEY_ENTER): go(its[sel][1])
 	elif ev.is_action_pressed("attack") or ev.is_action_pressed("ui_cancel"):
 		if page != "main": page = "main"; sel = 0
-	elif ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
-		for i in its.size():
-			if row(i).has_point(ev.position): sel = i; go(its[i][1])
+	elif ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT: click_at(ev.position)
+
+# One click presses one button. This used to carry on down the list after pressing: opening Options swaps the page, the
+# rows close up, and the same click then landed where Quit had been, so the game shut itself (seen on the Deck, v1.3)
+func click_at(at: Vector2) -> String:
+	var its := items()
+	for i in its.size():
+		if row(i).has_point(at): sel = i; go(its[i][1]); return String(its[i][1])
+	return ""
 
 # Rows tighten up as the list grows so a long menu still ends above the version line. At 58px a
 # fixed pitch ran the Options page off the bottom of the screen once Credits was added to it.
+const MENU_X := 878.0       # the menu stands to the right, clear of the scene; the pages with a report keep the middle
 const ROW_TOP := 330.0
 const ROW_BOT := 678.0
 
@@ -102,9 +110,13 @@ func row_pitch() -> float:
 
 func row(i: int) -> Rect2:
 	var p := row_pitch()
-	return Rect2(470, row_top() + float(i) * p, 340, maxf(32.0, p - 8.0))
+	return Rect2(MENU_X if page in ["main", "confirm", "options", "extras"] else 470.0, row_top() + float(i) * p, 340, maxf(32.0, p - 8.0))
 
+var went: Array = []       # what's been pressed, and `dry` notes it without doing it: for the checks below
+var dry := false
 func go(id: String) -> void:
+	if went.size() < 8: went.append(id)
+	if dry: return
 	match id:
 		"cont": Tr.scene("res://world.tscn")
 		"newq":
@@ -371,69 +383,86 @@ func _process(d: float) -> void:
 		get_viewport().get_texture().get_image().save_png("res://shot_title_%s.png" % shot); get_tree().quit(0)
 	queue_redraw()
 
+# ---- the scene behind the menu: dusk over Lanternrest (tools/bake_title.py). The pictures are baked; what moves is drawn here
+const LAMPS := [Vector2(430, 517), Vector2(474, 523), Vector2(532, 523), Vector2(578, 519), Vector2(604, 497), Vector2(640, 521), Vector2(700, 525), Vector2(776, 527), Vector2(812, 511), Vector2(596, 545), Vector2(640, 563)]
+const CHIMNEYS := [Vector2(445, 462), Vector2(706, 450), Vector2(790, 446)]
+const ARCH := Vector2(690, 668)
+const FIRE := Vector2(478, 682)
+func glow(at: Vector2, r: float, c: Color, a: float) -> void:
+	for i in 8: draw_circle(at, r * (1.0 - float(i) / 8.0), Color(c, a / 8.0))
+
+func draw_scene() -> void:
+	var sky := Art.tex("title_sky.png")
+	var land := Art.tex("title_land.png")
+	var cl := Art.tex("title_cloud.png")
+	if sky == null or land == null or cl == null: draw_rect(Rect2(0, 0, 1280, 720), Color("1c2250")); return
+	draw_rect(Rect2(0, 0, 1280, 720), Color("ffe2aa")); draw_texture(sky, Vector2.ZERO)
+	for i in 70:
+		var sp := Vector2(floorf(fmod(float(i) * 211.7, 1280.0) / 2.0) * 2.0, floorf(fmod(float(i) * 61.3 + float(i * i) * 3.1, 230.0) / 2.0) * 2.0)
+		var big: bool = i % 9 == 0
+		draw_rect(Rect2(sp, Vector2(4, 4) if big else Vector2(2, 2)), Color(1.0, 0.98, 0.90, clampf((0.45 + 0.4 * sin(t * (0.9 + fmod(float(i) * 0.37, 1.2)) + float(i))) * (1.0 - sp.y / 260.0), 0.0, 1.0)))
+	var sh: float = fmod(t, 11.0)                       # one goes over now and then
+	if sh < 0.7:
+		var sa := Vector2(260.0 + 420.0 * float(int(t / 11.0) % 3), 30.0) + Vector2(420, 130) * sh
+		draw_line(sa, sa - Vector2(60, 18) * minf(1.0, sh * 4.0), Color(1, 1, 0.92, 0.8 * (1.0 - sh / 0.7)), 2.0)
+	for k in 3: draw_texture(cl, Vector2(floorf(fmod(t * 5.0, 768.0) / 2.0) * 2.0 - 768.0 + float(k) * 768.0, 24.0), Color(1, 1, 1, 0.62))
+	draw_texture(land, Vector2.ZERO)
+	# Lanternrest: the lamps breathe, and somebody always has the fire in
+	for i in LAMPS.size():
+		var a: float = 0.30 + 0.07 * sin(t * 2.3 + float(i) * 1.9)
+		glow(LAMPS[i], 20.0, Color(1.0, 0.80, 0.44), a)
+	for i in CHIMNEYS.size():
+		for k in 5:
+			var u: float = fposmod(t * 0.13 + float(k) * 0.2 + float(i) * 0.31, 1.0)
+			draw_circle(Vector2(CHIMNEYS[i]) + Vector2(u * 26.0 + sin(t * 0.8 + float(k) * 2.0) * 3.0, -u * 54.0), 2.0 + u * 6.0, Color(0.80, 0.76, 0.88, 0.22 * (1.0 - u)))
+	# home: light from the two windows across the step
+	for wx in [128.0, 246.0]: glow(Vector2(wx, 566), 46.0, Color(1.0, 0.76, 0.40), 0.26 + 0.03 * sin(t * 3.1 + wx))
+	for k in 5:
+		var hu: float = fposmod(t * 0.11 + float(k) * 0.2, 1.0)
+		draw_circle(Vector2(222.0 + hu * 34.0 + sin(t * 0.7 + float(k)) * 4.0, 424.0 - hu * 76.0), 3.0 + hu * 9.0, Color(0.80, 0.76, 0.88, 0.20 * (1.0 - hu)))
+	# the way down
+	var pl: float = 0.5 + 0.5 * sin(t * 1.4)
+	glow(ARCH + Vector2(0, -10), 92.0, Color(0.44, 0.98, 0.92), 0.20 + 0.08 * pl)
+	for k in 12:
+		var au: float = fposmod(t * 0.22 + float(k) / 12.0, 1.0)
+		var ap := ARCH + Vector2(sin(float(k) * 2.4 + t * 0.6) * 34.0 * (1.0 - au * 0.5), -au * 108.0)
+		draw_rect(Rect2((ap / 2.0).floor() * 2.0, Vector2(2, 2) if k % 3 else Vector2(4, 4)), Color(0.72, 1.0, 0.94, 0.75 * sin(au * PI)))
+	# you and your companion, with a fire going
+	var fp: Vector2 = FIRE
+	var tms: float = t * 1000.0
+	glow(fp + Vector2(0, -8), 118.0 + 5.0 * sin(t * 7.0), Color(1.0, 0.58, 0.24), 0.36)
+	for q in [Vector2(-58, 2), Vector2(66, 2)]: draw_colored_polygon(oval(fp + q, Vector2(20, 5)), Color(0.02, 0.06, 0.10, 0.38))
+	Art.person(self, G.look_sheet(), fp + Vector2(-58, 2), Vector2.RIGHT, false, tms, 2.0)
+	Art.totem_fight(self, fp + Vector2(66, 2), Vector2.LEFT, false, 0.0, tms, 3)
+	for q in [[Vector2(-17, 5), Vector2(17, -3)], [Vector2(-17, -3), Vector2(17, 5)]]: draw_line(fp + q[0], fp + q[1], Color("2a1a18"), 10.0); draw_line(fp + q[0] + Vector2(0, -1), fp + q[1] + Vector2(0, -1), Color("7a4a2c"), 6.0)
+	for lay in [[22.0, 46.0, Color("d8482c")], [16.0, 36.0, Color("ff8a34")], [10.0, 25.0, Color("ffd24e")], [5.0, 14.0, Color("fff4c0")]]:
+		for x in range(-int(lay[0]), int(lay[0]), 2):          # tongues of flame, two pixels at a time
+			var nx: float = float(x) / float(lay[0])
+			var hh: float = float(lay[1]) * (1.0 - nx * nx) * (0.72 + 0.28 * sin(t * 9.0 + float(x) * 0.34) * cos(t * 6.3 + float(x) * 0.21))
+			if hh > 2.0: draw_rect(Rect2(fp.x + float(x), fp.y - floorf(hh / 2.0) * 2.0, 2, floorf(hh / 2.0) * 2.0), lay[2])
+	for k in 9:
+		var et: float = fposmod(t * 0.45 + float(k) * 0.37, 1.0)
+		draw_rect(Rect2(((fp + Vector2(sin(t * 1.7 + float(k) * 1.3) * 16.0, -26.0 - et * 96.0)) / 2.0).floor() * 2.0, Vector2(2, 2)), Color("ffce7a", (1.0 - et) * 0.9))
+	for i in 14:                                               # fireflies over the grass
+		var fl := Vector2(fposmod(float(i) * 173.0, 1240.0) + sin(t * 0.5 + float(i) * 1.7) * 34.0, 616.0 + fposmod(float(i) * 37.0, 70.0) + cos(t * 0.43 + float(i)) * 16.0)
+		var fa: float = maxf(0.0, sin(t * 1.3 + float(i) * 2.1))
+		draw_circle(fl, 6.0, Color(0.80, 1.0, 0.50, 0.14 * fa)); draw_rect(Rect2((fl / 2.0).floor() * 2.0, Vector2(2, 2)), Color(0.92, 1.0, 0.66, fa))
+
+func oval(c: Vector2, r: Vector2) -> PackedVector2Array:
+	var o := PackedVector2Array()
+	for i in 20: o.append(c + Vector2(cos(float(i) / 20.0 * TAU) * r.x, sin(float(i) / 20.0 * TAU) * r.y))
+	return o
+
+func shadow_text(f: Font, at: Vector2, s: String, al: HorizontalAlignment, w: float, sz: int, c: Color) -> void:
+	draw_string_outline(f, at, s, al, w, sz, 5, Color(0.05, 0.05, 0.13, 0.8 * c.a)); draw_string(f, at, s, al, w, sz, c)
+
 func _draw() -> void:
 	var f := ThemeDB.fallback_font
-	# night sky over Lanternrest: darkest overhead, a last warm band at the horizon
-	for i in 12:
-		draw_rect(Rect2(0, i * 40, 1280, 40), Color("05090b").lerp(Color("14303a"), float(i) / 12.0))
-	for i in 60:
-		var sp := Vector2(fmod(i * 211.7, 1280.0), fmod(i * 97.3, 380.0))
-		draw_circle(sp, 1.0 + fmod(i * 0.37, 1.2), Color(1, 1, 0.85, 0.35 + 0.3 * sin(t * 1.5 + i)))
-	# moon with a soft halo instead of a flat disc
-	draw_circle(Vector2(1080, 110), 78, Color("cfe8e0", 0.05))
-	draw_circle(Vector2(1080, 110), 60, Color("e8f2ea", 0.06))
-	draw_circle(Vector2(1080, 110), 46, Color("f0e7d3")); draw_circle(Vector2(1098, 98), 42, Color("10262a"))
-	# hills and the farm's own skyline: farmhouse, barn, windmill and a well, not the village
-	draw_colored_polygon(PackedVector2Array([Vector2(0, 520), Vector2(200, 430), Vector2(420, 500), Vector2(700, 420), Vector2(980, 490), Vector2(1280, 410), Vector2(1280, 720), Vector2(0, 720)]), Color("132a1f"))
-	for i in 41:
-		Art.piece_tl(self, "e2_g0", Vector2(i * 32, 600), Vector2(32, 32)); Art.piece_tl(self, "e2_g0", Vector2(i * 32, 632), Vector2(32, 32))
-		Art.piece_tl(self, "e2_g0", Vector2(i * 32, 664), Vector2(32, 32)); Art.piece_tl(self, "e2_g0", Vector2(i * 32, 696), Vector2(32, 32))
-	for b in [["a9_cotb", 150.0, 1.3], ["a11_pine", 300.0, 1.4], ["a9_barn", 980.0, 0.95], ["a9_mill", 1180.0, 1.0], ["a11_oak", 880.0, 1.2], ["a11_pine", 60.0, 1.1]]:
-		Art.piece(self, b[0], Vector2(b[1], 612), b[2], Color(0.68, 0.74, 0.92))
-	# one lit window so the skyline doesn't read as one flat silhouette
-	draw_rect(Rect2(140, 538, 9, 11), Color(1.0, 0.78, 0.42, 0.6 + 0.12 * sin(t * 3.0)))
-	# a stand of wheat along the front of the farm, swaying gently, with the scarecrow watching over it
-	for wx in range(740, 1260, 44):
-		var wsw: float = sin(t * 1.1 + float(wx) * 0.06) * 2.0
-		Art.piece(self, "g_c_wheat3", Vector2(float(wx) + wsw, 660.0), 1.7, Color(0.5, 0.56, 0.38))
-	Art.piece_tl(self, "g_d_scare", Vector2(1120, 606), Vector2(32, 52), Color(0.45, 0.42, 0.5))
-	# a soft pool of light behind the title and menu, fading to a vignette at the screen edges
-	for ring in 9:
-		var rr2: float = 260.0 + float(ring) * 90.0
-		var ra: float = float(ring) / 9.0 * 0.16
-		draw_circle(Vector2(640, 300), rr2, Color(0.01, 0.03, 0.05, ra), false, 110.0)
-	draw_rect(Rect2(0, 0, 1280, 720), Color(0.02, 0.05, 0.08, 0.16))
-	# a faint rune-circle motif behind the title, echoing the circles you'll wake in the field
-	for rr in [96.0, 86.0]:
-		draw_arc(Vector2(640, 118), rr, 0, TAU, 48, Color(Art.UI_BRASS, 0.09), 1.5)
-	for k in 8:
-		var ta: float = float(k) / 8.0 * TAU + t * 0.15
-		draw_line(Vector2(640, 118) + Vector2(cos(ta), sin(ta)) * 86.0, Vector2(640, 118) + Vector2(cos(ta), sin(ta)) * 96.0, Color(Art.UI_BRASS, 0.12), 1.5)
-	# hero and totem by a fireside, tucked by the cottage so the menu never covers them
-	var tms := t * 1000.0
-	draw_rect(Rect2(0, 600, 1280, 120), Color(0.02, 0.05, 0.1, 0.3))
-	var fp := Vector2(225, 676)
-	draw_circle(fp + Vector2(5, -4), 56, Color(1, 0.55, 0.2, 0.1 + 0.025 * sin(t * 7.0)))
-	draw_line(fp + Vector2(-10, 4), fp + Vector2(30, -6), Color("5a3a1c"), 6.0); draw_line(fp + Vector2(-10, -6), fp + Vector2(30, 4), Color("4a2e14"), 6.0)
-	for k in 3:
-		var fl: float = 18.0 + 6.0 * sin(t * 11.0 + k * 2.0)
-		var fx: float = fp.x - 5.0 + k * 10.0
-		draw_colored_polygon(PackedVector2Array([Vector2(fx - 7, fp.y - 4), Vector2(fx + 7, fp.y - 4), Vector2(fx + sin(t * 8.0 + k) * 3.0, fp.y - 4 - fl)]), [Color("ff8a3c"), Color("ffd24a"), Color("ff6a2a")][k])
-	for k in 4:
-		var et: float = fmod(t * 0.7 + float(k) * 0.37, 1.0)
-		draw_circle(fp + Vector2(-6.0 + sin(t * 2.0 + k) * 10.0, -10.0 - et * 50.0), 1.6 * (1.0 - et), Color("ffd27a", (1.0 - et) * 0.7))
-	Art.person(self, G.look_sheet(), fp + Vector2(-35, 0), Vector2.RIGHT, false, tms)
-	Art.totem_fight(self, fp + Vector2(75, 0), Vector2.LEFT, false, 0.0, tms, 3)
-	# title, with a proper outline so it reads over any part of the scene behind it
-	var ttl := "SUMMONFORGE"
-	var tf := Art.f_title if Art.f_title != null else f
-	for o in [Vector2(-2, -2), Vector2(2, -2), Vector2(-2, 2), Vector2(2, 2), Vector2(0, 3)]:
-		draw_string(tf, Vector2(0, 120) + o, ttl, HORIZONTAL_ALIGNMENT_CENTER, 1280, 78, Color(0, 0, 0, 0.55))
-	draw_string(tf, Vector2(0, 120), ttl, HORIZONTAL_ALIGNMENT_CENTER, 1280, 78, Art.UI_BRASS)
-	draw_string(tf, Vector2(0, 168), "D E S C E N T", HORIZONTAL_ALIGNMENT_CENTER, 1280, 30, Color(0, 0, 0, 0.5))
-	draw_string(tf, Vector2(0, 166), "D E S C E N T", HORIZONTAL_ALIGNMENT_CENTER, 1280, 30, Art.UI_INK)
-	draw_line(Vector2(560, 196), Vector2(720, 196), Color(Art.UI_BRASS, 0.5), 1.0)
-	draw_string(f, Vector2(0, 222), "Farm the fields of Lanternrest. Wake the rune circles. Go down.", HORIZONTAL_ALIGNMENT_CENTER, 1280, 16, Art.UI_MUTED)
+	draw_scene()
+	if not page in ["main", "confirm"]: draw_rect(Rect2(0, 0, 1280, 720), Color(0.04, 0.05, 0.13, 0.55))
+	if not page in ["controls", "credits", "update", "upddiag"]:
+		var lg := Art.tex("title_logo.png")
+		if lg != null: draw_texture(lg, Vector2(56, 30.0 + roundf(sin(t * 0.8) * 1.5) * 2.0))
 	if page == "controls":
 		Inp.draw_controls(self, Rect2(240, 160, 800, 470)); return
 	if page == "credits":
@@ -444,27 +473,28 @@ func _draw() -> void:
 	var head: String = {"main": "", "confirm": "Start a new game? Your current save will be replaced.", "options": "OPTIONS", "extras": "EXTRAS", "update": "", "upddiag": ""}[page]
 	var p_top: float = row_top() - 30.0 - (40.0 if head != "" else 0.0)
 	var p_bot: float = (row(its.size() - 1).end.y + 18.0) if its.size() > 0 else 400.0
-	var panel_r := Rect2(440, p_top, 400, p_bot - p_top)
+	var px: float = row(0).position.x - 30.0
+	var panel_r := Rect2(px, p_top, 400, p_bot - p_top)
 	draw_rect(panel_r.grow(10), Color(0, 0, 0, 0.18))
 	Art.panel(self, panel_r, 0.92)
-	if head != "": draw_string(f, Vector2(450, 292), head, HORIZONTAL_ALIGNMENT_CENTER, 380, 15 if page == "confirm" else 18, Art.UI_BRASS)
+	if head != "": draw_string(f, Vector2(px + 10.0, 292), head, HORIZONTAL_ALIGNMENT_CENTER, 380, 15 if page == "confirm" else 18, Art.UI_BRASS)
 	for i in its.size():
 		var r := row(i)
 		Art.button(self, r, i == sel)
 		draw_string(f, r.position + Vector2(0, r.size.y * 0.5 + 7.0), its[i][0], HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 20, Art.UI_BRASS_INK if i == sel else Art.UI_INK)
 		if i == sel:
 			var pulse: float = 0.7 + 0.3 * sin(t * 6.0)
-			draw_circle(r.position + Vector2(-16, 25), 2.2, Color(Art.UI_BRASS, pulse))
+			for sx in [-14.0, r.size.x + 14.0]:
+				var gp: Vector2 = r.position + Vector2(sx, r.size.y * 0.5)
+				draw_colored_polygon(PackedVector2Array([gp + Vector2(-5, 0), gp + Vector2(0, -5), gp + Vector2(5, 0), gp + Vector2(0, 5)]), Color(Art.UI_BRASS, pulse))
 	if secret_t > 0.0:
 		draw_rect(Rect2(240, 640, 800, 40), Color(0, 0, 0, 0.6 * clampf(secret_t, 0.0, 1.0)))
 		draw_string(f, Vector2(0, 666), secret_msg, HORIZONTAL_ALIGNMENT_CENTER, 1280, 18, Color(Art.UI_BRASS, clampf(secret_t, 0.0, 1.0)))
-	draw_string(f, Vector2(0, 706), "v%s  ·  %s" % [G.VERSION, G.VERSION_DATE], HORIZONTAL_ALIGNMENT_CENTER, 1280, 13, Art.UI_MUTED)
+	shadow_text(f, Vector2(0, 708), "v%s  ·  %s" % [G.VERSION, G.VERSION_DATE], HORIZONTAL_ALIGNMENT_CENTER, 1280, 13, Color(1, 0.98, 0.9, 0.85))
 	if page == "main" and Save.recovered:
-		draw_string(f, Vector2(0, 690), "Your last save could not be read, so the backup copy was loaded.", HORIZONTAL_ALIGNMENT_CENTER, 1280, 13, Color("e08a5a"))
+		shadow_text(f, Vector2(56, 254), "Your last save could not be read, so the backup copy was loaded.", HORIZONTAL_ALIGNMENT_CENTER, 938, 15, Color("ffb48a"))
 	if page == "main" and has_game():
-		var fy: float = panel_r.end.y + 34.0
-		draw_rect(Rect2(290, fy - 16, 700, 26), Color(0, 0, 0, 0.3))
-		draw_string(f, Vector2(0, fy), "Day %d  ·  %s  ·  %d gold  ·  %d guardians down  ·  Valley Record %d%%%s" % [int(G.s.day), G.season_name(), int(G.s.gold), int(G.s.bosses), int(floor(G.valley_pct())), "  ·  The lamps are lit" if G.flag_get("ending") else ""], HORIZONTAL_ALIGNMENT_CENTER, 1280, 14, Art.UI_BRASS if G.flag_get("valley_record_done") else Art.UI_MUTED)
+		shadow_text(f, Vector2(56, 226), "Day %d  ·  %s  ·  %d gold  ·  %d guardians down  ·  Valley Record %d%%%s" % [int(G.s.day), G.season_name(), int(G.s.gold), int(G.s.bosses), int(floor(G.valley_pct())), "  ·  The lamps are lit" if G.flag_get("ending") else ""], HORIZONTAL_ALIGNMENT_CENTER, 938, 17, Color(1, 0.98, 0.9))
 
 # the credits roll by themselves inside the panel; up and down move them by hand
 var cred_y := 0.0
@@ -626,6 +656,20 @@ func selftest() -> void:
 	tcheck("a long menu tightens its rows", row_pitch() < 58.0)
 	page = "main"
 	tcheck("a short menu keeps the full pitch", row_pitch() <= 58.0 and row_pitch() > 40.0)
+	# one click, one button: every few pixels down the menu, on every page. Anything that only changes the page really
+	# does it (that's what used to go wrong); anything that leaves the game or starts one is only noted down
+	for pg2 in ["main", "extras", "confirm", "options", "update", "upddiag"]:
+		var wrong := 0
+		for y in range(240, 700, 3):
+			page = pg2; sel = 0; upd_state = "uptodate"; went = []
+			var want: Array = []
+			for i in range(items().size() - 1, -1, -1): if row(i).has_point(Vector2(640, y)): want = [String(items()[i][1])]
+			dry = want.is_empty() or not want[0] in ["options", "extras", "back", "update", "upd_diag", "updback", "controls", "credits"]
+			click_at(Vector2(640, y))
+			if went != want: wrong += 1
+		dry = false
+		tcheck("%s: a click presses the one button under it and nothing else" % pg2, wrong == 0)
+	upd_state = "idle"
 	page = "credits"; cred_y = 0.0
 	var cr_rows: Array = credit_rows(ThemeDB.fallback_font)
 	tcheck("every credits line fits its panel", cr_rows.size() > 15 and cr_rows.all(func(q): return ThemeDB.fallback_font.get_string_size(q[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 22 if q[1] else 16).x <= 760.0))

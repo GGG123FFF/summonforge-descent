@@ -1,4 +1,4 @@
-extends "res://world_works.gd"
+extends "res://world_dig.gd"
 # The overworld's test layer. world_core.gd holds the game itself (data, logic, drawing, HUD); this file
 # extends it with the screenshot presets (--shot=<name>) and the self-test (--selftest).
 # The scene attaches THIS script, so the game runs through here - core calls run_tests()/_setup_shot()
@@ -31,7 +31,7 @@ func _setup_shot() -> void:
 		G.fresh(); G.s.intro = true; G.s.ch1_done = true; G.s.bosses = 2; G.s.day = 20; G.s.time = 12.0; G.s.wx = 0; G.s.elems = [true, true, true, true]
 		for f0 in ["quarry_bridge", "quarry_open", "ridge_seen", "hollow_seen", "vow_seen"]: G.set_flag(f0)
 		_build_solids(); npc_init()
-		for c0 in ["turnip", "potato", "perch", "trout", "carp", "skysilver", "lampglass"]: G.inv_add("crops", c0, 4)
+		for c0 in ["turnip", "potato", "perch", "trout", "carp", "skysilver", "lampglass", "bluestone"]: G.inv_add("crops", c0, 4)
 		G.work_begin("road"); G.work_begin("table"); G.s.stone = 24
 		P.pos = WORKS_BOARD + Vector2(0, 40)
 		match shot:
@@ -47,6 +47,21 @@ func _setup_shot() -> void:
 			var er: String = String(G.EVENTS[ei].room)
 			if er != "": reach_go(er, "x")
 			P.pos = Vector2(EV_AT[G.EVENTS[ei].id]) + Vector2(20, 60)
+		return
+	if shot.begins_with("cast_") or shot.begins_with("arm_"):
+		# dev: cast_u/d/l/r (a line out from each side of Pond Green), cast_river, cast_quarry; arm_spear / arm_hammer / arm_wind / arm_sword mid-blow
+		G.fresh(); G.s.intro = true; G.s.ch1_done = true; G.s.day = 9; G.s.time = 12.0; G.s.wx = 0; G.set_flag("quarry_open"); G.set_flag("quarry_bridge"); _build_solids(); npc_init()
+		var w1 := shot.get_slice("_", 1)
+		if shot.begins_with("arm_"):
+			P.pos = Vector2(1000, 860); P.face = Vector2(1, 0.35).normalized(); w_swa = P.face.angle()
+			if w1 == "wind": w_wind = 0.12; w_cd = 9.0
+			else: w_kind = w1; w_sw = 0.15; w_combo = 1; w_cd = 9.0
+			Engine.time_scale = 0.0001; return
+		if w1 == "river": P.pos = Vector2(river_pts[14]) + Vector2(-float(river_hw[14]) - 26.0, 0); P.face = Vector2.LEFT
+		elif w1 == "quarry": reach_go("quarry", "pass"); P.pos = OG_POOL + Vector2(60, -OG_POOL_R.y - 24.0); P.face = Vector2.UP
+		else: P.pos = POND + {"d": Vector2(0, -136), "u": Vector2(0, 124), "r": Vector2(-140, -10), "l": Vector2(140, -10)}[w1]; P.face = Vector2.UP
+		start_fish(w1 == "sea"); fs.t = 1.0; fs.wait = 99.0
+		if shot.ends_with("_reel"): fs.phase = "reel"
 		return
 	if shot.begins_with("mn_"):
 		# dev: menus and messages that have to fit: mn_market, mn_note, mn_light, mn_last
@@ -795,7 +810,7 @@ func m_route(a: Vector2, b: Vector2, box: Rect2) -> float:
 
 # ---- dev: --perf walks the camera through every zone and times the script work of each frame
 var perf_only: String = ""
-var perf_zones := [["farm house and yard", Vector2(600, 800)], ["farm fields + paddocks", Vector2(1300, 900)], ["east fields, all planted", Vector2(2200, 1100)], ["south fields + wood", Vector2(2000, 1550)], ["Highland Ridge, the fall", Vector2(1530, 700)], ["Highland Ridge, the beacon", Vector2(1960, 440)], ["Sunken Hollow, the court", Vector2(1056, 700)], ["Tidal Cove, low water", Vector2(900, 620)], ["Tidal Cove, high water", Vector2(900, 460)], ["Thornwood, by the oak", Vector2(760, 900)], ["Thornwood, in the trees", Vector2(1130, 1200)], ["village square", Vector2(1240, 2500)], ["Lantern Quay", Vector2(4560, 4330)],
+var perf_zones := [["farm house and yard", Vector2(600, 800)], ["farm fields + paddocks", Vector2(1300, 900)], ["east fields, all planted", Vector2(2200, 1100)], ["south fields + wood", Vector2(2000, 1550)], ["Old Quarry, the crane", Vector2(1400, 1250)], ["Old Quarry, the lodge", Vector2(2100, 800)], ["Highland Ridge, the fall", Vector2(1530, 700)], ["Highland Ridge, the beacon", Vector2(1960, 440)], ["Sunken Hollow, the court", Vector2(1056, 700)], ["Tidal Cove, low water", Vector2(900, 620)], ["Tidal Cove, high water", Vector2(900, 460)], ["Thornwood, by the oak", Vector2(760, 900)], ["Thornwood, in the trees", Vector2(1130, 1200)], ["village square", Vector2(1240, 2500)], ["Lantern Quay", Vector2(4560, 4330)],
 	["Pond Green", Vector2(2150, 2600)], ["Garden Lane", Vector2(1600, 3160)], ["Brookside", Vector2(4122, 2690)], ["Lost Temple", Vector2(3628, 800)], ["Cinder Stair", Vector2(1280, 3880)],
 	["Gate Court + lava lake", Vector2(1280, 4230)], ["Harbour Road", Vector2(3612, 3880)], ["Lantern Quay", Vector2(3952, 4380)],
 	["village square, rain at night", Vector2(1240, 2500)], ["market (room)", Vector2(640, 450)]]
@@ -834,8 +849,8 @@ func _perf_goto(i: int) -> void:
 		G.s.time = 9.0 if String(z[0]).contains("low") else 14.0; cove_exit = "quay"; enter_room("cove"); P.pos = z[1]
 	elif String(z[0]).begins_with("Thornwood"):
 		th_exit = "farm"; enter_room("thorn"); P.pos = z[1]
-	elif String(z[0]).begins_with("Highland") or String(z[0]).begins_with("Sunken"):
-		G.s.time = 20.0; reach_go("ridge" if String(z[0]).begins_with("Highland") else "hollow", "x"); P.pos = z[1]
+	elif String(z[0]).begins_with("Highland") or String(z[0]).begins_with("Sunken") or String(z[0]).begins_with("Old Quarry"):
+		G.s.time = 20.0; reach_go("ridge" if String(z[0]).begins_with("Highland") else ("quarry" if String(z[0]).begins_with("Old") else "hollow"), "x"); P.pos = z[1]
 	elif String(z[0]).contains("room"):
 		P.pos = ROOM_DOORS.market; enter_room("market"); P.pos = z[1]
 	else:
@@ -2780,7 +2795,7 @@ func run_tests() -> void:
 	check("a recipe gated on hearts still explains itself", G.dish_why("gratin").contains("hearts") and G.dish_why("gratin").contains("Marta"))
 	check("a recipe with no gate needs no explaining", G.dish_why("stew") == "")
 	# the fish
-	check("the fish table: forty-seven to catch, plus the four legendaries", G.FISH.size() == 51 and G.FISH.keys().filter(func(k): return G.is_leg(String(k))).size() == 4)
+	check("the fish table: fifty to catch, plus the four legendaries", G.FISH.size() == 54 and G.FISH.keys().filter(func(k): return G.is_leg(String(k))).size() == 4)
 	var fish_ok := true
 	var by_season := [0, 0, 0, 0]
 	for fk in G.FISH:
@@ -2937,6 +2952,8 @@ func run_tests() -> void:
 	test_folk()
 	test_quay()
 	test_reach()
+	test_dig()
+	test_cast()
 	test_works()
 	test_cards()
 
@@ -3616,7 +3633,7 @@ func test_fish_round() -> void:
 	for k in G.LOG_ORDER: lo[k] = true
 	check("catch log: lists every species exactly once", lo.size() == G.FISH.size() and G.LOG_ORDER.size() == G.FISH.size())
 	check("fish art: roe and aged roe have icons, and the koi sheet loads", Art.atlas.has("f_i_roe") and Art.atlas.has("f_i_aroe") and Art.tex("koi.png") != null)
-	check("fish art: 51 species, the four legendaries among them", G.FISH.size() == 51 and G.is_leg("dawnkoi") and G.is_leg("frostfin") and not G.is_leg("carp"))
+	check("fish art: 54 species, the four legendaries among them", G.FISH.size() == 54 and G.is_leg("dawnkoi") and G.is_leg("frostfin") and not G.is_leg("carp"))
 	# sizes and records
 	var sz_ok := true
 	for k2 in G.FISH:
@@ -3859,6 +3876,8 @@ func more_door_rows() -> Array:
 	rows.append(["Sunken Hollow", "Temple door to the choir", Vector2.ZERO, "sh:door", "choir", "hollow", "", "sh:chout"])
 	rows.append(["Lost Temple", "Drowned stair", STAIR_DOOR + Vector2(0, 46), "wd:stair", "choir", "", "", "sh:stair"])
 	rows.append(["Old Quarry", "Guild vault", Vector2.ZERO, "q:lair", "vault", "quarry", "vault"])
+	rows.append(["Old Quarry", "The carvers' room", Vector2.ZERO, "og:block", "carvers", "quarry", "", "cr:out"])
+	rows.append(["Village", "Block tram to the Old Quarry", TRAM_DOOR + Vector2(0, 50), "wd:tram", "quarry", "", "", "og:tram"])
 	return rows
 
 # ways that move you across the open valley rather than into a room: [area, trigger, from, id, to, id of the way back]
@@ -3920,6 +3939,7 @@ func run_locks() -> Array:
 	rows.append(["Grove brambles", Vector2.ZERO, "th:bram", "thorn"])
 	rows.append(["Goat track", Vector2.ZERO, "wr:ridge", "pass"]); rows.append(["Fen arch", Vector2.ZERO, "wr:hollow", "fen"])
 	rows.append(["Goods line", LINE_DOOR + Vector2(0, 44), ""]); rows.append(["Drowned stair", STAIR_DOOR + Vector2(0, 46), ""])
+	rows.append(["Block tram", TRAM_DOOR + Vector2(0, 50), ""]); rows.append(["Block tram, top end", Vector2.ZERO, "og:tram", "quarry"])
 	rows.append(["Goods line, top end", Vector2.ZERO, "hr:line", "ridge"]); rows.append(["Temple door", Vector2.ZERO, "sh:door", "hollow"]); rows.append(["Ridge ladder", Vector2.ZERO, "hr:ladfoot", "ridge"])
 	for r in rows:
 		G.fresh(); G.s.intro = true; G.s.day = 2; G.s.time = 23.0 if r[2] == "night" else 12.0; G.s.gold = 0
@@ -3955,7 +3975,7 @@ func door_state() -> void:
 	G.fresh(); G.s.intro = true; G.s.ch1_done = true; G.s.chapter = 5; G.s.bosses = 4; G.s.descent_best = 20; G.s.day = 2; G.s.time = 12.0; G.s.wx = 0
 	G.s.elems = [true, true, true, true]; G.s.runes = [true, true, true, true]; G.s.gold = 9000; G.s.house = 2
 	for bk in G.FARM_BUILD_ORDER: G.set_flag(G.build_flag(String(bk)))
-	for fl in ["cellar_found", "quarry_open", "ledger_open", "ferry", "c3_done", "obs_done", "vault_done", "hs_done", "seedhouse_open", "ridge_line", "hollow_dry", "hollow_stair", "ridge_ladder", "ferry_fix", "quarry_bridge", "land_quarry", "thorn_open", "thorn_cut", "cove_boat"]: G.set_flag(fl)
+	for fl in ["cellar_found", "quarry_open", "ledger_open", "ferry", "c3_done", "obs_done", "vault_done", "hs_done", "seedhouse_open", "ridge_line", "hollow_dry", "hollow_stair", "ridge_ladder", "ferry_fix", "quarry_bridge", "land_quarry", "thorn_open", "thorn_cut", "cove_boat", "quarry_tram", "carver_open"]: G.set_flag(fl)
 	for sid in St.STORIES: St.st()[sid] = {"done": true}
 	G.s["cart_st"] = {}
 	for ck in G.CART_STOPS: G.s.cart_st[ck] = true
@@ -4471,9 +4491,9 @@ func run_fuzz() -> void:
 		for ff in ["lantern_lit", "ferry_fix", "ending", "thorn_open", "thorn_cut", "quarry_bridge", "seedhouse_open"]: G.set_flag(ff)
 	if stage >= 2:
 		for f2 in ["quarry_open", "quarry_bridge", "ridge_seen", "hollow_seen", "vow_seen"]: G.set_flag(f2)
-		for c2 in ["skysilver", "lampglass", "driftwood", "watercress", "perch", "trout", "carp"]: G.inv_add("crops", c2, 12)
+		for c2 in ["skysilver", "bluestone", "lampglass", "driftwood", "watercress", "perch", "trout", "carp"]: G.inv_add("crops", c2, 12)
 	if stage >= 3:
-		for f3 in ["ridge_line", "hollow_dry", "hollow_stair", "lass_afloat", "cove_boat", "ridge_ladder"]: G.set_flag(f3)
+		for f3 in ["ridge_line", "hollow_dry", "hollow_stair", "lass_afloat", "cove_boat", "ridge_ladder", "quarry_tram", "carver_open"]: G.set_flag(f3)
 		G.s["finale_who"] = ["me", "ashe", "dani", "all"][seed_n / 4 % 4]; G.s["vow_marks"] = 12
 	_build_solids(); build_roads(); sync_herd()
 	var pts: Array = audit_points().values()
@@ -4493,7 +4513,7 @@ func run_fuzz() -> void:
 			"play":
 				if room == "": P.pos = pts[rng.randi() % pts.size()] + Vector2(rng.randf_range(-30, 30), rng.randf_range(-20, 20))
 				else:
-					var zs: Vector2 = {"thorn": TH, "cove": CV, "ridge": HR, "hollow": SH, "pass": Vector2(1280, PASS_H)}.get(room, Vector2(1280, 720))
+					var zs: Vector2 = {"thorn": TH, "cove": CV, "ridge": HR, "hollow": SH, "quarry": OG, "pass": Vector2(1280, PASS_H)}.get(room, Vector2(1280, 720))
 					for q in 30:
 						var p := Vector2(rng.randf_range(60, zs.x - 60), rng.randf_range(100, zs.y - 40))
 						if not blocked(p): P.pos = p; break
@@ -4509,7 +4529,7 @@ func run_fuzz() -> void:
 				if not tg.is_empty(): interact(tg)
 				if did == "r:out" and room == rm0 and mode == "play": bad["cannot leave " + rm0] = n
 				if rng.randf() < 0.02: open_inventory()
-				if rng.randf() < 0.006 and mode == "play": room = ""; room_via = {}; enter_room_now(["observatory", "fen", "pasture", "vault", "quarry", "orchard", "camp", "seedhouse", "ridge", "hollow", "choir", "fallcave", "ridge", "hollow"][rng.randi() % 14])
+				if rng.randf() < 0.006 and mode == "play": room = ""; room_via = {}; enter_room_now(["observatory", "fen", "pasture", "vault", "quarry", "orchard", "camp", "seedhouse", "ridge", "hollow", "choir", "fallcave", "quarry", "carvers"][rng.randi() % 14])
 				if rng.randf() < 0.05: act_finish()
 			"menu":
 				did = "pick %s" % (String(menu_items[0].id) if not menu_items.is_empty() else "none")
@@ -4987,6 +5007,149 @@ func test_reach() -> void:
 	print("BALANCE an average cast: ridge %d, hollow at night %d, the sea %d" % [avg.call(G.own_fish_pool("ridge")), avg.call(G.own_fish_pool("hollow")), avg.call(sea)])
 	check("own fish: no better paid than the sea", avg.call(G.own_fish_pool("ridge")) <= avg.call(sea) * 1.1 and avg.call(G.own_fish_pool("hollow")) <= avg.call(sea) * 1.1)
 	room = ""; room_via = {}; mode = "play"
+
+# ---- the Old Quarry at full size, and the eighth stone (v1.5)
+func talk_out() -> void:
+	var g := 0
+	while mode == "dlg" and g < 60: dlg_c = 999.0; advance_dlg(); g += 1
+
+func test_dig() -> void:
+	G.fresh(); G.s.ch1_done = true; G.s.intro = true; room = ""; room_via = {}; mode = "play"; G.s.wx = 0; G.s.time = 12.0; G.s.day = 9; og_at = 0; _build_solids(); pass_init(); npc_init()
+	G.set_flag("quarry_bridge"); G.set_flag("quarry_open"); G.s.gold = 500
+	check("quarry: art's all there", ["og_crane", "og_banker", "og_stack", "og_bstack", "og_block", "og_fallen", "og_vein", "og_lamp", "og_owl", "og_hare", "og_dial", "og_needle", "og_eighth", "og_bluestone", "f_i_chalkdace", "f_i_stoneperch", "f_i_oldswimmer", "bn_shut", "bn_ajar", "bn_open"].all(func(k): return Art.atlas.has(k)) and Art.tex("quarry_ground.png") != null)
+	reach_go("quarry", "pass")
+	check("quarry: over the bridge you're on open ground", room == "quarry" and not room_blocked(P.pos))
+	var cells: Array = room_walk(P.pos, 16.0)
+	var hit := {}
+	for c in cells:
+		P.pos = c
+		var l: Array = []
+		quarry_targets(l)
+		for t in l: if c.distance_to(t.pos) <= float(t.r): hit[String(t.id)] = true
+	for id in ["r:out", "q:seam", "q:lair", "og:tram", "og:skip", "og:bank", "og:lodge", "og:crane", "og:swim", "og:block", "og:garrick", "og:nessa", "og:fish"] + OG_LODES.keys().map(func(k): return "seam:%s:bluestone" % k) + range(G.QUARRY_N).map(func(i): return "q:face:%d" % i): check("quarry: %s can be walked to" % id, hit.has(id))
+	for s2 in OG_STEPS: check("quarry: the steps at %d go all the way" % int(s2[0]), range(-30, 190, 10).all(func(dy): return not quarry_blocked(Vector2(float(s2[0]), og_lip(OG_L1 if int(s2[1]) == 1 else OG_L2, float(s2[0])) + float(dy)))))
+	check("quarry: you can't walk through a wall, off the bridge or into the sump", quarry_blocked(Vector2(900, 660)) and quarry_blocked(Vector2(60, 900)) and quarry_blocked(OG_POOL) and quarry_blocked(Vector2(1300, 1090)))
+	# bluestone, and what it's for
+	var g0: int = int(G.s.gold)
+	G.s.en = 200.0
+	P.pos = Vector2(OG_LODES.qb0) + Vector2(0, 26); interact(find_target()); talk_out()
+	check("bluestone: one, and three days' rest", G.crops_of("bluestone") == 1 and not G.lode_ready("qb0"))
+	check("bluestone: worth next to nothing in gold", G.item_sell("bluestone") <= 8 and int(G.s.gold) == g0)
+	P.pos = OG_TRAM + Vector2(0, 40); G.s.stone = 0; interact({"id": "og:tram"}); talk_out()
+	check("tram: it wants bluestone and stone", room == "quarry" and not G.flag_get("quarry_tram"))
+	G.inv_add("crops", "bluestone", 2); G.s.stone = 40; interact({"id": "og:tram"}); talk_out()
+	check("tram: mended, and paid for", G.flag_get("quarry_tram") and G.crops_of("bluestone") == 0 and G.stone() == 0)
+	interact({"id": "og:tram"}); check("tram: down to the yard behind the forge", room == "" and not blocked(P.pos) and String(find_target().get("id", "")) == "wd:tram")
+	interact(find_target()); check("tram: and back up", room == "quarry" and P.pos.distance_to(OG_TRAM) < 100.0 and not room_blocked(P.pos))
+	for i in 2:
+		interact({"id": "og:skip"}); check("skip: ride %d ends beside the cart on open ground" % (i + 1), not room_blocked(P.pos) and absf(P.pos.x - float(OG_SKIP[og_at])) < 30.0 and mode == "play")
+	check("skip: the rails are clear from end to end", range(int(OG_SKIP[0]) + 50, int(OG_SKIP[1]) - 50, 12).all(func(x): return not quarry_blocked(Vector2(float(x), OG_SKIP_Y - 6.0))))
+	# the banker bench: five taps, every pattern, and a spare block after that
+	for k in G.CUTS: check("cut: %s isn't on the build list until you've made one" % k, not G.decor_known(k))
+	for k in G.CUTS + [""]:
+		G.inv_add("crops", "bluestone", 2); var st0: int = G.stone()
+		bank_menu(); check("banker: offers the next pattern (%s)" % (k if k != "" else "a plain block"), String(menu_items[0].id) == (k if k != "" else "block")); mode = "play"
+		wedge_start(k)
+		for j in 5: fs.cur = fs.zone; fair_press()
+		check("banker: five good taps (%s)" % (k if k != "" else "a plain block"), mode == "play" and (G.decor_known(k) if k != "" else G.stone() == st0 + 25) and G.crops_of("bluestone") == 0)
+	G.inv_add("crops", "bluestone", 2); wedge_start("")
+	for j in 5: fs.cur = fposmod(float(fs.zone) + 0.5, 1.0); fair_press()
+	check("banker: five bad ones cost you the block", mode == "play" and G.crops_of("bluestone") == 0)
+	G.s.stone = 25; check("statues: paid for in stone and given back whole", G.can_place(G.DECOR.st_owl) and G.pay_place(G.DECOR.st_owl) and G.stone() == 0 and not G.can_place(G.DECOR.st_owl)); G.refund_place(G.DECOR.st_owl); check("statues: a refund is stone, not gold", G.stone() == 25 and int(G.s.gold) == g0)
+	# after hours
+	G.s.time = 21.0; var l2: Array = []; quarry_targets(l2); check("quarry: the crew go home at six", not crew_in() and l2.all(func(t): return not String(t.id) in ["og:garrick", "og:nessa"])); G.s.time = 12.0
+	# the eighth stone, start to finish
+	G.set_flag("stones_found"); G.s.friend["wren"] = 60; St.st().erase("eighth")
+	check("eighth: Wren has something to ask", St.status("eighth") == "ready" and not St.npc_option("wren").is_empty())
+	St.npc_act("wren", "eighth"); check("eighth: off to find where it was cut", St.stage_i("eighth") == 1)
+	reach_go("quarry", "pass"); G.s.en = 100.0; interact({"id": "og:block"}); talk_out()
+	check("eighth: behind the block", G.flag_get("carver_open") and St.stage_i("eighth") == 2)
+	P.pos = OG_BLOCK + Vector2(0, 30); interact({"id": "og:block"}); check("carvers' room: you can go in", room == "carvers" and not room_blocked(P.pos))
+	var ids2 := {}
+	for c in room_walk(P.pos, 16.0): P.pos = c; ids2[String(room_target().get("id", ""))] = true
+	for id in ["cr:out", "cr:wall", "cr:box", "cr:stone", "seam:qbc:bluestone"]: check("carvers' room: %s can be walked to" % id, ids2.has(id))
+	interact({"id": "cr:stone"}); talk_out(); interact({"id": "cr:box"}); talk_out()
+	interact({"id": "cr:out"}); check("carvers' room: and out by the block", room == "quarry" and P.pos.distance_to(OG_BLOCK) < 80.0 and not room_blocked(P.pos))
+	bank_menu(); check("eighth: the bench offers to finish it", String(menu_items[0].id) == "eighth"); mode = "play"
+	wedge_start("eighth"); for j in 5: fs.cur = fposmod(float(fs.zone) + 0.5, 1.0); fair_press()
+	check("eighth: a bad go does no harm", not G.flag_get("eighth_cut"))
+	wedge_start("eighth"); for j in 5: fs.cur = fs.zone; fair_press()
+	check("eighth: finished", G.flag_get("eighth_cut") and St.stage_i("eighth") == 3 and not eighth_up())
+	interact({"id": "og:garrick"}); talk_out(); check("eighth: Garrick sends it off", G.flag_get("eighth_haul") and St.stage_i("eighth") == 4)
+	G.s.day += 1; St.refresh(); check("eighth: up by the next day", St.stage_i("eighth") == 5 and eighth_up())
+	room = ""; _build_solids(); G.s.time = 12.0; check("eighth: Wren waits for dark", not eighth_waiting()); P.pos = STONES_C + Vector2(0, 50); interact({"id": "lx:stones"}); check("eighth: nothing yet by day", St.stage_i("eighth") == 5)
+	G.s.time = 21.0; check("eighth: and then she's there, and nowhere else", eighth_waiting() and vx_npc_away("wren")); interact({"id": "lx:stones"}); talk_out()
+	check("eighth: eight in a ring", St.status("eighth") == "done" and G.flag_get("eighth_done") and int(G.s.gold) == g0)
+	G.s.en = 10.0; interact({"id": "lx:stones"}); check("ring: a sit down in it's worth 30, once a night", int(G.s.en) == 40); interact({"id": "lx:stones"}); check("ring: once", int(G.s.en) == 40)
+	G.s.day = 9; G.s["qn"] = {}; var r1 := RandomNumberGenerator.new(); r1.seed = 5; G.s.stone = 0; G.s.en = 100.0; G.quarry_mine(0, 4, r1); var with_m: int = G.stone()
+	G.s.flags["eighth_done"] = false; G.s["qn"] = {}; r1.seed = 5; G.s.stone = 0; G.quarry_mine(0, 4, r1); check("masons' mark: one more stone from a face", with_m == G.stone() + 1)
+	# the spear and the hammer, out in the wilds
+	room = ""; P.pos = WILD.get_center(); P.face = Vector2.RIGHT; var foe := func(o: Vector2) -> Dictionary:
+		var m := {"pos": P.pos + o, "hp": 90.0, "mhp": 90.0, "k": wild_kind(), "st": "roam", "t": 9.0, "face": Vector2.LEFT, "hurt": 0.0, "kb": Vector2.ZERO, "tgt": P.pos}
+		wilds.append(m); return m
+	wilds.clear(); w_cd = 0.0; w_block = false; w_roll = 0.0; flying = false; mounted = -1; G.hb_select(0); G.s.last_weapon = "spear"
+	var m1: Dictionary = foe.call(Vector2(60, 0)); var m2: Dictionary = foe.call(Vector2(110, 0)); var m3: Dictionary = foe.call(Vector2(0, 60)); var m4: Dictionary = foe.call(Vector2(-60, 0))
+	wild_swing(); check("wilds: the spear goes through two in a line and nobody beside them", m1.hp < 90.0 and m2.hp < 90.0 and m3.hp == 90.0 and m4.hp == 90.0)
+	for m in [m1, m2, m3, m4]: m.hp = 90.0
+	G.s.last_weapon = "hammer"; w_cd = 0.0; wild_swing(); var up: bool = m1.hp == 90.0 and w_wind > 0.0
+	for i in 30: wild_heave_tick(1.0 / 60.0)
+	check("wilds: the hammer comes up, then lands in front and to the sides", up and m1.hp < 90.0 and m3.hp < 90.0 and m4.hp == 90.0 and w_wind == 0.0)
+	wilds.clear(); G.s.last_weapon = "sword"; w_cd = 0.0
+	# the shipping bin: a new one, and the lid comes up for you
+	room = ""; P.pos = BIN + Vector2(0, 40); check("bin: you can stand in front of it and use it", not blocked(P.pos) and String(find_target().get("id", "")) == "bin" and blocked(Vector2(560, 764)))
+	room = ""; room_via = {}; mode = "play"; reach_by = ""
+
+# ---- a cast always goes into the water you're facing (v1.5)
+func test_cast() -> void:
+	G.fresh(); G.s.ch1_done = true; G.s.intro = true; room = ""; room_via = {}; mode = "play"; G.s.wx = 0; G.s.time = 9.0; G.s.day = 9; G.s.tool = "rod"; _build_solids(); pass_init(); npc_init()
+	for fl in ["quarry_open", "quarry_bridge", "ferry_fix", "lantern_lit", "hollow_dry", "thorn_open", "skerry_open", "lass_afloat"]: G.set_flag(fl)
+	G.s.elems = [true, true, true, true]
+	var where := [["the village pond", "", POND + Vector2(0, -140), "fish"], ["the river", "", Vector2.ZERO, "lx:fish"], ["the duck pond", "", DUCK_POND + Vector2(0, -DUCK_POND_R.y - 20.0), "lx:fish"], ["the quay jetty", "", Q_JETTY, "wq:fish"],
+		["the harbour pier", "harbour", Vector2(640, 330), "hb:fish"], ["Lantern Isle", "isle", Vector2(470, 440), "is:fish"], ["the Skerry", "skerry", Vector2(400, 470), "sk:fish"], ["the millpond", "pasture", Vector2.ZERO, "pa:fish"], ["Thornwood pool", "thorn", Vector2.ZERO, "th:fish"],
+		["the surf", "cove", Vector2.ZERO, "cv:surf"], ["a rock pool", "cove", Vector2.ZERO, "cv:pool:0"], ["the still pool", "seacave", Vector2.ZERO, "sc:pool"], ["the tarn", "ridge", Vector2.ZERO, "hr:fish"], ["Sunken Hollow", "hollow", Vector2.ZERO, "sh:fish"], ["the quarry sump", "quarry", Vector2.ZERO, "og:fish"]]
+	var total := 0
+	for w in where:
+		var spots: Array = []
+		room = String(w[1]); mode = "play"; reach_by = "x"
+		if room == "":
+			if w[3] == "lx:fish" and w[2] == Vector2.ZERO:
+				for i in range(2, river_pts.size() - 2, 3):
+					for sd in [-1.0, 1.0]:
+						var nrm: Vector2 = (Vector2(river_pts[i + 1]) - Vector2(river_pts[i])).orthogonal().normalized()
+						spots.append(Vector2(river_pts[i]) + nrm * sd * (float(river_hw[i]) + 22.0))
+			else: for k in 12: spots.append(Vector2(w[2]) + Vector2.from_angle(float(k) * TAU / 12.0) * 26.0)
+		else:
+			room_out = door_out(room); P.pos = w[2] if w[2] != Vector2.ZERO else Vector2(640, 560)
+			if w[2] == Vector2.ZERO: vx_scene_enter(room)
+			for c in room_walk(P.pos, 16.0): spots.append(c)
+		var n := 0
+		var bad := ""
+		for c in spots:
+			if n >= 40: break
+			room = String(w[1]); mode = "play"; P.pos = c
+			if blocked(c): continue
+			var tg: Dictionary = find_target()
+			if String(tg.get("id", "")) != String(w[3]): continue
+			for fc in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+				P.face = fc; mode = "play"; fs = {}; cast_at = Vector2.INF
+				G.s["rpool"] = {}
+				interact(tg)
+				if mode == "menu": menu_pick(0)
+				if mode != "fish": bad = "no cast at %s" % str(c); break
+				var feet: Vector2 = P.pos + Vector2(0, 8)
+				if cast_at == Vector2.INF or not cast_water(cast_at): bad = "at %s facing %s the float isn't in the water" % [str(c), str(fc)]
+				elif P.face.dot((cast_at - P.pos).normalized()) < 0.99: bad = "at %s you're not facing it" % str(c)
+				else:
+					for ph in [["cast", 14], ["wait", 0], ["bite", 0], ["reel", 0]]:
+						var q: Dictionary = Art.rod_points(feet, P.face, ph[0], ph[1], 300.0, 2.0, cast_at)
+						if (Vector2(q.bob) - P.pos).dot(P.face) < 12.0: bad = "at %s the line goes behind you (%s)" % [str(c), ph[0]]
+				n += 1
+				fs = {}; mode = "play"
+		total += n
+		check("cast: %s, from every bank and whichever way you were looking (%d casts)" % [w[0], n], n >= 4 and bad == "")
+		if bad != "": print("   ", bad)
+	check("cast: an old save with no float yet still draws a rod in front of you", (Vector2(Art.rod_points(Vector2(100, 100), Vector2.DOWN, "wait", 0, 0.0).bob) - Vector2(100, 100)).y > 20.0)
+	room = ""; room_via = {}; mode = "play"; fs = {}; reach_by = ""
 
 func check_quiet(n: String, ok: bool) -> void:
 	if not ok: check(n, false)

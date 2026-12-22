@@ -231,6 +231,7 @@ const ACTS := {"hoe": [5, 6, 0.5, 0.6], "water": [8, 8, 0.75, 0.5], "harvest": [
 	"pick": [15, 4, 0.35, 0.6], "pet": [14, 3, 0.6, 0.5], "chop": [6, 6, 0.5, 0.6], "break": [5, 6, 0.5, 0.6], "catch": [13, 4, 0.8, 0.1], "dig": [7, 5, 0.55, 0.6], "swish": [5, 6, 0.45, 0.55],
 	"sleep": [16, 4, 1.0, 0.5], "sickle": [17, 6, 0.45, 0.5], "axe": [18, 6, 0.5, 0.6], "pickaxe": [19, 6, 0.55, 0.6], "rod_cast": [20, 8, 0.8, 0.3]}
 var act: Dictionary = {}
+var cast_at := Vector2.INF       # where the float is sitting (world_dig.gd: cast_aim)
 var charge_time: float = 0.0  # for tool charging (hold Interact)
 var charge_tool: String = ""   # tool being charged
 const BF_KINDS := ["cabbage", "monarch", "azure", "admiral", "morpho", "luna"]
@@ -691,7 +692,7 @@ func draw_me(feet: Vector2, tms: float) -> void:
 		var fr := mini(int(float(act.t) / float(act.dur) * float(act.n)), int(act.n) - 1)
 		if String(act.k) == "catch":
 			Art.hero_act(self, sh, feet, P.face, int(act.blk), fr)
-			Art.rod(self, feet, P.face, "catch", fr, tms)
+			Art.rod(self, feet, P.face, "catch", fr, tms, 2.0, cast_at)
 		else:
 			Art.hero_act(self, sh, feet, P.face, int(act.blk), fr, String(act.wp))
 		return
@@ -701,19 +702,19 @@ func draw_me(feet: Vector2, tms: float) -> void:
 				if float(fs.t) < 0.9:
 					var fr9 := mini(int(float(fs.t) / 0.9 * 15.0), 14)
 					Art.hero_act(self, sh, feet, P.face, 9, fr9)
-					Art.rod(self, feet, P.face, "cast", fr9, tms)
+					Art.rod(self, feet, P.face, "cast", fr9, tms, 2.0, cast_at)
 				else:
 					var fr10 := int(tms / 250.0) % 4
 					Art.hero_act(self, sh, feet, P.face, 10, fr10)
-					Art.rod(self, feet, P.face, "wait", fr10, tms)
+					Art.rod(self, feet, P.face, "wait", fr10, tms, 2.0, cast_at)
 			"bite":
 				var fr11 := int(tms / 110.0) % 8
 				Art.hero_act(self, sh, feet, P.face, 11, fr11)
-				Art.rod(self, feet, P.face, "bite", fr11, tms)
+				Art.rod(self, feet, P.face, "bite", fr11, tms, 2.0, cast_at)
 			_:
 				var fr12 := int(tms / 140.0) % 4
 				Art.hero_act(self, sh, feet, P.face, 12, fr12)
-				Art.rod(self, feet, P.face, "reel", fr12, tms)
+				Art.rod(self, feet, P.face, "reel", fr12, tms, 2.0, cast_at)
 		return
 	if w_sw > 0.0:
 		Art.hero_act(self, sh, feet, P.face, 4, clampi(int((1.0 - w_sw / 0.25) * 10.0), 0, 9)); return
@@ -853,7 +854,7 @@ func _build_solids() -> void:
 	build_roads()
 	solids = [
 		Rect2(0, 0, W, 300),                  # mountain
-		Rect2(530, 730, 60, 40),              # shipping bin
+		Rect2(508, 746, 104, 34),             # shipping bin
 		Rect2(426, 694, 48, 30),              # storage chest
 		TWALL,
 		Rect2(TWALL.position.x, TEMPLE.end.y, W - TWALL.position.x, BAND_Y0 - TEMPLE.end.y),   # v0.56: the wood below the temple, east of the bigger farm
@@ -1774,7 +1775,7 @@ func build_menu() -> void:
 	its.append({"label": "Open the FARM EDITOR  (grid, palette, move and erase)", "id": "editor"})
 	for k in G.MACHINES: its.append({"label": "Place a %s  %dg + %d ore  (makes %s)" % [G.MACHINES[k].n.to_lower(), G.MACHINES[k].cost, G.MACHINES[k].ore, G.MACHINES[k].word], "id": k})
 	for k in G.LAY: its.append({"label": "Lay %s  %s each  (walk and hold Interact)" % [G.LAY[k].n.to_lower(), G.place_cost_text(G.LAY[k])], "id": "lay:" + k})
-	for k in G.DECOR: its.append({"label": "Place %s  %dg" % [G.DECOR[k].n, G.DECOR[k].cost], "id": k})
+	for k in G.DECOR: if G.decor_known(k): its.append({"label": "Place %s  %s" % [G.DECOR[k].n, G.place_cost_text(G.DECOR[k])], "id": k})
 	its.append({"label": "Move a placed piece", "id": "mv"})
 	its.append({"label": "Remove nearest (refund half)", "id": "rm"})
 	its.append({"label": "Done", "id": "done"})
@@ -1812,10 +1813,10 @@ func build_menu() -> void:
 			else:
 				var at2: Vector2 = (P.pos + P.face * 44.0).snapped(Vector2(8, 8))
 				G.s.gold -= int(mc.cost); G.s.ore -= int(mc.ore); G.s.decor.append({"k": i, "x": at2.x, "y": at2.y, "in": "", "days": 0}); toast("%s placed. Walk up to it and press Interact." % mc.n, 2.0)
-		elif G.s.gold < int(G.DECOR[i].cost): toast("Not enough gold.", 1.2)
+		elif not G.can_place(G.DECOR[i]): toast("Not enough %s." % ("stone" if G.DECOR[i].has("stone") else "gold"), 1.2)
 		else:
 			var at: Vector2 = (P.pos + P.face * 44.0).snapped(Vector2(8, 8))
-			G.s.gold -= int(G.DECOR[i].cost); G.s.decor.append({"k": i, "x": at.x, "y": at.y}); toast("%s placed." % G.DECOR[i].n, 1.2)
+			G.pay_place(G.DECOR[i]); G.s.decor.append({"k": i, "x": at.x, "y": at.y}); toast("%s placed." % G.DECOR[i].n, 1.2)
 		call_deferred("build_menu")
 		return false)
 
@@ -2031,6 +2032,7 @@ func wild_tick(dt: float) -> void:
 	w_cd -= dt; w_sw -= dt; w_inv -= dt; w_roll -= dt; w_roll_cd -= dt; w_parry -= dt; w_flurry -= dt
 	w_combo_t -= dt; w_buf -= dt; w_hurt_fx -= dt; w_lost_t -= dt
 	if w_buf > 0.0 and w_cd <= 0.0: w_buf = 0.0; wild_swing()
+	wild_heave_tick(dt)
 	if not w_arrows.is_empty():
 		if room != "": w_arrows.clear()
 		else: wild_arrows_tick(dt)
@@ -2141,6 +2143,8 @@ func wild_swing() -> void:
 		return
 	if G.weapon_now() == "bow":
 		wild_shoot(); return
+	w_kind = "sword"
+	if G.weapon_now() in ["spear", "hammer"]: wild_arm(G.weapon_now()); return
 	# three swings make a combo; the third is a heavier finisher that reaches further and knocks foes back
 	var step: int = (w_combo % 3) + 1 if w_combo_t > 0.0 else 1
 	w_combo = step
@@ -2173,6 +2177,41 @@ func wild_swing() -> void:
 		w_stop = maxf(w_stop, 0.08 if fin else 0.045)
 		shake(6.0 if fin else 3.0)
 	if fin: pop(P.pos + Vector2(0, -64), "Finisher!", Color("ffe08a"), 15)
+
+# the spear and the hammer out here: the same reach, width and rhythm as in the Descent (g.gd: ARMS), without the held blows
+var w_kind := "sword"
+var w_wind := 0.0
+func wild_arm(k: String) -> void:
+	var a: Dictionary = G.ARMS[k]
+	w_kind = k; w_swa = P.face.angle()
+	if k == "hammer":
+		w_wind = float(a.wind); w_cd = float(a.wind) + float(a.cd[0]); w_combo = 1; Sfx.play("swish", -4.0, 0.1); return
+	var step: int = 1 if w_combo_t > 0.0 and w_combo == 1 else 0
+	w_combo = step + 1; w_combo_t = 0.7; w_sw = 0.25; w_cd = float(a.cd[step]) * (0.6 if w_flurry > 0.0 else 1.0)
+	Sfx.play("slash", -3.0, 0.2)
+	if step == 1: w_kb = P.face.normalized() * 240.0
+	wild_arm_hit(k, float(a.dmg[step]), float(a.kb[step]) * 1.4, step == 1)
+
+func wild_arm_hit(k: String, dmg: float, kb: float, heavy: bool) -> void:
+	var landed := false
+	for m in wilds:
+		if m.hp <= 0.0 or not G.arm_hits(k, P.pos, P.face.normalized(), m.pos, 14.0): continue
+		var stag: bool = m.st == "wind" or k == "hammer"
+		var hit: float = G.dmg_mult() * dmg * (1.5 if w_flurry > 0.0 else 1.0) * (1.5 if m.st == "wind" else 1.0)
+		m.hp -= hit; m.hurt = 0.2; m.kb = (m.pos - P.pos).normalized() * kb; m.st = "rec"; m.t = 0.7 if stag else 0.35
+		pop(m.pos + Vector2(0, -44), str(int(round(hit * 10.0))), Color("ffe08a") if heavy or stag else Color.WHITE, 22 if heavy else 18)
+		if stag: pop(m.pos + Vector2(0, -70), "Stagger!", Color("ffe08a"), 15)
+		fx_burst(m.pos + Vector2(0, -8), Color(1, 0.95, 0.7), 8, 120.0, 20.0); landed = true
+		if m.hp <= 0.0: wild_kill(m)
+	if landed: Sfx.play("hit", -2.0); w_stop = maxf(w_stop, 0.08 if heavy else 0.045); shake(6.0 if heavy else 3.0)
+
+func wild_heave_tick(dt: float) -> void:
+	if w_wind <= 0.0: return
+	if w_roll > 0.0 or w_block or room != "" or flying or mounted >= 0: w_wind = 0.0; return
+	w_wind -= dt
+	if w_wind > 0.0: return
+	w_wind = 0.0; w_sw = 0.25; w_swa = P.face.angle(); Sfx.play("slash", 0.0, 0.05)
+	wild_arm_hit("hammer", float(G.ARMS.hammer.dmg[0]), float(G.ARMS.hammer.kb[0]), true)
 
 # the bow in the open world: X looses an arrow the way you face. Lighter than a sword cut, but it reaches,
 # and an arrow into a foe winding up its tell staggers it the same as a blade would
@@ -2233,7 +2272,7 @@ const ROOM_MUSIC := {"hm_tolly": ["n_aquatic"], "hm_odo": ["n_aquatic"], "hm_wre
 	"glade": ["n_peaceful", "n_sunny"], "barn": ["n_goodtime"], "stable": ["n_goodtime"], "guild": ["n_adventure"], "cellar": ["n_quiet"],
 	"museum": ["n_calmvillage"], "harbour": ["n_boat", "n_aquatic"], "isle": ["n_mystical"],
 	"fen": ["n_mystical", "n_quiet"], "thorn": ["n_mystical", "n_peaceful"], "cove": ["n_aquatic", "n_boat"], "seacave": ["n_mystical"], "ridge": ["n_quiet", "n_peaceful"], "hollow": ["n_mystical", "n_quiet"], "fallcave": ["n_mystical"], "skerry": ["n_aquatic"], "choir": ["n_mystical"], "orchard": ["n_peaceful", "n_sunny"],
-	"pasture": ["n_sunny", "n_goodtime"], "quarry": ["10", "n_adventure"], "seedhouse": ["n_calmvillage", "n_quiet"], "vault": ["10", "n_adventure"], "observatory": ["n_quiet", "n_calmvillage"]}
+	"pasture": ["n_sunny", "n_goodtime"], "quarry": ["10", "n_adventure"], "carvers": ["n_quiet"], "seedhouse": ["n_calmvillage", "n_quiet"], "vault": ["10", "n_adventure"], "observatory": ["n_quiet", "n_calmvillage"]}
 
 func world_music() -> void:
 	if room != "":
@@ -2473,7 +2512,7 @@ func ed_open() -> void:
 		toast("The editor only works out on the farm.", 2.0); return
 	ed_pal = ["move", "bmove", "erase"]
 	for k in G.LAY: ed_pal.append(k)
-	for k in G.DECOR: ed_pal.append(k)
+	for k in G.DECOR: if G.decor_known(k): ed_pal.append(k)
 	ed_i = 2; ed_hold = {}; ed_dirty = false
 	var cc := cell_of(P.pos + P.face.normalized() * 40.0)
 	ed_c = Vector2(float(cc.x) * 32.0 + 16.0, float(cc.y) * 32.0 + 16.0)
@@ -2706,7 +2745,7 @@ func decor_count() -> int:
 		if not G.LAY.has(d.k): n += 1
 	return n
 
-const SOLID_DECOR := {"pine": 18.0, "pine2": 14.0, "apple": 18.0, "cherry": 18.0, "pear": 18.0, "boulder": 20.0, "rock2": 20.0, "rockb": 16.0, "rockb2": 16.0, "stump": 12.0}
+const SOLID_DECOR := {"pine": 18.0, "pine2": 14.0, "apple": 18.0, "cherry": 18.0, "pear": 18.0, "boulder": 20.0, "rock2": 20.0, "rockb": 16.0, "rockb2": 16.0, "stump": 12.0, "st_hare": 16.0, "st_owl": 16.0, "st_dial": 15.0, "st_needle": 18.0}
 var deco_rounds: Array = []
 
 func rebuild_fences() -> void:
@@ -2891,7 +2930,7 @@ const ROOMS := {
 	"hm_pip": {"n": "Pip's cottage", "fl": "ci_parq", "home": "pip"},
 	"thorn": {"n": "Thornwood", "fl": "ci_plank"},
 	"ridge": {"n": "Highland Ridge", "fl": "ci_stone"}, "hollow": {"n": "Sunken Hollow", "fl": "ci_stone"}, "fallcave": {"n": "The cave behind the fall", "fl": "ci_stone"}, "choir": {"n": "The Drowned Choir", "fl": "ci_stone"},
-	"cove": {"n": "Tidal Cove", "fl": "ci_plank"}, "seacave": {"n": "The sea cave", "fl": "ci_stone"}, "skerry": {"n": "The Skerry", "fl": "ci_plank"},
+	"cove": {"n": "Tidal Cove", "fl": "ci_plank"}, "seacave": {"n": "The sea cave", "fl": "ci_stone"}, "skerry": {"n": "The Skerry", "fl": "ci_plank"}, "carvers": {"n": "The carvers' room", "fl": "ci_stone"},
 }
 const HARBOUR_DOOR := Vector2(3952, 4406)   # v0.55: the foot of the pier on Lantern Quay, at the end of the Harbour Road
 const MUSEUM_DOOR := Vector2(880, 2720)   # v0.57: across Hall Green from the Elder
@@ -3215,8 +3254,8 @@ func leave_room_now() -> void:
 # ---- doors (v0.60): the one table of where each place lets you out, and which way you face when it does
 # which way the screen wipes going in; anything not here is a plain door and fades
 # rooms bigger than a screen, with their own coordinates and camera (world_wood.gd, world_cove.gd)
-const ZONES := ["thorn", "cove", "ridge", "hollow"]
-const ROOM_WIPE := {"ridge": "up", "hollow": "up", "fallcave": "up", "choir": "up", "cove": "right", "seacave": "up", "glade": "left", "orchard": "left", "fen": "left", "pasture": "up", "harbour": "down", "quarry": "up", "vault": "down", "pass": "up", "thorn": "left"}
+const ZONES := ["thorn", "cove", "ridge", "hollow", "quarry"]
+const ROOM_WIPE := {"ridge": "up", "hollow": "up", "fallcave": "up", "choir": "up", "cove": "right", "seacave": "up", "glade": "left", "orchard": "left", "fen": "left", "pasture": "up", "harbour": "down", "quarry": "right", "carvers": "up", "vault": "up", "pass": "up", "thorn": "left"}
 
 func door_out(r: String) -> Vector2:
 	match r:
@@ -3292,8 +3331,8 @@ func come_back() -> void:
 		room = ""; room_via = {}; P.pos = ROOM_DOORS["healer"] + Vector2(0, 30); P.face = Vector2.DOWN
 	else:
 		room = String(r.room); room_out = r.out; room_via = r.via
-		P.pos = r.pos; P.face = -Vector2(r.face)      # you come out of a gate with your back to it
 		if room != "": pass_init(); vx_scene_enter(room)
+		P.pos = r.pos; P.face = -Vector2(r.face)      # you come out of a gate with your back to it (after the line above: walking into a big area sets where you stand)
 		if room == "guild": G.guild_refresh()
 		if not G.fight_result.has("fight"): P.face = r.face   # a card game: you never left the table
 	cam_pos = P.pos
@@ -3440,6 +3479,7 @@ func vx_draw_back() -> void: pass
 func vx_cam(focus: Vector2) -> Vector2: return focus
 func vx_draw_zone(_f: Font) -> void: pass
 func vx_node_sc(_it: String) -> float: return 1.6
+func cast_spot(_from: Vector2, _face: Vector2) -> Vector2: return Vector2.INF      # world_dig.gd: where a line can land
 func vx_node_ok(_i: int) -> bool: return true      # is this gather spot out of the water
 func vx_room_ds(_ds: Array) -> void: pass
 func vx_draw_ds(_e: Dictionary, _f: Font, _tms: float) -> void: pass
@@ -4307,8 +4347,9 @@ func audit_room(rn: String) -> Array:
 	room = rn
 	var found := {}
 	var seen := {}
-	var q: Array = [Vector2i(40, 35)]
-	seen[Vector2i(40, 35)] = true
+	var c0: Vector2i = Vector2i((saved_pos / 16.0).round()) if ZONES.has(rn) and saved_room == rn else Vector2i(40, 35)      # a big area is walked from where you're standing
+	var q: Array = [c0]
+	seen[c0] = true
 	var qi := 0
 	while qi < q.size():
 		var c: Vector2i = q[qi]; qi += 1
@@ -5227,6 +5268,7 @@ func smith_menu() -> void:
 		{"label": ("%s  %dg + %d ore" % [G.TOOL_NAMES[4][mini(int(G.s.tools[4]) + 1, 4)], G.tool_upgrade_cost(4)[0], G.tool_upgrade_cost(4)[1]]) if int(G.s.tools[4]) < 4 else "Pickaxe (iridium, max)", "id": "pick"},
 		{"label": ("%s  %dg + %d ore" % [G.TOOL_NAMES[5][mini(int(G.s.tools[5]) + 1, 4)], G.tool_upgrade_cost(5)[0], G.tool_upgrade_cost(5)[1]]) if int(G.s.tools[5]) < 4 else "Fishing rod (iridium, max)", "id": "rod"},
 		{"label": "Crack a geode  %dg   (have %d)" % [G.GEODE_COST, G.crops_of("geode")], "id": "geode"},
+		{"label": G.arm_label("spear"), "id": "spear"}, {"label": G.arm_label("hammer"), "id": "hammer"},
 		{"label": "Done", "id": "done"}]
 	open_menu("Brann's forge   Gold: %d" % G.s.gold, its, func(a):
 		if a == "ore":
@@ -5245,6 +5287,10 @@ func smith_menu() -> void:
 			else: toast("Not enough gold.", 1.2)
 		elif a == "geode":
 			toast(G.geode_crack(), 3.0)
+		elif a == "spear" or a == "hammer":
+			var had: bool = G.arm_owned(a)
+			toast(G.arm_buy(a), 3.5)
+			if G.arm_owned(a) and not had: Sfx.play("levelup")
 		elif a in ["hoe", "can", "sickle", "axe", "pick", "rod"]:
 			var tool_idx: int = {"hoe": 0, "can": 1, "sickle": 2, "axe": 3, "pick": 4, "rod": 5}[a]
 			if int(G.s.tools[tool_idx]) >= 4: toast("Already the best.", 1.2)
@@ -6256,7 +6302,7 @@ func play_tick(dt: float) -> void:
 	elif v.length() > 0.2:
 		P.face = v.normalized()
 		P.walk += dt * 9.0
-		var step: Vector2 = v.normalized() * SPEED * dt * mount_mult() * (0.5 if w_block else 1.0)
+		var step: Vector2 = v.normalized() * SPEED * dt * mount_mult() * (0.5 if w_block or w_wind > 0.0 else 1.0)
 		if not blocked(P.pos + Vector2(step.x, 0)): P.pos.x += step.x
 		if not blocked(P.pos + Vector2(0, step.y)): P.pos.y += step.y
 	# "you have entered X" banner on a continuous walk across an area boundary
@@ -6705,6 +6751,8 @@ func pack_lines(id: String) -> Array:
 		"weapon":
 			lines.append("%s attacks with it. With a tool in hand, %s uses the last weapon you held." % [Inp.glyph("attack"), Inp.glyph("attack")])
 			if k == "bow": lines.append("Hold %s to draw a stronger arrow." % Inp.glyph("attack"))
+			elif k == "spear": lines.append("Long and straight: it goes through everything in a line. The second jab has a step behind it. In the Descent, hold %s to lunge." % Inp.glyph("attack"))
+			elif k == "hammer": lines.append("Slow to come up, and it hits everything round you and stops it dead. In the Descent, hold %s to slam the ground." % Inp.glyph("attack"))
 			else: lines.append("Three swings make a combo; the third hits twice as hard.")
 		"seeds":
 			if G.CROPS.has(k):
@@ -7376,9 +7424,13 @@ func draw_npc_cue(id: String, np: Vector2, f: Font) -> void:
 			var up: float = maxf(0.0, sin(tms / 260.0 - float(k) * 0.9))
 			draw_circle(np + Vector2(-8.0 + k * 8.0, -62.0 - up * 3.0), 2.2, Color(1, 1, 1, 0.55 + 0.4 * up))
 	elif act == "fish":
-		var fc: Vector2 = npcs[id].face
-		var tip: Vector2 = np + Vector2(fc.x * 16.0, -22.0)
-		var bob: Vector2 = np + Vector2(fc.x * 54.0 + 4.0, 10.0 + sin(tms / 400.0) * 1.5)
+		var n: Dictionary = npcs[id]
+		if n.get("cast_from", Vector2.INF) != np: n["cast_from"] = np; n["cast_to"] = cast_spot(np, Vector2.RIGHT if String(n.at) == "bank" else (POND - np).normalized())
+		var to: Vector2 = n.cast_to
+		if to == Vector2.INF: return
+		n.face = (to - np).normalized()
+		var tip: Vector2 = np + Vector2(n.face.x * 16.0, -22.0 + n.face.y * 10.0)
+		var bob: Vector2 = to + Vector2(0, sin(tms / 400.0) * 1.5)
 		draw_line(np + Vector2(0, -10), tip, Color("6b4a24"), 2.0)
 		draw_line(tip, bob, Color(1, 1, 1, 0.6), 1.0)
 		draw_circle(bob, 3.0, Color("e04a3a")); draw_circle(bob + Vector2(0, -1), 1.5, Color.WHITE)
@@ -7597,9 +7649,7 @@ func draw_world(o: Vector2, f: Font) -> void:
 			draw_mine_mouth(vis)
 			draw_treeline(vis)
 		# farm: house, bin, field
-		draw_circle(Vector2(560, 802), 30.0, Color(0, 0, 0, 0.20))
-		Art.piece(self, "a4_bin", Vector2(560, 800), 2.6)
-		draw_string(f, Vector2(500, 722), "Shipping bin", HORIZONTAL_ALIGNMENT_CENTER, 120, 13, Color(1, 1, 1, 0.85))
+		draw_string(f, Vector2(500, 680), "Shipping bin", HORIZONTAL_ALIGNMENT_CENTER, 120, 13, Color(1, 1, 1, 0.85))      # the bin itself is in world_dig.gd
 		draw_field(f)
 		draw_pen()
 	_pm("farm range, mine mouth, field")
@@ -7743,7 +7793,14 @@ func draw_world(o: Vector2, f: Font) -> void:
 					var sa: float = P.face.angle()
 					draw_arc(P.pos + Vector2(0, -8), 30, sa - 0.9, sa + 0.9, 12, Color("9fd8ff") if w_parry > 0.0 else Art.UI_BRASS, 6.0)
 				if w_roll > 0.0: draw_arc(P.pos + Vector2(0, -8), 22, 0, TAU, 16, Color(0.6, 0.85, 1.0, 0.6), 3.0)
-				if w_sw > 0.0:
+				if w_wind > 0.0: Art.blow(self, "hammer", P.pos, P.face.angle(), 0.0, 1.0, 1.1, 1.0 - w_wind / float(G.ARMS.hammer.wind))
+				if w_sw > 0.0: Art.blow(self, w_kind, P.pos, w_swa, clampf(1.0 - w_sw / 0.25, 0.0, 1.0), -1.0 if w_combo == 2 else 1.0, 1.45 if w_combo == 3 else 1.1)
+				if w_sw > 0.0 and w_kind == "spear":
+					var lk: float = w_sw / 0.25
+					draw_line(P.pos + Vector2(0, -8) + Vector2.from_angle(w_swa) * 40.0, P.pos + Vector2(0, -8) + Vector2.from_angle(w_swa) * float(G.ARMS.spear.reach), Color(1, 1, 0.9, 0.5 * lk), 6.0 * lk)
+				elif w_sw > 0.0 and w_kind == "hammer":
+					draw_arc(P.pos + Vector2(0, -8), 74.0, w_swa - 1.92, w_swa - 1.92 + 3.84 * minf(1.0, (1.0 - w_sw / 0.25) * 1.8), 22, Color(1.0, 0.85, 0.56, w_sw / 0.25), 9.0)
+				elif w_sw > 0.0:
 					# the swing's arc sweeps across in the swing's direction (alternating on 1 and 2), the finisher wider and gold
 					var ang: float = w_swa
 					var fin3: bool = w_combo == 3
@@ -9169,13 +9226,13 @@ func draw_fishing(o: Vector2, f: Font) -> void:
 		"wait": pass
 		"bite": rod_phase = "bite"
 		_: rod_phase = "reel"
-	var pts := Art.rod_points(feet, P.face, rod_phase, fr9, tms)
+	var pts := Art.rod_points(feet, P.face, rod_phase, fr9, tms, 2.0, cast_at)
 	var bob: Vector2 = pts.bob
 	var dip: float = sin(tms * 0.01) * 4.0 if fs.phase == "bite" else sin(tms * 0.003) * 1.5
 	var rp: float = fmod(tms * 0.0006, 1.0)
-	draw_arc(bob + Vector2(0, 6), 8 + rp * 14, 0, TAU, 20, Color(1, 1, 1, 0.5 * (1.0 - rp)), 1.5)
+	if rod_phase != "cast" or fr9 >= 13: draw_arc(bob + Vector2(0, 2), 5 + rp * 14, 0, TAU, 20, Color(1, 1, 1, 0.5 * (1.0 - rp)), 1.5)
 	if fs.phase == "bite":
-		draw_arc(bob + Vector2(0, 6), 6 + fmod(tms * 0.004, 1.0) * 20, 0, TAU, 20, Color(1, 0.4, 0.3, 0.7), 2.0)
+		draw_arc(bob + Vector2(0, 2), 6 + fmod(tms * 0.004, 1.0) * 20, 0, TAU, 20, Color(1, 0.4, 0.3, 0.7), 2.0)
 	if fs.phase == "bite":
 		var bp := Rect2(bob + Vector2(-16, -52 + dip), Vector2(32, 34))
 		Art.panel(self, bp, 0.95, false)

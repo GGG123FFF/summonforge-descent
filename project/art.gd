@@ -124,55 +124,79 @@ func hero_act(ci: CanvasItem, sheet: String, feet: Vector2, face: Vector2, blk: 
 # Fishing rod, drawn procedurally so it always stays attached to the hero's hand instead of
 # relying on a pre-baked overlay sheet. phase: cast/wait/bite/reel/catch. fr/t_ms drive the motion.
 const ROD_GRIP := [Vector2(19, 20), Vector2(19, 10), Vector2(22, 18), Vector2(9, 18)]  # down/up/right/left, in 32x32 frame space
-const ROD_ANG := [-1.4, -1.75, -0.96, -2.18]  # base rod angle (radians) per direction, tip up and outward
 
-# shared geometry: the rod tip and the bobber it's currently holding, so the HUD layer (ripples,
-# the bite alert, the waiting panel) can anchor to the exact same point the rod line ends at
-func rod_points(feet: Vector2, face: Vector2, phase: String, fr: int, t_ms: float, sc: float = 2.0) -> Dictionary:
+# shared geometry: the rod tip and the float, so the HUD layer (ripples, the bite alert) sits on the same point the line
+# ends at. `at` is where the float landed, in the world (world_dig.gd: cast_spot). The rod leans out towards it and the
+# line runs down to it, so it can only ever go the way you're facing.
+func rod_points(feet: Vector2, face: Vector2, phase: String, fr: int, t_ms: float, sc: float = 2.0, at: Vector2 = Vector2.INF) -> Dictionary:
 	var d := 0
 	if absf(face.x) > absf(face.y): d = 2 if face.x > 0 else 3
 	else: d = 0 if face.y >= 0 else 1
 	var grip: Vector2 = feet + Vector2(-16.0, -29.0) * sc + ROD_GRIP[d] * sc
-	var base_ang: float = ROD_ANG[d]
-	var ang := base_ang
-	var rod_len := 11.0 * sc
-	var line_len := 15.0 * sc
-	var bob_wig := 0.0
+	var want: Vector2 = at if at != Vector2.INF else feet + face.normalized() * 70.0
+	var out: Vector2 = (want - grip).normalized()
+	# out over the water and up a little; seen end-on (facing you or away) it leans to one side so it still reads as a rod
+	var lean: Vector2 = (out + Vector2(0.34 if d < 2 else 0.0, -0.62 if d != 1 else -0.15)).normalized()
+	var back: Vector2 = Vector2(-out.x * 0.55, -1.0).normalized()
+	var rod_len: float = (13.0 if d != 0 else 10.0) * sc
+	var dirv: Vector2 = lean
+	var bob: Vector2 = want
 	var has_line := true
 	match phase:
 		"cast":
 			var p: float = clampf(float(fr) / 14.0, 0.0, 1.0)
-			ang = lerp(base_ang - 0.8, base_ang + 0.3, clampf(p * 1.4, 0.0, 1.0))
-			line_len = lerp(2.0, 17.0 * sc, p)
-			has_line = p > 0.18
+			dirv = back.slerp(lean, smoothstep(0.15, 0.55, p)).normalized()
+			var fly: float = clampf((p - 0.40) / 0.52, 0.0, 1.0)
+			has_line = p > 0.40
+			bob = (grip + dirv * rod_len).lerp(want, fly) + Vector2(0, -sin(fly * PI) * 34.0)
 		"wait":
-			ang = base_ang + sin(t_ms / 650.0) * 0.04
-			bob_wig = sin(t_ms / 650.0) * 2.0
+			dirv = lean.rotated(sin(t_ms / 650.0) * 0.04); bob += Vector2(0, sin(t_ms / 650.0) * 2.0)
 		"bite":
-			ang = base_ang + sin(t_ms / 90.0) * 0.14
-			bob_wig = sin(t_ms / 90.0) * 3.0
+			dirv = lean.rotated(sin(t_ms / 90.0) * 0.12); bob += Vector2(sin(t_ms / 70.0) * 2.0, 3.0 + sin(t_ms / 90.0) * 3.0)
 		"reel":
-			ang = base_ang + 0.22 + sin(t_ms / 150.0) * 0.05
-			line_len *= 0.55
+			dirv = lean.slerp(back, 0.28 + 0.05 * sin(t_ms / 150.0)).normalized()
+			bob = want.lerp(feet, 0.22) + Vector2(sin(t_ms / 210.0) * 7.0, sin(t_ms / 130.0) * 3.0)
 		"catch":
-			ang = base_ang - 0.55
-			line_len *= 0.2
-	var dirv := Vector2(cos(ang), sin(ang))
-	var tip: Vector2 = grip + dirv * rod_len
-	var bob: Vector2 = tip + dirv * line_len + Vector2(0, bob_wig)
-	return {"grip": grip, "tip": tip, "dir": dirv, "bob": bob, "has_line": has_line}
+			dirv = lean.slerp(back, 0.6).normalized(); bob = grip + dirv * rod_len + Vector2(0, 16)
+	return {"grip": grip, "tip": grip + dirv * rod_len, "dir": dirv, "bob": bob, "has_line": has_line}
 
-func rod(ci: CanvasItem, feet: Vector2, face: Vector2, phase: String, fr: int, t_ms: float, sc: float = 2.0) -> void:
-	var pts := rod_points(feet, face, phase, fr, t_ms, sc)
+func rod(ci: CanvasItem, feet: Vector2, face: Vector2, phase: String, fr: int, t_ms: float, sc: float = 2.0, at: Vector2 = Vector2.INF) -> void:
+	var pts := rod_points(feet, face, phase, fr, t_ms, sc, at)
 	var grip: Vector2 = pts.grip; var tip: Vector2 = pts.tip; var dirv: Vector2 = pts.dir
-	ci.draw_line(grip, tip, Color("6b4323"), 2.2)
-	ci.draw_line(grip + dirv * 2.5, tip, Color("9c6c3c"), 1.1)
-	if pts.has_line:
-		var bob: Vector2 = pts.bob
-		ci.draw_line(tip, bob, Color(0.92, 0.96, 1.0, 0.75), 1.0)
-		if phase != "cast" or fr >= 13:
-			ci.draw_circle(bob, 2.4, Color("c93c3c"))
-			ci.draw_circle(bob + Vector2(0, -1.1), 1.1, Color(1, 1, 1, 0.9))
+	ci.draw_line(grip - dirv * 5.0, tip, Color("3a2416"), 4.0)
+	ci.draw_line(grip - dirv * 5.0, grip + dirv * 6.0, Color("6b4323"), 3.0)
+	ci.draw_line(grip + dirv * 4.0, tip, Color("b07a44"), 1.6)
+	if not pts.has_line: return
+	var bob: Vector2 = pts.bob
+	var sag: float = 0.0 if phase in ["reel", "catch"] else clampf(tip.distance_to(bob) * 0.16, 0.0, 16.0) * (0.4 if phase == "bite" else 1.0)
+	var ln := PackedVector2Array()
+	for i in 9:
+		var u: float = float(i) / 8.0
+		ln.append(tip.lerp(bob, u) + Vector2(0, sin(u * PI) * sag))
+	ci.draw_polyline(ln, Color(0.92, 0.96, 1.0, 0.8), 1.2)
+	ci.draw_circle(bob, 3.6, Color(0.10, 0.10, 0.18, 0.8)); ci.draw_circle(bob, 2.7, Color("d8403a")); ci.draw_circle(bob + Vector2(0, -1.3), 1.5, Color(1, 1, 1, 0.95))
+
+# the weapon in your hand while a blow's being struck. Icons lie on the diagonal, point up and to the right, so `ang` (the
+# way the weapon points) is turned an eighth. `back` slides the grip along it, for a thrust
+func hand_weapon(ci: CanvasItem, k: String, hand: Vector2, ang: float, back: float = 0.0, sc: float = 1.0, mod: Color = Color.WHITE) -> void:
+	var a: Dictionary = atlas.get("wi_" + k, {})
+	if a.is_empty(): return
+	var sz := Vector2(a.r[2], a.r[3]) * sc
+	ci.draw_set_transform(hand + Vector2.from_angle(ang) * back, ang + PI * 0.25, Vector2.ONE)
+	ci.draw_texture_rect_region(tex(a.f), Rect2(Vector2(-5.0 * sc, -sz.y + 5.0 * sc), sz), Rect2(a.r[0], a.r[1], a.r[2], a.r[3]), mod)
+	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+# a whole blow: `u` runs 0 to 1 through it; `wind` 0 to 1 is the hammer (or a held charge) coming up behind you first
+func blow(ci: CanvasItem, k: String, at: Vector2, ang: float, u: float, dirn: float = 1.0, wide: float = 1.1, wind: float = -1.0) -> void:
+	var hand: Vector2 = at + Vector2(0, -8) + Vector2.from_angle(ang) * 6.0
+	var e: float = 1.0 - (1.0 - u) * (1.0 - u)
+	match k:
+		"spear":
+			hand_weapon(ci, k, hand, ang, -26.0 * wind if wind >= 0.0 else sin(minf(1.0, u * 1.25) * PI) * 44.0 - 8.0)
+		"hammer":
+			if wind >= 0.0: hand_weapon(ci, k, hand, ang - (0.6 + 1.9 * wind), 0.0, 1.1)
+			else: hand_weapon(ci, k, hand, ang - 2.0 + 4.0 * e, 4.0, 1.1)
+		_: hand_weapon(ci, "sword", hand, ang + (-wide + 2.0 * wide * minf(1.0, e * 1.3)) * dirn, 0.0, 1.0)
 
 # riding: horse sheet (rh_<coat>_<saddle>, 32x48 frames) under a rider sheet (hr_<look>, 32x32 frames at the top of the horse frame)
 # blocks: 0 idle (2 frames), 1 walk (4), 2 run (6); rows down, up, right, left

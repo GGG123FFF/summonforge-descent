@@ -33,10 +33,8 @@ const PA_LO := Color(0.56, 0.72, 0.40)
 const PA_HI := Color(0.96, 1.02, 0.70)
 
 # quarry layout
-const QY_SEAM := Vector2(912, 250)
-const QY_LAIR := Vector2(930, 470)
-const QY_LO := Color(0.58, 0.54, 0.48)
-const QY_HI := Color(0.90, 0.84, 0.74)
+const QY_SEAM := Vector2(1900, 262)          # the Old Quarry itself is in world_dig.gd since v1.5
+const QY_LAIR := Vector2(1960, 1130)
 
 # seed house layout
 const SH_DESK := Vector2(640, 352)
@@ -362,17 +360,11 @@ func vx_blocked(p: Vector2) -> bool:
 			if e.length() < 1.0: return true
 			if p.distance_to(PA_MILL + Vector2(0, -6)) < 30.0: return true
 			if p.distance_to(PA_POST) < 14.0: return true
-		"quarry":
-			if p.y < 268.0: return true
-			for i in G.QUARRY_N:
-				if G.quarry_ready(i) and p.distance_to(qy_face(i) + Vector2(0, -6)) < 24.0: return true
-			if p.distance_to(QY_LAIR + Vector2(0, -34)) < 52.0: return true
 	return false
 
 func vx_draw_back() -> void:
 	match room:
 		"pasture": draw_pasture_back()
-		"quarry": draw_quarry_back()
 		"seedhouse": draw_seedhouse_back()
 		"vault": draw_vault_back()
 		"observatory": draw_obs_back()
@@ -388,8 +380,6 @@ func vx_room_ds(ds: Array) -> void:
 		ds.append({"y": PA_POST.y, "k": "vx", "w": "post"})
 		if stray_here(): ds.append({"y": stray_pos().y, "k": "vx", "w": "stray"})
 		if G.show_today(): ds.append({"y": PA_RING.y - PA_RING_R.y + 6.0, "k": "vx", "w": "bree"})
-	elif room == "quarry":
-		for i in G.QUARRY_N: ds.append({"y": qy_face(i).y, "k": "vx", "w": "face", "i": i})
 	for ci in scene_cast.size(): ds.append({"y": Vector2(scene_cast[ci][1]).y, "k": "vx", "w": "cast", "i": ci})
 
 const TROPHY_X := [360.0, 610.0, 700.0, 940.0]
@@ -654,10 +644,7 @@ func _oval(c: Vector2, r: Vector2) -> PackedVector2Array:
 	return out
 
 # ---------------------------------------------------------------- The Old Quarry
-func qy_face(i: int) -> Vector2:
-	var row: int = 2 - i / 3     # the deep faces, where the gold and obsidian turn up, are at the back
-	var col: int = i % 3
-	return Vector2(360.0 + float(col) * 170.0 + float(row % 2) * 44.0, 310.0 + float(row) * 96.0)
+func qy_face(_i: int) -> Vector2: return Vector2.ZERO      # world_dig.gd
 
 func quarry_targets(list: Array) -> void:
 	list.append({"id": "r:out", "pos": Vector2(640, 600), "r": 70.0, "label": "Back over the bridge to the pass"})
@@ -884,46 +871,6 @@ func vx_draw_panel(o: Vector2, f: Font) -> void:
 func quarry_fight() -> void:
 	go_fight("land", 4)
 
-func draw_quarry_back() -> void:
-	var tms := float(Time.get_ticks_msec()) / 1000.0
-	draw_rect(Rect2(0, 0, 1280, 720), Color("12100c"))
-	for ty in 15:
-		for tx in 24:
-			var at := Vector2(256 + tx * 32, 140 + ty * 32)
-			var dk: float = vnoise(float(tx) / 4.0 + 31.0, float(ty) / 4.0 + 13.0) * 0.7 + vnoise(float(tx) / 1.5, float(ty) / 1.5) * 0.3
-			_tile_tint("ci_stone" if hash_f(tx, ty * 3) < 0.7 else "ci_stone2", at, QY_LO.lerp(QY_HI, dk))
-	# the cut face at the back: stepped benches of stone, each a shade darker
-	for b in 4:
-		var by: float = 140.0 + float(b) * 30.0
-		draw_rect(Rect2(256, by, 768, 32), Color(0.36, 0.32, 0.28).lerp(Color(0.52, 0.47, 0.40), float(b) / 3.0))
-		draw_rect(Rect2(256, by + 28.0, 768, 4), Color(0.22, 0.19, 0.16))
-		for cx in 16:
-			if hash_f(cx, b + 40) < 0.5: draw_line(Vector2(260.0 + float(cx) * 48.0 + hash_f(cx, b) * 20.0, by + 4.0), Vector2(262.0 + float(cx) * 48.0 + hash_f(cx, b) * 20.0, by + 26.0), Color(0.22, 0.19, 0.16, 0.6), 2.0)
-	# the seam: a vein of light in the back wall, brighter when it's ready to blast
-	var live: bool = G.seam_ready() or not G.flag_get("quarry_charges")
-	var glow: float = (0.55 + 0.35 * sin(tms * 2.2)) if live else 0.15
-	var vein := PackedVector2Array([QY_SEAM + Vector2(-70, -80), QY_SEAM + Vector2(-38, -54), QY_SEAM + Vector2(-46, -30), QY_SEAM + Vector2(-8, -12), QY_SEAM + Vector2(12, 8), QY_SEAM + Vector2(40, 2), QY_SEAM + Vector2(70, 14)])
-	draw_polyline(vein, Color(1.0, 0.74, 0.30, glow * 0.4), 14.0)
-	draw_polyline(vein, Color(1.0, 0.86, 0.46, glow), 5.0)
-	draw_polyline(vein, Color(1.0, 0.98, 0.84, glow), 2.0)
-	# the old workings where the Colossus sleeps: a black adit with a cart and some timbers
-	Art.piece(self, "cl_adit", QY_LAIR + Vector2(0, -6), 1.15, Color(0.82, 0.76, 0.70))
-	if not G.flag_get("land_quarry"):
-		for ei in 2:
-			draw_circle(QY_LAIR + Vector2(-12.0 + float(ei) * 24.0, -62.0), 3.0, Color(1.0, 0.58, 0.24, 0.5 + 0.4 * sin(tms * 1.3)))
-	Art.piece(self, "dp_cm_cartA", QY_LAIR + Vector2(-84, 30), 1.0)
-	Art.piece(self, "pk_sacks", Vector2(300, 600), 1.2)
-	Art.piece(self, "pk_pots", Vector2(1000, 590), 0.8)
-	# loose stone underfoot
-	for u in 50:
-		var up := Vector2(270.0 + hash_f(u, 61) * 740.0, 280.0 + hash_f(u, 63) * 320.0)
-		draw_rect(Rect2(up, Vector2(3 + hash_f(u, 65) * 4.0, 2 + hash_f(u, 67) * 3.0)), Color(0.36, 0.32, 0.27, 0.8))
-	# Brann's new bridge, at the way you came in
-	for pl in 7:
-		draw_rect(Rect2(604, 572.0 + float(pl) * 7.0, 72, 5), Color("8a6a40"))
-	draw_line(Vector2(602, 570), Vector2(602, 620), Color("5a4226"), 3.0)
-	draw_line(Vector2(678, 570), Vector2(678, 620), Color("5a4226"), 3.0)
-
 # ---------------------------------------------------------------- The Old Seed House
 func room_pieces(r: String) -> Array:
 	if r == "vault": return vault_pieces()
@@ -1073,7 +1020,7 @@ func journal_book_cells() -> Array:
 		var leg: bool = G.is_leg(String(fk))
 		var hint := "Not caught yet."
 		if leg: hint = "A legend. %s has heard of it." % String(G.NPCS[String(St.STORIES[String(G.LEGENDS[fk].story)].who)].n)
-		elif bool(G.FISH[fk].get("tide", false)): hint = "Not caught yet. Only in the still pool of the sea cave, past Tidal Cove." if fk == "crescentfin" else "Not caught yet. The tarn on Highland Ridge%s." % (", mostly when it's snowing" if fk == "skyfin" else "") if G.OWN_FISH.ridge.has(fk) else "Not caught yet. Sunken Hollow%s." % (", after dark" if fk in G.NIGHT_FISH else "") if G.OWN_FISH.hollow.has(fk) else "Not caught yet. Tidal Cove's rock pools, at low water."
+		elif bool(G.FISH[fk].get("tide", false)): hint = "Not caught yet. Only in the still pool of the sea cave, past Tidal Cove." if fk == "crescentfin" else "Not caught yet. The tarn on Highland Ridge%s." % (", mostly when it's snowing" if fk == "skyfin" else "") if G.OWN_FISH.ridge.has(fk) else "Not caught yet. Sunken Hollow%s." % (", after dark" if fk in G.NIGHT_FISH else "") if G.OWN_FISH.hollow.has(fk) else "Not caught yet. The flooded end of the Old Quarry." if G.OWN_FISH.quarry.has(fk) else "Not caught yet. Tidal Cove's rock pools, at low water."
 		elif bool(G.FISH[fk].get("pot", false)): hint = "Not caught yet. Crab pots only."
 		elif G.FISH[fk].has("se"):
 			var sn: Array = []

@@ -86,7 +86,7 @@ func _ready() -> void:
 		G.fresh(); G.s.elems = [true, true, true, true]
 		soak_start()
 	if test_mode:
-		run_tests()
+		await run_tests()
 		get_tree().quit(0)
 	for ar in OS.get_cmdline_user_args():
 		if ar.begins_with("--mineshot="):
@@ -172,7 +172,7 @@ func _ready() -> void:
 func _reset() -> void:
 	P = {"pos": ARENA.get_center(), "face": Vector2.RIGHT, "hp": 12, "maxhp": 12, "cd": 0.0, "combo": 0, "combo_t": 0.0,
 		"roll_t": 0.0, "roll_cd": 0.0, "roll_dir": Vector2.RIGHT, "invul": 0.0, "block": false, "parry_t": 0.0,
-		"flurry": 0.0, "swing_t": 0.0, "swing_step": 1, "swing_a": 0.0, "bow_cd": 0.0, "spin_cd": 0.0, "vel": Vector2.ZERO}
+		"flurry": 0.0, "swing_t": 0.0, "swing_step": 1, "swing_a": 0.0, "wind": 0.0, "swing_k": "sword", "bow_cd": 0.0, "spin_cd": 0.0, "vel": Vector2.ZERO}
 	enemies.clear(); projs.clear(); fx.clear(); wave = 0; kills = 0; lock = null; state = "play"
 	rocks.clear(); ore_got = 0; done_msg = ""; atk_buf = 0.0; hitstop = 0.0
 	if "--mine" in OS.get_cmdline_user_args(): G.fight = {"mode": "mine", "floor": 12 if "--deep" in OS.get_cmdline_user_args() else 3}
@@ -1387,6 +1387,9 @@ func do_swing() -> void:
 		# a press a moment early is kept and swung the instant the last swing recovers
 		if P.cd <= 0.18: atk_buf = 0.18
 		return
+	if G.weapon_now() == "spear": do_thrust(false); return
+	if G.weapon_now() == "hammer": do_heave(); return
+	P.swing_k = "sword"
 	Sfx.play("slash", -2.0, 0.1)
 	var step: int = (P.swing_step % 3) + 1 if P.combo_t > 0.0 else 1
 	P.swing_step = step
@@ -1424,6 +1427,79 @@ func do_swing() -> void:
 	fx.append({"k": "arc", "pos": P.pos, "a": ang, "half": half, "r": reach, "t": 0.0, "max": 0.2, "col": Color("fff2a8") if fin else Color("ffffff")})
 	if fin:
 		ftext(P.pos + Vector2(0, -44), "Finisher!", Color("ffe08a")); shake = 0.1
+
+# ---- the spear and the hammer (v1.5): what they are is in g.gd (ARMS)
+func arm_dmg(k: String, base: float) -> float:
+	if tot() == 1: base *= 1.15
+	if tot() == 2: base *= 0.85
+	return base * (1.0 + G.pstat("dmg")) * (2.0 if P.flurry > 0.0 else 1.0)
+
+func arm_dir() -> Vector2:
+	var d := aim_dir()
+	if lock == null and (Inp.move_vec(P.pos - cam_o).length() > 0.2): d = Inp.move_vec(P.pos - cam_o).normalized()
+	P.face = d
+	return d
+
+# everything one blow lands on: foes, then the scenery
+func arm_strike(k: String, d: Vector2, dmg: float, kb: float, more: float = 0.0, stag: float = 0.0) -> void:
+	for e in enemies:
+		if e.hp > 0.0 and G.arm_hits(k, P.pos, d, e.pos, e.r, more):
+			hurt_enemy(e, dmg, kb, P.pos)
+			if stag > 0.0: stagger(e, stag)
+	for r in rocks: if G.arm_hits(k, P.pos, d, r.pos, 22.0, more): hit_rock(r, 2.0 if k == "hammer" else 1.0)
+	for cr in crates: if cr.hp > 0.0 and G.arm_hits(k, P.pos, d, cr.pos, 20.0, more): hit_crate(cr)
+
+# knocks a foe out of whatever it was doing. The big ones shrug it off sooner, and can't be held there
+var arm_clock := 0.0
+func stagger(e: Dictionary, t: float) -> void:
+	if e.hp <= 0.0: return
+	if e.type == "boss" or e.get("guardian", false):
+		if float(e.get("stag_at", -9.0)) > arm_clock - 3.0: return
+		e["stag_at"] = arm_clock; t = minf(t, 0.45)
+	if e.st != "stun": ftext(e.pos + Vector2(0, -40), "Stagger!", Color("ffe08a"))
+	e.t = maxf(float(e.t), t) if e.st == "stun" else t
+	e.st = "stun"
+
+# the spear: a jab, then a harder one with a step behind it. Held, it carries you ninety pixels in behind the point
+func do_thrust(lunge: bool) -> void:
+	var a: Dictionary = G.ARMS.spear
+	var d := arm_dir()
+	var step: int = 1 if P.combo_t > 0.0 and P.swing_step == 1 and not lunge else 0
+	Sfx.play("slash", -3.0, 0.2)
+	if lunge:
+		if P.spin_cd > 0.0: return
+		arm_strike("spear", d, arm_dmg("spear", float(a.hold)), 200.0, 90.0)
+		P.vel = d * 402.0; P.spin_cd = 1.1; P.cd = 0.5; P.combo_t = 0.0; shake = 0.12
+	else:
+		arm_strike("spear", d, arm_dmg("spear", float(a.dmg[step])), float(a.kb[step]))
+		if step == 1: P.vel = d * 268.0
+		P.cd = float(a.cd[step]) * (0.6 if P.flurry > 0.0 else 1.0); P.combo_t = 0.65
+	P.swing_step = step + 1; P.swing_t = 0.2; P.swing_a = d.angle(); P.swing_k = "spear"
+	fx.append({"k": "lance", "pos": P.pos, "a": d.angle(), "r": float(a.reach) + (90.0 if lunge else 0.0), "t": 0.0, "max": 0.16, "col": Color("fff2a8") if step == 1 or lunge else Color.WHITE})
+
+# the hammer: up over the shoulder first (you're slow, and open), then round
+func do_heave() -> void:
+	arm_dir()
+	P.wind = float(G.ARMS.hammer.wind); P.cd = float(G.ARMS.hammer.wind) + float(G.ARMS.hammer.cd[0]) * (0.6 if P.flurry > 0.0 else 1.0)
+	P.swing_k = "hammer"; P.swing_step = 1; Sfx.play("swish", -4.0, 0.1)
+
+func heave_land() -> void:
+	var a: Dictionary = G.ARMS.hammer
+	var d: Vector2 = P.face
+	arm_strike("hammer", d, arm_dmg("hammer", float(a.dmg[0])), float(a.kb[0]), 0.0, 0.6)
+	Sfx.play("slash", 0.0, 0.05); P.swing_t = 0.2; P.swing_a = d.angle(); P.swing_k = "hammer"; shake = 0.16
+	fx.append({"k": "arc", "pos": P.pos, "a": d.angle(), "half": float(a.half), "r": float(a.reach), "t": 0.0, "max": 0.22, "col": Color("ffd890")})
+
+# held: straight down into the floor, and everything near you sits down
+func do_slam() -> void:
+	if P.spin_cd > 0.0: return
+	for r in rocks: if (r.pos - P.pos).length() <= 118.0: hit_rock(r, 3.0)
+	for cr in crates: if cr.hp > 0.0 and (cr.pos - P.pos).length() <= 118.0: hit_crate(cr)
+	for e in enemies:
+		if e.hp > 0.0 and (e.pos - P.pos).length() <= 110.0 + e.r: hurt_enemy(e, arm_dmg("hammer", float(G.ARMS.hammer.hold)), 260.0, P.pos); stagger(e, 1.2)
+	P.wind = 0.0; P.spin_cd = 1.5; P.cd = 0.8; P.swing_t = 0.24; P.swing_a = P.face.angle(); P.swing_k = "hammer"; shake = 0.35
+	Sfx.play("rock", 0.0); burst(P.pos, Color("d8c8a0"), 22)
+	for i in 2: fx.append({"k": "ring", "pos": P.pos, "r": 110.0 - float(i) * 34.0, "t": 0.0, "max": 0.4 - float(i) * 0.1, "col": Color(1.0, 0.88, 0.56, 0.9)})
 
 func hit_rock(r: Dictionary, dmg: float) -> void:
 	if r.hp <= 0.0: return
@@ -1666,13 +1742,21 @@ func player_tick(dt: float) -> void:
 				do_shoot(held_bow >= 0.8)
 			held_bow = 0.0
 	else:
-		# the sword: tap to swing (a three-swing combo), hold to spin
+		# the sword: tap to swing (a three-swing combo), hold to spin. The spear lunges and the hammer slams instead
+		var arm: String = G.weapon_now()
+		if P.wind > 0.0:
+			if P.roll_t > 0.0 or P.block: P.wind = 0.0      # you can always let go of it and get out of the way
+			else:
+				P.wind -= dt
+				if P.wind <= 0.0: P.wind = 0.0; heave_land()
 		held_bow = 0.0
 		if Input.is_action_pressed("attack"):
 			held_atk += dt
 		else:
 			if held_atk >= 0.9:
-				do_spin()
+				if arm == "spear": do_thrust(true)
+				elif arm == "hammer": do_slam()
+				else: do_spin()
 			held_atk = 0.0
 		if Input.is_action_just_pressed("attack"):
 			do_swing()
@@ -1683,8 +1767,9 @@ func player_tick(dt: float) -> void:
 	var spd := 230.0
 	if P.block:
 		spd *= 0.45
-	if held_bow > 0.1:
+	if held_bow > 0.1 or P.wind > 0.0:
 		spd *= 0.5
+	arm_clock += dt
 	if P.roll_t > 0.0:
 		P.roll_t -= dt
 		P.pos += P.roll_dir * 520.0 * dt
@@ -2021,6 +2106,9 @@ func _draw() -> void:
 		match f.k:
 			"arc":
 				draw_arc(f.pos, f.r, f.a - f.half, f.a + f.half, 24, Color(f.col, 1.0 - k), 5.0)
+			"lance":
+				var lv: Vector2 = Vector2.from_angle(f.a)
+				draw_line(f.pos + lv * (30.0 + 40.0 * k), f.pos + lv * f.r, Color(f.col, 0.75 * (1.0 - k)), 7.0 * (1.0 - k) + 1.0)
 			"spark":
 				draw_circle(f.pos, 3.0 * (1.0 - k), Color(f.col, 1.0 - k))
 			"text":
@@ -2425,6 +2513,10 @@ func draw_player() -> void:
 		draw_circle(pos, 16, col)
 		draw_arc(pos, 16, 0, TAU, 20, Color(0, 0, 0, 0.5), 2.0)
 		draw_line(pos + d * 12, pos + d * 40, Color("e8e8f0"), 4.0)
+	# the weapon itself, while it's moving
+	if P.wind > 0.0: Art.blow(self, "hammer", pos + Vector2(0, 2), d.angle(), 0.0, 1.0, 1.1, 1.0 - P.wind / float(G.ARMS.hammer.wind))
+	elif P.swing_t > 0.0: Art.blow(self, P.swing_k, pos + Vector2(0, 2), P.swing_a, clampf(1.0 - P.swing_t / 0.2, 0.0, 1.0), -1.0 if P.swing_step == 2 else 1.0, 1.7 if P.swing_step == 3 else 1.0)
+	elif held_atk > 0.25 and G.weapon_now() in ["spear", "hammer"]: Art.blow(self, G.weapon_now(), pos + Vector2(0, 2), d.angle(), 0.0, 1.0, 1.1, minf(1.0, held_atk / 0.9))
 	if P.block:
 		var c := Color("ffe08a") if P.parry_t > 0.0 else Color("8ab4ff")
 		draw_arc(pos, 28, d.angle() - 0.9, d.angle() + 0.9, 14, c, 7.0)
@@ -3153,4 +3245,88 @@ func run_tests() -> void:
 	check("feel: taking a hit washes the screen red and pulses the emptied heart", hurt_fx > 0.0 and lost_i == 5 and lost_t > 0.0)
 	check("feel: the heart art draws (28-point outline)", Art.heart_pts(Vector2.ZERO, 10.0).size() == 28)
 	check("feel: monsters stand on their feet (the slime's empty rows are measured)", Art.mon_foot("tf_slime_green", Art.tex("mon/tf_slime_green.png"), 32, 32, 4) == 11)
+	await test_arms()
 	G.fresh(); _reset()
+
+# ---- the spear and the hammer (v1.5): what they reach, what they stop, and that none of the three runs away with it
+func test_arms() -> void:
+	for ia0 in Inp.ACTIONS: Input.action_release(ia0)
+	for i in 3: await get_tree().process_frame      # so the presses the checks above made aren't still "just pressed"
+	G.fresh(); _reset(); enemies.clear(); projs.clear(); rocks.clear(); crates.clear(); state = "play"; wave = 99; elem = 2
+	for ia in ["attack", "block", "roll", "bow", "lock", "elem"]: Input.action_release(ia)
+	check("arms: pictures for both", Art.atlas.has("wi_spear") and Art.atlas.has("wi_hammer"))
+	check("forge: neither's for sale until you've been down far enough", G.arm_buy("spear").contains("floor 5") and not G.arm_owned("spear"))
+	G.s.descent_best = 5; G.s.gold = 1200; G.s.ore = 20; check("forge: the spear, and what it costs", G.arm_buy("spear").contains("hands you") and int(G.s.gold) == 0 and int(G.s.ore) == 0 and G.arm_label("spear") == "")
+	G.s.descent_best = 10; G.s.gold = 2500; G.s.ore = 40; G.arm_buy("hammer"); G.pack_sync()
+	check("forge: both turn up in the backpack, once each", ["w:spear", "w:hammer"].all(func(id): return G.pack().filter(func(e): return String(e.id) == id).size() == 1))
+	for k in ["spear", "hammer"]:
+		for i in G.PACK_ROW * 4: if i < G.pack().size() and String(G.pack()[i].id) == "w:" + k: G.s.hb_row = i / G.PACK_ROW; G.hb_select(i % G.PACK_ROW)
+		check("hotbar: the %s in hand is the one X uses" % k, G.weapon_now() == k)
+	var put := func(k: String): G.s.last_weapon = k; G.s.hb_row = 0; G.hb_select(0); G.s.last_weapon = k
+	var fresh_foe := func(at: Vector2, kind: String = "grunt") -> Dictionary:
+		var e: Dictionary = spawn(kind, at); e.pos = at; e.hp = 50.0; e.maxhp = 50.0; e.cd = 99.0; e.el = 2 if false else e.el; e.doze = false; return e
+	P.pos = Vector2(600, 360); P.face = Vector2.RIGHT; lock = null
+	# the spear: long, narrow, and through all of them
+	put.call("spear")
+	var a1: Dictionary = fresh_foe.call(Vector2(660, 360)); var a2: Dictionary = fresh_foe.call(Vector2(715, 362)); var a3: Dictionary = fresh_foe.call(Vector2(660, 420)); var a4: Dictionary = fresh_foe.call(Vector2(760, 360))
+	P.cd = 0.0; P.combo_t = 0.0; P.swing_step = 0; do_swing()
+	check("spear: it goes through a line of them", a1.hp < 50.0 and a2.hp < 50.0)
+	check("spear: but not to the side, and not past its point", a3.hp == 50.0 and a4.hp == 50.0)
+	var h0: float = a1.hp; P.vel = Vector2.ZERO; P.cd = 0.0; a1.pos = Vector2(660, 360); a1.st = "chase"; do_swing()
+	check("spear: the second jab's the harder one, with a step in it", (h0 - float(a1.hp)) > (50.0 - h0) * 1.5 and P.vel.x > 200.0)
+	P.cd = 0.0; P.vel = Vector2.ZERO; do_swing(); check("spear: two jabs, then it starts again", P.swing_step == 1)
+	P.spin_cd = 0.0; P.cd = 0.0; P.vel = Vector2.ZERO; a4.hp = 50.0; a4.pos = Vector2(790, 360); do_thrust(true)
+	check("spear: held, it lunges and reaches what's beyond it", a4.hp < 50.0 and P.vel.x > 380.0)
+	# the hammer: a wait, then everything round you
+	enemies.clear(); put.call("hammer"); P.pos = Vector2(600, 360); P.vel = Vector2.ZERO; P.face = Vector2.RIGHT; P.cd = 0.0
+	var b1: Dictionary = fresh_foe.call(Vector2(660, 360)); var b2: Dictionary = fresh_foe.call(Vector2(600, 425)); var b3: Dictionary = fresh_foe.call(Vector2(530, 360)); var b4: Dictionary = fresh_foe.call(Vector2(640, 310), "brute")
+	b1.st = "wind"; b1.t = 9.0; b4.st = "chase"
+	do_swing(); check("hammer: nothing lands on the way up", b1.hp == 50.0 and P.wind > 0.3)
+	for i in 24: P.pos = Vector2(600, 360); player_tick(1.0 / 60.0)
+	check("hammer: then it hits everything in front and to both sides, and not what's behind", b1.hp < 50.0 and b2.hp < 50.0 and b4.hp < 50.0 and b3.hp == 50.0)
+	check("hammer: whatever it hits stops what it was doing, brutes and all", b1.st == "stun" and b2.st == "stun" and b4.st == "stun")
+	P.cd = 0.0; do_swing(); P.roll_t = 0.2; player_tick(0.016); check("hammer: you can always let go and roll", P.wind == 0.0); P.roll_t = 0.0
+	P.spin_cd = 0.0; b3.hp = 50.0; b3.pos = Vector2(520, 360); P.pos = Vector2(600, 360); do_slam(); check("hammer: held, it slams all round you", b3.hp < 50.0 and b3.st == "stun" and float(b3.t) >= 1.1)
+	enemies.clear(); var bg: Dictionary = fresh_foe.call(Vector2(660, 360), "boss"); arm_clock = 100.0; stagger(bg, 1.2); var st1: float = bg.t; bg.st = "chase"; arm_clock = 101.0; stagger(bg, 1.2)
+	check("hammer: a guardian can be stopped for a moment, but not held there", st1 <= 0.45 and bg.st == "chase")
+	# the same fights with each of them, by somebody who only knows how to walk up and swing
+	var res := {}
+	for k in ["sword", "spear", "hammer"]:
+		var tot_t := 0.0; var tot_h := 0.0; var bt := 0.0
+		for sd in 14:
+			var q: Array = duel(k, sd, ["grunt", "grunt", "grunt", "brute", "grunt", "grunt"], put)
+			tot_t += q[0]; tot_h += q[1]
+			bt += float(duel(k, sd + 50, ["boss"], put)[0])
+		res[k] = [tot_t / 14.0, tot_h / 14.0, bt / 14.0]
+	print("BALANCE arms: a pack / hits taken / a guardian: ", " | ".join(PackedStringArray(res.keys().map(func(k): return "%s %.1fs, %.1f, %.1fs" % [k, res[k][0], res[k][1], res[k][2]]))))
+	for k in ["spear", "hammer"]:
+		check("arms: the %s clears a pack in about the time the sword does" % k, absf(float(res[k][0]) / float(res.sword[0]) - 1.0) < 0.15)
+		check("arms: the %s isn't the quicker one against a guardian by much, or hopeless" % k, float(res[k][2]) / float(res.sword[2]) > 0.85 and float(res[k][2]) / float(res.sword[2]) < 1.5)
+	enemies.clear(); projs.clear(); lock = null; P.vel = Vector2.ZERO
+	G.fresh(); _reset()
+
+func duel(k: String, sd: int, foes: Array, put: Callable) -> Array:
+	enemies.clear(); projs.clear(); fx.clear(); rng.seed = 900 + sd; state = "play"; lock = null; wave = 99
+	P.pos = ARENA.get_center(); P.hp = 9999; P.maxhp = 9999; P.vel = Vector2.ZERO; P.wind = 0.0; P.cd = 0.0; P.combo_t = 0.0; P.swing_step = 0; P.invul = 0.0; P.flurry = 0.0; P.spin_cd = 0.0; hitstop = 0.0; put.call(k)
+	for i in foes.size():
+		var e: Dictionary = spawn(foes[i], ARENA.get_center() + Vector2.from_angle(float(i) * TAU / float(foes.size()) + float(sd)) * 230.0)
+		e.hp = float(e.hp) * 2.0; e.maxhp = e.hp; e.doze = false
+	var t := 0.0
+	var hits := 0
+	var dt := 1.0 / 60.0
+	while t < 90.0:
+		var near = null
+		for e in enemies: if e.hp > 0.0 and (near == null or e.pos.distance_to(P.pos) < near.pos.distance_to(P.pos)): near = e
+		if near == null: break
+		lock = near
+		var to: Vector2 = near.pos - P.pos
+		var want: float = {"sword": 52.0, "spear": 96.0, "hammer": 62.0}[k] + float(near.r)
+		if to.length() > want: P.pos += to.normalized() * 230.0 * (0.5 if P.wind > 0.0 else 1.0) * dt
+		elif to.length() < want * 0.6: P.pos -= to.normalized() * 150.0 * dt
+		P.face = to.normalized()
+		if to.length() <= want + 8.0 and P.cd <= 0.0 and P.wind <= 0.0: do_swing()
+		var hp0: int = P.hp
+		player_tick(dt); enemy_tick(dt); proj_tick(dt)
+		if P.hp < hp0: hits += 1
+		t += dt + hitstop; hitstop = 0.0; state = "play"
+	return [t, hits]

@@ -14,8 +14,7 @@ func path(n: int = -1) -> String:
 	return "user://save.json" if k == 1 else "user://save_%d.json" % k
 
 func _ready() -> void:
-	var cf := ConfigFile.new()
-	if cf.load(SETTINGS) == OK: slot = clampi(int(cf.get_value("save", "slot", 1)), 1, SLOTS)
+	slot = clampi(int(setting("save", "slot", 1)), 1, SLOTS)
 	load_game()
 	# An exported build (the Steam Deck binary) starts fullscreen until the player says otherwise;
 	# running from the project folder keeps the old windowed default.
@@ -27,14 +26,17 @@ func default_fullscreen() -> bool:
 	return OS.has_feature("template") or OS.get_environment("SteamDeck") == "1"
 
 # options that belong to the player, not to a save file (volume, fullscreen, last save slot)
+# read once and kept: the Options page asks for every label on every frame, and used to open the file each time
+var _cf: ConfigFile = null
+func cfg() -> ConfigFile:
+	if _cf == null: _cf = ConfigFile.new(); _cf.load(SETTINGS)
+	return _cf
+
 func setting(sec: String, key: String, def: Variant) -> Variant:
-	var cf := ConfigFile.new()
-	if cf.load(SETTINGS) != OK: return def
-	return cf.get_value(sec, key, def)
+	return cfg().get_value(sec, key, def)
 
 func set_setting(sec: String, key: String, val: Variant) -> void:
-	var cf := ConfigFile.new(); cf.load(SETTINGS)
-	cf.set_value(sec, key, val); cf.save(SETTINGS)
+	cfg().set_value(sec, key, val); cfg().save(SETTINGS)
 
 # frame cap: 60 is the screen's own pace (vsync); 40 and 30 save a Steam Deck's battery
 const FPS_CAPS := [60, 40, 30]
@@ -101,8 +103,7 @@ func save_game() -> void:
 func use_slot(n: int) -> void:
 	slot = clampi(n, 1, SLOTS)
 	data = {"gold": 0, "chapter": 0, "flags": {}}
-	var cf := ConfigFile.new(); cf.load(SETTINGS)
-	cf.set_value("save", "slot", slot); cf.save(SETTINGS)
+	set_setting("save", "slot", slot)
 	load_game()
 
 # one line for the title screen: "Day 12 · 340g" or "empty"

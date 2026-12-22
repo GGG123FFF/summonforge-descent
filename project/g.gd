@@ -327,7 +327,10 @@ const TOTEMS := [
 const MODS := {"swarm": "Swarm: more foes", "champ": "Champions: one tough foe", "bounty": "Bountiful: +50% gold", "frail": "Frail: foes are weaker", "quiet": "Quiet: fewer foes"}
 const HOUSE_NAMES := ["Cottage", "Homestead", "Manor"]
 const DANI_TIERS := [{"n": "Waterer", "cost": 150, "wage": 12}, {"n": "Harvester", "cost": 400, "wage": 25}, {"n": "Planter", "cost": 800, "wage": 40}]
-const DECOR := {"fern": {"n": "Green tuft", "cost": 15, "p": "cl_tuft", "sc": 0.9}, "flowers": {"n": "Golden grass", "cost": 20, "p": "cl_tuftg", "sc": 0.9}, "tuftb": {"n": "Wheat patch", "cost": 30, "p": "cl_tuftb", "sc": 0.9}, "stump": {"n": "Stump", "cost": 30, "p": "cl_stump", "sc": 1.0}, "log": {"n": "Log", "cost": 35, "p": "cl_log", "sc": 1.1}, "log2": {"n": "Branch", "cost": 35, "p": "cl_log2", "sc": 1.1}, "post": {"n": "Signpost", "cost": 40, "p": "cl_post", "sc": 0.8}, "boulder": {"n": "Boulder", "cost": 60, "p": "cl_boulder", "sc": 0.95}, "rock2": {"n": "Ore rock", "cost": 70, "p": "cl_rock2", "sc": 0.95}, "pine2": {"n": "Young pine", "cost": 70, "p": "cl_pine2", "sc": 0.8}, "pine": {"n": "Pine", "cost": 90, "p": "cl_pine", "sc": 0.75}, "apple": {"n": "Apple tree", "cost": 150, "p": "cl_apple", "sc": 0.9}, "cherry": {"n": "Cherry tree", "cost": 150, "p": "cl_cherry", "sc": 0.9}, "pear": {"n": "Pear tree", "cost": 150, "p": "cl_pear", "sc": 0.9}, "rockb": {"n": "Big rock", "cost": 40, "p": "cl_rockb", "sc": 0.9}, "rockb2": {"n": "Mossy rock", "cost": 40, "p": "cl_rockb2", "sc": 0.9}}
+const DECOR := {"fern": {"n": "Green tuft", "cost": 15, "p": "cl_tuft", "sc": 0.9}, "flowers": {"n": "Golden grass", "cost": 20, "p": "cl_tuftg", "sc": 0.9}, "tuftb": {"n": "Wheat patch", "cost": 30, "p": "cl_tuftb", "sc": 0.9}, "stump": {"n": "Stump", "cost": 30, "p": "cl_stump", "sc": 1.0}, "log": {"n": "Log", "cost": 35, "p": "cl_log", "sc": 1.1}, "log2": {"n": "Branch", "cost": 35, "p": "cl_log2", "sc": 1.1}, "post": {"n": "Signpost", "cost": 40, "p": "cl_post", "sc": 0.8}, "boulder": {"n": "Boulder", "cost": 60, "p": "cl_boulder", "sc": 0.95}, "rock2": {"n": "Ore rock", "cost": 70, "p": "cl_rock2", "sc": 0.95}, "pine2": {"n": "Young pine", "cost": 70, "p": "cl_pine2", "sc": 0.8}, "pine": {"n": "Pine", "cost": 90, "p": "cl_pine", "sc": 0.75}, "apple": {"n": "Apple tree", "cost": 150, "p": "cl_apple", "sc": 0.9}, "cherry": {"n": "Cherry tree", "cost": 150, "p": "cl_cherry", "sc": 0.9},
+	# cut at the banker bench in the Old Quarry: once you've made one you can have as many as you've stone for
+	"st_hare": {"n": "Stone hare", "stone": 25, "p": "og_hare", "sc": 0.8, "need": "cut_st_hare"}, "st_owl": {"n": "Stone owl", "stone": 25, "p": "og_owl", "sc": 0.8, "need": "cut_st_owl"},
+	"st_dial": {"n": "Sundial", "stone": 35, "p": "og_dial", "sc": 0.9, "need": "cut_st_dial"}, "st_needle": {"n": "Lamp needle", "stone": 50, "p": "og_needle", "sc": 0.9, "need": "cut_st_needle"}, "pear": {"n": "Pear tree", "cost": 150, "p": "cl_pear", "sc": 0.9}, "rockb": {"n": "Big rock", "cost": 40, "p": "cl_rockb", "sc": 0.9}, "rockb2": {"n": "Mossy rock", "cost": 40, "p": "cl_rockb2", "sc": 0.9}}
 # laid piece by piece on a 32px grid (hold Interact while walking): fences block, paths are ground tiles
 # fences and paths are laid in stone (one a piece) since v0.45, not bought with gold
 const LAY := {"fence": {"n": "Fence", "cost": 0, "stone": 1, "p": "fp_post", "sc": 1.0, "solid": true}, "cobble": {"n": "Cobble path", "cost": 0, "stone": 1, "p": "cl_cobble", "sc": 1.0, "tile": "cl_cobble"}, "dirt": {"n": "Brick path", "cost": 0, "stone": 1, "p": "cl_cobbleR", "sc": 1.0, "tile": "cl_cobbleR"}}
@@ -364,6 +367,8 @@ const FISH := {
 	"vendace": {"n": "Vendace", "sell": 34, "w": 34.0, "rd": 1, "tide": true}, "char": {"n": "Mountain char", "sell": 48, "w": 18.0, "rd": 2, "tide": true}, "skyfin": {"n": "Skyfin", "sell": 230, "w": 1.0, "rd": 3, "tide": true},
 	"mudloach": {"n": "Mud loach", "sell": 26, "w": 30.0, "rd": 1, "tide": true}, "glasseel": {"n": "Glass eel", "sell": 38, "w": 18.0, "rd": 1, "tide": true},
 	"moonbream": {"n": "Moon bream", "sell": 52, "w": 14.0, "rd": 2, "tide": true}, "lampeye": {"n": "Lampeye", "sell": 236, "w": 1.0, "rd": 3, "tide": true},
+	# the Old Quarry's flooded sump (v1.5)
+	"chalkdace": {"n": "Chalk dace", "sell": 22, "w": 30.0, "rd": 1, "tide": true}, "stoneperch": {"n": "Stone perch", "sell": 46, "w": 16.0, "rd": 2, "tide": true}, "oldswimmer": {"n": "Quarry wyrmling", "sell": 232, "w": 1.0, "rd": 3, "tide": true},
 	# the four legendaries (v0.49): never rolled. Each is hunted through its own storyline, and the first
 	# one landed is mounted in your house; after that one turns up now and then, worth a record, not money
 	"dawnkoi": {"n": "Dawn koi", "sell": 50, "w": 0.0, "rd": 4, "se": [0], "leg": true},
@@ -609,7 +614,7 @@ func pet_day(news: Array) -> void:
 			s.gold += take
 			news.append("%s left %dg on the doorstep. You decide not to ask." % [p.name, take])
 
-const VERSION := "1.4.0"
+const VERSION := "1.5.0"
 const VERSION_DATE := "22 Dec 2026"
 # mine easter eggs by floor (found in the hidden chambers); EGGS holds what they say and give
 const MINE_EGGS := {2: "duck", 3: "frog", 4: "bell", 5: "ghost", 8: "cat", 9: "bat", 11: "totem", 13: "rock", 17: "bard", 21: "jon", 25: "map", 33: "dev", 42: "answer"}
@@ -1124,7 +1129,8 @@ func hollow_open() -> bool: return bool(s.ch1_done) and bool(s.elems[1])
 
 # their own fish. A night fish only bites from dusk to dawn; the trophies are rare whatever the hour
 const OWN_FISH := {"ridge": {"vendace": 34.0, "char": 18.0, "trout": 16.0, "salmon": 4.0, "skyfin": 1.6},
-	"hollow": {"mudloach": 30.0, "eel": 16.0, "tench": 14.0, "glasseel": 20.0, "moonbream": 15.0, "lampeye": 1.6}}
+	"hollow": {"mudloach": 30.0, "eel": 16.0, "tench": 14.0, "glasseel": 20.0, "moonbream": 15.0, "lampeye": 1.6},
+	"quarry": {"chalkdace": 34.0, "stoneperch": 20.0, "perch": 14.0, "tench": 10.0, "oldswimmer": 1.4}}
 const NIGHT_FISH := ["glasseel", "moonbream", "lampeye"]
 func is_dark() -> bool: return fposmod(float(s.time), 24.0) >= 19.0 or fposmod(float(s.time), 24.0) < 5.0
 
@@ -1156,6 +1162,33 @@ func lode_take(id: String, it: String, n: int = 1) -> bool:
 	if not s.has("lodes"): s["lodes"] = {}
 	s.lodes[id] = int(s.day); inv_add("crops", it, n); stat_add(it, n); xp_add("mine", 8)
 	return true
+
+# the Old Quarry (v1.5). Bluestone rests like the other lodes. The tram: a second way in, from behind the forge
+const TRAM_BLUE := 3
+const TRAM_STONE := 40
+func tram_mend() -> String:
+	if crops_of("bluestone") < TRAM_BLUE or stone() < TRAM_STONE:
+		return "The tram's road has slipped. It wants %d bluestone for the setts and %d stone to pack behind them. You have %d and %d." % [TRAM_BLUE, TRAM_STONE, crops_of("bluestone"), stone()]
+	inv_take("crops", "bluestone", TRAM_BLUE); stone_take(TRAM_STONE); set_flag("quarry_tram")
+	return "You bed the setts, pack the back, and lean on the car. It rolls. It goes all the way down to the yard behind Brann's forge, and the horse brings it up again."
+
+# the banker bench: plug and feather, five taps. Three good ones and the block comes away clean
+const CUTS := ["st_hare", "st_owl", "st_dial", "st_needle"]
+const CUT_BLUE := 2
+func cut_next() -> String:
+	for k in CUTS: if not flag_get("cut_" + k): return k
+	return ""
+
+func cut_finish(job: String, score: int) -> String:
+	xp_add("mine", 6 + score * 2); stat_add("blocks_cut")
+	if job == "eighth":
+		if score < 3: return "It rings wrong, and you stop. No harm done. Whoever started this had all the time in the world, and so have you."
+		set_flag("eighth_cut"); return "The last flake comes off, and the lamp in the middle is a lamp. That's the eighth stone, and it's finished."
+	inv_take("crops", "bluestone", CUT_BLUE)
+	if score < 3: stone_add(8); return "%d good taps out of 5. It splits across the bed. That's 8 stone, and a lesson." % score
+	if job == "": stone_add(score * 5); return "%d out of 5. A clean block, and you square it up for building: %d stone." % [score, score * 5]
+	set_flag("cut_" + job)
+	return "%s! It's yours to put out on the farm: Build, or the farm editor, %d stone each." % [String(DECOR[job].n), int(DECOR[job].stone)]
 
 const LINE_SILVER := 3
 const LINE_STONE := 30
@@ -1630,7 +1663,7 @@ func pack_sync() -> void:
 	# every tool and weapon you own sits in exactly one slot
 	for t in PACK_TOOLS:
 		_pack_ensure("t:" + t)
-	for w in WEAPONS:
+	for w in weapons_owned():
 		_pack_ensure("w:" + w)
 
 func _pack_ensure(id: String) -> void:
@@ -1667,6 +1700,42 @@ func hb_apply() -> void:
 		"seeds": s.seed_sel = ns_key(id); s.tool = "auto"
 		_: s.tool = "auto"
 
+# ---- the spear and the war hammer (v1.5). Brann makes them once you've been far enough down to need one. Neither beats
+# the sword at everything: the spear reaches further and goes through a line of them but does less; the hammer hits a
+# whole crowd and stops anything mid-swing, but it's slow to come up and you're open while it does.
+#   reach/half   how far, and how wide either side: pixels off the line for the spear, an angle for the hammer
+#   dmg, cd      one entry a step of the combo;   wind   the wait before a blow lands
+const ARMS := {
+	"spear": {"n": "Spear", "need": 5, "gold": 1200, "ore": 20, "reach": 118.0, "half": 18.0, "dmg": [1.0, 1.8], "cd": [0.27, 0.42], "kb": [130.0, 260.0], "hold": 2.4},
+	"hammer": {"n": "War hammer", "need": 10, "gold": 2500, "ore": 40, "reach": 86.0, "half": 1.92, "dmg": [2.6], "cd": [0.34], "kb": [420.0], "wind": 0.35, "hold": 3.0}}
+
+func arm_owned(k: String) -> bool: return flag_get("own_" + k)
+func weapons_owned() -> Array: return WEAPONS + ARMS.keys().filter(func(k): return arm_owned(k))
+
+func arm_label(k: String) -> String:
+	var a: Dictionary = ARMS[k]
+	if arm_owned(k): return ""
+	if int(s.descent_best) < int(a.need): return "%s  (once you've cleared Descent floor %d)" % [a.n, int(a.need)]
+	return "%s  %dg + %d ore" % [a.n, int(a.gold), int(a.ore)]
+
+func arm_buy(k: String) -> String:
+	var a: Dictionary = ARMS[k]
+	if arm_owned(k): return "You've got one."
+	if int(s.descent_best) < int(a.need): return "\"Clear floor %d of the Descent first. I'm not making you something you'll only trip over.\"" % int(a.need)
+	if int(s.gold) < int(a.gold) or int(s.ore) < int(a.ore): return "Needs %dg and %d ore." % [int(a.gold), int(a.ore)]
+	if not pack_unbounded and pack_free() < 1: return "Your backpack is full. Make room first."
+	s.gold -= int(a.gold); s.ore -= int(a.ore); set_flag("own_" + k); _pack_ensure("w:" + k)
+	return "Brann hands you the %s. It's in your backpack: put it on the hotbar to use it." % String(a.n).to_lower()
+
+# does this blow land on something at `at`, `r` across, swung from `from` along `dir`? `more` is extra reach
+func arm_hits(k: String, from: Vector2, dir: Vector2, at: Vector2, r: float, more: float = 0.0) -> bool:
+	var a: Dictionary = ARMS[k]
+	var to: Vector2 = at - from
+	if k == "spear":
+		var along: float = to.dot(dir)
+		return along > -8.0 and along <= float(a.reach) + more + r and absf(to.cross(dir)) <= float(a.half) + r * 0.6
+	return to.length() <= float(a.reach) + more + r and (to.length() < 26.0 or absf(dir.angle_to(to)) <= float(a.half))
+
 # the weapon X swings: the one in hand, else the last one you held
 func weapon_now() -> String:
 	var id := String(hb_entry().id)
@@ -1676,7 +1745,7 @@ func weapon_now() -> String:
 func pack_name(id: String) -> String:
 	match ns_kind(id):
 		"tool": return "Auto" if ns_key(id) == "auto" else String({"hoe": "Hoe", "can": "Watering can", "sickle": "Sickle", "axe": "Axe", "pick": "Pickaxe", "shovel": "Shovel", "net": "Bug net", "rod": "Fishing rod"}.get(ns_key(id), ns_key(id).capitalize()))
-		"weapon": return {"sword": "Sword", "bow": "Bow"}.get(ns_key(id), ns_key(id).capitalize())
+		"weapon": return {"sword": "Sword", "bow": "Bow", "spear": "Spear", "hammer": "War hammer"}.get(ns_key(id), ns_key(id).capitalize())
 		"seeds":
 			var k := ns_key(id)
 			if CROPS.has(k): return "%s seeds" % k.capitalize()
@@ -1841,7 +1910,7 @@ func pack_group(id: String) -> int:
 	if eat_value(key) > 0 and not CROPS.has(key): return 5
 	return 4
 
-const SORT_TOOLS := ["t:auto", "w:sword", "w:bow", "t:hoe", "t:can", "t:sickle", "t:axe", "t:pick", "t:shovel", "t:net", "t:rod"]
+const SORT_TOOLS := ["t:auto", "w:sword", "w:bow", "w:spear", "w:hammer", "t:hoe", "t:can", "t:sickle", "t:axe", "t:pick", "t:shovel", "t:net", "t:rod"]
 
 # merges part stacks, sorts by group then name, packs everything left from row 1, and keeps the hotbar
 # on the item it was on
@@ -3450,6 +3519,7 @@ func quarry_mine(i: int, pick_tier: int, r: RandomNumberGenerator) -> String:
 	# every face gives stone as well as its own yield; the loose-stone faces give the most
 	var st: int = (6 + r.randi() % 3) if k == "stone" else (2 + r.randi() % 3)
 	if season() == 3: st = int(round(float(st) * WINTER_STONE))   # frost splits the rock
+	if flag_get("eighth_done"): st += 1      # the masons' mark
 	stone_add(st)
 	match k:
 		"stone":
@@ -3776,7 +3846,7 @@ func valley_pct() -> float:
 
 # ---------------------------------------------------------------- the catch log, the legendaries and the fish pond (v0.49)
 # a typical length in cm for each species. A catch rolls around it, and Tolly's catch log keeps your biggest.
-const FISH_CM := {"vendace": 22, "char": 42, "skyfin": 34, "mudloach": 16, "glasseel": 48, "moonbream": 30, "lampeye": 26, "blenny": 12, "wrasse": 30, "boxfish": 20, "pipefish": 28, "crescentfin": 24, "minnow": 7, "carp": 45, "perch": 25, "trout": 40, "pike": 80, "goldfin": 30, "bass": 40, "sunfish": 18,
+const FISH_CM := {"chalkdace": 18, "stoneperch": 32, "oldswimmer": 58, "vendace": 22, "char": 42, "skyfin": 34, "mudloach": 16, "glasseel": 48, "moonbream": 30, "lampeye": 26, "blenny": 12, "wrasse": 30, "boxfish": 20, "pipefish": 28, "crescentfin": 24, "minnow": 7, "carp": 45, "perch": 25, "trout": 40, "pike": 80, "goldfin": 30, "bass": 40, "sunfish": 18,
 	"salmon": 70, "eel": 60, "icefish": 25, "sardine": 18, "herring": 28, "mackerel": 35, "squid": 40, "seabass": 55,
 	"lobster": 35, "tuna": 140, "lanternfin": 45, "crayfish": 10, "crab": 18, "roach": 22, "rudd": 24, "gudgeon": 13,
 	"tench": 45, "grayling": 38, "burbot": 50, "mirrorcarp": 60, "mooneye": 32, "pollack": 55, "gurnard": 35,
@@ -3785,7 +3855,7 @@ const FISH_CM := {"vendace": 22, "char": 42, "skyfin": 34, "mudloach": 16, "glas
 const LOG_ORDER := ["minnow", "roach", "rudd", "gudgeon", "perch", "carp", "tench", "bass", "sunfish", "trout", "grayling",
 	"salmon", "pike", "eel", "icefish", "burbot", "mirrorcarp", "mooneye", "goldfin",
 	"sardine", "herring", "mackerel", "pollack", "gurnard", "squid", "seabass", "halibut", "tuna", "anglerfish", "lanternfin",
-	"crayfish", "crab", "prawn", "whelk", "lobster", "blenny", "wrasse", "boxfish", "pipefish", "crescentfin", "vendace", "char", "skyfin", "mudloach", "glasseel", "moonbream", "lampeye", "dawnkoi", "lionmane", "millqueen", "frostfin"]
+	"crayfish", "crab", "prawn", "whelk", "lobster", "blenny", "wrasse", "boxfish", "pipefish", "crescentfin", "vendace", "char", "skyfin", "mudloach", "glasseel", "moonbream", "lampeye", "chalkdace", "stoneperch", "oldswimmer", "dawnkoi", "lionmane", "millqueen", "frostfin"]
 
 # water: "pond" the village pond, "sea" the pier and the isle, "mill" the Thistledown millpond.
 # koi: which swimming sprite shows it (0 orange, 1 dark, 2 silver, 3 red dragon, 4 cyan dragon)
@@ -4476,6 +4546,8 @@ func place_cost_text(info: Dictionary) -> String:
 	if int(info.get("stone", 0)) > 0: return "%d stone" % int(info.stone)
 	return "%dg" % int(info.get("cost", 0))
 
+func decor_known(k: String) -> bool: return not DECOR[k].has("need") or flag_get(String(DECOR[k].need))
+
 func can_place(info: Dictionary) -> bool:
 	if int(info.get("stone", 0)) > 0: return stone() >= int(info.stone)
 	return int(s.gold) >= int(info.get("cost", 0))
@@ -4635,6 +4707,7 @@ const FORAGE := {
 	"moonlily": {"n": "Moon lily", "sell": 32, "en": 8, "se": [0, 1], "icon": "sh_moonlily", "beach": true}, "lanterncap": {"n": "Lantern cap", "sell": 34, "en": 18, "se": [2, 3], "icon": "sh_glowcap", "beach": true},
 	"watercress": {"n": "Watercress", "sell": 16, "en": 14, "se": [0, 1, 2, 3], "icon": "sh_cress", "beach": true}, "votive": {"n": "Votive coin", "sell": 22, "en": 0, "se": [0, 1, 2, 3], "icon": "sh_votive", "beach": true},
 	"skysilver": {"n": "Skysilver", "sell": 12, "en": 0, "se": [], "icon": "hr_skysilver", "beach": true}, "lampglass": {"n": "Lampglass", "sell": 12, "en": 0, "se": [], "icon": "sh_lampglass", "beach": true},
+	"bluestone": {"n": "Bluestone", "sell": 6, "en": 0, "se": [], "icon": "og_bluestone", "beach": true},
 	# the Old Orchard, gone wild behind the farm
 	"crabapple": {"n": "Crab apple", "sell": 28, "en": 12, "se": [2, 3], "icon": "g_m_berry", "node": "g_n_berry1"},
 	"quince": {"n": "Quince", "sell": 85, "en": 22, "se": [2], "icon": "g_i_turnip", "node": "g_n_fibre2"},

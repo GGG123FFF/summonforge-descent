@@ -21,7 +21,8 @@ Read this first. Find things with `grep -n 'func name' project/*.gd`, then read 
 | transit.gd | autoload Tr (v0.60): the one screen transition. `Tr.go(swap, kind, at)`, `Tr.scene(path, kind)`, `Tr.busy()`, `Tr.finish()` | 130 |
 | world_reach.gd | v1.1: Highland Ridge and Sunken Hollow (zones "ridge", "hollow"; rooms "fallcave", "choir"), their ways in and out, seams, lamps puzzle, sledge and ladder (`glide_go`). Extends world_end | 640 |
 | world_works.gd | v1.1: works board, Long Table, lamp hooks, small days, vow stone, the Skerry, later-story scenes, the pin, "who's where" map page. Extends world_reach | 560 |
-| world.gd | test layer ONLY: extends world_works (then world_reach, world_end, world_quay, world_folk, world_cove, world_wood, world_valley, world_land, world_core). `_setup_shot()` presets (--shot=name) and `run_tests()` (--selftest, ~1900 checks in one function; use unique local names). The scene attaches this file. | 2232 |
+| world_dig.gd | v1.5: the Old Quarry as a zone (`OG_*`), the carvers' room, block tram, banker bench, "The Eighth Stone", the shipping bin (`draw_bin`), and where a fishing line lands (`cast_water`, `cast_spot`). Extends world_works | 620 |
+| world.gd | test layer ONLY: extends world_dig (then world_works, world_reach, world_end, world_quay, world_folk, world_cove, world_wood, world_valley, world_land, world_core). `_setup_shot()` presets (--shot=name) and `run_tests()` (--selftest, ~1900 checks in one function; use unique local names). The scene attaches this file. | 2232 |
 | g.gd | autoload G: save state `G.s`, all data tables (crops, fish, dishes, pets, villagers, heart events, achievements), economy rules | 2761 |
 | combat.gd | combat scene (Descent floors, bosses) + its own --selftest | 2442 |
 | cardlib.gd | v1.2, autoload "Cl": card data, what you own (G.s.cg), where each card comes from (`_home` lists per villager, `FEATS` for the 50 legendaries, `hint`), packs, guardian/vow cards, tags, strength, decks (`deck_for`, `toggle`, `build` quick decks, `readout`, `advice`). | 330 |
@@ -124,10 +125,10 @@ Read this first. Find things with `grep -n 'func name' project/*.gd`, then read 
 ## Test and ship loop
 ```
 GD=/home/claude/tools/Godot_v4.3-stable_linux.x86_64   # from /home/claude/summonforge-descent/project
-timeout 170 $GD --headless --path . res://world.tscn --quit-after 60 -- --selftest   # 1856 PASS / 0 FAIL at v1.4.0 (prints a BALANCE line: farming year, quarry year, full-play year)
+timeout 170 $GD --headless --path . res://world.tscn --quit-after 60 -- --selftest   # 1961 PASS / 0 FAIL at v1.5.0 (prints a BALANCE line: farming year, quarry year, full-play year)
 timeout 120 $GD --headless --path . res://combat.tscn --quit-after 60 -- --selftest  # 159/0
 timeout 120 $GD --headless --path . res://hub.tscn --quit-after 30 -- --selftest     # 142/0
-timeout 170 $GD --headless --path . res://cards.tscn --quit-after 20000 -- --selftest # 169/0 at v1.4.0 (card table, book, decks, sources, pictures; ~1 min)
+timeout 170 $GD --headless --path . res://cards.tscn --quit-after 20000 -- --selftest # 169/0 at v1.5.0 (card table, book, decks, sources, pictures; ~1 min)
 ```
 Count with `grep -c '^PASS'` / `'^FAIL'`. Screenshot: `xvfb-run -a -s "-screen 0 1280x720x24" $GD --rendering-driver opengl3 --path . res://world.tscn -- --shot=<name>`. Delete shot_*.png and .godot before zipping.
 
@@ -252,3 +253,16 @@ Not ported yet (export skips them): Terrain (tr_*) and Set traps (set_*), the Va
 - The Valley (web only) used another game's characters until v83. `valley_v84.py` builds the replacements; ids, costs, stats and rules are unchanged. Do not bring the old names or sprites back.
 - Balance tools: `node tools/cardart/road_sim.js 150 1 <index.html>` (add `boss` for the champions) and `cards.tscn -- --roadsim=80`. A plain bot finishes a rank 1 road about 1 time in 5 on the web and 1 in 3 here.
 - Web build order: live v83 page -> `valley_v84.py`, `scenes.py`, `live_v84.py` -> `web_v84.py <v83 dir> <art out> <art_in> <out>`.
+
+## v1.5: the Old Quarry at full size, two weapons, the eighth stone, the title screen
+- Zone "quarry" 2560 x 1536. Ground and sprites: `python3 -I tools/bake_quarry.py <Raven 32x32.png> <Reef Content> project/art` -> quarry_ground.png, quarry.png (`og_*`, `wi_spear`, `wi_hammer`; the `qy_*` prefix is Lantern Quay's). `LIP1/LIP2/STEPS/POOL` there = `OG_L1/OG_L2/OG_STEPS/OG_POOL` in world_dig.gd. What faces and the seam pay is unchanged, in g.gd.
+- Ways in: `vx:quarry` (Brann's bridge) and `wd:tram` / `og:tram` (flag `quarry_tram`, `G.tram_mend`). `reach_by` says which, so `door_out` lets you out the same side.
+- Bluestone: `G.lode_*`, ids qb0..3 and qbc, sells for 6g on purpose. The banker bench: `fs.ev == "wedge"`, `G.cut_finish(job, score)`; patterns are DECOR entries with `need` (hidden until cut: `G.decor_known`) and `stone` instead of `cost`. Use `can_place/pay_place/place_cost_text`, never `.cost` directly.
+- Story "eighth": flags carver_open -> eighth_cut -> eighth_haul -> (a day) -> St.bump("eighth_night"). `eighth_up()` draws and blocks the stone. Reward: +1 stone a quarry face; the ring gives 30 energy a night.
+- Weapons: `G.ARMS` holds reach, width, damage, rhythm for spear and hammer; `G.arm_hits` is the one hit test, used by combat.gd (`arm_strike`) and the wilds (`wild_arm_hit`). Held attacks (lunge, slam) are in the Descent only. `Art.blow` draws whichever weapon is moving. The combat selftest fights the same packs with all three and prints a BALANCE line: keep packs within 15% of the sword.
+- Fishing: `start_fish` is overridden in world_dig.gd. `cast_water(p)` must know every water you can fish: add new ones there. `cast_at` is where the float is; `Art.rod_points(..., at)` runs the line to it. `test_cast` casts from every bank in all four directions.
+- `come_back()` calls `vx_scene_enter` BEFORE it puts you back where you stood: a zone's scene_enter sets your position.
+- Title screen: `python3 -I tools/bake_title.py <glacial Layers> <High Forest/Trees/Background.png> project/art [preview.png]` -> title_sky, title_cloud, title_land, title_logo, farmbin. Moving parts are in hub.gd `draw_scene`.
+- hub.gd `click_at` returns after ONE press. A press can change the page, and with it every row's position, so never carry on down a list after `go()`. The selftest clicks every page from top to bottom.
+- `Save.setting/set_setting` keep one ConfigFile in memory. Don't open settings.cfg anywhere else.
+- Dev shots: `--shot=in_quarry-X_Y[_n]`, `in_carvers-X_Y`, `cast_u|d|l|r|river|quarry`, `arm_spear|hammer|wind|sword`; hub `--shot=main|options|...`.

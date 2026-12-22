@@ -256,8 +256,22 @@ const STORIES := {
 			{"t": "Read the stone at Delvers' Landing.", "do": "count", "key": "names_read", "goal": 1}],
 		"reward": {"friend": {"pip": 25, "fenn": 15}, "flag": "names_done",
 			"text": "There's a stone at Delvers' Landing with two hundred and six names on it. At the bottom it says: all present."}},
+	"eighth": {"n": "The Eighth Stone", "who": "wren", "sys": "The standing stones", "hearts": 3, "day": 8, "need": "stones_found",
+		"blurb": "You've been to the standing stones. Did you notice there's a gap? The bees have. They won't fly through it. They go round.",
+		"stages": [
+			{"t": "Hear Wren out about the standing stones.", "do": "talk", "npc": "wren",
+				"lines": [["Wren", "Seven stones, evenly set, and then one place with nothing in it. I put a hive there once, to be helpful. They'd moved it by morning. Bees! I found it in the hedge."],
+					["Wren", "My grandmother said the eighth was never brought. They cut it, up at the quarry, and then there was the bad winter, and nobody was left who knew what it was for."],
+					["Wren", "If it was cut, it's still up there. You can't lose a thing that size. You can only stop looking for it."]]},
+			{"t": "Find where the stones were cut. High in the Old Quarry (over Brann's bridge, off the mountain pass), behind a fallen block.", "do": "flag", "flag": "carver_open"},
+			{"t": "The eighth stone was never finished. Finish it at the banker bench in the Old Quarry: 3 good taps out of 5.", "do": "flag", "flag": "eighth_cut"},
+			{"t": "Ask Garrick, the quarry foreman, to have it hauled to Brookside (8am to 6pm).", "do": "flag", "flag": "eighth_haul"},
+			{"t": "Eight men, two horses and the long way round. Give them a day.", "do": "wait", "days": 1},
+			{"t": "Go to the standing stones in Brookside after dark (7pm or later).", "do": "count", "key": "eighth_night", "goal": 1}],
+		"reward": {"friend": {"wren": 30, "brann": 10}, "flag": "eighth_done",
+			"text": "Garrick cuts a wheel with eight spokes by your peg in the lodge: the masons' mark. Every quarry face gives you one more stone. And the ring's warm at night now."}},
 }
-const ORDER := ["seed", "stray", "quarry", "mirror", "leg_dawn", "leg_lion", "leg_queen", "leg_frost", "vault", "spring", "obs", "seat", "skerry", "rota", "lilies", "names"]
+const ORDER := ["seed", "stray", "quarry", "mirror", "leg_dawn", "leg_lion", "leg_queen", "leg_frost", "vault", "spring", "obs", "seat", "skerry", "rota", "lilies", "names", "eighth"]
 
 # ---------------------------------------------------------------- state
 func st() -> Dictionary:
