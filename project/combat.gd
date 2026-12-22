@@ -1467,6 +1467,10 @@ func soak_tick() -> void:
 		for e in enemies: e.hp = 0.0
 	if soak_n > 60000: print("SOAK TIMEOUT"); get_tree().quit(1)
 
+# losing the window (the Steam menu, its keyboard, alt-tab) pauses a fight, as it already did on the surface
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and state == "play" and not soak and not test_mode and not shot_mode: paused = true; psel = 0
+
 func _process(delta: float) -> void:
 	if soak: soak_tick()
 	if shot_mode:
@@ -1478,7 +1482,7 @@ func _process(delta: float) -> void:
 		hitstop -= delta
 		queue_redraw()
 		return
-	if Inp.rb >= 0:
+	if Inp.rb >= 0 or Inp.warn_up:
 		queue_redraw()
 		return
 	if paused:
@@ -2230,7 +2234,8 @@ func draw_deep_hud() -> void:
 	if not deep: return
 	var f := ThemeDB.fallback_font
 	var txt := "The way down is open: follow the green arrow" if floor_clear else deep_kind.capitalize()
-	Art.otext(self, f, Vector2(640, 86), txt, 15, Color("9affb8") if floor_clear else Color("ffd8a0"), 420.0)
+	# the message banner sits on this line while it is up, so the name waits for it
+	if msg_t <= 0.0: Art.otext(self, f, Vector2(640, 86), txt, 15, Color("9affb8") if floor_clear else Color("ffd8a0"), 420.0)
 	if floor_clear:
 		var sp: Vector2 = stairs - cam_o
 		if not Rect2(40, 40, 1200, 640).has_point(sp):
@@ -2600,6 +2605,31 @@ func run_tests() -> void:
 		ev = InputEventJoypadButton.new(); ev.button_index = p[1]; ev.pressed = false
 		Input.parse_input_event(ev); Input.flush_buffered_events()
 		check("pad button %d fires %s" % [p[1], p[0]], ok)
+	# v0.58.2: the Deck can hand its controls over as any pad number
+	for dv in [1, 3]:
+		var pe := InputEventJoypadButton.new(); pe.device = dv; pe.button_index = JOY_BUTTON_X; pe.pressed = true
+		Input.parse_input_event(pe); Input.flush_buffered_events()
+		var pok: bool = Input.is_action_pressed("attack")
+		pe = pe.duplicate(); pe.pressed = false; Input.parse_input_event(pe); Input.flush_buffered_events()
+		check("pad %d: X attacks, and lets go" % dv, pok and not Input.is_action_pressed("attack"))
+		var pm := InputEventJoypadMotion.new(); pm.device = dv; pm.axis = JOY_AXIS_LEFT_X; pm.axis_value = 1.0
+		Input.parse_input_event(pm); Input.flush_buffered_events()
+		var pv: float = Input.get_vector("left", "right", "up", "down").x
+		pm = pm.duplicate(); pm.axis_value = 0.0; Input.parse_input_event(pm); Input.flush_buffered_events()
+		check("pad %d: the stick walks, and stops" % dv, pv > 0.9 and Input.get_vector("left", "right", "up", "down").length() < 0.01)
+	check("bindings read back from a save also take any pad", Inp._from_d({"t": "jb", "i": 2}).device == -1 and Inp._from_d({"t": "ja", "i": 0, "v": 1.0}).device == -1)
+	# the desktop-layout warning: only on a Deck, only while no pad has spoken, once
+	var sv: Array = [Inp.pad_ever, Inp.warned, Inp.warn_up]
+	var kd := InputEventKey.new(); kd.physical_keycode = KEY_ENTER; kd.pressed = true
+	Inp.pad_ever = false; Inp.warned = false; Inp.warn_up = false; Inp.note_input(kd, false)
+	check("deck warning: never on a PC", not Inp.warn_up)
+	Inp.note_input(kd, true)
+	check("deck warning: a Deck sending desktop keys is told", Inp.warn_up)
+	Inp.warn_up = false; Inp.note_input(kd, true)
+	check("deck warning: only once", not Inp.warn_up)
+	Inp.warned = false; Inp.pad_ever = true; Inp.note_input(kd, true)
+	check("deck warning: not once a pad has been used", not Inp.warn_up)
+	Inp.pad_ever = sv[0]; Inp.warned = sv[1]; Inp.warn_up = sv[2]
 	for p in [["row_prev", JOY_AXIS_TRIGGER_LEFT], ["row_next", JOY_AXIS_TRIGGER_RIGHT]]:
 		var ev2 := InputEventJoypadMotion.new(); ev2.axis = p[1]; ev2.axis_value = 1.0
 		Input.parse_input_event(ev2); Input.flush_buffered_events()

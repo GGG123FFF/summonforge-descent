@@ -5868,7 +5868,7 @@ func _process_all(delta: float) -> void:
 		if save_t <= 0.0: autosave()
 	fade = move_toward(fade, fade_to, delta * 1.2)
 	shake_mag = move_toward(shake_mag, 0.0, delta * 26.0)
-	if Inp.rb >= 0:
+	if Inp.rb >= 0 or Inp.warn_up:
 		chunk_tick(); queue_redraw(); return
 	match mode:
 		"play": play_tick(delta)
@@ -6047,7 +6047,7 @@ func pause_menu() -> void:
 
 func options_menu() -> void:
 	open_menu("Options", [{"label": Mus.label(), "id": "mus"}, {"label": Sfx.label(), "id": "sfx"}, {"label": "Window: %s" % ("fullscreen" if Save.is_fullscreen() else "windowed"), "id": "full"},
-		{"label": Save.fps_label(), "id": "fps"}, {"label": "Controls", "id": "ctl"}, {"label": "Set your own buttons", "id": "rb"}, {"label": "Your name: %s" % (G.hero_name() if G.hero_name() != "" else "(none)"), "id": "nm"}, {"label": "Replay the tutorial", "id": "tut"}, {"label": "Credits", "id": "cred"}, {"label": "Save now", "id": "save"}, {"label": "Back", "id": "b"}], func(a):
+		{"label": Save.fps_label(), "id": "fps"}, {"label": "Controls", "id": "ctl"}, {"label": "Set your own buttons", "id": "rb"}, {"label": Inp.check_label(), "id": "chk"}, {"label": "Your name: %s" % (G.hero_name() if G.hero_name() != "" else "(none)"), "id": "nm"}, {"label": "Replay the tutorial", "id": "tut"}, {"label": "Credits", "id": "cred"}, {"label": "Save now", "id": "save"}, {"label": "Back", "id": "b"}], func(a):
 		match a:
 			"mus": Mus.cycle(); call_deferred("options_menu")
 			"sfx": Sfx.cycle(); Sfx.play("coin", -4.0); call_deferred("options_menu")
@@ -6063,6 +6063,7 @@ func options_menu() -> void:
 				Save.cycle_fps()
 				call_deferred("options_menu")
 			"ctl": panel_kind = "controls"; mode = "panel"
+			"chk": Inp.toggle_check(); call_deferred("options_menu")
 			"rb":
 				if not soak: Inp.rb = 0; Inp.rb_ms = Time.get_ticks_msec() + 500
 			"nm": call_deferred("name_menu")

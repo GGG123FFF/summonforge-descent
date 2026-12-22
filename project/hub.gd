@@ -29,7 +29,7 @@ func has_game() -> bool:
 func items() -> Array:
 	match page:
 		"confirm": return [["Yes, start over", "new"], ["No, keep my save", "back"]]
-		"options": return [[Mus.label(), "music"], [Sfx.label(), "sfx"], ["Window: %s" % ("fullscreen" if Save.is_fullscreen() else "windowed"), "full"], [Save.fps_label(), "fps"], ["Controls", "controls"], ["Set your own buttons", "rebind"], ["Updating the game", "update"], ["Credits", "credits"], ["Back", "back"]]
+		"options": return [[Mus.label(), "music"], [Sfx.label(), "sfx"], ["Window: %s" % ("fullscreen" if Save.is_fullscreen() else "windowed"), "full"], [Save.fps_label(), "fps"], ["Controls", "controls"], ["Set your own buttons", "rebind"], [Inp.check_label(), "padcheck"], ["Updating the game", "update"], ["Credits", "credits"], ["Back", "back"]]
 		"extras": return [["Combat arena (practice waves)", "arena"], ["Walk and art browser", "walk"], ["Back", "back"]]
 		"update":
 			match upd_state:
@@ -60,13 +60,19 @@ func _ready() -> void:
 	if shot == "update": page = "update"
 	if shot == "upddiag": page = "upddiag"
 
+func opt_row(id: String) -> int:
+	var its := items()
+	for i in its.size():
+		if its[i][1] == id: return i
+	return 0
+
 func _unhandled_input(ev: InputEvent) -> void:
 	if Inp.rb >= 0: return
 	if page == "credits":
-		if (ev is InputEventKey or ev is InputEventJoypadButton or ev is InputEventMouseButton) and ev.pressed: page = "options"; sel = 5
+		if (ev is InputEventKey or ev is InputEventJoypadButton or ev is InputEventMouseButton) and ev.pressed: page = "options"; sel = opt_row("credits")
 		return
 	if page == "controls":
-		if (ev is InputEventKey or ev is InputEventJoypadButton or ev is InputEventMouseButton) and ev.pressed: page = "options"; sel = 2
+		if (ev is InputEventKey or ev is InputEventJoypadButton or ev is InputEventMouseButton) and ev.pressed: page = "options"; sel = opt_row("controls")
 		return
 	konami_feed(ev)
 	var its := items()
@@ -120,6 +126,7 @@ func go(id: String) -> void:
 			DisplayServer.clipboard_set(upd_report())
 			secret_msg = "Copied. Paste it wherever you are asking for help."; secret_t = 4.0
 		"updback": page = "update"; sel = 0
+		"padcheck": Inp.toggle_check()
 		"rebind": Inp.rb = 0; Inp.rb_ms = Time.get_ticks_msec() + 500
 		"music": Mus.cycle()
 		"sfx": Sfx.cycle(); Sfx.play("coin", -4.0)

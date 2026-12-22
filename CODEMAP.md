@@ -132,3 +132,9 @@ Whenever the web Summonforge artifact changes (cards, art, rules), mirror it int
 4. Run the cards selftest + a --shot=board, bump G.VERSION, ship.
 5. Balance: `--powersim` (or `--powersim=<faction>`) on cards.tscn plays 1000 mirror games per hero power against no power and prints win rates (about 2 min). The selftest fails if any power leaves 50-64%.
 Not ported yet (export skips them): Terrain (tr_*) and Set traps (set_*), the Valley faction, hero portraits, packs/crafting/quests.
+
+## Pads and the Deck's desktop layout (v0.58.2, inp.gd)
+- Pad bindings use `ANY_PAD` (-1): a fresh InputEventJoypad* is for pad 0 only, and a Deck can hand over its controls as pad 1+.
+- On Steam's DESKTOP button layout X means "show keyboard". Steam keeps the press, so the game never hears X. `note_input` spots a Deck that sends desktop keys and no pad, and raises `warn_up` (`_draw_warn`) once per launch; world and combat wait behind it.
+- Options > Controller check: `toggle_check`, `check_lines`, `_draw_check`, in both Options menus.
+- combat.gd `_notification`: a fight pauses when the window loses focus.
