@@ -72,6 +72,7 @@ var run_secrets := 0
 const MM := 1.5
 
 func _ready() -> void:
+	Art.set_sea("")
 	rng.seed = 7
 	for ar in OS.get_cmdline_user_args():
 		if ar.begins_with("--fl="): G.start_fight("descent", int(ar.substr(5)))

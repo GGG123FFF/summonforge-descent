@@ -3434,8 +3434,8 @@ func fen_deep(p: Vector2) -> bool:
 const OUT_ROOMS := ["glade", "orchard", "pasture", "fen"]
 func draw_out_room() -> void:
 	var se: int = G.season()
-	var nm: String = "room_%s%s.png" % [room, "_w" if se == 3 and room != "fen" else ""]
-	draw_texture(Art.tex(nm), Vector2.ZERO, [Color(1.0, 1.0, 0.96), Color.WHITE, Color(1.0, 0.90, 0.74), Color(0.90, 0.94, 1.0) if room == "fen" else Color.WHITE][se])
+	var nm: String = "room_%s%s.png" % [room, ["", "", "_a", "_w"][se] if room != "fen" else ""]
+	draw_texture(Art.tex(nm), Vector2.ZERO, [Color(1.0, 1.0, 0.96), Color.WHITE, Color(1.0, 0.90, 0.74) if room == "fen" else Color(1.0, 0.97, 0.92), Color(0.90, 0.94, 1.0) if room == "fen" else Color.WHITE][se])
 
 # The Hollow Fen: standing water, peat hummocks, reeds and a low mist. Nothing stands up straight.
 func draw_fen_back() -> void:
@@ -5683,6 +5683,7 @@ func chunk_dirty_at(r: Rect2) -> void:
 		if sp.has_point(Vector2i(int(cc[0]), int(cc[1]))): chunk_cache[k].ok = false
 
 func chunk_tick() -> void:
+	season_art()
 	_chunk_frame += 1
 	chunk_use = false
 	if not chunk_on or room != "" or cam == null or Art.audit_on: return
@@ -5793,6 +5794,7 @@ func _process(delta: float) -> void:
 	_process_all(delta)
 
 func _process_all(delta: float) -> void:
+	season_art()
 	frames += 1
 	if shot.begins_with("ui_"): delta = 1.0 / 60.0   # UI screenshots: a steady clock, so the frame shows the moment it was set up for
 	# Tool charging: track hold time for Interact
@@ -6921,7 +6923,14 @@ func _draw() -> void:
 		return
 	_draw_all()
 
+# the rooms that are really outdoors, and so have the valley's weather and seasons (v2.5). The Tidal Cove and the isles are kept
+# warm by the sea, the fen never freezes, and the waste, the hollow and the quarry have nothing growing that would show it.
+const SEASON_ROOMS := ["", "glade", "orchard", "pasture", "thorn", "ridge", "pass"]
+func season_art() -> void:
+	Art.set_sea(["", "s", "a", "w"][G.season()] if SEASON_ROOMS.has(room) else "")
+
 func _draw_all() -> void:
+	season_art()
 	var o: Vector2 = cam.position - Vector2(640, 360) if cam != null else Vector2.ZERO
 	if shake_mag > 0.05:
 		o += Vector2(rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0)) * shake_mag
@@ -7173,6 +7182,7 @@ func draw_ground_detail(vis: Rect2) -> void:
 		for gy in range(y0, y0 + 20):
 			var p := Vector2(float(gx) * 48.0 + hash_f(gx, gy) * 46.0, float(gy) * 48.0 + hash_f(gy, gx + 7) * 46.0)
 			if p.y < 338.0 or p.y >= CINDER_Y0 or not vis.has_point(p) or Rect2(536, 366, 560, 120).has_point(p) or (p.x > 2560.0 and p.y < 1300.0 and (p.x > TWALL.position.x or absf(p.y - 780.0) < 150.0)): continue      # nothing grows on the terrace wall
+			if on_cliff_face(p): continue
 			var cell := Vector2i(int(p.x / 32.0), int(p.y / 32.0))
 			if is_dirt(cell) or G.s.plots.has(G.plot_key(Vector2i(int((p.x - PL.x) / PS), int((p.y - PL.y) / PS)))): continue
 			# clump density follows the broad meadow patches
@@ -7191,6 +7201,8 @@ func draw_ground_detail(vis: Rect2) -> void:
 				if kind < 0.52: draw_tuft(p, "cl_tuftg", 0.5 + kind * 0.5, Color(0.88, 1.0, 0.82) if se == 0 else Color(0.78, 0.95, 0.70))
 				elif kind < 0.80: draw_bloom(p, kind, se)
 				else: draw_pebble(p, kind)
+
+func on_cliff_face(_p: Vector2) -> bool: return false      # world_land.gd: nothing grows out of the observatory hill's rock
 
 func draw_tuft(p: Vector2, nm: String, sc: float, col: Color) -> void:
 	Art.piece(cv, nm, p, sc, col)
@@ -7248,7 +7260,7 @@ func draw_terrain(vis: Rect2) -> void:
 				tint = Color(1.05, 0.86, 0.76) if road_cells.has(cell) else Color(0.98, 0.8, 0.68)
 			elif area_of(cp) != "temple":
 				var wk: float = _zone_k(Rect2(2728, 340, 760, 860), cp) if cp.y < BAND_Y0 else 0.0
-				if wk > 0.0: tint = Color.WHITE.lerp(Color(0.75, 0.9, 0.8), wk)
+				if wk > 0.0: tint *= Color.WHITE.lerp(Color(0.84, 0.94, 0.86), wk)
 			if cp.y < 300 or cp.y >= CINDER_Y0: continue
 			if tint == Color.WHITE: Art.piece_tl(cv, nm, Vector2(tx * 32.0, ty * 32.0), Vector2(32, 32))
 			else: _tile_tint(nm, Vector2(tx * 32.0, ty * 32.0), tint)
@@ -7696,9 +7708,12 @@ func draw_forest_floor(r: Rect2, cr: Rect2, hedge_top: bool, hedge_bot: bool, la
 			var fat := Vector2(float(ftx) * 32.0, float(fty) * 32.0)
 			if fat.y < 300.0 or forest_floor_hole(fat + Vector2(16, 16)): continue
 			var fe: float = minf(fat.y + 16.0 - r.position.y, r.end.y - fat.y - 16.0)
-			fe = minf(fe, minf(fat.x + 16.0 - r.position.x, r.end.x - fat.x - 16.0)) if r.size.x < 400.0 else fe
+			# it darkens in from every side that meets open ground, not only top and bottom
+			if r.position.x > 8.0: fe = minf(fe, fat.x + 16.0 - r.position.x)
+			if r.end.x < W - 8.0: fe = minf(fe, r.end.x - fat.x - 16.0)
 			var fk: float = clampf((fe - 40.0) / 80.0, 0.0, 1.0)
-			_tile_tint("gr0" if fh < 0.6 else "gr%d" % (1 + int(fh * 10.0) % 4), fat, Color.WHITE.lerp(Color(0.6, 0.74, 0.58), fk))
+			_tile_tint("gr0" if fh < 0.6 else "gr%d" % (1 + int(fh * 10.0) % 4), fat, turf_tint(ftx, fty) * Color.WHITE.lerp(Color(0.6, 0.74, 0.58), fk))
+			if G.season() == 3: cv.draw_rect(Rect2(fat, Vector2(32, 32)), Color(0.93, 0.96, 1.0).lerp(Color(0.78, 0.85, 0.94), fk) * Color(1, 1, 1, 0.82 + vnoise(float(ftx) / 6.0 + 5.0, float(fty) / 6.0 + 9.0) * 0.12))
 			if fh > 0.78: Art.piece(cv, "cl_tuft" if fh > 0.9 else "cl_tuftg", fat + Vector2(16, 28), 0.8, Color(0.7, 0.85, 0.7))
 			elif fh < 0.035: Art.piece(cv, "a11_fern" if fh < 0.02 else "a11_fern2", fat + Vector2(16, 30), 0.9, Color(0.7, 0.82, 0.7))
 			elif fh > 0.765 and fh < 0.775: Art.piece(cv, "cm_mush%d" % (int(fh * 9973.0) % 8), fat + Vector2(16, 28), 1.0, Color(0.85, 0.85, 0.85))
@@ -7716,8 +7731,9 @@ func draw_forest_floor(r: Rect2, cr: Rect2, hedge_top: bool, hedge_bot: bool, la
 				var hv := hash_f(txx, ty)
 				var side: float = minf(1.0, absf(at.x + 16.0 - GATE_X) / hw)
 				var lt: float = clampf(1.0 - 0.18 * side * side, 0.8, 1.0)
-				var fl := Color(0.86 * lt, 0.95 * lt, 0.84 * lt)
+				var fl := Color(0.86 * lt, 0.95 * lt, 0.84 * lt) * (SEASON_TURF[2] if G.season() == 2 else Color.WHITE)
 				_tile_tint("gr0" if hv < 0.6 else "gr%d" % (1 + int(hv * 10.0) % 4), at, fl)
+				if G.season() == 3: cv.draw_rect(Rect2(at, Vector2(32, 32)), Color(0.93 * lt, 0.96 * lt, 1.0 * lt, 0.88))
 				if is_dirt(cell):
 					_tile_tint("sd%d" % (int(hv * 10.0) % 4), at, Color(1.02 * lt, 0.84 * lt, 0.72 * lt))
 					dirt_edges(cell, at, hv, fl)
@@ -8536,6 +8552,8 @@ func draw_gardens(vis: Rect2) -> void:
 			for cy in int(g.size.y / 32.0):
 				var at := g.position + Vector2(cx, cy) * 32.0
 				Art.piece_tl(cv, "f_soil", at, Vector2(32, 32))
+				if G.season() == 3:                      # dug over and left for the frost
+					cv.draw_rect(Rect2(at + Vector2(0, 4), Vector2(32, 9)), Color(0.93, 0.96, 1.0, 0.86)); cv.draw_rect(Rect2(at + Vector2(3, 20), Vector2(24, 5)), Color(0.93, 0.96, 1.0, 0.62)); continue
 				Art.piece_tl(cv, "f_%s3" % crops[(cx + cy + gi) % crops.size()], at, Vector2(32, 32))
 		# a low clipped hedge in short lengths along the top: one full-width hedge stood 76px tall and hid
 		# the front door of the cottage behind the plaza garden

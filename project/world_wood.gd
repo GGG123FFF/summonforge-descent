@@ -400,7 +400,7 @@ func draw_thorn_ground(n: CanvasItem) -> void:
 			# the light goes as the trees close in
 			base = base.lerp(Color(0.58, 0.70, 0.58), smoothstep(10.0, 330.0, d))
 			_tile_tint("gr0" if h < 0.6 else "gr%d" % (1 + int(h * 10.0) % 4), at, Color(base.r * st.r, base.g * st.g, base.b * st.b))
-			if G.season() == 3: n.draw_rect(Rect2(at, Vector2(32, 32)), Color(0.93, 0.96, 1.0, 0.66 + k * 0.16 - 0.20 * smoothstep(10.0, 330.0, d)))
+			if G.season() == 3: n.draw_rect(Rect2(at, Vector2(32, 32)), Color(0.93, 0.96, 1.0).lerp(Color(0.70, 0.78, 0.90), 0.7 * smoothstep(10.0, 330.0, d)) * Color(1, 1, 1, 0.88 + k * 0.05))
 			if d > -26.0 and h > 0.70: Art.piece(n, "cl_tuft" if h > 0.8 else "cl_tuftg", c + Vector2(hash_f(ty, tx + 3) * 26.0 - 13.0, 4.0 + hash_f(tx, ty + 9) * 22.0), 0.75 + h * 0.2, Color(0.72, 0.88, 0.72))
 			elif d > 6.0 and h < 0.10: Art.piece(n, "a11_fern" if h < 0.05 else "a11_fern2", c + Vector2(0, 14), 1.1, Color(0.74, 0.86, 0.74))
 			elif d <= -30.0 and h > 0.93: Art.piece(n, "cl_tuftg", c + Vector2(0, 12), 0.7)
@@ -409,7 +409,10 @@ func draw_thorn_ground(n: CanvasItem) -> void:
 		var at2 := Vector2(cell) * 32.0
 		var h2: float = hash_f(cell.x + 71, cell.y + 29)
 		_tile_tint("sd%d" % (int(h2 * 10.0) % 4), at2, Color(0.96, 0.78, 0.66))
-		dirt_edges(cell, at2, h2, Color(0.90 * st.r, 0.98 * st.g, 0.88 * st.b))
+		# the grass at the path's edge is the same grass as beside it, so it's shaded the same way
+		var k2: float = vnoise(float(cell.x) / 8.0 + 3.0, float(cell.y) / 8.0 + 8.0) * 0.7 + vnoise(float(cell.x) / 3.0, float(cell.y) / 3.0) * 0.3
+		var e2: Color = (GRASS_LO.lerp(GRASS_HI, k2) * Color(0.86, 0.94, 0.86)).lerp(Color(0.58, 0.70, 0.58), smoothstep(10.0, 330.0, th_d(at2 + Vector2(16, 16))))
+		dirt_edges(cell, at2, h2, Color(e2.r * st.r, e2.g * st.g, e2.b * st.b))
 	zone_on = false
 	# reeds round the pool (its water is drawn live)
 	for i in 15:

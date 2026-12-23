@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Whole-screen pictures for the places that are one screen big (v1.6): the Glade, the orchard, the pasture and the fen
-(with a snowy version of the first three), and the insides of the Great Dome, the Hall of Noon and the boathouse. Also
+(with an autumn and a snowy version of the first three), and the insides of the Great Dome, the Hall of Noon and the boathouse. Also
 art/shed.png, Tolly's boat. Nothing here is collision: the solid shapes are in the code, and have to match.
   python3 -I tools/bake_rooms.py <project/art>"""
 import sys, json, math, random
@@ -8,8 +8,9 @@ import numpy as np
 from PIL import Image, ImageDraw
 OUT = sys.argv[1]; W, H = 1280, 720
 at = json.load(open(OUT + '/atlas.json')); sheets = {}
+SEA = ''                                  # '', '_a' or '_w': which season's trees to use (tools/bake_seasons.py goes first)
 def pc(k, sc=1.0, flip=False):
-    a = at[k]; f = a['f']
+    a = at.get('%s:%s' % (SEA[1:], k), at[k]) if SEA else at[k]; f = a['f']
     if f not in sheets: sheets[f] = Image.open(OUT + '/' + f).convert('RGBA')
     x, y, w, h = a['r']; i = sheets[f].crop((x, y, x + w, y + h))
     if sc != 1.0: i = i.resize((max(1, round(w * sc)), max(1, round(h * sc))), 0)
@@ -47,6 +48,7 @@ def put(im, k, x, y, sc=1.0, mod=(1, 1, 1), flip=False, sh=True):
     X, Y = round(x - i.width / 2), round(y - i.height); l, t = max(0, -X), max(0, -Y)
     if l < i.width and t < i.height: im.alpha_composite(i.crop((l, t, i.width, i.height)), (X + l, Y + t))
 def snowy(i, k=1.0):
+    if SEA == '_w': return i
     a = np.asarray(i).astype('float32').copy(); l = lum(a); al = a[..., 3] > 0
     grn = (a[..., 1] > a[..., 0] * 0.96) & (a[..., 1] > a[..., 2])
     top = al & grn & (l > 74); a[..., :3] = np.where(top[..., None], ramp(l, [(60, (128, 150, 186)), (110, (206, 220, 238)), (170, (250, 252, 255))]), a[..., :3]); un = al & grn & ~top; a[un, :3] = a[un, :3] * [0.86, 0.92, 1.2]
@@ -60,6 +62,9 @@ def clearing(seed, lo, hi, path, winter=False, rx=430.0, ry=226.0, cy=436.0, flo
     d = np.minimum(d, seg(path) / 62.0 + 0.30 + (n3 - .5) * 0.2) if path else d
     g = turf(seed); inside = d < 1.0
     tint(g, np.ones((H, W), bool), lo, hi, n1 * .62 + n2 * .38)
+    if SEA == '_a':
+        g = g * np.array((1.14, .90, .62)); r = random.Random(seed + 9)          # turned grass, and what's come down on it
+        for _ in range(520): x, y = r.randrange(0, W - 8) // 2 * 2, r.randrange(190, H - 8) // 2 * 2; g[y:y + 2, x:x + 4] = r.choice([(200, 112, 46), (184, 80, 42), (216, 154, 58), (150, 66, 31)])
     if winter: l = lum(g); g = ramp(l, [(30, (150, 170, 200)), (80, (206, 218, 234)), (130, (238, 244, 252)), (190, (255, 255, 255))]); g = g * (0.90 + 0.10 * step(n1 * .6 + n2 * .4)[..., None])
     k = np.clip((d - 0.97) / 0.34, 0, 1); k = step(k, 6)[..., None]; g = g * (1 - k) + g * np.array(floor) * k
     if path:
@@ -107,16 +112,18 @@ def water(g, e, deep, light, bank=(92, 72, 48), rim=(168, 200, 170)):
         if e[y, x] < 0.88 and e[y, min(W - 1, x + 16)] < 0.88 and r.random() < .35: g[y:y + 2, x:x + r.randrange(3, 8) * 2] = g[y:y + 2, x:x + 14].mean((0, 1)) * .72 + np.array(rim, 'float32') * .28
 
 # ---- Greenwood Glade
-for w in (False, True):
+for SEA in ('', '_a', '_w'):
+    w = SEA == '_w'; fall = SEA == '_a'
     g, d = clearing(11, (0.60, 0.78, 0.52), (0.96, 1.06, 0.80), [(640, 736), (636, 640), (620, 560), (660, 470)], w); im = img(g)
-    if not w: flowers(im, 3, 90, [(232, 160, 200), (240, 234, 210), (230, 204, 92), (184, 154, 224)], d)
+    if not w and not fall: flowers(im, 3, 90, [(232, 160, 200), (240, 234, 210), (230, 204, 92), (184, 154, 224)], d)
     scatter(im, 4, 70, [('cl_tuftg', .8), ('a11_fern', .9), ('a11_fern2', .9), ('cl_tuft', .8)], d, 0.84, 1.10, winter=w); woods(im, 5, [('cl_oak1', 1.15), ('cl_oak2', 1.2), ('cl_oak4', 1.05), ('cl_pineT', 1.0), ('cl_oak3', 1.1)], winter=w)
     if not w:                       # mushrooms in a ring, and a fallen trunk with moss on it
         q = ImageDraw.Draw(im)
         for i in range(9): a = i / 9 * math.tau; x, y = int(960 + 34 * math.cos(a)) // 2 * 2, int(396 + 17 * math.sin(a)) // 2 * 2; q.rectangle([x, y, x + 3, y + 5], fill=(240, 230, 206)); q.rectangle([x - 4, y - 4, x + 7, y], fill=(196, 62, 52)); q.rectangle([x - 2, y - 6, x + 5, y - 4], fill=(222, 88, 70)); q.rectangle([x, y - 4, x + 1, y - 3], fill=(255, 240, 226))
-    put(im, 'cl_log2', 330, 420, 1.6); save(im, 'glade' + ('_w' if w else ''))
+    put(im, 'cl_log2', 330, 420, 1.6); save(im, 'glade' + SEA)
 # ---- the Old Orchard: three crooked rows, a wall, and the hill going on behind it
-for w in (False, True):
+for SEA in ('', '_a', '_w'):
+    w = SEA == '_w'; fall = SEA == '_a'
     g, d = clearing(21, (0.56, 0.72, 0.42), (0.98, 1.04, 0.74), [(640, 736), (640, 600), (560, 520), (700, 410), (600, 320)], w, 470, 240, 440); im = img(g); r = random.Random(8)
     for i in range(24): i2 = pc('cl_pineT' if i % 4 == 0 else r.choice(['cl_apple', 'cl_pear', 'cl_cherry']), .9); put(im, snowy(i2) if w else i2, -20 + i * 57 + r.uniform(-10, 10), 176 + r.uniform(-14, 12), mod=(.66, .74, .68))
     q = ImageDraw.Draw(im)                # the wall: courses of field stone, down in one place
@@ -138,10 +145,11 @@ for w in (False, True):
                 for _ in range(7): a, b = x + r.uniform(-44, 44), y + r.uniform(4, 26); c = [(194, 58, 46), (200, 162, 50), (142, 42, 58)][(t + row) % 3]; q = ImageDraw.Draw(im); q.rectangle([a // 2 * 2, b // 2 * 2, a // 2 * 2 + 5, b // 2 * 2 + 5], fill=(40, 40, 24)); q.rectangle([a // 2 * 2, b // 2 * 2, a // 2 * 2 + 4, b // 2 * 2 + 3], fill=c)
             i = pc(['cl_apple', 'cl_pear', 'cl_cherry'][(t + row) % 3], 1.25, (t * 3 + row) % 2 == 0); put(im, snowy(i) if w else i, x, y + 12)
     woods(im, 25, [('cl_apple', 1.1), ('cl_pear', 1.05), ('cl_oak1', 1.1), ('cl_cherry', 1.1)], winter=w, back=0, side=196)
-    put(im, 'cl_log1', 980, 590, 1.0); save(im, 'orchard' + ('_w' if w else ''))
+    put(im, 'cl_log1', 980, 590, 1.0); save(im, 'orchard' + SEA)
 # ---- Thistledown Pasture: open ground, the fell behind it, the millpond
 POND = ell((800, 320), (150, 72))
-for w in (False, True):
+for SEA in ('', '_a', '_w'):
+    w = SEA == '_w'; fall = SEA == '_a'
     g, d = clearing(31, (0.62, 0.78, 0.44), (1.02, 1.08, 0.74), None, w, 900, 500, 500); n1, n2, n3 = noise(90, 33), noise(30, 34), noise(12, 35)
     pd = np.minimum(seg([(640, 736), (640, 600), (600, 520), (450, 462)]), seg([(600, 520), (760, 430), (690, 318)])) + (n3 - .5) * 14 + (n2 - .5) * 10; p = pd < 19; paint(g, p, (196, 152, 96) if not w else (206, 212, 222), 0.72); paint(g, ~p & dn(p, 3), (74, 84, 40), 0.35)
     e = ell((430, 392), (104, 56)); rg = e < 1.0 + (n2 - .5) * .2; paint(g, rg, (188, 146, 92), 0.78); paint(g, rg & ~dn(rg, 4), (120, 86, 54), 0.5)
@@ -157,7 +165,7 @@ for w in (False, True):
     im = img(g); r = random.Random(36)
     for i in range(30): x = -10 + i * 45 + r.uniform(-9, 9); i2 = pc(r.choice(['cl_tuft', 'cl_tuft', 'cl_tuftg']), 1.5, i % 2 == 0); put(im, snowy(i2) if w else i2, x, 214 + r.uniform(-4, 4), mod=(.74, .9, .62) if not w else (1, 1, 1), sh=False)
     for i in range(7): x = [30, 84, 150, 1130, 1186, 1250, 1060][i]; i2 = pc(['cl_oak1', 'cl_oak4', 'cl_oak2'][i % 3], 1.0, i % 2 == 0); put(im, snowy(i2) if w else i2, x, [236, 250, 232, 240, 256, 238, 226][i])
-    if not w: flowers(im, 37, 90, [(240, 224, 112), (232, 160, 200), (248, 248, 240)], np.where((pw < 1.3) | rg | p, 9, 0), (10, 236, 1270, 700), 1)
+    if not w and not fall: flowers(im, 37, 90, [(240, 224, 112), (232, 160, 200), (248, 248, 240)], np.where((pw < 1.3) | rg | p, 9, 0), (10, 236, 1270, 700), 1)
     scatter(im, 38, 90, [('cl_tuftg', .7), ('cl_tuftb', .6), ('cl_tuft', .6)], np.where((pw < 1.25) | rg | p, 9, .5), 0, 1, (10, 240, 1270, 716), winter=w)
     q = ImageDraw.Draw(im)                 # a rail fence down each side, where the walking stops
     for sx in (240, 1040):
@@ -165,7 +173,8 @@ for w in (False, True):
             c = (106, 74, 46); q.rectangle([sx - 4, y - 26, sx + 4, y + 6], fill=(44, 30, 24)); q.rectangle([sx - 2, y - 24, sx + 2, y + 4], fill=(150, 108, 68)); q.rectangle([sx - 2, y - 24, sx + 2, y - 22], fill=(206, 164, 112) if not w else (255, 255, 255))
             for o in (-16, -6): q.rectangle([sx - 1, y + o + 14, sx + 1, y + o + 44 - 14], fill=c)
     for i in range(9): a = [2.7, 2.9, 3.3, .1, .3, 5.9, .55, 3.6, 2.5][i]; i2 = pc('a13_reedL' if i % 2 else 'a13_reedS', .7); put(im, i2, 800 + 158 * math.cos(a), 326 + 78 * math.sin(a), sh=False)
-    save(im, 'pasture' + ('_w' if w else ''))
+    save(im, 'pasture' + SEA)
+SEA = ''
 # ---- the Hollow Fen: black water all round, and a raft of peat to stand on
 n1, n2, n3 = noise(110, 41), noise(34, 42), noise(12, 43); g = turf(41)
 v = step(n1 * .55 + n2 * .45); g = g * ((np.array((.44, .54, .42)) * (1 - v[..., None])) + np.array((.76, .80, .54)) * v[..., None])

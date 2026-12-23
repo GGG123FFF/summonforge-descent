@@ -594,7 +594,7 @@ func draw_paving(vis: Rect2) -> void:
 			var at := Vector2(float(tx) * 32.0, float(ty) * 32.0)
 			var hv: float = hash_f(tx, ty)
 			_tile_tint("cl_cobble", at, Color(0.96, 0.9, 0.82).darkened(hv * 0.08))
-			dirt_edges(cell, at, hv)
+			dirt_edges(cell, at, hv, turf_tint(tx, ty))
 
 # ---------------------------------------------------------------- drawing: the ground layer
 func lx_ground(vis: Rect2) -> void:
@@ -630,7 +630,7 @@ func draw_brookside_ground(vis: Rect2) -> void:
 	for tx in int(HILL.size.x / 32.0):
 		var lx: float = HILL.position.x + float(tx) * 32.0
 		if lx >= HILL_RAMP_X and lx < HILL_RAMP_X + 64.0: continue
-		Art.piece_tl(cv, "cg%d" % (tx % 5), Vector2(lx, HILL_FACE_Y - 32.0), Vector2(32, 32))
+		if se != 3: Art.piece_tl(cv, "cg%d" % (tx % 5), Vector2(lx, HILL_FACE_Y - 32.0), Vector2(32, 32), turf_tint(int(lx / 32.0), int(HILL_FACE_Y / 32.0) - 1))
 	for tx in int(HILL.size.x / 32.0):
 		var px: float = HILL.position.x + float(tx) * 32.0
 		if px >= HILL_RAMP_X and px < HILL_RAMP_X + 64.0: continue
@@ -638,6 +638,7 @@ func draw_brookside_ground(vis: Rect2) -> void:
 			var nm := "cfM%d_%d" % [r, tx % 4]
 			if tx == 0 or px == HILL_RAMP_X + 64.0: nm = "cfL%d" % r
 			elif px + 32.0 == HILL_RAMP_X or tx == int(HILL.size.x / 32.0) - 1: nm = "cfR%d" % r
+			if se == 3 and r == 0: nm = "n" + nm          # snow over the lip
 			Art.piece_tl(cv, nm, Vector2(px, HILL_FACE_Y + float(r) * 32.0), Vector2(32, 32))
 	# wildflowers through the meadow (spring and summer), seedheads in autumn
 	if se < 3:
@@ -987,7 +988,7 @@ func harbour_floor(cr: Rect2) -> void:
 			if paved.has(cell):
 				_tile_tint("cl_cobble", at, Color(0.92, 0.9, 0.88).darkened(hv * 0.08)); continue
 			if lane_cells.has(cell):
-				_tile_tint("sd%d" % (int(hv * 10.0) % 4), at, Color(0.98, 0.8, 0.68)); dirt_edges(cell, at, hv); continue
+				_tile_tint("sd%d" % (int(hv * 10.0) % 4), at, Color(0.98, 0.8, 0.68)); dirt_edges(cell, at, hv, turf_tint(tx, ty)); continue
 			var k: float = vnoise(float(tx) / 9.0, float(ty) / 9.0) * 0.72 + vnoise(float(tx) / 3.0 + 31.0, float(ty) / 3.0 + 17.0) * 0.28
 			var base: Color = GRASS_LO.lerp(GRASS_HI, k)
 			_tile_tint("gr0" if hv < 0.6 else "gr%d" % (1 + int(hv * 10.0) % 4), at, Color(base.r * st.r, base.g * st.g, base.b * st.b))
@@ -1229,3 +1230,6 @@ func depth_board() -> void:
 
 func lx_after_world() -> void:
 	landing_fx()
+
+func on_cliff_face(p: Vector2) -> bool:
+	return p.y > HILL_FACE_Y - 6.0 and p.y < HILL_FACE_Y + 146.0 and p.x > HILL.position.x - 12.0 and p.x < HILL.end.x + 12.0

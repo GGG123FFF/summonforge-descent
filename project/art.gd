@@ -63,8 +63,30 @@ var audit_view := 0   # which sweep tile drew it: the farm side and the temple s
 func audit_add(name: String, r: Rect2) -> void:
 	if audit_on: audit["%d:%s@%d,%d" % [audit_view, name, int(r.position.x), int(r.position.y)]] = [name, r.position.x, r.position.y, r.size.x, r.size.y, audit_view]
 
+# the season outdoors (v2.5): "" indoors and wherever a season can't reach, else "s", "a" or "w". A piece with a drawing for
+# the season (tools/bake_seasons.py, "w:cl_oak1" for cl_oak1) is swapped for it; the rest are drawn as they are.
+var sea := ""
+var _sea_maps := {"": {}}
+func set_sea(k: String) -> void:
+	sea = k
+	if _sea_maps.has(k): return
+	var m := {}
+	for nm in atlas:
+		if String(nm).begins_with(k + ":"): m[String(nm).substr(2)] = nm
+	_sea_maps[k] = m
+func sea_name(name: String) -> String:
+	return _sea_maps[sea].get(name, name) if sea != "" else name
+
+# a green tint meant for summer leaves only muddies autumn's and the snow: keep how light it is, drop the colour
+func sea_mod(m: Color) -> Color:
+	if sea == "s" or absf(m.r - m.g) + absf(m.g - m.b) < 0.02: return m
+	var v: float = maxf(m.r, maxf(m.g, m.b)); return Color(v, v, v, m.a)
+
 func piece(ci: CanvasItem, name: String, at: Vector2, sc: float = 1.0, mod: Color = Color.WHITE) -> void:
 	n_draw += 1
+	if sea != "":
+		var sn: String = _sea_maps[sea].get(name, name)
+		if sn != name: name = sn; mod = sea_mod(mod)
 	if not atlas.has(name): return
 	var a: Dictionary = atlas[name]
 	var t := tex(a.f)
@@ -92,6 +114,9 @@ func koi(ci: CanvasItem, v: int, at: Vector2, face: Vector2, t_ms: float, sc: fl
 # draw an atlas piece with its top-left at `at`, stretched to `size`
 func piece_tl(ci: CanvasItem, name: String, at: Vector2, size: Vector2, mod: Color = Color.WHITE) -> void:
 	n_draw += 1
+	if sea != "":
+		var sn: String = _sea_maps[sea].get(name, name)
+		if sn != name: name = sn; mod = sea_mod(mod)
 	if not atlas.has(name): return
 	var a: Dictionary = atlas[name]
 	var t := tex(a.f)

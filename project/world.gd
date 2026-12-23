@@ -1305,6 +1305,35 @@ func run_tests() -> void:
 	check("autumn is warmer than it is blue", SEASON_TURF[2].r > SEASON_TURF[2].b)
 	check("winter is cooler than it is warm", SEASON_TURF[3].b > SEASON_TURF[3].r)
 	check("summer is the greenest", SEASON_TURF[1].g >= SEASON_TURF[1].r and SEASON_TURF[1].g > SEASON_TURF[1].b)
+	# the seasons on what stands on the ground (v2.5)
+	var sz_ok := true; var base_ok := true; var n_sea := 0
+	for nm in Art.atlas:
+		if not String(nm).substr(0, 2) in ["s:", "a:", "w:"]: continue
+		n_sea += 1
+		var b0: String = String(nm).substr(2)
+		if not Art.atlas.has(b0): base_ok = false; continue
+		if Art.atlas[b0].r[2] != Art.atlas[nm].r[2] or Art.atlas[b0].r[3] != Art.atlas[nm].r[3]: sz_ok = false
+	check("seasons: over two hundred pieces have a look for the time of year (%d)" % n_sea, n_sea > 200)
+	check("seasons: each belongs to a piece that exists", base_ok)
+	check("seasons: and is exactly its size, so nothing moves when the season turns", sz_ok)
+	check("seasons: every broadleaf turns in autumn and is bare in winter", ["cl_oak1", "cl_oak2", "cl_oak3", "cl_oak4", "cl_apple", "cl_pear", "cl_plum", "cl_cherry", "a11_oak", "a11_birch"].all(func(k): return Art.atlas.has("a:" + k) and Art.atlas.has("w:" + k)))
+	check("seasons: evergreens stay green in autumn and take snow in winter", ["cl_pineS", "cl_pineT", "cl_pineU", "cl_pineM", "cl_pine", "a11_pine"].all(func(k): return not Art.atlas.has("a:" + k) and Art.atlas.has("w:" + k)))
+	check("seasons: every house in the village has snow for its roof", ["cl_hs5", "cl_hs6", "cl_hs7", "cl_hs8", "cl_hs9", "cl_hall", "cl_store", "cl_smith", "cl_hosp", "cl_house", "cl_barn"].all(func(k): return Art.atlas.has("w:" + k)))
+	var day_was = G.s.day; var room_sea: String = room
+	var sea_got: Array = []
+	for se_i in 4:
+		G.s.day = 1 + G.SEASON_DAYS * se_i; room = ""; season_art(); sea_got.append(Art.sea_name("cl_oak1") + "/" + Art.sea_name("cl_pineT") + "/" + Art.sea_name("cl_cherry"))
+	check("seasons: the drawing follows the calendar outdoors", sea_got == ["cl_oak1/cl_pineT/cl_cherry", "cl_oak1/cl_pineT/s:cl_cherry", "a:cl_oak1/cl_pineT/a:cl_cherry", "w:cl_oak1/w:cl_pineT/w:cl_cherry"])
+	var in_ok := true
+	for rk in ["house", "cove", "fen", "isle", "waste"]:
+		room = rk; season_art(); in_ok = in_ok and Art.sea_name("cl_oak1") == "cl_oak1"
+	check("seasons: no snow indoors, by the warm sea or in the fen", in_ok)
+	room = ""; season_art()
+	var sm: Color = Art.sea_mod(Color(0.6, 0.8, 0.5, 0.7))
+	check("seasons: a leaf-green tint is dropped but its shade is kept", is_equal_approx(sm.r, sm.b) and is_equal_approx(sm.g, 0.8) and is_equal_approx(sm.a, 0.7))
+	check("seasons: nothing grows out of the observatory hill's rock", on_cliff_face(Vector2(4700, 2400)) and not on_cliff_face(Vector2(4700, 2200)) and not on_cliff_face(Vector2(4000, 2400)))
+	check("seasons: the glade, orchard and pasture have an autumn", ["glade", "orchard", "pasture"].all(func(k): return Art.tex("room_%s_a.png" % k) != null))
+	G.s.day = day_was; room = room_sea; season_art()
 	var _dd: int = int(G.s.day)
 	var _seen: Dictionary = {}
 	for dq in range(1, G.YEAR_DAYS + 1):

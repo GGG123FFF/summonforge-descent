@@ -354,3 +354,11 @@ Not ported yet (export skips them): Terrain (tr_*) and Set traps (set_*), the Va
 - Button: `Inp.totem_tick(dt)` gives "tap" (next element), "call" (held 0.35 s, or G). G is a FIXED key. Call it once a frame, from one place.
 - `Art.totem_badge` draws the ring and icon everywhere. Choosing, reading and deepening: `totem_menu`, `totem_ask` (world_temple.gd).
 - Shots: combat `--shot --totem=N` with `--tfull`, `--tcall`, `--tpause`; hall `in_tmhall-560_340` with `--tot=N --mix`.
+
+## v2.5: the seasons on what stands on the ground
+- `python3 -I tools/bake_seasons.py project/art` bakes art/seasons.png and the atlas names `s:x`, `a:x`, `w:x` (summer, autumn, winter) for a piece `x`, each exactly the size of `x`. A piece without one looks the same all year. Then `python3 -I tools/bake_rooms.py project/art`, which builds the Glade, orchard and pasture pictures (`_a`, `_w`) from those pieces.
+- `Art.piece` and `Art.piece_tl` swap by themselves: `Art.sea` is "" or the season's letter, set by `season_art()` in world_core.gd every frame. So draw `cl_oak1` and forget about it. `SEASON_ROOMS` lists the outdoor rooms; indoors, the cove, the isles and the fen stay as they are. combat.gd and hub.gd set it to "".
+- A swapped piece loses any colour in its tint and keeps the lightness (`Art.sea_mod`): summer's green tints muddied the snow.
+- To give a new plant its seasons add it to a list in bake_seasons.py: `TREES` (autumn colour; winter grows bare branches from the trunk), the pine list (`frost`), `ROOFS` (snow on the tiles, with how far down the picture the roof goes), `CAPS` (a rim of snow).
+- The forest floor and paving edges use `turf_tint` now, so they match the lawn beside them. `on_cliff_face`: no tufts on the Brookside cliff.
+- Village gardens (`draw_gardens`) are dug over in winter.
