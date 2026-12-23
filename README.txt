@@ -1,5 +1,5 @@
 Engine: run-linux.sh / run-windows.bat expect Godot 4.3 at linux/godot or windows\godot.exe (not in git, too big; get them from the zip or godotengine.org).
-Summonforge Descent 2.1 - the whole game: farm, village, mine, Descent, and the story from the first morning to the last lamp.
+Summonforge Descent 2.2 - the whole game: farm, village, mine, Descent, and the story from the first morning to the last lamp.
 Run: Linux/Deck ./run-linux.sh   Windows run-windows.bat
 
 STEAM DECK STANDALONE BUILD (no editor needed)
@@ -21,7 +21,7 @@ Backpack: 30 slots in three rows of ten (Marta sells a fourth row). The live row
 WORLD
 - Walk with stick/WASD. Interact = A or F, or click the yellow prompt pill. Start/R = pause menu (bag, map, journal, totem, build, look, options, save and quit).
 - FARM: face a plot and press Interact: till, plant, water, harvest (one button, it picks the right step). Q/R3, keys 1-6 or clicking the hotbar changes seed or sprinkler.
-  Sleep in your bed (walk in through the house door; a day = 18 game hours; you collapse at midnight). Only watered crops grow. Ship crops at the bin.
+  Sleep in your bed (go in through the house door and walk onto it from the side; it asks). In bed by midnight and you wake with full energy; after that it's a quarter less an hour, and at 2am you pass out. Only watered crops grow. Ship crops at the bin.
 - DANI wanders the meadow east of the field. Talk to her: 150g hires her to water every planted row each night.
 - VILLAGE (south): Marta (seeds), Brann (sell ore, Whetstone +5% damage, Plates +1 health), Wick, Ashe, Tolly. Talk once a day, gift a crop once a day.
   3 hearts and they give you seeds. Their lines change as you beat guardians.

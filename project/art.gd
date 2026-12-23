@@ -41,7 +41,8 @@ var _skin_cache := {}
 # in bed" drawing uses the skin tone the player actually picked instead of a guessed color
 func skin_color(sheet: String) -> Color:
 	if _skin_cache.has(sheet): return _skin_cache[sheet]
-	var img := Image.load_from_file("res://art/chars/%s.png" % sheet)
+	var st := tex("chars/%s.png" % sheet)
+	var img: Image = st.get_image() if st != null else null
 	var c := Color("e8c49a")
 	if img != null and img.get_width() > 15 and img.get_height() > 144:
 		var p := img.get_pixel(15, 144)

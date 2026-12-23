@@ -150,7 +150,13 @@ func _setup_shot() -> void:
 		"pass":
 			G.s.ch1_done = true; enter_pass(); P.pos = Vector2(640, 520)
 		"bed":
-			enter_room("house"); P.pos = Vector2(340, 300); P.face = Vector2.UP; sleep_lump = true
+			enter_room("house"); P.pos = bed_at(); bed_asked = true; sleep_lump = "--awake" not in OS.get_cmdline_user_args()
+		"bedask", "beddani", "bedlate":      # v2.2: the question; the double bed with Dani in it; and turning in at 1am
+			G.s.time = {"bedask": 21.0, "beddani": 22.5, "bedlate": 25.0}[shot]
+			if shot != "bedask": G.s.house = 2; G.set_flag("married"); G.s.hero_name = "Jon"
+			enter_room("house"); P.pos = bed_at(); bed_asked = shot == "beddani"; sleep_lump = shot == "beddani"
+		"passout":
+			G.s.time = 25.9999; P.pos = Vector2(1000, 760)
 		"houseroom":
 			room = "house"; P.pos = Vector2(640, 520)
 		"autumn":
@@ -176,7 +182,7 @@ func _setup_shot() -> void:
 			G.s.ch1_done = false; G.s.runes[0] = false; P.pos = CIRCLES[0] + Vector2(0, 150)
 			awaken(0)
 		"sleepbed":
-			enter_room("house"); P.pos = Vector2(340, 300); P.face = Vector2.UP; sleep_lump = true
+			enter_room("house"); P.pos = bed_at(); bed_asked = true; sleep_lump = "--awake" not in OS.get_cmdline_user_args()
 		"creative":
 			G.s.creative = true; G.s.gold = 99999; G.s.ore = 999
 			for cc in G.SEL_ORDER: G.s.seeds[cc] = 9
@@ -1379,7 +1385,7 @@ func run_tests() -> void:
 	var _cc: Array = G.completion()
 	check("completion counts something and is never over 100%", int(_cc[1]) > 0 and int(_cc[0]) <= int(_cc[1]))
 	for sr in G.STAT_ROWS: check("ledger row reads a counter: " + String(sr[0]), G.stat(String(sr[1])) >= 0)
-	# daily luck, collapsing at midnight, fishing treasure
+	# daily luck, a night's sleep, passing out, fishing treasure
 	var _gl: Dictionary = G.s.duplicate(true)
 	var _l1: float = G.luck()
 	check("the day's luck is the same every time it is asked", is_equal_approx(_l1, G.luck()) and absf(_l1) <= 1.0)
@@ -1390,6 +1396,18 @@ func run_tests() -> void:
 	for dd in 200:
 		G.s.day = dd + 1; _bands[G.luck_band()] = true
 	check("luck reaches good days and bad ones", _bands.size() >= 4)
+	G.s = _gl.duplicate(true)
+	for sk in [[21.0, 1.0], [24.0, 1.0], [25.0, 0.75], [25.99, 0.5]]:
+		G.s.time = sk[0]; G.s.en = 5.0; G.new_day()
+		check("bed at %s gives %d%% energy" % [hfmt(sk[0]), int(float(sk[1]) * 100.0)], absf(float(G.s.en) / float(G.max_en()) - float(sk[1])) < 0.01)
+	G.s.time = 25.9; G.s.en = float(G.max_en()) * 0.9; G.new_day()
+	check("a late night never takes energy you still had", float(G.s.en) >= float(G.max_en()) * 0.89)
+	G.s.gold = 4000; check("passing out at home costs nothing", G.collapse(true) == 0 and int(G.s.gold) == 4000)
+	G.s = _gl.duplicate(true)
+	room = "thorn"; G.s.time = 25.0; collapse_now()
+	check("you wake up in bed, and it doesn't ask you to sleep again", room == "house" and in_bed() and bed_asked and is_equal_approx(float(G.s.time), 6.5))
+	mode = "play"; bed_tick(); check("bed: morning, no question", mode == "play")
+	room = ""; bed_asked = false
 	G.s = _gl.duplicate(true)
 	G.s.gold = 4000; G.s.en = 10.0
 	var _fee: int = G.collapse()
@@ -1526,9 +1544,30 @@ func run_tests() -> void:
 	check("door target outside opens the house", find_target().id == "house")
 	interact(find_target())
 	check("entering the house puts you in the room", room == "house" and P.pos.y > 500 and find_target().id == "r:out")
-	check("room walls block, floor is free", room_blocked(Vector2(100, 400)) and not room_blocked(Vector2(640, 500)) and room_blocked(Vector2(340, 340)))
-	P.pos = Vector2(340, 400)
+	check("room walls block, floor is free", room_blocked(Vector2(100, 400)) and not room_blocked(Vector2(640, 500)) and room_blocked(Vector2(340, 390)))
+	P.pos = Vector2(390, 360)
 	check("bed target inside the house", find_target().id == "r:bed")
+	# v2.2: the bed, Stardew's way
+	var bh0: int = int(G.s.house)
+	for bh in 3:
+		G.s.house = bh; bed_asked = false; P.pos = Vector2(BED.x + bed_half() + 12.0, 350); mode = "play"
+		for bi in 40:
+			if in_bed(): break
+			if not blocked(P.pos + Vector2(-3, 0)): P.pos.x -= 3.0
+		check("bed %d: you can walk in from the side" % bh, in_bed())
+		bed_tick()
+		check("bed %d: getting in asks if you want to sleep" % bh, mode == "menu" and menu_items.size() == 2 and P.pos == bed_at() and not room_blocked(P.pos))
+		close_menu(); bed_tick()
+		check("bed %d: saying no leaves you in bed, and it doesn't ask again" % bh, mode == "play" and in_bed())
+		for bo in 60:
+			if not in_bed(): break
+			if not blocked(P.pos + Vector2(3, 0)): P.pos.x += 3.0
+		bed_tick()
+		check("bed %d: you can walk out again, and it'll ask next time" % bh, not in_bed() and not blocked(P.pos) and not bed_asked)
+	check("bed: the head and foot boards are solid", room_blocked(Vector2(BED.x, BED.y - 90.0)) and room_blocked(Vector2(BED.x, BED.y - 10.0)))
+	G.s.house = bh0
+	P.pos = Vector2(840, 370); check("the stove is the kitchen", find_target().id == "r:kitchen")
+	P.pos = Vector2(700, 360); check("the bookshelf has the house plans", find_target().id == "r:plans")
 	P.pos = Vector2(640, 570); interact(find_target())
 	check("stepping out returns to the door", room == "" and P.pos.distance_to(HOUSE_DOOR) < 80)
 	for rn in ["market", "smith", "healer", "elder"]:
@@ -1835,7 +1874,7 @@ func run_tests() -> void:
 	ra = audit_room("cellar")
 	check("cellar: chest, journal and rune are reachable", ra.has("cl:chest") and ra.has("cl:journal") and ra.has("cl:rune"))
 	ra = audit_room("house")
-	check("house: bed, wardrobe and floorboard are reachable", ra.has("r:bed") and ra.has("r:ward") and ra.has("r:board"))
+	check("house: bed, wardrobe and floorboard are reachable", ra.has("r:bed") and ra.has("r:kitchen") and ra.has("r:plans") and ra.has("r:ward") and ra.has("r:board"))
 	for rn2 in ["market", "smith", "healer", "elder"]:
 		ra = audit_room(rn2)
 		check("%s: exit and keeper are reachable" % rn2, ra.has("r:out") and (ra.has("npc:" + String(ROOMS[rn2].npc)) or ra.has("note:" + String(ROOMS[rn2].npc))))

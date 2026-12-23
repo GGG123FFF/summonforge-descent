@@ -619,7 +619,7 @@ func pet_day(news: Array) -> void:
 			s.gold += take
 			news.append("%s left %dg on the doorstep. You decide not to ask." % [p.name, take])
 
-const VERSION := "2.1.0"
+const VERSION := "2.2.0"
 const VERSION_DATE := "23 Dec 2026"
 # mine easter eggs by floor (found in the hidden chambers); EGGS holds what they say and give
 const MINE_EGGS := {2: "duck", 3: "frog", 4: "bell", 5: "ghost", 8: "cat", 9: "bat", 11: "totem", 13: "rock", 17: "bard", 21: "jon", 25: "map", 33: "dev", 42: "answer"}
@@ -1072,7 +1072,7 @@ func tide_out(t: float = -1.0) -> float:
 func tide_low() -> bool: return tide_out() >= 0.98
 
 # which low water this is, so a rock pool fills up again with each tide
-func tide_no() -> int: return int(s.day) * 2 + (1 if fposmod(float(s.time), 24.0) >= 14.0 else 0)
+func tide_no() -> int: return int(s.day) * 2 + (1 if float(s.time) >= 14.0 else 0)
 
 func tide_text() -> String:
 	var h: float = fposmod(float(s.time), 24.0)
@@ -4422,17 +4422,20 @@ func tool_upgrade_cost(i: int) -> Array:
 func house_upgrade_cost() -> int:
 	return 500 if int(s.house) == 0 else 1800
 
-# Collapsing costs you: the doctor's fee comes out of your purse and you start the day tired.
-# Stardew charges for the same mistake; without a cost the midnight warnings mean nothing.
+# what a night's sleep is worth if you turn in now: all of it up to midnight, then a quarter less for each hour, half at 2am
+func sleep_k() -> float: return clampf(1.0 - (float(s.time) - 24.0) * 0.25, 0.5, 1.0)
+
+# Passing out costs you: a tenth of your purse for being carried home (nothing if you were home) and half your energy.
 const COLLAPSE_MAX_FEE := 500
-func collapse() -> int:
-	var fee: int = clampi(int(s.gold) / 10, 0, COLLAPSE_MAX_FEE)
+func collapse(home: bool = false) -> int:
+	var fee: int = 0 if home else clampi(int(s.gold) / 10, 0, COLLAPSE_MAX_FEE)
 	s.gold -= fee
 	s["collapsed"] = true
-	new_day(false)
+	new_day(false, home)
 	return fee
 
-func new_day(slept_well: bool = true) -> void:
+func new_day(slept_well: bool = true, home: bool = false) -> void:
+	var rest: float = sleep_k() if slept_well else 0.5
 	var old_season := season()
 	s.day += 1
 	s.time = 6.5
@@ -4542,8 +4545,10 @@ func new_day(slept_well: bool = true) -> void:
 	if fest_key() != "": news.append("Today is the %s! Find the stall on the village plaza." % FEST[fest_key()].n)
 	St.day_tick(news)
 	s.talked = {}; s.gifted = {}; s.gave = {}
-	s.en = float(max_en()) * (0.55 if not slept_well else 1.0)
-	if not slept_well:
+	s.en = clampf(float(max_en()) * rest, minf(float(s.en), float(max_en())), float(max_en()))      # a short night never leaves you with less than you went to bed with
+	if slept_well and rest < 0.98: news.append("A late night. You wake up with %d%% of your energy." % int(round(rest * 100.0)))
+	if not slept_well and home: news.append("You nodded off where you stood. You wake up tired.")
+	elif not slept_well:
 		news.append("You were found asleep in the open and carried home. You wake up tired, and lighter in the purse.")
 	s["news"] = news
 	s.summary["news"] = news

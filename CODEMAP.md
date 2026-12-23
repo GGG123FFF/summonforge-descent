@@ -327,3 +327,13 @@ Not ported yet (export skips them): Terrain (tr_*) and Set traps (set_*), the Va
 - The lawn's own tiles start at y 320, so `draw_range` must run down to 320 and `draw_foothill` lays the last row of road.
 - `turf_tint(tx, ty)` is the lawn's colour; `dirt_edges` takes it so road edges match the grass round them. In winter `dirt_edges` uses the `n` pieces, everywhere.
 - The pass's cart stop is at (1424, 392), beside the road. Run tools/bake_map.sh after changes here.
+
+## v2.2: the bed, the way Stardew does it
+- All in world_core.gd under "the bed (v2.2)": `BED`, `bed_mattress`, `bed_at` (where you lie), `in_bed`, `bed_blocked` (sides open, boards solid), `bed_tick` (walking on asks once; `bed_asked` resets when you leave), `get_in_bed`, `start_sleep_in_bed`, `pass_out`, `wake_in_bed`.
+- `draw_in_bed` draws the hero's own sprite, then the bed's blanket (its rows from 18 down) over it. `shut_eyes` for sleepers. `dani_abed`: married with the big house, 10pm to 7am, she's in the left half and not on the farm.
+- The day runs to 26.0 (`PASS_OUT`, 2am). `G.sleep_k()`: all your energy up to 24.0, then 25% less an hour, half at 2am; never below what you had left. `G.collapse(home)`: no fee in your own house.
+- `s.time` can now be 24..26: use `fposmod(t, 24.0)` for "what hour is it", plain `s.time` for "later than".
+- `s.abed`: saved overnight and not up yet, so loading puts you back in bed.
+- The stove is `r:kitchen`, the bookshelf `r:plans` (house upgrades and furniture); the bed only sleeps.
+- `menu_dy` moves a short menu down the screen; `open_menu` resets it.
+- Shots: `bed`, `sleepbed`, `bedask`, `bedlate`, `beddani`, `passout`.

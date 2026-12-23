@@ -701,6 +701,10 @@ func debris_hit(di: int) -> void:
 
 func draw_me(feet: Vector2, tms: float) -> void:
 	var sh: String = G.look_sheet()
+	if fainted:
+		draw_set_transform(feet + Vector2(22, -8), -PI * 0.5, Vector2.ONE)
+		draw_sleeper(sh, Vector2.ZERO, true)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE); return
 	if not act.is_empty():
 		var fr := mini(int(float(act.t) / float(act.dur) * float(act.n)), int(act.n) - 1)
 		if String(act.k) == "catch":
@@ -731,11 +735,6 @@ func draw_me(feet: Vector2, tms: float) -> void:
 		return
 	if w_sw > 0.0:
 		Art.hero_act(self, sh, feet, P.face, 4, clampi(int((1.0 - w_sw / 0.25) * 10.0), 0, 9)); return
-	if sleep_lump:
-		# Sleep animation: use block 16 (4 frames, 1s duration)
-		var fr := int(tms / 250.0) % 4
-		Art.hero_act(self, sh, feet, P.face, 16, fr)
-		return
 	Art.person(self, sh, feet, P.face, P.moving, tms)
 
 var soak := false
@@ -792,7 +791,10 @@ func _ready() -> void:
 	# ground is ever found, and this would never end
 	stock_wilds()
 	forage_spawn()
+	var fresh_load: bool = G.ret.is_empty()
 	come_back()
+	# saved overnight and not up yet: you load in where you woke
+	if fresh_load and room == "" and shot == "" and not soak and bool(G.s.get("abed", false)): wake_in_bed(); cam_pos = P.pos
 	cam.position = cam_for(cam_pos)   # set the real camera before the first frame renders, so a fresh
 	# load (Continue, or returning here from a fight/mine floor) never shows one frame drawn from
 	# the Camera2D's default (0,0), which reads as a big black void cut into the top-left of the screen
@@ -1401,7 +1403,7 @@ func find_target() -> Dictionary:
 	var best := {}
 	var bd := 1e9
 	var list: Array = []
-	list.append({"id": "house", "pos": HOUSE_DOOR, "r": 70.0, "label": "Go inside (bed, wardrobe, furniture)"})
+	list.append({"id": "house", "pos": HOUSE_DOOR, "r": 70.0, "label": "Go inside"})
 	for rn in ["market", "smith", "healer", "elder"]:
 		var open_lbl: String = "Go into the %s" % ROOMS[rn].n
 		if SHOP_HOURS.has(rn) and not shop_open(rn) and shop_key(rn): open_lbl = "Knock  (%s opens up for a friend)" % SHOP_NPC_NAME[rn]
@@ -1480,7 +1482,7 @@ func find_target() -> Dictionary:
 	list.append({"id": "fish", "pos": POND, "r": 168.0, "label": "Fish in the pond"})
 	for i in G.s.herd.size():
 		if i < apos.size() and int(G.s.herd[i].get("pen", 0)) != 3 and not vx_away(i): list.append({"id": "an:%d" % i, "pos": apos[i].pos, "r": 58.0, "label": animal_label(i)})
-	list.append({"id": "dani", "pos": dani.pos, "r": 70.0, "label": "Talk to Dani"})
+	if not dani_abed(): list.append({"id": "dani", "pos": dani.pos, "r": 70.0, "label": "Talk to Dani"})
 	for id in G.NPCS:
 		if npc_here(id):
 			list.append({"id": "npc:" + id, "pos": npc_pos(id), "r": 70.0, "label": "Talk to %s" % G.NPCS[id].n})
@@ -1544,6 +1546,10 @@ func interact(t: Dictionary) -> void:
 	elif id == "r:out":
 		leave_room()
 	elif id == "r:bed":
+		get_in_bed()
+	elif id == "r:kitchen":
+		kitchen_menu()
+	elif id == "r:plans":
 		house_menu()
 	elif id == "r:ward":
 		look_menu()
@@ -1750,7 +1756,7 @@ func board_menu() -> void:
 		return false)
 
 func house_menu() -> void:
-	var its: Array = [{"label": "Sleep (Day %d ends)" % G.s.day, "id": "sleep"}, {"label": "Kitchen and workbench", "id": "kitchen"}]
+	var its: Array = []
 	var ht: int = int(G.s.house)
 	if ht < 2: its.append({"label": "Upgrade to %s  %dg" % [G.HOUSE_NAMES[ht + 1], G.house_upgrade_cost()], "id": "up"})
 	if G.s.furn.size() > 0: its.append({"label": "Rearrange furniture", "id": "arr"})
@@ -1759,8 +1765,6 @@ func house_menu() -> void:
 		its.append({"label": "%s  %dg   comfort +%d   (own %d)" % [G.FURN[k].n, G.FURN[k].cost, G.FURN[k].c, own], "id": k})
 	its.append({"label": "Not yet", "id": "no"})
 	open_menu("%s   comfort %d   energy %d" % [G.HOUSE_NAMES[ht], G.comfort(), G.max_en()], its, func(i):
-		if i == "sleep": start_sleep_in_bed(); return false
-		if i == "kitchen": call_deferred("kitchen_menu"); return false
 		if i == "no": return false
 		if i == "arr": call_deferred("arrange_menu"); return false
 		if i == "up":
@@ -1834,29 +1838,83 @@ func build_menu() -> void:
 		call_deferred("build_menu")
 		return false)
 
+# ---- the bed (v2.2), the way Stardew does it. You walk onto the mattress from the side and it asks, once, if you want to
+# sleep. Say no and you're simply in bed until you walk out of it. The morning starts there too, tucked in.
+# Midnight's only a warning: every hour after it costs you a quarter of tomorrow's energy (G.sleep_k), and at 2am you drop.
+const BED := Vector2(340, 400)      # the middle of its foot
+const LATE := 24.0
+const PASS_OUT := 26.0
+var bed_asked := false
+var fainted := false
+
+func bed_key() -> String: return "fu_" + ["bed_g", "bed_fb", "dbed_r"][clampi(int(G.s.house), 0, 2)]
+func bed_half() -> float: return Art.piece_size(bed_key()).x      # half its width on screen: it's drawn at twice its size
+func bed_mattress() -> Rect2: return Rect2(BED.x - bed_half() + 2.0, BED.y - 82.0, bed_half() * 2.0 - 4.0, 48.0)
+# your side of it: the middle of a single bed, the right of a double (the other side is Dani's)
+func bed_at() -> Vector2: return Vector2(BED.x + (20.0 if int(G.s.house) == 2 else 0.0), BED.y - 69.0)
+func in_bed() -> bool: return room == "house" and bed_mattress().has_point(P.pos)
+func dani_abed() -> bool: return G.married() and int(G.s.house) == 2 and (float(G.s.time) >= 22.0 or float(G.s.time) < 7.0)
+
+# the head and foot boards are solid, the sides aren't. Once you're in, you're up at the pillow end
+func bed_blocked(p: Vector2) -> bool:
+	var w: float = bed_half()
+	if absf(p.x - BED.x) > w + 4.0: return false
+	if p.y < BED.y - 82.0 or (p.y > BED.y - 34.0 and p.y < BED.y + 4.0): return true
+	return in_bed() and p.y > BED.y - 62.0 and bed_mattress().has_point(p)
+
+func bed_tick() -> void:
+	if not in_bed():
+		if bed_asked: bed_asked = false; G.s["abed"] = false
+		return
+	if not bed_asked: get_in_bed()
+
+func get_in_bed() -> void:
+	bed_asked = true
+	P.pos = bed_at(); P.face = Vector2.DOWN; P.moving = false
+	var late: String = "" if G.sleep_k() >= 1.0 else "  You'll wake with about %d%% energy." % int(round(G.sleep_k() * 100.0))
+	open_menu("Go to sleep for the night?" + late, [{"label": "Yes", "id": "y"}, {"label": "No", "id": "n"}], func(i):
+		if i == "y": start_sleep_in_bed()
+		return false)
+	menu_dy = 300.0
+
 func start_sleep_in_bed() -> void:
-	sleep_lump = false
-	P.pos = Vector2(340, 300); P.face = Vector2.UP
+	P.pos = bed_at(); P.face = Vector2.DOWN; bed_asked = true
 	cs_on_done = sleep_now
 	run_cs([
-		{"t": "wait", "d": 0.4},
+		{"t": "wait", "d": 0.25},
 		{"t": "call", "f": func(): sleep_lump = true},
-		{"t": "wait", "d": 1.6},
+		{"t": "wait", "d": 1.5},
 		{"t": "call", "f": func(): fade_to = 1.0},
 		{"t": "wait", "d": 1.1},
 	])
 
-# Staying out past midnight: you are carried home, charged a fee and wake up tired.
+# 2am: down you go, wherever you are. In your own house nobody has to carry you, so it costs nothing but the energy
+func pass_out() -> void:
+	mounted = -1; flying = false; P.moving = false
+	if test_mode or soak: collapse_now(); return
+	cs_on_done = collapse_now
+	run_cs([
+		{"t": "wait", "d": 0.3},
+		{"t": "call", "f": func(): sleep_lump = in_bed(); fainted = not sleep_lump},
+		{"t": "wait", "d": 1.2},
+		{"t": "call", "f": func(): fade_to = 1.0},
+		{"t": "wait", "d": 1.1},
+	])
+
 func collapse_now() -> void:
-	sleep_lump = false
-	var fee: int = G.collapse()
+	var home: bool = room == "house"
+	var fee: int = G.collapse(home)
 	wake_up()
-	if not test_mode: toast("You collapsed in the open. Being carried home cost you %dg." % fee, 4.5)
+	if not test_mode: toast("You nodded off at 2 AM. You wake up with half your energy." if home else "You passed out at 2 AM. Being carried home cost you %dg." % fee, 4.5)
 
 func sleep_now() -> void:
-	sleep_lump = false
 	G.new_day()
 	wake_up()
+
+func wake_in_bed() -> void:
+	sleep_lump = false; fainted = false
+	room = "house"; room_out = HOUSE_DOOR + Vector2(0, 40); P.pos = bed_at(); P.face = Vector2.DOWN
+	bed_asked = true; G.s["abed"] = true
 
 func wake_up() -> void:
 	var ripe := 0
@@ -1867,8 +1925,7 @@ func wake_up() -> void:
 	stock_wilds()
 	forage_spawn()
 	# wake up in bed, like a real morning
-	room = "house"; room_out = HOUSE_DOOR + Vector2(0, 40); P.pos = Vector2(400, 420); P.face = Vector2.DOWN
-	unstick()
+	wake_in_bed()
 	fade = 1.0; fade_to = 0.0
 	G.s.summary["ripe"] = ripe
 	if G.wedding_due():
@@ -1878,42 +1935,28 @@ func wake_up() -> void:
 		panel_kind = "summary"; mode = "panel"
 	autosave()
 
-# a small, procedurally-drawn "tucked into bed" sleeper - no pre-baked lying-down sprite exists
-# for the hero, so this reuses the player's own chosen outfit colour and the actual skin tone
-# sampled off their sheet (Art.skin_color), in the same spirit as Art.rod()'s procedural rod.
-func draw_sleep_lump(pos: Vector2, tms: float) -> void:
-	# The bed sprite runs vertically with its pillow at the top, so the sleeper does too: head up
-	# at the pillow end, blanket down the mattress. It used to be drawn lying sideways across it.
-	var bob: float = sin(tms / 900.0) * 1.2
-	var p: Vector2 = pos + Vector2(0, bob)
-	var outfit: Color = [Color("3a6ea8"), Color("3a8a52"), Color("ab4040"), Color("7a4aa0"), Color("cf7aa8")][clampi(int(G.s.look[2]), 0, 4)]
-	var skin: Color = Art.skin_color(G.look_sheet())
-	draw_circle(pos + Vector2(0, 14), 20, Color(0, 0, 0, 0.14))
-	# pillow at the head of the bed
-	draw_rect(Rect2(p + Vector2(-15, -50), Vector2(30, 17)), Color("ece0c4"))
-	draw_circle(p + Vector2(-15, -41.5), 8.5, Color("ece0c4")); draw_circle(p + Vector2(15, -41.5), 8.5, Color("ece0c4"))
-	draw_rect(Rect2(p + Vector2(-15, -50), Vector2(30, 3)), Color("fbf3dd"))
-	# head on the pillow, eyes shut, hat still on
-	var hp: Vector2 = p + Vector2(0, -38)
-	draw_circle(hp, 8, skin)
-	draw_rect(Rect2(hp + Vector2(-5, 0), Vector2(3.4, 1.3)), Color("1c0a18"))
-	draw_rect(Rect2(hp + Vector2(1.6, 0), Vector2(3.4, 1.3)), Color("1c0a18"))
-	draw_colored_polygon(PackedVector2Array([hp + Vector2(-10, -3), hp + Vector2(10, -3), hp + Vector2(7, -11), hp + Vector2(-7, -11)]), Color("8a5a2a"))
-	draw_line(hp + Vector2(-10, -3), hp + Vector2(10, -3), Color("6a4418"), 2.0)
-	# the blanket down the mattress, tucked at the chin and turned back at the top
-	draw_rect(Rect2(p + Vector2(-16, -30), Vector2(32, 38)), outfit)
-	draw_circle(p + Vector2(-16, 6), 8.0, outfit); draw_circle(p + Vector2(16, 6), 8.0, outfit)
-	draw_rect(Rect2(p + Vector2(-16, -30), Vector2(32, 6)), Color("f2ead2"))
-	draw_rect(Rect2(p + Vector2(-16, -24), Vector2(32, 2)), outfit.darkened(0.25))
-	# two feet tenting the blanket at the far end
-	draw_circle(p + Vector2(-6, 4), 4.5, outfit.lightened(0.10))
-	draw_circle(p + Vector2(6, 4), 4.5, outfit.lightened(0.10))
-	# a slow "Z Z Z" drifting up from the pillow and fading
+# in bed: the hero's own sprite with the bed's own blanket drawn back over it, so only the head shows on the pillow
+func draw_in_bed(tms: float) -> void:
+	if dani_abed(): draw_sleeper("npc_dani", Vector2(BED.x - 20.0, bed_at().y + 8.0), float(G.s.time) >= 22.0 or sleep_lump)
+	if in_bed(): draw_sleeper(G.look_sheet(), P.pos + Vector2(0, 8), sleep_lump)
+	var a: Dictionary = Art.atlas[bed_key()]
+	var w: float = float(a.r[2])
+	draw_texture_rect_region(Art.tex(a.f), Rect2(BED.x - w, BED.y - float(a.r[3]) * 2.0 + 36.0, w * 2.0, float(a.r[3]) * 2.0 - 36.0), Rect2(a.r[0], float(a.r[1]) + 18.0, w, float(a.r[3]) - 18.0))
+	if not sleep_lump: return
 	for i in 3:
 		var ph: float = fmod(tms / 1000.0 + float(i) * 0.6, 1.8)
-		var za: float = clampf(1.0 - ph / 1.8, 0.0, 1.0)
-		if za > 0.02:
-			Art.ds(self, ThemeDB.fallback_font, hp + Vector2(12.0 + float(i) * 3.0, -14.0 - ph * 16.0), "Z", HORIZONTAL_ALIGNMENT_LEFT, -1, 12 + i * 2, Color(1, 1, 1, za))
+		Art.ds(self, ThemeDB.fallback_font, P.pos + Vector2(14.0 + float(i) * 3.0, -38.0 - ph * 16.0), "Z", HORIZONTAL_ALIGNMENT_LEFT, -1, 14 + i * 2, Color(1, 1, 1, 1.0 - ph / 1.8))
+
+func draw_sleeper(sheet: String, feet: Vector2, shut: bool) -> void:
+	Art.person(self, sheet, feet, Vector2.DOWN, false, 0.0)
+	if shut: shut_eyes(sheet, feet)
+
+# eyes closed: skin over the two eyes and a lash line under each (frame pixels, two to one)
+func shut_eyes(sheet: String, feet: Vector2) -> void:
+	var o: Vector2 = feet + Vector2(-32, -58)
+	for x in [14.0, 17.0]:
+		draw_rect(Rect2(o + Vector2(x, 14) * 2.0, Vector2(4, 6)), Art.skin_color(sheet))
+		draw_rect(Rect2(o + Vector2(x, 16) * 2.0, Vector2(4, 2)), Color("2a1420"))
 
 func talk_dani() -> void:
 	if not G.is_jon():
@@ -2827,11 +2870,11 @@ func room_pieces(r: String) -> Array:
 	match r:
 		"house":
 			var ht: int = int(G.s.house)
-			a.append(["fu_" + ["bed_g", "bed_fb", "dbed_r"][ht], 340, 360, 2.0, true])
+			a.append(["fu_" + ["bed_g", "bed_fb", "dbed_r"][ht], BED.x, BED.y, 2.0, false])      # bed_blocked says where you can walk
 			a.append(["fu_ward", 940, 330, 2.0, true]); a.append(["fu_clock", 470, 320, 2.0, true]); a.append(["fu_shelf_bk", 700, 318, 2.0, true])
 			a.append(["fu_stove", 840, 330, 2.0, true]); a.append(["fu_tbl_round", 820, 520, 2.0, true]); a.append(["fu_chair_b", 740, 540, 2.0, false])
 			var slots := {"rug": [["fu_rug_sp", 520, 540, 3.0, false], ["fu_rug_rb", 640, 450, 3.0, false]], "lamp": [["fu_lamp1", 410, 440, 2.0, true], ["fu_lamp2", 980, 520, 2.0, true]],
-				"table": [["fu_tbl_long", 560, 380, 2.0, true], ["fu_tbl_low", 380, 560, 2.0, true]], "plant": [["fu_pl_big", 300, 560, 2.0, false], ["fu_pl_flow", 980, 380, 2.0, false], ["fu_pl_leaf", 300, 330, 2.0, false]],
+				"table": [["fu_tbl_long", 560, 380, 2.0, true], ["fu_tbl_low", 380, 560, 2.0, true]], "plant": [["fu_pl_big", 300, 560, 2.0, false], ["fu_pl_flow", 980, 380, 2.0, false], ["fu_pl_leaf", 985, 580, 2.0, false]],
 				"bookcase": [["fu_shelf_dk", 620, 330, 2.0, true], ["fu_shelf_bk2", 440, 340, 2.0, true]]}
 			var seen := {}
 			for k in G.s.furn:
@@ -2975,6 +3018,7 @@ func room_blocked(p: Vector2) -> bool:
 	if ZONES.has(room): return vx_blocked(p)
 	if p.x < RM_X0 or p.x > RM_X1 or p.y < RM_Y0 or p.y > RM_Y1: return true
 	if vx_owns(room) and vx_blocked(p): return true
+	if room == "house" and bed_blocked(p): return true
 	if room == "glade" and (G.hs_open() or St.status("spring") == "active") and ((p - (HS_POS + Vector2(0, 8))) / Vector2(58, 40)).length() < 1.0: return true
 	if room == "harbour":
 		var onpier: bool = p.x >= 596.0 and p.x <= 684.0 or (p.y <= 350.0 and p.x >= 560.0 and p.x <= 720.0)
@@ -3161,7 +3205,9 @@ func room_target() -> Dictionary:
 		return room_pet_target(pp, wb)
 	var list: Array = [{"id": "r:out", "pos": Vector2(640, 596), "r": 60.0, "label": "Step outside"}]
 	if room == "house":
-		list.append({"id": "r:bed", "pos": Vector2(340, 392), "r": 90.0, "label": "Bed: sleep, upgrade, furniture"})
+		list.append({"id": "r:bed", "pos": bed_at() if in_bed() else Vector2(384, 346), "r": 60.0, "label": "Go to sleep" if in_bed() else "Get into bed"})
+		list.append({"id": "r:kitchen", "pos": Vector2(840, 362), "r": 56.0, "label": "Kitchen and workbench"})
+		list.append({"id": "r:plans", "pos": Vector2(700, 350), "r": 56.0, "label": "House plans: upgrade and furniture"})
 		list.append({"id": "r:ward", "pos": Vector2(940, 360), "r": 80.0, "label": "Wardrobe: change your look"})
 		list.append({"id": "r:board", "pos": Vector2(440, 576), "r": 48.0, "label": "The cellar trapdoor" if G.flag_get("cellar_found") else "A loose floorboard"})
 	else:
@@ -4413,7 +4459,8 @@ func draw_room(f: Font) -> void:
 		for si in G.pets().size(): ds.append({"y": stable_spot(si).y, "k": "spet", "i": si})
 	vx_room_ds(ds)
 	if room != "" and pet_follows(): ds.append({"y": pet_pos.y, "k": "wpet"})
-	ds.append({"y": 9999.0 if sleep_lump else P.pos.y + 8.0, "k": "me"})
+	ds.append({"y": BED.y + 0.5 if in_bed() else P.pos.y + 8.0, "k": "me"})
+	if room == "house" and dani_abed() and not in_bed(): ds.append({"y": BED.y + 0.5, "k": "danibed"})
 	ds.sort_custom(func(a, b): return a.y < b.y)
 	var tms := float(Time.get_ticks_msec())
 	if place.size() > 0 and place.t == "furn": ds.append({"y": 9999.0, "k": "ghost"})
@@ -4436,13 +4483,14 @@ func draw_room(f: Font) -> void:
 				Art.animal(self, String(wph.sh), pet_pos + Vector2(0, 6), pet_face, pet_moving, tms, 1.5)
 				Art.ds(self, f, pet_pos + Vector2(-40, -34), String(wph.name), HORIZONTAL_ALIGNMENT_CENTER, 80, 11, Color(1, 1, 1, 0.8))
 			"ghost": draw_place(f)
+			"danibed": draw_in_bed(tms)
 			"vx": vx_draw_ds(e, f, tms)
 			"p": Art.piece(self, e.d[0], Vector2(e.d[1], e.d[2]), e.d[3])
 			"note": Art.piece(self, "na_scroll", rd.np + Vector2(0, 2.0 + sin(tms / 500.0) * 1.5), 1.0)
 			"n": Art.person(self, G.npc_sheet(String(rd.npc)), rd.np + Vector2(0, 8), Vector2.DOWN, false, tms)
 			"me":
-				if sleep_lump:
-					draw_sleep_lump(P.pos + Vector2(0, 8), tms)
+				if in_bed():
+					draw_in_bed(tms)
 				else:
 					draw_circle(P.pos + Vector2(0, 2), 12, Color(0, 0, 0, 0.22))
 					draw_me(P.pos + Vector2(0, 8), tms)
@@ -5164,7 +5212,7 @@ func say_lines(lines: Array, done: Callable = Callable()) -> void:
 func open_menu(title: String, items: Array, cb: Callable) -> void:
 	# an item with an empty label is one that doesn't apply right now: leave it out
 	items = items.filter(func(it): return typeof(it) != TYPE_DICTIONARY or String(it.get("label", "x")) != "")
-	menu_title = title; menu_items = items; menu_sel = 0; menu_cb = cb; mode = "menu"; Sfx.play("open", -4.0)
+	menu_title = title; menu_items = items; menu_sel = 0; menu_cb = cb; menu_dy = 0.0; mode = "menu"; Sfx.play("open", -4.0)
 
 func close_menu() -> void:
 	mode = "play"
@@ -5801,16 +5849,13 @@ func _process_all(delta: float) -> void:
 		else:
 			var fts: Array = Cl.feats_due()
 			if not fts.is_empty(): toast(Cl.won_text(fts), 5.0); Sfx.play("levelup", -4.0); G.save()
-		# Time warnings at 22:00, 23:00, 23:30
+		# the late hours, each said once a night. Midnight is when staying up starts to cost you
 		var t: float = float(G.s.time)
-		var day_key := "warn_%d" % int(G.s.day)
 		if not G.s.has("time_warns"): G.s.time_warns = {}
-		if t >= 22.0 and t < 22.5 and not G.s.time_warns.get(day_key + "_22", false):
-			G.s.time_warns[day_key + "_22"] = true; toast("It's getting late (10 PM). Consider heading home.", 3.0)
-		elif t >= 23.0 and t < 23.5 and not G.s.time_warns.get(day_key + "_23", false):
-			G.s.time_warns[day_key + "_23"] = true; toast("11 PM. Be in bed by midnight or you will collapse where you stand.", 3.5)
-		elif t >= 23.5 and not G.s.time_warns.get(day_key + "_2330", false):
-			G.s.time_warns[day_key + "_2330"] = true; toast("Half past eleven. Get home now.", 3.0)
+		for w in [[LATE, "It's midnight. The longer you stay up now, the less energy you'll wake with."], [25.0, "1 AM. You'll pass out where you stand at 2."], [25.5, "Half past one. Get to bed."]]:
+			var wk: String = "warn_%d_%d" % [int(G.s.day), int(float(w[0]) * 10.0)]
+			if t >= float(w[0]) and t < float(w[0]) + 0.5 and not G.s.time_warns.get(wk, false):
+				G.s.time_warns = {wk: true}; toast(String(w[1]), 3.5)
 	if frames % 30 == 0 and mode == "play" and not Tr.active() and not soak and shot == "" and G.prof_due() != "":
 		prof_menu(G.prof_due())
 	if bool(G.s.get("creative", false)):
@@ -5938,9 +5983,9 @@ func play_tick(dt: float) -> void:
 	mission_scan(dt)
 	var tb: float = float(G.s.time)
 	G.s.time += dt / 60.0
-	if tb < 22.0 and float(G.s.time) >= 22.0: toast("It is getting late. Head home to bed before midnight.", 3.0)
-	if G.s.time >= 24.0:
-		collapse_now(); return
+	if tb < 22.0 and float(G.s.time) >= 22.0: toast("It's getting late.", 2.5)
+	if G.s.time >= PASS_OUT:
+		pass_out(); return
 	if not act.is_empty():
 		act_tick(dt); P.moving = false
 		return
@@ -5969,6 +6014,9 @@ func play_tick(dt: float) -> void:
 		var step: Vector2 = v.normalized() * SPEED * dt * mount_mult() * (0.5 if w_block or w_wind > 0.0 else 1.0)
 		if not blocked(P.pos + Vector2(step.x, 0)): P.pos.x += step.x
 		if not blocked(P.pos + Vector2(0, step.y)): P.pos.y += step.y
+	if room == "house":
+		bed_tick()
+		if mode != "play": return
 	# "you have entered X" banner on a continuous walk across an area boundary
 	# (the temple gate teleport has its own toast in cross_temple, so skip it here)
 	if room == "":
@@ -7406,7 +7454,7 @@ func draw_world(o: Vector2, f: Font) -> void:
 	for t in trees:
 		if vis.has_point(t): ds.append({"y": t.y, "k": "tree", "p": t})
 	ds.append({"y": P.pos.y, "k": "player"})
-	ds.append({"y": dani.pos.y, "k": "dani"})
+	if not dani_abed(): ds.append({"y": dani.pos.y, "k": "dani"})
 	for m in wilds: if vis.has_point(m.pos): ds.append({"y": m.pos.y, "k": "wild", "m": m})
 	for id in G.NPCS:
 		if npc_here(id): ds.append({"y": npc_pos(id).y, "k": "npc", "id": id})
@@ -7445,8 +7493,6 @@ func draw_world(o: Vector2, f: Font) -> void:
 			"player":
 				if mounted >= 0: continue
 				var tms := float(Time.get_ticks_msec())
-				if sleep_lump:
-					draw_sleep_lump(P.pos, tms); continue
 				if flying:
 					var bob: float = sin(tms / 160.0) * 3.0
 					draw_circle(P.pos + Vector2(0, 4), 22, Color(0, 0, 0, 0.2))
@@ -7571,7 +7617,7 @@ func draw_world(o: Vector2, f: Font) -> void:
 	if t < 6.0: a = 0.55
 	elif t < 7.0: a = lerpf(0.55, 0.0, t - 6.0)
 	elif t >= 18.0 and t < 21.0: a = lerpf(0.0, 0.5, (t - 18.0) / 3.0)
-	elif t >= 21.0: a = lerpf(0.5, 0.6, (t - 21.0) / 3.0)
+	elif t >= 21.0: a = lerpf(0.5, 0.6, minf(1.0, (t - 21.0) / 3.0))
 	if a > 0.0: draw_rect(Rect2(o, Vector2(1280, 720)), Color(0.05, 0.07, 0.22, a))
 
 # ---------------------------------------------------------------- borders, range, gates and the pass
@@ -8298,15 +8344,16 @@ func menu_cols() -> int:
 func menu_rows() -> int:
 	return (menu_items.size() + menu_cols() - 1) / menu_cols()
 
+var menu_dy := 0.0      # how far down a short question sits, when what it's about is behind it
 func menu_rect(i: int) -> Rect2:
 	var mp: float = menu_pitch()
-	if menu_cols() == 1: return Rect2(380, 190 + i * mp, 520, mp - 6.0)
+	if menu_cols() == 1: return Rect2(380, 190 + menu_dy + i * mp, 520, mp - 6.0)
 	var col: int = i / menu_rows()
 	var row: int = i % menu_rows()
 	return Rect2(250 + col * 400, 190 + row * mp, 380, mp - 6.0)
 
 func menu_panel() -> Rect2:
-	if menu_cols() == 1: return Rect2(360, 130, 560, 90 + menu_items.size() * menu_pitch())
+	if menu_cols() == 1: return Rect2(360, 130 + menu_dy, 560, 90 + menu_items.size() * menu_pitch())
 	return Rect2(230, 130, 820, 90 + menu_rows() * menu_pitch())
 
 func objective_pos() -> Vector2:
@@ -8416,7 +8463,7 @@ func draw_hud(o: Vector2, f: Font) -> void:
 		Art.panel(self, Rect2(o + mpr.position, mpr.size), 0.97)
 		var mts: int = 20
 		while mts > 13 and Art.tw(f, menu_title, mts) > mpr.size.x - 36.0: mts -= 1
-		hs(f, o, Vector2(mpr.position.x, 170), menu_title, mts, Art.UI_BRASS, HORIZONTAL_ALIGNMENT_CENTER, mpr.size.x)
+		hs(f, o, Vector2(mpr.position.x, mpr.position.y + 40.0), menu_title, mts, Art.UI_BRASS, HORIZONTAL_ALIGNMENT_CENTER, mpr.size.x)
 		for i in menu_items.size():
 			var mp: float = menu_pitch()
 			var mr: Rect2 = menu_rect(i)
