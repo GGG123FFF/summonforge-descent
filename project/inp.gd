@@ -60,6 +60,7 @@ func _defaults() -> void:
 	_k("block", KEY_V); _jb("block", JOY_BUTTON_Y)
 	_k("lock", KEY_T); _jb("lock", JOY_BUTTON_LEFT_STICK)
 	_k("elem", KEY_Q); _jb("elem", JOY_BUTTON_RIGHT_STICK)
+	_k("totem", KEY_G)        # calling the totem: its own key, or hold the element button (totem_tick)
 	_k("restart", KEY_R); _jb("restart", JOY_BUTTON_START)
 	_jb("slot_prev", JOY_BUTTON_LEFT_SHOULDER); _jb("slot_next", JOY_BUTTON_RIGHT_SHOULDER)
 	_ja("row_prev", JOY_AXIS_TRIGGER_LEFT, 1.0); _ja("row_next", JOY_AXIS_TRIGGER_RIGHT, 1.0)
@@ -168,11 +169,11 @@ func _process(_d: float) -> void:
 func _reset_defaults() -> void:
 	for a in ACTIONS + ["restart"]:
 		if InputMap.has_action(a): InputMap.action_erase_events(a)
-	for a in ["pg_prev", "pg_next", "advance"]: InputMap.action_erase_events(a)
+	for a in ["pg_prev", "pg_next", "advance", "totem"]: InputMap.action_erase_events(a)
 	_defaults(); _sync()
 
 const SHORT_ACT := {"attack": "Attack", "block": "Block / parry", "bow": "Bow", "lock": "Lock-on", "roll": "Dodge roll", "interact": "Interact / use",
-	"elem": "Next element", "restart": "Menu", "slot_prev": "Previous slot", "slot_next": "Next slot", "row_prev": "Previous row", "row_next": "Next row",
+	"elem": "Next element, hold: totem", "restart": "Menu", "slot_prev": "Previous slot", "slot_next": "Next slot", "row_prev": "Previous row", "row_next": "Next row",
 	"inventory": "Inventory", "up": "Move", "down": "Move", "left": "Move", "right": "Move"}
 
 # what a pad button or trigger currently does, read from the live bindings so a custom layout shows correctly
@@ -338,7 +339,25 @@ func _draw_ov() -> void:
 
 # ---- controls page (title Options and in-game pause)
 const PAGE := [["Move", "up"], ["Interact / use what's in hand", "interact"], ["Attack with your weapon (hold to charge)", "attack"], ["Dodge roll", "roll"], ["Block / parry", "block"],
-	["Hotbar slot: previous / next", "slot_prev"], ["Hotbar row: previous / next", "row_prev"], ["Inventory", "inventory"], ["Lock-on", "lock"], ["Next element", "elem"], ["Menu", "restart"]]
+	["Hotbar slot: previous / next", "slot_prev"], ["Hotbar row: previous / next", "row_prev"], ["Inventory", "inventory"], ["Lock-on", "lock"], ["Next element.  Hold: call your totem", "elem"], ["Menu", "restart"]]
+
+# The element button does two jobs: a tap picks the next element, holding it calls your totem. Call this once a frame.
+# "" nothing, "tap", or "call"
+const TOT_HOLD := 0.35
+var tot_t := 0.0
+var tot_done := true
+func totem_tick(dt: float) -> String:
+	if Input.is_action_just_pressed("totem"): return "call"
+	return totem_step(dt, Input.is_action_just_pressed("elem"), Input.is_action_pressed("elem"))
+func totem_step(dt: float, just: bool, down: bool) -> String:
+	if just: tot_t = 0.0; tot_done = false
+	if tot_done: return ""
+	if not down: tot_done = true; return "tap"
+	tot_t += dt
+	if tot_t < TOT_HOLD: return ""
+	tot_done = true; return "call"
+func totem_held() -> float: return 0.0 if tot_done else clampf(tot_t / TOT_HOLD, 0.0, 1.0)
+func totem_how() -> String: return "Hold " + pname("elem") if pad_last else "G"
 
 func short(ev: InputEvent) -> String:
 	if ev is InputEventKey:
@@ -376,13 +395,13 @@ func draw_controls(ci: CanvasItem, r: Rect2) -> void:
 const PLAY := ["attack", "roll", "block", "interact", "inventory", "restart", "lock", "elem", "slot_prev", "slot_next", "row_prev", "row_next"]
 const MOVES := ["up", "down", "left", "right"]
 const ROWN := {"attack": "Attack", "roll": "Dodge roll, and back in menus", "block": "Block and parry", "interact": "Interact, and OK in menus", "inventory": "Inventory", "restart": "Menu",
-	"lock": "Lock on, and ride the Cloudwing", "elem": "Next element", "slot_prev": "Hotbar slot: previous", "slot_next": "Hotbar slot: next", "row_prev": "Hotbar row: previous", "row_next": "Hotbar row: next",
+	"lock": "Lock on, and ride the Cloudwing", "elem": "Next element, and hold to call your totem", "slot_prev": "Hotbar slot: previous", "slot_next": "Hotbar slot: next", "row_prev": "Hotbar row: previous", "row_next": "Hotbar row: next",
 	"up": "Walk up", "down": "Walk down", "left": "Walk left", "right": "Walk right"}
 const PADN := {0: "A", 1: "B", 2: "X", 3: "Y", 4: "View", 6: "Menu", 7: "L3", 8: "R3", 9: "LB", 10: "RB", 15: "Extra", 16: "Paddle 1", 17: "Paddle 2", 18: "Paddle 3", 19: "Paddle 4"}
 # keys that always do one thing: changing them would leave two jobs on one key
-const FIXED := {KEY_TAB: "the hotbar row", KEY_K: "skipping the tutorial", KEY_C: "the mine cart", KEY_M: "the Cloudwing", KEY_B: "the farm editor", KEY_ENTER: "OK", KEY_KP_ENTER: "OK", KEY_ESCAPE: "going back",
+const FIXED := {KEY_TAB: "the hotbar row", KEY_K: "skipping the tutorial", KEY_C: "the mine cart", KEY_M: "the Cloudwing", KEY_B: "the farm editor", KEY_G: "calling your totem", KEY_ENTER: "OK", KEY_KP_ENTER: "OK", KEY_ESCAPE: "going back",
 	KEY_UP: "walking", KEY_DOWN: "walking", KEY_LEFT: "walking", KEY_RIGHT: "walking", KEY_F2: "the button layout", KEY_F3: "the game itself", KEY_F10: "the button layout"}
-const SPARE := [KEY_G, KEY_H, KEY_N, KEY_O, KEY_P, KEY_L, KEY_U, KEY_Y, KEY_X]
+const SPARE := [KEY_H, KEY_N, KEY_O, KEY_P, KEY_L, KEY_U, KEY_Y, KEY_X]
 const WAIT_MS := 6000
 const BL := Rect2(150, 16, 980, 688)
 
@@ -411,7 +430,7 @@ func def_evs(a: String, pad: bool) -> Array:
 	if _def.is_empty():
 		var keep := {}
 		for q in PLAY + MOVES: keep[q] = InputMap.action_get_events(q); InputMap.action_erase_events(q)
-		for q in ["pg_prev", "pg_next", "advance"]: InputMap.action_erase_events(q)
+		for q in ["pg_prev", "pg_next", "advance", "totem"]: InputMap.action_erase_events(q)
 		_defaults()
 		for q in PLAY + MOVES:
 			_def[q] = InputMap.action_get_events(q); InputMap.action_erase_events(q)

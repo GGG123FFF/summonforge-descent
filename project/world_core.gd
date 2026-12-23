@@ -1750,16 +1750,7 @@ func house_menu() -> void:
 		call_deferred("house_menu")
 		return false)
 
-func totem_menu() -> void:
-	var its: Array = []
-	for i in G.TOTEMS.size():
-		its.append({"label": "%s%s: %s" % ["> " if int(G.s.get("totem", 0)) == i else "", G.TOTEMS[i].n, G.TOTEMS[i].perk], "id": str(i)})
-	its.append({"label": "Done", "id": "done"})
-	open_menu("Choose your totem  (%s)" % ("ready today" if G.totem_ready() else "spent today, wakes tomorrow"), its, func(i):
-		if i == "done": return false
-		G.s.totem = int(i); G.save(); toast("Totem: %s." % G.TOTEMS[int(i)].n, 1.8)
-		call_deferred("totem_menu")
-		return false)
+func totem_menu() -> void: pass      # world_temple.gd
 
 func build_menu() -> void:
 	var its: Array = []
@@ -6043,7 +6034,7 @@ func pause_menu() -> void:
 	open_menu("Day %d  ·  %s  ·  %s" % [G.s.day, clock_s(), G.season_name()], [
 		{"label": "Resume", "id": "r"}, {"label": "Pin something", "id": "pin"}, {"label": "Bag", "id": "bag"}, {"label": "Journal", "id": "journal"}, {"label": "Skills", "id": "skills"}, {"label": "Social", "id": "social"}, {"label": "Calendar", "id": "calendar"}, {"label": "Map", "id": "map"}, {"label": "Collections", "id": "coll"}, {"label": "Card book" + ("  (%d new)" % G.s.get("cg", {}).get("new", {}).size() if not G.s.get("cg", {}).get("new", {}).is_empty() else ""), "id": "book"}, {"label": "Missions%s" % (("  (%d ready!)" % G.missions_ready()) if G.missions_ready() > 0 else ""), "id": "next"},
 		{"label": ("Whistle for %s: turn the herd out" % G.dog_name()) if G.dog_herds() and room == "" and area_of(P.pos) == "farm" and not G.s.herd.is_empty() else "", "id": "whistle"},
-		{"label": "Totem: %s" % G.TOTEMS[int(G.s.get("totem", 0))].n, "id": "totem"}, {"label": "Farm editor (B)", "id": "editor"}, {"label": "Build on the farm", "id": "build"}, {"label": "Change look", "id": "look"},
+		{"label": "Totem: %s  %d%%" % [G.TOTEMS[G.tot_i()].n, int(G.tot_ch())], "id": "totem"}, {"label": "Farm editor (B)", "id": "editor"}, {"label": "Build on the farm", "id": "build"}, {"label": "Change look", "id": "look"},
 		{"label": "Game mode: %s" % ("Creative" if bool(G.s.get("creative", false)) else "Survival"), "id": "mode"},
 		{"label": "Options", "id": "opt"}, {"label": "Save and quit to title", "id": "quit"}], func(a):
 		match a:

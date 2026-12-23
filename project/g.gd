@@ -318,12 +318,69 @@ const TOOL_NAMES := [
 	["Fishing rod", "Copper rod", "Iron rod", "Gold rod", "Iridium rod"]
 ]
 const FURN := {"rug": {"n": "Rug", "cost": 120, "c": 2}, "lamp": {"n": "Lamp", "cost": 90, "c": 2}, "table": {"n": "Table", "cost": 200, "c": 3}, "plant": {"n": "Potted plant", "cost": 60, "c": 1}, "bookcase": {"n": "Bookcase", "cost": 320, "c": 4}}
+# v2.4: the totem beside you. It's always with you in a fight. Fighting fills its charge (s.tot_ch, one for each totem, kept
+# with the save), and a full charge can be called. It grows with every guardian you lay to rest (tot_rank), and each has one
+# deepening to earn (tot_deep_ok). Only the money side is once a day: tot_first(), the first floor or fight of the day.
 const TOTEMS := [
-	{"n": "Tarot Summoner", "perk": "A spirit fights beside you. Fights pay +25% gold.", "tint": Color(0.9, 0.75, 1.0)},
-	{"n": "Stonewarden Knight", "perk": "+3 health, +15% sword damage, big hits hurt 1 less.", "tint": Color(0.78, 0.86, 1.0)},
-	{"n": "Fox-fire Mage", "perk": "Bow arrows hit twice as hard and ignite. Faster rolls.", "tint": Color(1.0, 0.78, 0.7)},
-	{"n": "Thorn Warden", "perk": "Heals 1 health every 18s. Rocks break in one hit, +1 ore.", "tint": Color(0.75, 1.0, 0.78)},
+	{"n": "Tarot Summoner", "tint": Color(0.9, 0.75, 1.0), "col": Color("c79bff"), "call": "The Full Hand",
+		"deep": "Beaten at cards five times, it deals you in: the hand stays three seconds longer.", "need": "Win five card games in the valley"},
+	{"n": "Stonewarden Knight", "tint": Color(0.78, 0.86, 1.0), "col": Color("8fbcff"), "call": "Hold the Line",
+		"deep": "With Brann's rivets in its shield, holding the line mends a heart as well.", "need": "4 hearts with Brann, and 10 ore for the rivets"},
+	{"n": "Fox-fire Mage", "tint": Color(1.0, 0.78, 0.7), "col": Color("ff9a5a"), "call": "Fox-fire Ring",
+		"deep": "It's seen what lives under floor ten. The ring reaches further and burns for twice as long.", "need": "Clear floor 10 of the Descent"},
+	{"n": "Thorn Warden", "tint": Color(0.75, 1.0, 0.78), "col": Color("8ee07a"), "call": "Thicket",
+		"deep": "With a cutting from Wren's wood, the thicket holds longer and mends one more heart.", "need": "4 hearts with Wren, once you've been to Thornwood"},
 ]
+const TOT_HIT := 1.5
+const TOT_KILL := 4.0
+const TOT_PARRY := 8.0
+
+func tot_i() -> int: return clampi(int(s.get("totem", 0)), 0, 3)
+func tot_rank() -> int: return clampi(int(s.bosses), 0, 4)
+func tot_ch(i: int = -1) -> float: return float(s.get("tot_ch", [0, 0, 0, 0])[tot_i() if i < 0 else i])
+func tot_set(v: float, i: int = -1) -> void:
+	if not s.has("tot_ch"): s["tot_ch"] = [0.0, 0.0, 0.0, 0.0]
+	s.tot_ch[tot_i() if i < 0 else i] = clampf(v, 0.0, 100.0)
+func tot_add(v: float) -> bool:                  # true when this is what filled it
+	var was: float = tot_ch()
+	tot_set(was + v); return was < 100.0 and tot_ch() >= 100.0
+func tot_deep(i: int) -> bool: return flag_get("tot_deep%d" % i)
+func tot_deep_ok(i: int) -> bool:
+	match i:
+		0:
+			var n := 0
+			for v in s.get("cg", {}).get("w", {}).values(): n += int(v)
+			return n >= 5
+		1: return hearts("brann") >= 4 and int(s.ore) >= 10
+		2: return int(s.descent_best) >= 10
+		3: return hearts("wren") >= 4 and flag_get("thorn_seen")
+	return false
+func tot_deepen(i: int) -> bool:
+	if tot_deep(i) or not tot_deep_ok(i): return false
+	if i == 1: s.ore = int(s.ore) - 10
+	set_flag("tot_deep%d" % i); save(); return true
+# how long a call lasts, how far it reaches and how hard it lands, at your rank
+func tot_dur(i: int) -> float: return [8.0 + (3.0 if tot_deep(0) else 0.0), 5.0 + 0.5 * float(tot_rank()), 0.0, 2.5 + 0.25 * float(tot_rank()) + (1.0 if tot_deep(3) else 0.0)][i]
+func tot_reach(i: int) -> float: return [600.0, 120.0, 170.0 + 10.0 * float(tot_rank()) + (40.0 if tot_deep(2) else 0.0), 210.0 + 10.0 * float(tot_rank())][i]
+func tot_hit(i: int) -> float: return [1.0 + 0.15 * float(tot_rank()), 0.0, 5.0 + float(tot_rank()), 0.0][i]
+func tot_mend(i: int) -> int: return [0, 2 if tot_deep(1) else 0, 0, 2 + (2 if tot_deep(3) else 0)][i]      # in half hearts
+func tot_regen() -> float: return 18.0 - 1.5 * float(tot_rank())
+func tot_sword() -> float: return 1.15 + 0.025 * float(tot_rank())
+
+func tot_always(i: int) -> String:
+	match i:
+		0: return "A spirit fights beside you, a little harder for every guardian you've laid to rest. The day's first floor pays 25% more gold."
+		1: return "+1½ hearts, +%d%% weapon damage, and the big hits hurt half a heart less." % int(round((tot_sword() - 1.0) * 100.0))
+		2: return "Arrows hit twice as hard and set fire to things, and you roll sooner. Other weapons hit 15% softer."
+	return "Mends half a heart every %d seconds. Rocks break in one hit, and give 1 more ore on the day's first floor." % int(round(tot_regen()))
+func tot_call_text(i: int) -> String:
+	match i:
+		0: return "Three spirits deal themselves in for %d seconds." % int(tot_dur(0))
+		1: return "Nothing gets past the shield for %s seconds, and whatever hits it is knocked silly.%s" % [String.num(tot_dur(1), 1).trim_suffix(".0"), " Mends a heart." if tot_deep(1) else ""]
+		2: return "A ring of fire bursts out of you, and everything it touches keeps burning."
+	return "Thorns hold everything near you for %s seconds. Mends %d heart%s." % [String.num(tot_dur(3), 1).trim_suffix(".0"), tot_mend(3) / 2, "" if tot_mend(3) == 2 else "s"]
+# the money side: once a day, for the first floor or fight of it (it was the whole totem before v2.4)
+func tot_first() -> bool: return not bool(fight.get("toff", false))
 const MODS := {"swarm": "Swarm: more foes", "champ": "Champions: one tough foe", "bounty": "Bountiful: +50% gold", "frail": "Frail: foes are weaker", "quiet": "Quiet: fewer foes"}
 const HOUSE_NAMES := ["Cottage", "Homestead", "Manor"]
 const DANI_TIERS := [{"n": "Waterer", "cost": 150, "wage": 12}, {"n": "Harvester", "cost": 400, "wage": 25}, {"n": "Planter", "cost": 800, "wage": 40}]
@@ -619,7 +676,7 @@ func pet_day(news: Array) -> void:
 			s.gold += take
 			news.append("%s left %dg on the doorstep. You decide not to ask." % [p.name, take])
 
-const VERSION := "2.3.0"
+const VERSION := "2.4.0"
 const VERSION_DATE := "23 Dec 2026"
 # mine easter eggs by floor (found in the hidden chambers); EGGS holds what they say and give
 const MINE_EGGS := {2: "duck", 3: "frog", 4: "bell", 5: "ghost", 8: "cat", 9: "bat", 11: "totem", 13: "rock", 17: "bard", 21: "jon", 25: "map", 33: "dev", 42: "answer"}
@@ -649,6 +706,7 @@ func el_col() -> Color:
 		if bool(s.elems[k]): return EL_COL[k]
 	return Color(0, 0, 0, 0)
 
+# is the day's first floor (the one the money perks are for) still to come?
 func totem_ready() -> bool:
 	return int(s.get("totem_day", -1)) != int(s.day)
 
@@ -798,7 +856,7 @@ func look_sheet() -> String:
 	return "hl_%s%d%d%d" % ["MF"[clampi(int(l[0]), 0, 1)], clampi(int(l[1]), 0, 3) + 1, clampi(int(l[2]), 0, 4), clampi(int(l[3]), 0, 3)]
 
 func ensure() -> void:
-	var d := {"xp": {}, "mail": [], "shipped": {}, "summary": {}, "forage": [], "fday": 0, "totem": 0, "cloud": false, "fpos": {}, "look": [0, 1, 0, 1], "en": 100.0, "tools": [0, 0, 0, 0, 0, 0], "q": {}, "wx": 0, "dani_t": 0, "house": 0, "furn": [], "decor": [], "bin": 0, "hv": 0, "ranch": 0}
+	var d := {"xp": {}, "mail": [], "shipped": {}, "summary": {}, "forage": [], "fday": 0, "totem": 0, "tot_ch": [0.0, 0.0, 0.0, 0.0], "cloud": false, "fpos": {}, "look": [0, 1, 0, 1], "en": 100.0, "tools": [0, 0, 0, 0, 0, 0], "q": {}, "wx": 0, "dani_t": 0, "house": 0, "furn": [], "decor": [], "bin": 0, "hv": 0, "ranch": 0}
 	for k in d:
 		if not s.has(k): s[k] = d[k]
 	if s.dani and int(s.dani_t) < 1: s.dani_t = 1
@@ -893,7 +951,7 @@ func fresh() -> void:
 		"gold": 60, "day": 1, "time": 7.0, "seeds": {"turnip": 6, "potato": 2}, "crops": {}, "ore": 0, "plots": {},
 		"seed_sel": "turnip", "tool": "auto", "pack_rows": 3, "hb_row": 0, "hb_sel": 0, "last_weapon": "sword", "drops": [], "friend": {"ashe": 0, "marta": 0, "brann": 0, "wick": 0, "tolly": 0}, "talked": {}, "gifted": {}, "gave": {},
 		"bosses": 0, "descent_best": 0, "mine_best": 0, "arena_best": 0, "chapter": 1, "intro": false, "elems": [false, false, false, false], "elem_sel": 0,
-		"look": [0, 1, 0, 1], "totem": 0, "cloud": false, "fpos": {}, "en": 100.0, "tools": [0, 0, 0, 0, 0, 0], "q": {}, "wx": 0, "dani_t": 0, "house": 0, "furn": [], "decor": [], "bin": 0, "hv": 0, "dani": false, "herd": [{"k": "hen", "fed": false, "ready": false, "pet": false, "love": 0}], "feed": 5, "forge": 0, "plate": 0, "camp": 0, "bars": 0, "lantern": false, "pos": [1000.0, 760.0], "runes": [false, false, false, false, false, false], "ch1_done": false, "flags": {},
+		"look": [0, 1, 0, 1], "totem": 0, "tot_ch": [0.0, 0.0, 0.0, 0.0], "cloud": false, "fpos": {}, "en": 100.0, "tools": [0, 0, 0, 0, 0, 0], "q": {}, "wx": 0, "dani_t": 0, "house": 0, "furn": [], "decor": [], "bin": 0, "hv": 0, "dani": false, "herd": [{"k": "hen", "fed": false, "ready": false, "pet": false, "love": 0}], "feed": 5, "forge": 0, "plate": 0, "camp": 0, "bars": 0, "lantern": false, "pos": [1000.0, 760.0], "runes": [false, false, false, false, false, false], "ch1_done": false, "flags": {},
 		"xp": {}, "mail": [{"who": "Elder Ashe", "text": "Welcome to Lanternrest, little thread. The farm is yours now. Plant what Marta sells, keep the rows watered, and come and see me in the village."}], "shipped": {}, "summary": {}, "forage": [], "fday": 0, "creative": false,
 	}
 	pack_reset(); spill.clear()

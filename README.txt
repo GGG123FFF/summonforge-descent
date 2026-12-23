@@ -1,5 +1,5 @@
 Engine: run-linux.sh / run-windows.bat expect Godot 4.3 at linux/godot or windows\godot.exe (not in git, too big; get them from the zip or godotengine.org).
-Summonforge Descent 2.3 - the whole game: farm, village, mine, Descent, and the story from the first morning to the last lamp.
+Summonforge Descent 2.4 - the whole game: farm, village, mine, Descent, and the story from the first morning to the last lamp.
 Run: Linux/Deck ./run-linux.sh   Windows run-windows.bat
 
 STEAM DECK STANDALONE BUILD (no editor needed)
@@ -45,7 +45,9 @@ FARM DEPTH (new)
 - Weather: rain waters everything, storms and winter snow do not help crops. The shipping bin now pays (x1.2) at dawn.
 - Dani has three tiers: Waterer 150g, Harvester 400g, Planter 800g, with a daily wage.
 - Your house door: upgrade to Homestead/Manor, buy furniture for comfort (more energy). Pause > Build places decor on the farm. Pause > Change look picks body, skin, outfit and hair colour.
-- Pause > Totem: Summoner (spirit ally, +25% gold), Knight (+3 health, tougher), Fox-fire Mage (strong arrows, fast rolls), Thorn Warden (regen, rocks break in one hit).
+- Totems: one walks with you, and it's always there in a fight. Fighting fills the ring under your hearts; when it's full, hold the element button (R3) or press G to call it.
+  Summoner: a spirit ally / three of them. Knight: more hearts and damage / nothing gets through. Fox-fire Mage: burning arrows, quick rolls / a ring of fire. Thorn Warden: slow healing / holds everything near you.
+  Change it from the pause menu or in the Hall of Totems (the temple), where each can also be deepened once. The altar fills its charge once a day when all four circles are awake.
 
 VILLAGE (new)
 - Birthdays (Dani 5, Tolly 9, Ashe 12, Wick 16, Marta 19, Brann 24 of each 28-day year): gifts count triple. Last day of each season is the Lantern Fair: gifts x2 and the bin pays +25%.

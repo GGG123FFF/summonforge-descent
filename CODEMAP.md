@@ -346,3 +346,11 @@ Not ported yet (export skips them): Terrain (tr_*) and Set traps (set_*), the Va
 - `COURT` can't be built on; `farm_migrate` step 2 pays back or moves what an old save had there.
 - Folk tag `hall` = you've been in the hall. Wild foes roam the temple, so keep its middle ground open.
 - Shots: `at_X_Y` takes `--runes` (all four awake, four guardians down), `--rain`, `--menu`.
+
+## v2.4: totems
+- Data and all the numbers: `TOTEMS` and the `tot_*` functions in g.gd. The words are built from the same numbers (`tot_always`, `tot_call_text`), so change a number there and the text follows. Saved: `s.totem`, `s.tot_ch` (charge, one each), flags `tot_deep0..3`, `s.altar_day`.
+- `tot()` in combat.gd is now the totem on every floor. Before, it was spent after the day's first floor. Only the money side is once a day: `G.tot_first()` (`fight.toff`, `s.totem_day`).
+- Fights: `totem_call`, `totem_tick`, `tot_fill`, `draw_totem_hud`. `tc_busy` marks the totem's own blows, which don't charge it. Out of doors: `totem_out_call` and friends in world_temple.gd.
+- Button: `Inp.totem_tick(dt)` gives "tap" (next element), "call" (held 0.35 s, or G). G is a FIXED key. Call it once a frame, from one place.
+- `Art.totem_badge` draws the ring and icon everywhere. Choosing, reading and deepening: `totem_menu`, `totem_ask` (world_temple.gd).
+- Shots: combat `--shot --totem=N` with `--tfull`, `--tcall`, `--tpause`; hall `in_tmhall-560_340` with `--tot=N --mix`.

@@ -312,6 +312,27 @@ func totem_fight(ci: CanvasItem, feet: Vector2, face: Vector2, moving: bool, swi
 	ci.draw_texture_rect_region(t, Rect2(feet + Vector2(-sz.x * 0.5, -sz.y + 3.0 * sc), sz), Rect2(fr * fw, (blk * 4 + d) * fh, fw, fh), tint)
 	return true
 
+# ---- the totem's badge (v2.4): its own shape and colour in a ring that fills with charge. While a call's running the ring
+# counts it down in white. k is anything in `up` seconds left of `dur`; err shakes it
+const TOT_ICON := [
+	["..######....", ".#......#...", ".#..##..###.", ".#.####.#..#", ".#.####.#..#", ".#..##..#..#", ".#..##..#..#", ".#......#..#", "..######...#", "...#.......#", "....########", "............"],
+	["............", ".####..####.", ".#..####..#.", ".#...##...#.", ".#...##...#.", ".#.######.#.", ".#...##...#.", ".#...##...#.", "..#..##..#..", "...#.##.#...", "....####....", ".....##....."],
+	["......#.....", ".....##.....", "....###..#..", "...####.##..", "..#####.##..", "..#########.", ".##########.", ".####..####.", ".###....###.", "..##....##..", "...##..##...", "....####...."],
+	[".....##.....", "....####....", "...##.###...", "..###.####..", ".####.#####.", ".##.#.#.###.", ".###.##.###.", ".####.#####.", "..###.####..", "....#.#.....", ".....##.....", ".....##....."]]
+func totem_badge(ci: CanvasItem, at: Vector2, i: int, ch: float, left: float = 0.0, err: float = 0.0, held: float = 0.0) -> void:
+	var c: Color = G.TOTEMS[i].col
+	var t: float = float(Time.get_ticks_msec()) / 1000.0
+	var full: bool = ch >= 100.0
+	if err > 0.0: at.x += sin(err * 60.0) * 4.0
+	if full and left <= 0.0: ci.draw_circle(at, 25.0 + 2.0 * sin(t * 4.0), Color(c, 0.28))
+	ci.draw_circle(at, 21.0, Color("10201f")); ci.draw_arc(at, 19.0, 0, TAU, 32, Color(1, 1, 1, 0.14), 4.0)
+	if left > 0.0: ci.draw_arc(at, 19.0, -PI / 2.0, -PI / 2.0 + TAU * left, 32, Color.WHITE, 4.0)
+	elif ch > 0.5: ci.draw_arc(at, 19.0, -PI / 2.0, -PI / 2.0 + TAU * ch / 100.0, 32, Color("e05a4a") if err > 0.0 else c, 4.0)
+	if held > 0.0: ci.draw_arc(at, 24.0, -PI / 2.0, -PI / 2.0 + TAU * held, 32, Color.WHITE, 2.0)
+	var ic: Color = c if full or left > 0.0 else c.lerp(Color("5a6a68"), 0.55)
+	for y in 12:
+		for x in 12: if TOT_ICON[i][y][x] == "#": ci.draw_rect(Rect2(at + Vector2(-12 + x * 2, -12 + y * 2), Vector2(2, 2)), ic)
+
 # ---- farm animals (ranch sheets): blocks of 4 direction rows (down, up, right, left): 0 walk, 1 idle
 var an_info := {}
 

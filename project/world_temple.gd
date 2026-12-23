@@ -191,7 +191,7 @@ func vx_world_interact(id: String) -> bool:
 			if hall_open(): enter_room("tmhall")
 			else: say_lines([{"who": "", "text": "There's no handle and no lock. There are four little windows over it, all dark, and you'd swear it's waiting for one of them."}])
 			return true
-		"tm:altar": say_lines(altar_lines()); return true
+		"tm:altar": altar_full(); return true
 	return super(id)
 
 func statue_whisper() -> void:
@@ -245,12 +245,96 @@ func vx_interact(id: String) -> bool:
 	if not id.begins_with("tot:"): return super(id)
 	totem_ask(int(id.substr(4))); return true
 
+# ---- choosing, reading and deepening a totem: the same talk in the hall and from the pause menu (v2.4)
+func totem_menu() -> void:
+	var its: Array = []
+	for i in G.TOTEMS.size(): its.append({"label": "%s%s   %d%%" % [G.TOTEMS[i].n, "  (with you)" if G.tot_i() == i else "", int(G.tot_ch(i))], "id": str(i)})
+	its.append({"label": "Done", "id": "done"})
+	open_menu("Your totem", its, func(c):
+		if c == "done": return false
+		totem_ask(int(c)); return false)
+
+func totem_lines(i: int) -> Array:
+	var n: String = G.TOTEMS[i].n
+	var l: Array = [{"who": n, "text": "Always: " + G.tot_always(i)}, {"who": n, "text": "%s, when it's charged (%s): %s" % [G.TOTEMS[i].call, Inp.totem_how(), G.tot_call_text(i)]}]
+	if G.tot_deep(i): l.append({"who": n, "text": G.TOTEMS[i].deep})
+	elif G.tot_deep_ok(i): l.append({"who": n, "text": "It's ready to be deepened. " + ("Do it here." if room == "tmhall" else "Go and see it in the Hall of Totems.")})
+	else: l.append({"who": n, "text": "It could go deeper. %s, then come to the Hall of Totems." % G.TOTEMS[i].need})
+	return l
+
 func totem_ask(i: int) -> void:
-	var tt: Dictionary = G.TOTEMS[i]
-	if int(G.s.get("totem", 0)) == i: say_lines([{"who": String(tt.n), "text": String(tt.perk)}, {"who": "", "text": "It's already with you."}]); return
-	say_lines([{"who": String(tt.n), "text": String(tt.perk)}], func():
-		open_menu("Walk with the %s?" % tt.n, [{"label": "Yes", "id": "y"}, {"label": "Not now", "id": "n"}], func(c):
-			if c == "y": G.s.totem = i; fx_burst(Vector2(TH_AT[i].x, 250), tt.tint, 18, 90.0, 60.0); Sfx.play("levelup", -4.0); G.save(); toast("The %s steps down." % tt.n, 2.2)
+	say_lines(totem_lines(i), func():
+		var its: Array = []
+		if room == "tmhall" and not G.tot_deep(i) and G.tot_deep_ok(i): its.append({"label": "Deepen it" + ("  (10 ore)" if i == 1 else ""), "id": "deep"})
+		if G.tot_i() != i: its.append({"label": "Walk with it", "id": "y"})
+		if its.is_empty(): return
+		its.append({"label": "Not now", "id": "n"})
+		open_menu(String(G.TOTEMS[i].n), its, func(c):
+			var at: Vector2 = Vector2(TH_AT[i].x, 250) if room == "tmhall" else P.pos + Vector2(0, -20)
+			if c == "deep" and G.tot_deepen(i): fx_burst(at, G.TOTEMS[i].col, 30, 120.0, 80.0); Sfx.play("fanfare", -4.0); say_lines([{"who": String(G.TOTEMS[i].n), "text": G.TOTEMS[i].deep}])
+			if c == "y": G.s.totem = i; fx_burst(at, G.TOTEMS[i].col, 18, 90.0, 60.0); Sfx.play("levelup", -4.0); G.save(); toast("The %s walks with you." % G.TOTEMS[i].n, 2.2)
+			return false)
+		menu_dy = 300.0)
+
+# ---- calling it out of doors, against what roams the temple
+var wt_t := 0.0          # seconds the shield or the spirits have left
+var wt_shot := 0.0
+var wt_err := 0.0
+
+func wild_kill(m: Dictionary) -> void:
+	super(m)
+	if G.tot_add(G.TOT_KILL * 2.0): pop(P.pos + Vector2(0, -78), "%s is ready" % G.TOTEMS[G.tot_i()].call, G.TOTEMS[G.tot_i()].col, 17); Sfx.play("power", -8.0)
+
+func totem_out() -> bool: return room == "" and not flying and mounted < 0 and (area_of(P.pos) == "temple" or wh < wmax())
+
+func wild_actions(v: Vector2) -> void:
+	super(v)
+	var dt: float = get_process_delta_time()
+	wt_err = maxf(0.0, wt_err - dt)
+	if wt_t > 0.0: wt_t -= dt; totem_out_tick(dt)
+	if Inp.totem_tick(dt) == "call" and totem_out(): totem_out_call()
+
+func totem_out_call() -> bool:
+	var i: int = G.tot_i()
+	var c: Color = G.TOTEMS[i].col
+	if wt_t > 0.0 or G.tot_ch() < 100.0:
+		wt_err = 0.4; Sfx.play("cancel", -6.0); pop(P.pos + Vector2(0, -60), "Still running" if wt_t > 0.0 else "%d%% charged. Fight to fill it" % int(G.tot_ch()), Color("ffb0a0"), 15); return false
+	G.tot_set(0.0); wt_shot = 0.0
+	pop(P.pos + Vector2(0, -74), String(G.TOTEMS[i].call) + "!", c, 22); fx_burst(P.pos, c, 26, 150.0, 60.0); shake(5.0); Sfx.play("levelup", -4.0)
+	fx.append({"p": P.pos, "v": Vector2.ZERO, "t": 0.0, "life": 0.45, "c": Color(c, 0.9), "s": 0.0, "ring": minf(G.tot_reach(i), 230.0)})
+	if i < 2: wt_t = G.tot_dur(i)
+	if i == 1: w_inv = maxf(w_inv, G.tot_dur(1))
+	for m in wilds.duplicate():
+		var d: float = m.pos.distance_to(P.pos)
+		if i == 2 and d <= G.tot_reach(2): m.hp -= G.tot_hit(2) * G.dmg_mult(); m.hurt = 0.3; m.kb = (m.pos - P.pos).normalized() * 300.0
+		if i == 3 and d <= G.tot_reach(3): m.st = "rec"; m.t = G.tot_dur(3)
+		if m.hp <= 0.0: wild_kill(m); wilds.erase(m)
+	wh = mini(wmax(), wh + G.tot_mend(i)); return true
+
+func totem_out_tick(dt: float) -> void:
+	wt_shot -= dt
+	if G.tot_i() != 0 or wt_shot > 0.0: return
+	wt_shot = 0.5
+	var best = null
+	for m in wilds: if m.pos.distance_to(P.pos) < 320.0 and (best == null or m.pos.distance_to(P.pos) < best.pos.distance_to(P.pos)): best = m
+	if best == null: return
+	best.hp -= G.tot_hit(0) * G.dmg_mult(); best.hurt = 0.2; fx_burst(best.pos + Vector2(0, -10), G.TOTEMS[0].col, 7, 80.0, 20.0)
+	if best.hp <= 0.0: wild_kill(best); wilds.erase(best)
+
+func draw_wild_hearts(o: Vector2) -> void:
+	super(o)
+	if not totem_out(): return
+	var i: int = G.tot_i()
+	Art.totem_badge(self, o + Vector2(36, 176), i, G.tot_ch(), clampf(wt_t / maxf(0.1, G.tot_dur(i)), 0.0, 1.0), wt_err, Inp.totem_held())
+	var tx: String = "%s: %s" % [Inp.totem_how(), G.TOTEMS[i].call]
+	if G.tot_ch() >= 100.0 and wt_t <= 0.0: Art.otext(self, ThemeDB.fallback_font, o + Vector2(68.0 + Art.tw(ThemeDB.fallback_font, tx, 16) * 0.5, 182), tx, 16, G.TOTEMS[i].col, 260.0)
+
+# with all four circles awake, the altar fills your totem up, once a day
+func altar_full() -> void:
+	say_lines(altar_lines(), func():
+		if tm_awake() < 4 or G.tot_ch() >= 100.0 or int(G.s.get("altar_day", -1)) == int(G.s.day): return
+		open_menu("Rest a hand on the altar?", [{"label": "Yes  (charges the %s, once a day)" % G.TOTEMS[G.tot_i()].n, "id": "y"}, {"label": "No", "id": "n"}], func(c):
+			if c == "y": G.s["altar_day"] = int(G.s.day); G.tot_set(100.0); G.save(); fx_burst(TM_ALTAR + Vector2(0, -30), G.TOTEMS[G.tot_i()].col, 26, 120.0, 60.0); Sfx.play("power", -4.0); toast("It goes up your arm like warm water. %s is ready." % G.TOTEMS[G.tot_i()].call, 3.0)
 			return false)
 		menu_dy = 300.0)
 
@@ -267,6 +351,8 @@ func vx_draw_back() -> void:
 		Art.totem_fight(self, Vector2.ZERO, Vector2.DOWN, false, 0.0, t * 1000.0 + float(i) * 300.0, i, Color.WHITE if on else Color(0.62, 0.58, 0.74))
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		var a: float = PI * (0.75 + 0.5 * float(i)) if i < 2 else PI * (1.75 + 0.5 * float(i - 2))
+		Art.totem_badge(self, Vector2(TH_AT[i].x, 292), i, G.tot_ch(i))
+		if G.tot_deep(i): for k in 3: draw_circle(TH_AT[i] + Vector2(-14 + 14 * k, -104), 3.0, G.TOTEMS[i].col)
 		if on: draw_circle(Vector2(640, 444) + Vector2(cos(a) * 148.0, sin(a) * 82.0), 6.0, c)
 	halo(Vector2(640, 440), 200.0, G.TOTEMS[me].tint, 0.10 + 0.02 * sin(t * 1.4))
 

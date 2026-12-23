@@ -173,6 +173,10 @@ func _ready() -> void:
 		if enemies.size() > 1:
 			enemies[1].pos = P.pos + Vector2(-60, 30); hurt_enemy(enemies[1], 2.0, 120.0, P.pos)
 		hurt_fx = 0.3; lost_i = 5; lost_t = 0.4
+		# dev: --tfull a full charge, --tcall a call just made, --tpause the pause menu with the totem's card up
+		if ["--tfull", "--tpause", "--tcall"].any(func(q): return q in OS.get_cmdline_user_args()): G.tot_set(100.0)
+		if "--tcall" in OS.get_cmdline_user_args(): P.block = false; lock = null; totem_call()
+		if "--tpause" in OS.get_cmdline_user_args(): paused = true; ptot = true; psel = 2
 
 func _reset() -> void:
 	P = {"pos": ARENA.get_center(), "face": Vector2.RIGHT, "hp": 12, "maxhp": 12, "cd": 0.0, "combo": 0, "combo_t": 0.0,
@@ -198,11 +202,9 @@ func _reset() -> void:
 		if fmode == "land": say("%s" % G.LANDS[ffloor].n, 2.0)
 		elif fmode == "arena": say("Summonforge Arena: hold ten waves for gold. Die, and the haul is lost.", 3.5)
 		else: say(("Mine floor %d" % ffloor) if fmode == "mine" else ("%s, floor %d" % [G.realm(ffloor).n, ffloor]), 2.5)
-		if G.fight.get("toff", false): say("Your totem is spent for today. It wakes again tomorrow.", 3.0)
-		else: say("%s answers. (Once a day.)" % G.TOTEMS[int(G.s.get("totem", 0))].n, 2.5)
 	else:
 		say("Wave 1 incoming. Read the red tells.", 3.0)
-	P["regen"] = 0.0; P["ally"] = 1.0
+	P["regen"] = 0.0; P["ally"] = 1.0; tc_t = 0.0; tc_err = 0.0; tc_busy = false
 	mod = ""
 	if fmode != "" and fmode != "land" and ffloor >= 2 and not (fmode == "descent" and ffloor % 5 == 0) and rng.randf() < 0.45:
 		mod = ["swarm", "champ", "bounty", "frail", "quiet"][rng.randi() % 5]
@@ -218,7 +220,67 @@ func _reset() -> void:
 	next_wave()
 
 func tot() -> int:
-	return int(G.s.get("totem", 0)) if fmode != "" and not G.fight.get("toff", false) else -1
+	return G.tot_i() if fmode != "" else -1
+
+# ---------------------------------------------------------------- calling the totem (v2.4). What each one does is in g.gd
+var tc_t := 0.0          # seconds left of a call that lasts
+var tc_dur := 1.0
+var tc_shot := 0.0
+var tc_err := 0.0
+var tc_busy := false     # the call's own blows don't fill it again
+
+func tot_fill(v: float) -> void:
+	if tot() < 0 or tc_busy or tc_t > 0.0: return
+	if G.tot_add(v): ftext(P.pos + Vector2(0, -72), "%s is ready" % G.TOTEMS[tot()].call, G.TOTEMS[tot()].col, 18); Sfx.play("power", -8.0)
+
+func totem_call() -> bool:
+	if state != "play" or tot() < 0: return false
+	var i: int = tot()
+	var c: Color = G.TOTEMS[i].col
+	if tc_t > 0.0 or G.tot_ch() < 100.0:
+		tc_err = 0.4; Sfx.play("cancel", -6.0)
+		ftext(P.pos + Vector2(0, -60), "Still running" if tc_t > 0.0 else "%d%% charged. Fight to fill it" % int(G.tot_ch()), Color("ffb0a0"), 16); return false
+	G.tot_set(0.0)
+	ftext(P.pos + Vector2(0, -72), String(G.TOTEMS[i].call) + "!", c, 24); Sfx.play("levelup", -3.0); hit_stop(0.08); shake = 0.2
+	burst(P.pos, c, 24)
+	for k in 2: fx.append({"k": "ring", "pos": P.pos, "r": minf(G.tot_reach(i), 240.0) - float(k) * 40.0, "t": 0.0, "max": 0.5 - float(k) * 0.12, "col": Color(c, 0.9)})
+	tc_busy = true
+	match i:
+		0, 1: tc_dur = G.tot_dur(i); tc_t = tc_dur; tc_shot = 0.0
+		2:
+			for e in enemies.duplicate():
+				if e.hp > 0.0 and e.pos.distance_to(P.pos) <= G.tot_reach(2) + e.r: hurt_enemy(e, G.tot_hit(2), 320.0, P.pos); e.burn = 6.0 if G.tot_deep(2) else 3.0
+		3:
+			for e in enemies: if e.hp > 0.0 and e.pos.distance_to(P.pos) <= G.tot_reach(3) + e.r: stagger(e, G.tot_dur(3)); burst(e.pos, c, 8)
+	tc_busy = false
+	var m: int = mini(G.tot_mend(i), int(P.maxhp - P.hp))
+	if m > 0: P.hp += m; ftext(P.pos + Vector2(0, -50), "+%d" % m, Color("8affa0"))
+	return true
+
+func totem_tick(dt: float) -> void:
+	tc_err = maxf(0.0, tc_err - dt)
+	if tc_t <= 0.0: return
+	tc_t -= dt; tc_shot -= dt
+	if tot() != 0 or tc_shot > 0.0: return
+	tc_shot = 0.5
+	var near: Array = enemies.filter(func(e): return e.hp > 0.0 and e.pos.distance_to(P.pos) < G.tot_reach(0))
+	near.sort_custom(func(a, b): return a.pos.distance_squared_to(P.pos) < b.pos.distance_squared_to(P.pos))
+	if near.is_empty(): return
+	var from: Vector2 = tc_spirit(int(tc_t * 2.0) % 3)
+	projs.append({"team": "p", "tot": true, "pos": from, "v": (near[int(tc_t * 2.0) % mini(3, near.size())].pos - from).normalized() * 560.0, "r": 6.0, "dmg": G.tot_hit(0), "pierce": 0, "hit": [], "life": 1.2})
+
+func tc_spirit(k: int) -> Vector2:
+	var a: float = float(Time.get_ticks_msec()) / 500.0 + float(k) * TAU / 3.0
+	return P.pos + Vector2(cos(a) * 44.0, sin(a) * 20.0 - 30.0)
+
+# under the hearts: the badge, and what holding the button does once it's full
+func draw_totem_hud() -> void:
+	if tot() < 0: return
+	var f := ThemeDB.fallback_font
+	var i: int = tot()
+	Art.totem_badge(self, Vector2(38, 136), i, G.tot_ch(), clampf(tc_t / tc_dur, 0.0, 1.0), tc_err, Inp.totem_held())
+	var tx: String = "%s  %d" % [G.TOTEMS[i].call, int(ceil(tc_t))] if tc_t > 0.0 else ("%s: %s" % [Inp.totem_how(), G.TOTEMS[i].call] if G.tot_ch() >= 100.0 else "")
+	if tx != "": Art.otext(self, f, Vector2(70.0 + Art.tw(f, tx, 16) * 0.5, 142), tx, 16, Color.WHITE if tc_t > 0.0 else G.TOTEMS[i].col, 260.0)
 
 func say(t: String, d: float = 1.2) -> void:
 	msg = t; msg_t = d
@@ -1328,7 +1390,7 @@ func hurt_enemy(e: Dictionary, dmg: float, kb: float, from: Vector2, dot: bool =
 	if not dot:
 		# the number the blow did (tenths, so every hit reads as a whole number), gold for the heavy ones
 		ftext(e.pos + Vector2(rng.randf_range(-10.0, 10.0), -e.r - 26.0), str(int(round(dmg * 10.0))), Color("ffe08a") if dmg >= 1.9 else Color.WHITE, 22 if dmg >= 1.9 else 18)
-		hit_stop(0.035)
+		hit_stop(0.035); tot_fill(G.TOT_HIT)
 	if not dot:
 		for o2 in enemies:
 			if o2 != e and o2.get("doze", false) and o2.pos.distance_to(e.pos) < 300.0:
@@ -1340,7 +1402,7 @@ func hurt_enemy(e: Dictionary, dmg: float, kb: float, from: Vector2, dot: bool =
 	e.kb = (e.pos - from).normalized() * kb
 	burst(e.pos, Color("fff2a8"), 6)
 	if e.hp <= 0.0:
-		kills += 1; G.stat_add("kills", 1)
+		kills += 1; G.stat_add("kills", 1); tot_fill(G.TOT_KILL)
 		if e.get("guardian", false) and fmode == "mine":
 			mine_gold(300 + ffloor * 15); ore_got += 5; G.stat_add("guardians"); Sfx.soon("fanfare", 0.4, -2.0)
 			say("Guardian down. +%dg, +5 ore. The way down opens." % (300 + ffloor * 15), 3.5)
@@ -1357,13 +1419,17 @@ func hurt_player(dmg: int, src: Vector2, e: Variant = null) -> void:
 	if P.invul > 0.0:
 		if P.roll_t > 0.0 and e != null and not e.dodged:
 			e.dodged = true
-			P.flurry = 2.0; slow_t = 0.7
+			P.flurry = 2.0; slow_t = 0.7; tot_fill(G.TOT_PARRY)
 			ftext(P.pos + Vector2(0, -50), "Perfect dodge!", Color("9fd8ff"))
 		return
 	var to_src: Vector2 = (src - P.pos).normalized()
+	if tot() == 1 and tc_t > 0.0:
+		P.invul = 0.35; ftext(P.pos + Vector2(0, -50), "Held", G.TOTEMS[1].col); Sfx.play("block"); burst(P.pos + to_src * 26.0, G.TOTEMS[1].col, 8)
+		if e != null and e.hp > 0.0: stagger(e, 1.0); e.kb = to_src * 260.0
+		return
 	if P.block and to_src.dot(aim_dir()) > 0.1:
 		if P.parry_t > 0.0 and e != null:
-			e.st = "stun"; e.t = 1.0
+			e.st = "stun"; e.t = 1.0; tot_fill(G.TOT_PARRY)
 			ftext(P.pos + Vector2(0, -50), "Parry!", Color("ffe08a")); hit_stop(0.1); burst(P.pos + to_src * 24, Color("ffffff"), 12); Sfx.play("parry")
 			return
 		if dmg >= 2:
@@ -1413,7 +1479,7 @@ func do_swing() -> void:
 		d = Inp.move_vec(P.pos - cam_o).normalized()
 	P.face = d
 	var dmg := 2.0 if fin else 1.0
-	if tot() == 1: dmg *= 1.15
+	if tot() == 1: dmg *= G.tot_sword()
 	if tot() == 2: dmg *= 0.85
 	dmg *= 1.0 + G.pstat("dmg")
 	if P.flurry > 0.0:
@@ -1442,7 +1508,7 @@ func do_swing() -> void:
 
 # ---- the spear and the hammer (v1.5): what they are is in g.gd (ARMS)
 func arm_dmg(k: String, base: float) -> float:
-	if tot() == 1: base *= 1.15
+	if tot() == 1: base *= G.tot_sword()
 	if tot() == 2: base *= 0.85
 	return base * (1.0 + G.pstat("dmg")) * (2.0 if P.flurry > 0.0 else 1.0)
 
@@ -1520,7 +1586,7 @@ func hit_rock(r: Dictionary, dmg: float) -> void:
 	r.hp -= dmg; r.hit = 0.15
 	burst(r.pos, Color("c8c8d8"), 5)
 	if r.hp <= 0.0:
-		var n := 1 + rng.randi() % 2 + (1 if tot() == 3 else 0) + int(G.pstat("ore"))
+		var n := 1 + rng.randi() % 2 + (1 if tot() == 3 and G.tot_first() else 0) + int(G.pstat("ore"))
 		if r.get("ore", false):
 			# a Descent vein: rich, but only so much a day
 			n = vein_ore(n + 1)
@@ -1557,7 +1623,7 @@ func do_shoot(full: bool) -> void:
 		return
 	P.bow_cd = 0.4; Sfx.play("bow", 0.0 if full else -2.0)
 	var d := aim_dir()
-	projs.append({"team": "p", "pos": P.pos + d * 16, "v": d * 720.0, "r": 5.0, "dmg": (2.0 if full else 1.0) * (2.0 if tot() == 2 else 1.0), "pierce": 2 if full else 0, "hit": [], "life": 1.1})
+	projs.append({"team": "p", "pos": P.pos + d * 16, "v": d * 720.0, "r": 5.0, "dmg": (2.0 if full else 1.0) * (2.0 if tot() == 2 else 1.0), "pierce": 2 if full else 0, "hit": [], "life": 1.1, "fire": tot() == 2})
 	P.face = d
 
 func do_lock() -> void:
@@ -1705,15 +1771,17 @@ func player_tick(dt: float) -> void:
 	eat_cd -= dt
 	if Input.is_action_just_pressed("interact") and state == "play":
 		if not (cave() and mine_interact()): try_eat()
-	if Input.is_action_just_pressed("elem"):
-		cycle_elem()
+	match Inp.totem_tick(dt):
+		"tap": cycle_elem()
+		"call": totem_call()
+	totem_tick(dt)
 	P.cd -= dt; P.combo_t -= dt; P.roll_cd -= dt; P.invul -= dt; P.parry_t -= dt
 	P.flurry -= dt; P.swing_t -= dt; P.bow_cd -= dt; P.spin_cd -= dt
 	hurt_fx -= dt; lost_t -= dt; hb_flash -= dt
 	if state == "play":
 		if tot() == 3 and P.hp < P.maxhp:
 			P.regen += dt
-			if P.regen >= 18.0: P.regen = 0.0; P.hp = minf(P.maxhp, P.hp + 1); ftext(P.pos + Vector2(0, -50), "+1", Color("8affa0"))
+			if P.regen >= G.tot_regen(): P.regen = 0.0; P.hp = minf(P.maxhp, P.hp + 1); ftext(P.pos + Vector2(0, -50), "+1", Color("8affa0"))
 		if tot() == 0:
 			P.ally -= dt
 			if P.ally <= 0.0:
@@ -1724,7 +1792,7 @@ func player_tick(dt: float) -> void:
 					if e.hp > 0.0 and d2 < bd2: bd2 = d2; tgt = e
 				if tgt != null:
 					var dir: Vector2 = (tgt.pos - (P.pos + Vector2(-26, -30))).normalized()
-					projs.append({"team": "p", "pos": P.pos + Vector2(-26, -30), "v": dir * 520.0, "r": 5.0, "dmg": 1.0, "pierce": 0, "hit": [], "life": 1.2})
+					projs.append({"team": "p", "pos": P.pos + Vector2(-26, -30), "v": dir * 520.0, "r": 5.0, "tot": true, "dmg": G.tot_hit(0), "pierce": 0, "hit": [], "life": 1.2})
 	if P.combo_t <= 0.0:
 		P.swing_step = 0
 	if Input.is_action_just_pressed("lock"):
@@ -1981,7 +2049,10 @@ func proj_tick(dt: float) -> void:
 		if p.team == "p":
 			for e in enemies:
 				if e.hp > 0.0 and not (e in p.hit) and (e.pos - p.pos).length() < e.r + p.r:
+					tc_busy = p.get("tot", false)
 					hurt_enemy(e, p.dmg, 120.0, p.pos - p.v.normalized() * 10)
+					tc_busy = false
+					if p.get("fire", false): e.burn = maxf(e.burn, 3.0)
 					p.hit.append(e)
 					if p.pierce > 0:
 						p.pierce -= 1
@@ -2528,7 +2599,10 @@ func draw_player() -> void:
 				Art.hero_fight(self, pos + Vector2(0, 14), d, mv, P.swing_t, float(Time.get_ticks_msec()), tn)
 		else:
 			Art.hero_fight(self, pos + Vector2(0, 14), d, mv, P.swing_t, float(Time.get_ticks_msec()), tn)
-		if tot() == 0: draw_circle(pos + Vector2(-26, -30 + sin(float(Time.get_ticks_msec()) / 250.0) * 4.0), 6, Color("d8b0ff"))
+		if tot() == 1 and tc_t > 0.0: draw_circle(pos, 34, Color(G.TOTEMS[1].col, 0.14)); draw_arc(pos, 34, 0, TAU, 28, Color(G.TOTEMS[1].col, 0.85 if tc_t > 1.0 or int(tc_t * 8.0) % 2 == 0 else 0.25), 3.0)
+		if tot() == 0 and tc_t > 0.0:
+			for k in 3: var sp: Vector2 = tc_spirit(k); draw_circle(sp, 10, Color(G.TOTEMS[0].col, 0.25)); draw_circle(sp, 6, Color("e8d0ff"))
+		elif tot() == 0: draw_circle(pos + Vector2(-26, -30 + sin(float(Time.get_ticks_msec()) / 250.0) * 4.0), 6, Color("d8b0ff"))
 	else:
 		draw_circle(pos, 16, col)
 		draw_arc(pos, 16, 0, TAU, 20, Color(0, 0, 0, 0.5), 2.0)
@@ -2620,6 +2694,7 @@ func draw_hud() -> void:
 			if i == elem: draw_arc(c, 16, 0, TAU, 20, Art.UI_BRASS, 2.0)
 			k += 1
 		Art.ds(self, f, Vector2(40 + ne * 40, 91), "%s: %s" % [EL_NAME[elem], EL_FX[elem]], HORIZONTAL_ALIGNMENT_LEFT, 320, 16, EL_COL[elem])
+	draw_totem_hud()
 	if state == "play":
 		Art.hotbar(self, f, Vector2.ZERO, 646.0, int(G.s.get("hb_sel", 0)), hb_flash)
 		var fk := food_in_hand()
@@ -2643,9 +2718,11 @@ func draw_hud() -> void:
 var paused := false
 var psel := 0
 var pshow_ctl := false
+var ptot := false       # the totem's card is up under the pause menu
 # [label, id] rows
 func pause_opts() -> Array:
 	var out: Array = [["Resume", "resume"], ["Controls", "ctl"]]
+	if tot() >= 0: out.append(["%s:  %d%%" % [G.TOTEMS[tot()].n, int(G.tot_ch())], "tot"])
 	if fmode == "descent": out.append([Save.descend_label(), "auto"])
 	if deep and floor_clear: out.append(["Climb out with your haul", "climb"])
 	elif fmode == "": out.append(["Back to the title", "leave"])
@@ -2668,6 +2745,7 @@ func pause_tick() -> void:
 		match String(pause_opts()[psel][1]):
 			"resume": paused = false
 			"ctl": pshow_ctl = true
+			"tot": ptot = not ptot
 			"auto":
 				Save.toggle_auto_descend()
 				if not Save.auto_descend(): ad_t = -1.0
@@ -2692,6 +2770,13 @@ func draw_pause() -> void:
 		var r := Rect2(470, 282 + i * 58, 340, 50)
 		Art.button(self, r, i == psel)
 		Art.ds(self, f, r.position + Vector2(0, 32), its[i], HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 18, Art.UI_BRASS_INK if i == psel else Art.UI_INK)
+	if not ptot or tot() < 0: return
+	var k: int = tot()
+	Art.panel(self, Rect2(860, 220, 390, 300), 0.97); Art.totem_badge(self, Vector2(896, 258), k, G.tot_ch())
+	Art.ds(self, f, Vector2(928, 264), G.TOTEMS[k].n, HORIZONTAL_ALIGNMENT_LEFT, 310, 19, G.TOTEMS[k].col)
+	Art.dms(self, f, Vector2(880, 306), G.tot_always(k), HORIZONTAL_ALIGNMENT_LEFT, 352, 15, 5, Art.UI_INK)
+	Art.ds(self, f, Vector2(880, 418), "%s: %s" % [Inp.totem_how(), G.TOTEMS[k].call], HORIZONTAL_ALIGNMENT_LEFT, 352, 16, G.TOTEMS[k].col)
+	Art.dms(self, f, Vector2(880, 442), G.tot_call_text(k), HORIZONTAL_ALIGNMENT_LEFT, 352, 15, 4, Art.UI_INK)
 
 func draw_results() -> void:
 	var f := ThemeDB.fallback_font
@@ -3106,6 +3191,7 @@ func run_tests() -> void:
 	fmode = "mine"; deep = false; ore_got = 0
 	open_chest({"pos": P.pos, "open": false, "gold": true, "secret": false})
 	check("the Old Mine has no daily ore cap", ore_got >= 3)
+	test_totems()
 	# vows (v1.1)
 	G.s["vows"] = []; G.start_fight("descent", 3); _reset()
 	var hp_a: float = float(P.maxhp)
@@ -3353,3 +3439,43 @@ func duel(k: String, sd: int, foes: Array, put: Callable) -> Array:
 		if P.hp < hp0: hits += 1
 		t += dt + hitstop; hitstop = 0.0; state = "play"
 	return [t, hits]
+
+# ---------------------------------------------------------------- v2.4: totems
+func tot_setup(i: int) -> Dictionary:
+	G.s.totem = i; G.start_fight("descent", 3); _reset(); enemies.clear(); projs.clear(); G.fight["mod"] = ""; state = "play"; elem = 2
+	spawn("grunt", P.pos + Vector2(80, 0)); var e: Dictionary = enemies[enemies.size() - 1]; e.hp = 200.0; e.maxhp = 200.0; e.el = 2; e["doze"] = false; hitstop = 0.0
+	return e
+func test_totems() -> void:
+	var keep: Dictionary = G.s.duplicate(true)
+	G.s.tot_ch = [0.0, 0.0, 0.0, 0.0]; G.s.day = int(G.s.day) + 1; G.s["vows"] = []
+	var e: Dictionary = tot_setup(1)
+	check("totem: the first floor of the day is the paying one", G.tot_first() and tot() == 1)
+	var h0: float = P.maxhp
+	tot_setup(1); check("totem: it's still beside you on the next floor, without the money", tot() == 1 and P.maxhp == h0 and not G.tot_first())
+	check("totem: calling it empty says so", not totem_call() and tc_err > 0.0)
+	for i in 70: e = enemies[0]; hurt_enemy(e, 0.1, 0.0, P.pos)
+	check("totem: hitting things fills it", G.tot_ch() >= 100.0)
+	# Hold the Line
+	G.tot_set(100.0); P.invul = 0.0; var hp1: float = P.hp
+	check("totem: Hold the Line starts, and empties the charge", totem_call() and tc_t > 4.0 and G.tot_ch() == 0.0)
+	hurt_player(2, e.pos, e); check("totem: nothing gets past it", P.hp == hp1 and e.st == "stun")
+	for i in 700: totem_tick(0.016)
+	P.invul = 0.0; hurt_player(2, e.pos, e); check("totem: until it ends", P.hp < hp1 and tc_t <= 0.0)
+	# Full Hand
+	e = tot_setup(0); G.tot_set(100.0); totem_call(); var e0: float = e.hp
+	for i in 200: totem_tick(0.016); proj_tick(0.016); hitstop = 0.0
+	check("totem: the Full Hand hits what's near, and doesn't charge itself", e.hp < e0 - 2.0 and G.tot_ch() == 0.0)
+	# Fox-fire
+	e = tot_setup(2); G.tot_set(100.0); e0 = e.hp; totem_call(); check("totem: the Fox-fire Ring hits and burns, and doesn't charge itself", e.hp <= e0 - 4.0 and e.burn >= 3.0 and G.tot_ch() == 0.0)
+	e.burn = 0.0; projs.clear(); P.bow_cd = 0.0; elem = 2; do_shoot(false); projs[0].pos = e.pos; projs[0].v = Vector2(1, 0); proj_tick(0.001); check("totem: the Mage's arrows really do set fires", e.burn >= 3.0)
+	# Thicket
+	e = tot_setup(3); G.tot_set(100.0); P.hp = 3; totem_call(); check("totem: the Thicket holds them and mends a heart", e.st == "stun" and e.t >= 2.0 and P.hp == 5)
+	check("totem: the Warden's extra ore is only for the day's first floor", not G.tot_first())
+	# the button: a tap is the element, a hold is the call
+	var got: Array = []
+	for i in 40: got.append(Inp.totem_step(0.016, i == 0, i < 36))
+	check("totem: holding the element button calls it, once", got.count("call") == 1 and got.count("tap") == 0)
+	got = []
+	for i in 40: got.append(Inp.totem_step(0.016, i == 0, i < 6))
+	check("totem: a tap still changes element", got.count("tap") == 1 and got.count("call") == 0)
+	G.s = keep; tc_t = 0.0

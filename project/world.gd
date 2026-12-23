@@ -99,6 +99,7 @@ func _setup_shot() -> void:
 		return
 	if shot.begins_with("at_"):
 		for ua4 in OS.get_cmdline_user_args(): if ua4.begins_with("--flags="): for fk4 in ua4.substr(8).split(","): G.set_flag(fk4)
+		for ua6 in OS.get_cmdline_user_args(): if ua6.begins_with("--tot="): G.s.totem = int(ua6.substr(6)); G.tot_set(100.0); G.s.tot_ch = [100.0, 60.0, 25.0, 100.0] if room == "" and "--mix" in OS.get_cmdline_user_args() else G.s.tot_ch
 		if "--rain" in OS.get_cmdline_user_args(): G.s.wx = 2
 		if "--menu" in OS.get_cmdline_user_args(): call_deferred("pause_menu")
 		if "--runes" in OS.get_cmdline_user_args(): G.s.runes = [true, true, true, true]; G.s.elems = [true, true, true, true]; G.s.bosses = 4
@@ -2395,6 +2396,7 @@ func run_tests() -> void:
 	check("farmhouse is solid, field is walkable", blocked(Vector2(370, 500)) and not blocked(PL + Vector2(100, 100)))
 	check("mountain blocks, mine door reachable", blocked(Vector2(1280, 200)) and not blocked(MINE_DOOR + Vector2(0, 40)))
 	test_temple()
+	test_totems()
 	# v2.1: the farm's end of the pass is a way up, not a mine
 	check("foot of the pass: a picture for every season", Art.tex("foothill.png") != null and Art.tex("foothill_a.png") != null and Art.tex("foothill_w.png") != null)
 	check("foot of the pass: snow has its own road edges", ["ngT0", "ngB1", "ngL2", "ngR0", "ngcTL", "ngdBR", "ncfL0", "ncfM0_0", "ncfR0"].all(func(k): return Art.atlas.has(k)))
@@ -4662,6 +4664,8 @@ func run_fuzz() -> void:
 				else: place_cancel()
 			"panel": mode = "play"; panel_kind = ""
 			_: mode = "play"
+		# (before the clock moves on: the tide can come in over where you've just stepped out, and that's the tide's business)
+		if mode == "play" and room != before.split("|")[0] and blocked(P.pos): bad["arrived inside something: %s -> %s %s after %s" % [before, room, P.pos.round(), did]] = n
 		G.s.time = float(G.s.time) + rng.randf() * 0.12
 		if float(G.s.time) >= 23.9 and mode == "play": room = ""; room_via = {}; sleep_now(); mode = "play"
 		if n % 5 == 0 and mode == "play": npc_tick(0.5); vx_tick(0.1); herd_tick(0.1)
@@ -4670,7 +4674,6 @@ func run_fuzz() -> void:
 		if float(G.s.en) < -0.01 or float(G.s.en) > float(G.max_en()) + 0.01: bad["energy %s after %s (%s)" % [G.s.en, did, before]] = n; G.s.en = 50.0
 		if int(G.s.ore) < 0 or G.stone() < 0 or int(G.s.feed) < 0: bad["stock below zero after %s (%s)" % [did, before]] = n; G.s.ore = 5; G.s.stone = 5; G.s.feed = 5
 		for kk in ["seeds", "crops"]: for it in G.s[kk]: if int(G.s[kk][it]) < 0: bad["%s %s below zero after %s (%s)" % [kk, it, did, before]] = n; G.s[kk][it] = 0
-		if mode == "play" and room != before.split("|")[0] and blocked(P.pos): bad["arrived inside something: %s -> %s %s after %s" % [before, room, P.pos.round(), did]] = n
 		if n % 400 == 399:
 			G.s.gold = maxi(int(G.s.gold), 3000); G.s.en = float(G.max_en())
 			var a1: String = JSON.stringify(G.s); G.save(); Save.load_game(); G.reload()
@@ -5888,3 +5891,36 @@ func test_temple() -> void:
 	G.s.farm_mig = 1; G.s.gold = 0; G.s.decor.append({"k": "fern", "x": COURT.get_center().x, "y": COURT.get_center().y}); var nd: int = G.s.decor.size()
 	farm_migrate(); check("temple: things left on the forecourt are paid back, once", G.s.decor.size() == nd - 1 and int(G.s.gold) > 0 and int(G.s.farm_mig) == 2)
 	G.s = keep; room = ""; mode = "play"; rebuild_fences(); _build_solids()
+
+# ---------------------------------------------------------------- v2.4: totems
+func test_totems() -> void:
+	var keep: Dictionary = G.s.duplicate(true)
+	G.fresh(); G.s.ch1_done = true; room = ""; mode = "play"
+	check("totems: each has a colour, a shape, a call, a deepening and a way to earn it", G.TOTEMS.all(func(q): return q.has("col") and q.call != "" and q.deep != "" and q.need != "") and Art.TOT_ICON.size() == 4 and Art.TOT_ICON.all(func(q): return q.size() == 12 and q.all(func(r): return r.length() == 12)))
+	G.s.totem = 2; G.tot_set(40.0); G.s.totem = 1
+	check("totems: each keeps its own charge", G.tot_ch() == 0.0 and G.tot_ch(2) == 40.0)
+	check("totems: it says so the moment it's full, and only then", G.tot_add(99.0) == false and G.tot_add(5.0) and G.tot_ch() == 100.0 and not G.tot_add(5.0))
+	var back = JSON.parse_string(JSON.stringify(G.s)); check("totems: charge survives a save", float(back.tot_ch[2]) == 40.0 and float(back.tot_ch[1]) == 100.0)
+	var a0: String = G.tot_always(3) + G.tot_call_text(1); G.s.bosses = 4
+	check("totems: they grow with the guardians, and the words keep up", G.tot_always(3) + G.tot_call_text(1) != a0 and G.tot_regen() == 12.0 and is_equal_approx(G.tot_sword(), 1.25))
+	# deepening
+	for i in 4: check("totems: %d can't be deepened before it's earned" % i, not G.tot_deepen(i))
+	G.s.cg = {"w": {"marta": 3, "brann": 2}}; G.s.friend["brann"] = 40; G.s.friend["wren"] = 40; G.s.ore = 12; G.s.descent_best = 10; G.set_flag("thorn_seen")
+	for i in 4: check("totems: %d deepens once it is, and only once" % i, G.tot_deepen(i) and not G.tot_deepen(i) and G.tot_deep(i))
+	check("totems: the rivets cost ten ore", int(G.s.ore) == 2)
+	for i in 4:
+		for l in totem_lines(i): check("totems: %d's words are whole (%s)" % [i, String(l.text).left(18)], not String(l.text).contains("%") or String(l.text).contains("% ") )
+	# out of doors
+	P.pos = TM_ALTAR + Vector2(0, 40); wilds.clear(); G.s.totem = 2; G.tot_set(10.0)
+	check("totems: calling too soon does nothing but say so", not totem_out_call() and wt_err > 0.0 and G.tot_ch() == 10.0)
+	G.tot_set(100.0); wilds.append({"pos": P.pos + Vector2(60, 0), "hp": 1.0, "mhp": 1.0, "k": "tf_slime_black", "st": "roam", "t": 9.0, "face": Vector2.LEFT, "hurt": 0.0, "kb": Vector2.ZERO, "tgt": P.pos})
+	check("totems: the ring clears what's round you in the temple", totem_out_call() and wilds.is_empty() and G.tot_ch() < 100.0)
+	# the altar
+	G.s.runes = [true, true, true, true]; G.tot_set(0.0); G.s["altar_day"] = -1; altar_full()
+	while mode == "dlg": dlg_c = 9999.0; advance_dlg()
+	if mode == "menu": menu_pick(0)
+	check("totems: the altar fills it, once a day", G.tot_ch() == 100.0 and int(G.s.altar_day) == int(G.s.day))
+	G.tot_set(0.0); altar_full()
+	while mode == "dlg": dlg_c = 9999.0; advance_dlg()
+	check("totems: and not twice", mode == "play" and G.tot_ch() == 0.0)
+	G.s = keep; mode = "play"; room = ""; wilds.clear()
