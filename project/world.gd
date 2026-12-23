@@ -1,4 +1,4 @@
-extends "res://world_pass.gd"
+extends "res://world_temple.gd"
 # The overworld's test layer. world_core.gd holds the game itself (data, logic, drawing, HUD); this file
 # extends it with the screenshot presets (--shot=<name>) and the self-test (--selftest).
 # The scene attaches THIS script, so the game runs through here - core calls run_tests()/_setup_shot()
@@ -21,6 +21,7 @@ func _setup_shot() -> void:
 		for ua2 in OS.get_cmdline_user_args(): if ua2.begins_with("--at="): G.s.time = float(ua2.substr(5))
 		if "--boat" in OS.get_cmdline_user_args(): G.set_flag("cove_boat")
 		else: G.s.flags["cove_boat"] = false
+		if "--runes" in OS.get_cmdline_user_args(): G.s.runes = [true, true, true, true]; G.s.bosses = 4
 		for ua3 in OS.get_cmdline_user_args(): if ua3.begins_with("--flags="): for fk3 in ua3.substr(8).split(","): G.set_flag(fk3)
 		shot_extra()
 		if rq[0] == "pass": enter_pass()
@@ -98,10 +99,13 @@ func _setup_shot() -> void:
 		return
 	if shot.begins_with("at_"):
 		for ua4 in OS.get_cmdline_user_args(): if ua4.begins_with("--flags="): for fk4 in ua4.substr(8).split(","): G.set_flag(fk4)
+		if "--rain" in OS.get_cmdline_user_args(): G.s.wx = 2
+		if "--menu" in OS.get_cmdline_user_args(): call_deferred("pause_menu")
+		if "--runes" in OS.get_cmdline_user_args(): G.s.runes = [true, true, true, true]; G.s.elems = [true, true, true, true]; G.s.bosses = 4
 		if "--lit" in OS.get_cmdline_user_args(): G.set_flag("lantern_lit"); G.set_flag("lass_afloat")
 		# dev: --shot=at_X_Y stands you at (X, Y) at noon on a settled mid-game save
 		var q := shot.split("_")
-		G.s.ch1_done = true; G.s.day = 20; G.s.time = 12.0; G.s.wx = 0
+		G.s.ch1_done = true; G.s.day = 20; G.s.time = 12.0; G.s.wx = 0 if "--rain" not in OS.get_cmdline_user_args() else 2
 		for bk in G.FARM_BUILD_ORDER: G.set_flag(G.build_flag(String(bk)))
 		_build_solids()
 		P.pos = Vector2(float(q[1]), float(q[2])); P.face = Vector2.DOWN
@@ -1523,7 +1527,7 @@ func run_tests() -> void:
 	mode = "play"; room = ""
 	check("the whole hotbar fits inside the 1280 screen", Art.HB_X0 - 44.0 >= 0.0 and Art.HB_X0 + 10.0 * Art.HB_PITCH + 46.0 + 58.0 <= 1280.0)
 	var colsolid := true
-	for tp2 in TEMPLE_PROPS: if not blocked(tp2.at + Vector2(0, -6)): colsolid = false
+	for tp2 in TM_PIECES: if not blocked(tp2[1] + Vector2(0, -16)): colsolid = false
 	check("every temple column is solid", colsolid)
 	check("the temple gate aisle is still open", not blocked(TGATE_T + Vector2(60, 0)))
 	var crall := true
@@ -1768,7 +1772,7 @@ func run_tests() -> void:
 	check("the seventh book pays a hidden reward", G.s.gold == 100 and int(G.s.book_reads) == 7)
 	room = "elder"; P.pos = Vector2(420, 380)
 	check("the elder's books are a target", find_target().get("id", "") == "bk")
-	room = ""; P.pos = Vector2(4328, 850)
+	room = ""; P.pos = TM_KEEP + Vector2(0, 26)
 	check("the temple statue whispers a hint", find_target().get("id", "") == "statue")
 	G.s.ch1_done = true; G.s.intro = true; G.s.crops = {}; G.s.chest = {}; mode = "play"; room = ""
 	G.fresh(); G.s.intro = true; G.s.gold = 0; G.s.ch1_done = true
@@ -2238,7 +2242,7 @@ func run_tests() -> void:
 	# whole-farm editing and tilling on open grass
 	G.s.farm_mig = 0; var dmig: int = G.s.decor.size()
 	farm_migrate()
-	check("farm props and the field fence become editable decor", G.s.decor.size() > dmig + 40 and int(G.s.farm_mig) == 1)
+	check("farm props and the field fence become editable decor", G.s.decor.size() > dmig + 40 and int(G.s.farm_mig) == 2)
 	farm_migrate()
 	var dmig2: int = G.s.decor.size()
 	check("migration only runs once", G.s.decor.size() == dmig2)
@@ -2390,6 +2394,7 @@ func run_tests() -> void:
 	# collision + layout
 	check("farmhouse is solid, field is walkable", blocked(Vector2(370, 500)) and not blocked(PL + Vector2(100, 100)))
 	check("mountain blocks, mine door reachable", blocked(Vector2(1280, 200)) and not blocked(MINE_DOOR + Vector2(0, 40)))
+	test_temple()
 	# v2.1: the farm's end of the pass is a way up, not a mine
 	check("foot of the pass: a picture for every season", Art.tex("foothill.png") != null and Art.tex("foothill_a.png") != null and Art.tex("foothill_w.png") != null)
 	check("foot of the pass: snow has its own road edges", ["ngT0", "ngB1", "ngL2", "ngR0", "ngcTL", "ngdBR", "ncfL0", "ncfM0_0", "ncfR0"].all(func(k): return Art.atlas.has(k)))
@@ -3933,6 +3938,7 @@ func more_door_rows() -> Array:
 	rows.append(["Highland Ridge", "Cave behind the fall", Vector2.ZERO, "hr:cave", "fallcave", "ridge", "", "hr:cavout"])
 	rows.append(["Hollow Fen", "Arch to Sunken Hollow", Vector2.ZERO, "wr:hollow", "hollow", "fen", "", "sh:fen"])
 	rows.append(["Sunken Hollow", "Temple door to the choir", Vector2.ZERO, "sh:door", "choir", "hollow", "", "sh:chout"])
+	rows.append(["Lost Temple", "Hall of Totems", TM_HALL_DOOR + Vector2(0, 30), "tm:hall", "tmhall", ""])
 	rows.append(["Lost Temple", "Drowned stair", STAIR_DOOR + Vector2(0, 46), "wd:stair", "choir", "", "", "sh:stair"])
 	rows.append(["Old Quarry", "Guild vault", Vector2.ZERO, "q:lair", "vault", "quarry", "vault"])
 	rows.append(["Old Quarry", "The carvers' room", Vector2.ZERO, "og:block", "carvers", "quarry", "", "cr:out"])
@@ -4637,7 +4643,7 @@ func run_fuzz() -> void:
 				if not tg.is_empty(): interact(tg)
 				if did == "r:out" and room == rm0 and mode == "play": bad["cannot leave " + rm0] = n
 				if rng.randf() < 0.02: open_inventory()
-				if rng.randf() < 0.006 and mode == "play": room = ""; room_via = {}; enter_room_now(["observatory", "fen", "pasture", "vault", "quarry", "orchard", "camp", "seedhouse", "ridge", "hollow", "choir", "fallcave", "quarry", "carvers", "waste", "waste", "dome", "noon", "boathouse", "glade"][rng.randi() % 20])
+				if rng.randf() < 0.006 and mode == "play": room = ""; room_via = {}; enter_room_now(["tmhall", "observatory", "fen", "pasture", "vault", "quarry", "orchard", "camp", "seedhouse", "ridge", "hollow", "choir", "fallcave", "quarry", "carvers", "waste", "waste", "dome", "noon", "boathouse", "glade"][rng.randi() % 20])
 				if rng.randf() < 0.05: act_finish()
 			"menu":
 				did = "pick %s" % (String(menu_items[0].id) if not menu_items.is_empty() else "none")
@@ -5835,3 +5841,50 @@ func test_cards() -> void:
 	G.s["cg"] = {"w": {"brann": 15}}
 	check("cards: fifteen wins is an achievement", G.ach_prog(G.ACHIEVEMENTS.filter(func(a): return a.id == "a_cg2")[0]) == [15, 15])
 	G.s = keep; G.fight = {}; mode = "play"
+
+# ---------------------------------------------------------------- v2.3: the Lost Temple
+func test_temple() -> void:
+	var keep: Dictionary = G.s.duplicate(true)
+	room = ""; mode = "play"
+	for se in ["", "_a", "_w"]: check("temple%s: ground and gate pictures" % se, Art.tex("temple_ground%s.png" % se) != null and Art.tex("temple_gate%s.png" % se) != null)
+	# in and out: where you land, which way you face, and that you can walk off it
+	P.pos = TGATE_F; cross_temple(true)
+	check("temple: you arrive inside the gate, facing in", P.pos == TGATE_T + Vector2(30, 0) and P.face == Vector2.RIGHT and not blocked(P.pos) and not blocked(P.pos + Vector2(40, 0)))
+	P.pos = TGATE_T; cross_temple(false)
+	check("temple: you arrive on the forecourt, facing the farm", P.pos == TGATE_F + Vector2(-30, 0) and P.face == Vector2.LEFT and not blocked(P.pos) and not blocked(P.pos + Vector2(-40, 0)))
+	var ok: bool = true
+	for x in range(2560, 2800, 20): if blocked(Vector2(x, 800)): ok = false
+	check("temple: the road up to the gate is clear", ok)
+	ok = true
+	for x in range(2920, 4260, 20): if blocked(Vector2(x, 880 if absf(float(x) - TM_ALTAR.x) < 70.0 else 808)): ok = false
+	check("temple: the avenue is clear from end to end", ok)
+	for i in 4:
+		ok = true
+		for q in range(0, 11): if blocked(CIRCLES[i] + Vector2(26, 0).lerp(Vector2(26, 808.0 - CIRCLES[i].y), float(q) / 10.0)): ok = false
+		check("temple: the way to circle %d is clear" % i, ok)
+	# the gate says how things stand
+	G.s.runes = [false, false, false, false]; G.s.ch1_done = false; G.s.flags.erase("ending")
+	check("temple: before the first circle, it hums, and the hall is shut", tm_state().contains("humming") and tm_waking() == 0 and not hall_open())
+	G.s.runes[0] = true; G.s.ch1_done = true; G.s.chapter = 2
+	check("temple: one awake, none calling yet" if tm_waking() < 0 else "temple: one awake, and the next is calling", hall_open() and (tm_state().contains("1 of 4") or tm_state().contains("waking")))
+	for n in 5:
+		G.s.runes = [n > 0, n > 1, n > 2, n > 3]; G.s.bosses = n
+		check("temple: the altar and the keeper have words with %d awake" % n, altar_lines().size() > 0 and keeper_lines().size() == 2 and not str(altar_lines(), keeper_lines()).contains("Nil"))
+	G.set_flag("ending")
+	var said := {}
+	for w in ["me", "ashe", "dani", "all"]: G.s["finale_who"] = w; said[String(altar_lines()[0].text)] = true
+	check("temple: afterwards, the altar remembers who lit the last lamp", said.size() == 4 and tm_state() == "all quiet")
+	# the hall
+	P.pos = TM_HALL_DOOR; interact(find_target()); check("hall: you can go in", room == "tmhall" and not blocked(P.pos))
+	for i in 4:
+		P.pos = Vector2(TH_AT[i].x, 336); check("hall: totem %d can be reached" % i, not blocked(P.pos) and find_target().get("id", "") == "tot:%d" % i)
+	G.s.totem = 0; P.pos = Vector2(TH_AT[2].x, 336); interact(find_target())
+	while mode == "dlg": dlg_c = 9999.0; advance_dlg()
+	if mode == "menu": menu_pick(0)
+	check("hall: say yes and it comes with you", int(G.s.totem) == 2 and mode == "play")
+	P.pos = Vector2(640, 590); interact(find_target()); check("hall: and out again to the steps", room == "" and P.pos.distance_to(TM_HALL_DOOR) < 60.0 and not blocked(P.pos))
+	# the forecourt is nobody's to build on, and what was there is paid for
+	check("temple: you can't build on the forecourt", ed_why(COURT.get_center(), "fence") != "")
+	G.s.farm_mig = 1; G.s.gold = 0; G.s.decor.append({"k": "fern", "x": COURT.get_center().x, "y": COURT.get_center().y}); var nd: int = G.s.decor.size()
+	farm_migrate(); check("temple: things left on the forecourt are paid back, once", G.s.decor.size() == nd - 1 and int(G.s.gold) > 0 and int(G.s.farm_mig) == 2)
+	G.s = keep; room = ""; mode = "play"; rebuild_fences(); _build_solids()

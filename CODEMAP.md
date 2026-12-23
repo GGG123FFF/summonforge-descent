@@ -337,3 +337,12 @@ Not ported yet (export skips them): Terrain (tr_*) and Set traps (set_*), the Va
 - The stove is `r:kitchen`, the bookshelf `r:plans` (house upgrades and furniture); the bed only sleeps.
 - `menu_dy` moves a short menu down the screen; `open_menu` resets it.
 - Shots: `bed`, `sleepbed`, `bedask`, `bedlate`, `beddani`, `passout`.
+
+## v2.3: the Lost Temple (world_temple.gd, between world_pass and world.gd)
+- `python3 -I tools/bake_temple.py project/art` bakes temple_ground.png and temple_gate.png (each with `_a`, `_w`), room_totems.png and temple.png (`tm_*`). It reads the Hollow's `sh_*` ruins from the atlas, so run bake_reaches.py first if you change those. Shapes in it = the `TM_*` constants.
+- world_core.gd keeps the circles, their puzzle and `cross_temple`; it calls empty `draw_temple_*` functions that world_temple.gd fills in. TEMPLE_PROPS is gone.
+- State: `tm_awake()`, `tm_waking()` (the circle that's calling, or -1), `tm_state()` (the words on the gate's prompt), `hall_open()` (once Ember's awake). The forecourt's wall lights, the channels, the braziers and the lights over the hall door all read `G.s.runes`; the keepers' four flames read `G.s.bosses`.
+- Room "tmhall" (Hall of Totems): targets are `tot:0..3`. Don't use ids that begin `th:`, Thornwood has those.
+- `COURT` can't be built on; `farm_migrate` step 2 pays back or moves what an old save had there.
+- Folk tag `hall` = you've been in the hall. Wild foes roam the temple, so keep its middle ground open.
+- Shots: `at_X_Y` takes `--runes` (all four awake, four guardians down), `--rain`, `--menu`.

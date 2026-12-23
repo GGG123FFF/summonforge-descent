@@ -334,7 +334,6 @@ func lx_solids() -> Array:
 func lx_rounds() -> Array:
 	var r: Array = []
 	for g in GROVES: r.append([Vector2(g[0]) + Vector2(0, -6), 15.0])
-	for tt in TEMPLE_TREES: r.append([Vector2(tt[0]) + Vector2(0, -6), 15.0])
 	r.append_array(harbour_rounds())
 	for fr in fringe:
 		if bool(fr[3]): r.append([Vector2(fr[0]) + Vector2(0, -6), 14.0])
@@ -672,12 +671,11 @@ const FARM_DECO := [
 	[Vector2(1410, 560), "a11_flowers", 0.8], [Vector2(1650, 700), "a11_flowers", 0.7], [Vector2(1320, 690), "a11_fern2", 1.0],
 ]
 # the Lost Temple: the forest is taking it back - saplings through the paving, ferns at the column feet,
-# rubble where the walls came down (all well clear of the four circles)
-const TEMPLE_TREES := [[Vector2(3128, 384), "cl_oak3", 0.8], [Vector2(4348, 600), "cl_pineT", 0.8], [Vector2(3578, 1214), "cl_oak1", 0.8], [Vector2(4192, 1232), "cl_pineS", 0.8]]
+# (all well clear of the four circles)
+const TEMPLE_TREES := []      # world_temple.gd has them (TM_WOOD)
 const TEMPLE_DECO := [
-	[Vector2(3028, 762), "a11_fern", 1.2], [Vector2(3108, 944), "a11_fern2", 1.2], [Vector2(3808, 762), "a11_fern", 1.1], [Vector2(4148, 944), "a11_fern2", 1.2],
-	[Vector2(3488, 424), "g_n_fibre2", 1.3], [Vector2(3688, 1184), "g_n_fibre2", 1.4], [Vector2(4308, 1120), "g_n_fibre2", 1.2],
-	[Vector2(3488, 604), "dp_bones", 1.4, Color(0.78, 0.68, 0.82)], [Vector2(3758, 604), "dp_bones", 1.2, Color(0.78, 0.68, 0.82)], 
+	[Vector2(2980, 676), "a11_fern", 1.1], [Vector2(2980, 1066), "a11_fern2", 1.1], [Vector2(3530, 684), "a11_fern", 1.0], [Vector2(4214, 660), "a11_fern2", 1.1],
+	[Vector2(3470, 540), "a11_fern2", 1.0], [Vector2(3726, 1224), "a11_fern", 1.1],
 ]
 const VILLAGE_DECO := [
 	# v0.58: Tolly's shack: the hut, his drying net, crates and barrels, a bench and a bed of flowers on the picnic lawn

@@ -27,7 +27,7 @@ const BAND_Y0 := 1834.0        # the forest wall between the farm (north) and th
 const BAND_Y1 := 1904.0
 const TEMPLE := Rect2(2888, 300, 1560, 990)      # the Lost Temple: its own walled area at the east end of the farm
 const TWALL := Rect2(2824, 300, 64, 990)
-const TGATE_F := Vector2(2758, 800)             # farm side of the temple gate
+const TGATE_F := Vector2(2776, 800)             # farm side of the temple gate
 const TGATE_T := Vector2(2968, 800)             # temple side
 const FARM_GATE := Vector2(1180, 1790)   # stand here on the farm side to walk to the village
 const VIL_GATE := Vector2(1180, 1997)    # and here on the village side to walk back
@@ -117,32 +117,6 @@ const BUILD := [
 	{"p": "cl_hs9", "at": Vector2(2640, 3110), "s": 0.55, "n": "", "dx": -10},
 ]
 
-const TEMPLE_PROPS := [
-	{"p": "tf_col2", "at": Vector2(3008, 724), "s": 2.4, "n": ""},
-	{"p": "tf_colb", "at": Vector2(3008, 892), "s": 2.4, "n": ""},
-	{"p": "tf_colb", "at": Vector2(3168, 724), "s": 2.4, "n": ""},
-	{"p": "tf_colb", "at": Vector2(3168, 892), "s": 2.4, "n": ""},
-	{"p": "tf_colb", "at": Vector2(3328, 724), "s": 2.4, "n": ""},
-	{"p": "tf_col2", "at": Vector2(3328, 892), "s": 2.4, "n": ""},
-	{"p": "tf_col", "at": Vector2(3808, 724), "s": 2.4, "n": ""},
-	{"p": "tf_col2", "at": Vector2(3808, 892), "s": 2.4, "n": ""},
-	{"p": "tf_col2", "at": Vector2(3968, 724), "s": 2.4, "n": ""},
-	{"p": "tf_colb", "at": Vector2(3968, 892), "s": 2.4, "n": ""},
-	{"p": "tf_colb", "at": Vector2(4128, 724), "s": 2.4, "n": ""},
-	{"p": "tf_col", "at": Vector2(4128, 892), "s": 2.4, "n": ""},
-	{"p": "tf_col", "at": Vector2(4288, 724), "s": 2.4, "n": ""},
-	{"p": "tf_col2", "at": Vector2(4288, 892), "s": 2.4, "n": ""},
-	{"p": "tf_pilb", "at": Vector2(2948, 380), "s": 2.4, "n": ""},
-	{"p": "tf_colb", "at": Vector2(3548, 360), "s": 2.4, "n": ""},
-	{"p": "tf_pilb", "at": Vector2(3628, 420), "s": 2.4, "n": ""},
-	{"p": "tf_colb", "at": Vector2(4188, 380), "s": 2.4, "n": ""},
-	{"p": "tf_pilb", "at": Vector2(4368, 420), "s": 2.4, "n": ""},
-	{"p": "tf_colb", "at": Vector2(2948, 1250), "s": 2.4, "n": ""},
-	{"p": "tf_pilb", "at": Vector2(3548, 1260), "s": 2.4, "n": ""},
-	{"p": "tf_col", "at": Vector2(3628, 1240), "s": 2.4, "n": ""},
-	{"p": "tf_pilb", "at": Vector2(4208, 1250), "s": 2.4, "n": ""},
-	{"p": "tf_colb", "at": Vector2(4378, 1240), "s": 2.4, "n": ""},
-]
 
 # where a building actually stands (farm buildings can be moved in the editor)
 # A farm building only exists once you have paid Brann to raise it: before that it is not drawn,
@@ -909,7 +883,6 @@ func _build_solids() -> void:
 		rounds.append([t + Vector2(0, 8), 16.0])
 	for pr in CINDER_PROPS:
 		rounds.append([pr.at + Vector2(0, -6), 14.0])
-	for tp in TEMPLE_PROPS: rounds.append([tp.at + Vector2(0, -6), 16.0])   # the columns are solid, so you never end up standing inside one
 	for bz in BRAZIERS: rounds.append([bz, 14.0])
 	rounds.append_array(lava_solid())
 	rounds.append_array(lx_rounds())
@@ -1477,7 +1450,7 @@ func find_target() -> Dictionary:
 		var cp: Vector2 = G.CART_STOPS[ck].pos
 		if pp.distance_to(cp) < 90.0:
 			list.append({"id": "cart:" + ck, "pos": cp, "r": 80.0, "label": ("Mine cart: ride" if G.cart_built(ck) else "Build a cart stop (%d stone, %dg)" % [G.build_stone(G.CART_COST_STONE), G.CART_COST_GOLD])})
-	if pp.distance_to(Vector2(4328, 830)) < 110.0: list.append({"id": "statue", "pos": Vector2(4328, 830), "r": 100.0, "label": "Guardian statue"})
+	if pp.distance_to(Vector2(4308, 812)) < 110.0: list.append({"id": "statue", "pos": Vector2(4308, 812), "r": 90.0, "label": "The keeper at the end of the avenue"})
 	list.append({"id": "well", "pos": WELL + Vector2(0, 64), "r": 64.0, "label": "Wishing well (10g)" if int(G.s.get("wish_day", -1)) != int(G.s.day) else "Wishing well"})
 	list.append({"id": "fish", "pos": POND, "r": 168.0, "label": "Fish in the pond"})
 	for i in G.s.herd.size():
@@ -2328,7 +2301,7 @@ const ROOM_MUSIC := {"hm_tolly": ["n_aquatic"], "hm_odo": ["n_aquatic"], "hm_wre
 	"house": ["22"], "market": ["22"], "smith": ["22"], "healer": ["18"], "elder": ["28"], "pass": ["10"], "camp": ["10"],
 	"glade": ["n_peaceful", "n_sunny"], "barn": ["n_goodtime"], "stable": ["n_goodtime"], "guild": ["n_adventure"], "cellar": ["n_quiet"],
 	"museum": ["n_calmvillage"], "harbour": ["n_boat", "n_aquatic"], "isle": ["n_mystical"],
-	"fen": ["n_mystical", "n_quiet"], "thorn": ["n_mystical", "n_peaceful"], "cove": ["n_aquatic", "n_boat"], "seacave": ["n_mystical"], "ridge": ["n_quiet", "n_peaceful"], "hollow": ["n_mystical", "n_quiet"], "fallcave": ["n_mystical"], "skerry": ["n_aquatic"], "choir": ["n_mystical"], "orchard": ["n_peaceful", "n_sunny"],
+	"fen": ["n_mystical", "n_quiet"], "thorn": ["n_mystical", "n_peaceful"], "cove": ["n_aquatic", "n_boat"], "seacave": ["n_mystical"], "ridge": ["n_quiet", "n_peaceful"], "hollow": ["n_mystical", "n_quiet"], "fallcave": ["n_mystical"], "skerry": ["n_aquatic"], "choir": ["n_mystical"], "tmhall": ["28"], "orchard": ["n_peaceful", "n_sunny"],
 	"pasture": ["n_sunny", "n_goodtime"], "quarry": ["10", "n_adventure"], "carvers": ["n_quiet"], "waste": ["n_adventure", "n_sunny"], "dome": ["n_calmvillage"], "noon": ["n_quiet"], "boathouse": ["n_quiet"], "seedhouse": ["n_calmvillage", "n_quiet"], "vault": ["10", "n_adventure"], "observatory": ["n_quiet", "n_calmvillage"]}
 
 func world_music() -> void:
@@ -2850,6 +2823,7 @@ const ROOMS := {
 	"hm_pip": {"n": "Pip's cottage", "fl": "ci_parq", "home": "pip"},
 	"thorn": {"n": "Thornwood", "fl": "ci_plank"},
 	"ridge": {"n": "Highland Ridge", "fl": "ci_stone"}, "hollow": {"n": "Sunken Hollow", "fl": "ci_stone"}, "fallcave": {"n": "The cave behind the fall", "fl": "ci_stone"}, "choir": {"n": "The Drowned Choir", "fl": "ci_stone"},
+	"tmhall": {"n": "Hall of Totems", "fl": "ci_stone"},
 	"cove": {"n": "Tidal Cove", "fl": "ci_plank"}, "seacave": {"n": "The sea cave", "fl": "ci_stone"}, "skerry": {"n": "The Skerry", "fl": "ci_plank"}, "carvers": {"n": "The carvers' room", "fl": "ci_stone"},
 	"waste": {"n": "The Amber Waste", "fl": "ci_stone"}, "dome": {"n": "The Great Dome", "fl": "ci_stone"}, "noon": {"n": "The Hall of Noon", "fl": "ci_stone"}, "boathouse": {"n": "The old boathouse", "fl": "ci_plank"},
 }
@@ -3091,7 +3065,7 @@ func leave_room_now() -> void:
 # which way the screen wipes going in; anything not here is a plain door and fades
 # rooms bigger than a screen, with their own coordinates and camera (world_wood.gd, world_cove.gd)
 const ZONES := ["thorn", "cove", "ridge", "hollow", "quarry", "waste"]
-const ROOM_WIPE := {"ridge": "up", "hollow": "up", "fallcave": "up", "choir": "up", "cove": "right", "seacave": "up", "glade": "left", "orchard": "left", "fen": "left", "pasture": "up", "harbour": "down", "quarry": "right", "carvers": "up", "waste": "right", "dome": "up", "noon": "up", "boathouse": "up", "vault": "up", "pass": "up", "thorn": "left"}
+const ROOM_WIPE := {"tmhall": "up", "ridge": "up", "hollow": "up", "fallcave": "up", "choir": "up", "cove": "right", "seacave": "up", "glade": "left", "orchard": "left", "fen": "left", "pasture": "up", "harbour": "down", "quarry": "right", "carvers": "up", "waste": "right", "dome": "up", "noon": "up", "boathouse": "up", "vault": "up", "pass": "up", "thorn": "left"}
 
 func door_out(r: String) -> Vector2:
 	match r:
@@ -7207,7 +7181,7 @@ func draw_ground_detail(vis: Rect2) -> void:
 	for gx in range(x0, x0 + 32):
 		for gy in range(y0, y0 + 20):
 			var p := Vector2(float(gx) * 48.0 + hash_f(gx, gy) * 46.0, float(gy) * 48.0 + hash_f(gy, gx + 7) * 46.0)
-			if p.y < 338.0 or p.y >= CINDER_Y0 or not vis.has_point(p) or Rect2(536, 366, 560, 120).has_point(p): continue      # nothing grows on the terrace wall
+			if p.y < 338.0 or p.y >= CINDER_Y0 or not vis.has_point(p) or Rect2(536, 366, 560, 120).has_point(p) or (p.x > 2560.0 and p.y < 1300.0 and (p.x > TWALL.position.x or absf(p.y - 780.0) < 150.0)): continue      # nothing grows on the terrace wall
 			var cell := Vector2i(int(p.x / 32.0), int(p.y / 32.0))
 			if is_dirt(cell) or G.s.plots.has(G.plot_key(Vector2i(int((p.x - PL.x) / PS), int((p.y - PL.y) / PS)))): continue
 			# clump density follows the broad meadow patches
@@ -7448,9 +7422,6 @@ func draw_world(o: Vector2, f: Font) -> void:
 		ds.append({"y": pr.at.y, "k": "bld", "b": pr})
 	if in_cinder(P.pos) or P.pos.y > 3047.0:
 		for pr in CINDER_PROPS: ds.append({"y": pr.at.y, "k": "bld", "b": pr})
-	# only once you are through the gate: from the farm side these columns stood above the treetops
-	if area_of(P.pos) == "temple":
-		for pr in TEMPLE_PROPS: ds.append({"y": pr.at.y, "k": "bld", "b": pr})
 	for t in trees:
 		if vis.has_point(t): ds.append({"y": t.y, "k": "tree", "p": t})
 	ds.append({"y": P.pos.y, "k": "player"})
@@ -7897,7 +7868,6 @@ func draw_area_edges(vis: Rect2, f: Font, ds: Array) -> void:
 		draw_stone_wall_gap(3600.0, vis.position.x - 64.0, minf(vis.end.x + 64.0, 3352.0), 1280.0, 72.0)
 		lx_harbour(vis, ds)
 
-# the Lost Temple: ruined purple stone, broken pillars and glowing crystals around the four circles
 # the turf's colour here. Two octaves: broad meadow patches, and a finer wear pattern over the top
 func turf_tint(tx: int, ty: int) -> Color:
 	var n1: float = vnoise(float(tx) / 9.0, float(ty) / 9.0)
@@ -7939,71 +7909,11 @@ func draw_foothill_live() -> void:
 		draw_rect(Rect2(FOOT_FALL.x - 14.0 + floorf(hash_f(i, 7) * 13.0) * 2.0, floorf(FOOT_FALL.y + 2.0 + k * 54.0), 2, 8), Color(1, 1, 1, 0.55))
 	for i in 4: draw_circle(FOOT_FALL + Vector2(-18.0 + 12.0 * float(i), 74.0 + sin(t * 3.0 + float(i) * 1.7) * 2.0), 5.0, Color(1, 1, 1, 0.30))
 
-func draw_temple_floor(vis: Rect2) -> void:
-	var tm: Texture2D = Art.tex("cl_mine.png")
-	if tm == null: return
-	if gs(): draw_temple_floor_still(vis, tm)
-	if chunk_pass: return
-	var lit := 0
-	for ri in 4:
-		if G.s.runes[ri]: lit += 1
-	var gl := 0.35 + 0.25 * sin(float(Time.get_ticks_msec()) / 600.0)
-	cv.draw_circle(Vector2(3588, 800), 120, Color(0.5, 0.9, 1.0, 0.04 + 0.05 * float(lit) + gl * 0.03 * float(lit)))
-	Art.piece(cv, "tf_altar%d" % mini(5, lit + (1 if lit == 4 and G.s.get("ch1_done", false) else 0)), Vector2(3588, 836), 2.4)
-	# far end of the avenue: the guardian statue between two pedestals
-	Art.piece(cv, "tf_statue", Vector2(4328, 830), 2.6)
-	Art.piece(cv, "tf_ped1", Vector2(4258, 860), 2.2); Art.piece(cv, "tf_ped3", Vector2(4398, 860), 2.2)
-
-func draw_temple_floor_still(vis: Rect2, tm: Texture2D) -> void:
-	var r: Rect2 = TEMPLE.intersection(vis.grow(32))
-	var x0: int = int(floor(r.position.x / 32.0)); var y0: int = int(floor(r.position.y / 32.0))
-	for tx in range(x0, int(ceil(r.end.x / 32.0))):
-		for ty in range(y0, int(ceil(r.end.y / 32.0))):
-			var h: float = hash_f(tx, ty)
-			cv.draw_texture_rect_region(tm, Rect2(float(tx) * 32.0, float(ty) * 32.0, 32, 32), Rect2(352 + 32 * (int(h * 977.0) % 2), 1056 + 32 * (int(hash_f(ty * 3, tx) * 977.0) % 2), 32, 32), Color(0.8, 0.76, 1.0))
-	# worn ritual rings under the circles
-	for ci in 4: cv.draw_arc(CIRCLES[ci], 150.0, 0, TAU, 40, Color(0.55, 0.45, 0.85, 0.35), 4.0)
-	# processional avenue from the gate to the central altar, which wakes as the circles are lit
-	for tx in range(91, 137):
-		for ty in range(23, 28):
-			var ap := Vector2(float(tx) * 32.0, float(ty) * 32.0)
-			if ap.x < 2888.0 or ap.x > 4368.0 or not vis.grow(32).has_point(ap): continue
-			if tm != null: cv.draw_texture_rect_region(tm, Rect2(ap, Vector2(32, 32)), Rect2(352 + 32 * ((tx + ty) % 2), 1056 + 32 * (ty % 2), 32, 32), Color(1.25, 1.2, 1.35))
-	cv.draw_rect(Rect2(2888, 736, 1480, 3), Color(0.6, 0.5, 0.9, 0.35)); cv.draw_rect(Rect2(2888, 880, 1480, 3), Color(0.6, 0.5, 0.9, 0.35))
-
-func draw_temple_wall_tiles(vis: Rect2) -> void:
-	var tm: Texture2D = Art.tex("cl_mine.png")
-	if tm != null:
-		var y0: int = int(floor(maxf(TWALL.position.y, vis.position.y - 32.0) / 32.0))
-		var y1: int = int(ceil(minf(TWALL.end.y, vis.end.y + 32.0) / 32.0))
-		for tx in range(int(TWALL.position.x / 32.0), int(TWALL.end.x / 32.0)):
-			for ty in range(y0, y1):
-				var h: float = hash_f(tx + 31, ty)
-				cv.draw_texture_rect_region(tm, Rect2(float(tx) * 32.0, float(ty) * 32.0, 32, 32), Rect2(224 + 32 * (int(h * 977.0) % 4), 352 + 32 * (int(hash_f(ty, tx) * 977.0) % 3), 32, 32))
-	# the gateway: a gap in the rock paved with temple stone, flanked by two columns
-	if tm != null:
-		for gtx in range(int(TWALL.position.x / 32.0), int(TWALL.end.x / 32.0)):
-			for gty in range(int((TGATE_T.y - 48.0) / 32.0), int((TGATE_T.y + 64.0) / 32.0)):
-				cv.draw_texture_rect_region(tm, Rect2(float(gtx) * 32.0, float(gty) * 32.0, 32, 32), Rect2(352 + 32 * ((gtx + gty) % 2), 1056 + 32 * (gty % 2), 32, 32), Color(1.15, 1.1, 1.3))
-
-func draw_temple_wall(vis: Rect2, f: Font, inside: bool, ds: Array) -> void:
-	if gs(): draw_temple_wall_tiles(vis)
-	var gx: float = TWALL.position.x + 32.0
-	if inside:
-		ds.append({"y": TGATE_T.y - 44.0, "k": "ftree", "nm": "tf_col", "p": Vector2(gx, TGATE_T.y - 44.0), "sc": 2.4, "mod": Color.WHITE})
-		ds.append({"y": TGATE_T.y + 172.0, "k": "ftree", "nm": "tf_col2", "p": Vector2(gx, TGATE_T.y + 172.0), "sc": 2.4, "mod": Color.WHITE})
-	draw_rect(Rect2(TWALL.position.x, TGATE_T.y - 64.0, TWALL.size.x, 128.0), Color(0.55, 0.9, 1.0, 0.06))
-	var tagx: float = TWALL.position.x - 204.0 if not inside else TWALL.end.x + 10.0
-	queue_tag(Rect2(tagx, TGATE_T.y - 110.0, 190, 24), Vector2(tagx, TGATE_T.y - 93.0), "To the Lost Temple" if not inside else "Back to the farm")
-	if inside:
-		var ruins := [[Vector2(2928, 470), "dp_pil_b", 1.3], [Vector2(3488, 400), "dp_cc_tall4", 1.7], [Vector2(3708, 400), "dp_pil_b", 1.2], [Vector2(4228, 470), "dp_cc_tall4", 1.7], [Vector2(4388, 620), "dp_pil_b", 1.3],
-			[Vector2(4388, 1000), "dp_cc_tall1", 1.7], [Vector2(4248, 1240), "dp_pil_b", 1.2], [Vector2(3708, 1250), "dp_cc_tall4", 1.7], [Vector2(3488, 1244), "dp_pil_b", 1.3], [Vector2(2938, 1150), "dp_cc_tall4", 1.7]]
-		for rn in ruins:
-			keep_note(rn[0], keep_base(String(rn[1]), rn[0], float(rn[2])))
-			if vis.has_point(rn[0]): Art.piece(self, rn[1], rn[0], rn[2])
-		var tmm: float = float(Time.get_ticks_msec()) * 0.0002
-		var mr: Rect2 = TEMPLE.intersection(vis)
-		if mr.size.x > 0.0: draw_rect(mr, Color(0.35, 0.25, 0.6, 0.08 + 0.03 * sin(tmm * 6.0)))
+# the Lost Temple is drawn in world_temple.gd
+func draw_temple_floor(_vis: Rect2) -> void: pass
+func draw_temple_floor_still(_vis: Rect2, _tm: Texture2D) -> void: pass
+func draw_temple_wall_tiles(_vis: Rect2) -> void: pass
+func draw_temple_wall(_vis: Rect2, _f: Font, _inside: bool, _ds: Array) -> void: pass
 
 const ROCK_LO := Color(0.66, 0.64, 0.62)
 const ROCK_HI := Color(1.16, 1.10, 1.02)
@@ -8288,7 +8198,6 @@ func draw_circle_site(i: int, f: Font) -> void:
 		var mr: float = lerp(14.0, 66.0, pr)
 		var mp: Vector2 = c + Vector2(cos(ma), sin(ma) * 0.6) * mr + Vector2(0, -pr * 34.0)
 		draw_circle(mp, 1.8 * (1.0 - pr) + 0.5, Color(col.lightened(0.3), (1.0 - pr) * (0.85 if done else 0.45)))
-	Art.ds(self, f, c + Vector2(-100, 128), "%s circle" % G.EL_NAME[i % 4], HORIZONTAL_ALIGNMENT_CENTER, 200, 14, Color(col, 0.9))
 
 # each fire totem is y-sorted on its own base, so you walk behind the north ones and in front of the south ones
 func draw_circle_pillar(i: int, k: int) -> void:

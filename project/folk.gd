@@ -12,7 +12,7 @@ extends Node
 
 const SE := ["spring", "summer", "autumn", "winter"]
 const NEWS := ["beaten", "thorn", "cove", "boat", "lamp", "shells", "obs", "vault", "book", "wed", "pet", "bigfarm", "deep10", "deep20",
-	"ending", "who_me", "who_ashe", "who_dani", "who_all", "ridge", "hollow", "line", "beacon", "works", "skerry", "vow"]
+	"ending", "who_me", "who_ashe", "who_dani", "who_all", "ridge", "hollow", "hall", "line", "beacon", "works", "skerry", "vow"]
 
 func holds(tag: String, id: String, where: String) -> bool:
 	match tag:
@@ -44,6 +44,7 @@ func holds(tag: String, id: String, where: String) -> bool:
 		"who_me", "who_ashe", "who_dani", "who_all": return G.flag_get("ending") and String(G.s.get("finale_who", "")) == tag.substr(4)
 		"ridge": return G.flag_get("ridge_seen")
 		"hollow": return G.flag_get("hollow_seen")
+		"hall": return G.flag_get("hall_seen")
 		"line": return G.flag_get("ridge_line")
 		"beacon": return G.flag_get("work_beacon")
 		"works": return G.works_done() >= 1
@@ -74,6 +75,7 @@ const LINES := {
 		["after", "They all walked right past here, going home. One of them shut the gate after her. I thought, well, she was brought up properly."],
 		["ridge", "You smell of snow. In that coat. You'll tell me when you're going up there again and I'll find you a proper scarf."],
 		["hollow", "There's pond in your ears. I don't want to know. I do want to know. Tell me at supper."],
+		["hall", "You've got somebody walking about behind you. Not in a bad way. They wiped their feet."],
 		["beacon", "You can see it from the back step. I took my tea out and just stood there till it went cold."],
 		["works", "You've gone and got the whole valley mending things. You used to leave a tap dripping for a month."]],
 	"marta": [
@@ -124,6 +126,7 @@ const LINES := {
 		["after evening", "The window lamp's still lit. I know we don't need it. I like it."],
 		["ridge", "You've been up on the ridge? I went once, to prove something to somebody. I've forgotten what, and who."],
 		["hollow", "Under the fen? With the door open? You'll want a towel. Take a towel."],
+		["hall", "Four of them, stood in a row, in the dark, all that time? Did anybody think to take them a cake?"],
 		["works", "I walked past it this morning and it was just there, finished, as if it always had been. That's how you know it's right."],
 		["after winter", "First winter I can remember when nobody's looked at the hill before they've looked at the weather."],
 		["fest", "Nobody's to buy anything sensible today. That's an order from a shopkeeper."],
@@ -175,6 +178,7 @@ const LINES := {
 		["line", "You mended the goods line with skysilver. Show me the splice. ...That'll hold. I'd have done it neater. It'll hold."],
 		["beacon", "I can see it from the forge door. I've moved the anvil round so I can see it from the anvil."],
 		["hollow", "There's a bell in the drowned place, is there? Is it cracked? Down the left side? ...No reason."],
+		["hall", "That's good stone, up at the temple. Whoever laid that avenue never cut a corner. I checked. I went and looked at the corners."],
 		["vow", "You went down there with one hand tied behind your back on purpose? Come here. Let me look at that armour."],
 		["fest", "I made the skittles. They're iron. We've lost a few people's shins."]],
 	"wick": [
@@ -222,6 +226,7 @@ const LINES := {
 		["after h4", "I'm drawing again. Not that. Just mushrooms. They're much better at holding still."],
 		["ridge", "Snowbells! From the actual ridge? They only open when it's cold enough to hurt. I've always felt we'd get on."],
 		["hollow", "There are lantern caps in the Hollow. They glow to be found. I've read about them. I've never been brave enough to go and be the one who finds them."],
+		["hall", "I went as far as the gate. The big ones with the wings looked at me. I said good morning, and I came home."],
 		["beacon", "I saw it from my window and thought it was a star, and then I thought, no, that's somebody."],
 		["vow", "Please tell me that's not your blood. Please tell me it isn't anybody's."],
 		["night", "You're up late. So am I. I won't tell if you don't."]],
@@ -270,6 +275,7 @@ const LINES := {
 		["after evening", "I leave the lamp on the bow now. You never know who wants to come in."],
 		["ridge", "There's char in that tarn. My mother used to say they were trout that had taken holy orders."],
 		["hollow", "Fish that only bite in the dark. I respect that. I'm not at my best before dusk either."],
+		["hall", "Lights in the wall at the end of your lane. I counted them from the boat. I count everything from the boat."],
 		["skerry", "So now you've heard her ring. Nine years I told people I'd forgotten the sound of that bell."],
 		["beacon", "You can get a line on it from the water. Beacon over the lighthouse, and you're dead on for home. Nobody's been able to do that since before me."],
 		["snow", "I don't mind snow. It's only sea that's got lost."]],
@@ -319,6 +325,7 @@ const LINES := {
 		["after h6", "I've been telling the children what happened. I used to leave out the part where I rang it. I don't now. They're very decent about it."],
 		["ridge", "I carried coal up to that beacon when I was nine. Two buckets. I'd like to say I did it for the village, but there was a girl."],
 		["hollow", "So it's open. That's where they taught us to call. Nobody ever taught us to stop. I've thought about that."],
+		["hall", "My mother walked with the Warden. Said it was like being followed about by a hedge that liked you."],
 		["beacon", "I'd forgotten what it does to the clouds. Come and stand here. There. Pink underneath, like the inside of a shell."],
 		["vow", "The vow stone. We used to dare each other. I once swore to go a week without talking. It was the longest afternoon of my life."],
 		["works", "There used to be a word for this, everybody turning out to mend a thing that wasn't theirs. I think the word was just 'Tuesday'."]],
@@ -366,6 +373,7 @@ const LINES := {
 		["ridge", "You've been in the bothy! Did you read the log? Don't read the log. There's an entry about the tarn that lacks context."],
 		["line", "You mended the line! I've been up twice already. I was sick once. It's a marvellous view, both ways."],
 		["hollow", "A choir! It's a choir, not a crypt, I've been saying so for years, to a man in a different valley who won't answer my letters."],
+		["hall", "You choose one and it comes DOWN? Off the PLINTH? Do you know how many museums that would ruin?"],
 		["beacon", "I had to recalibrate the telescope. There's a new star, and it's forty yards up a hill, and Brann's father made it."],
 		["skerry", "A bell off the Marrow Lass? Is it dated? No. You're right. Leave it where it is. ...Is it dated, though?"],
 		["rain", "I like the rain. It's the sound of absolutely nobody visiting a museum. Come in, come in."]],
@@ -412,6 +420,7 @@ const LINES := {
 		["after", "That woman with the seed in her fist, she stopped by the paddock. She'd a really good look at the turnips and she said 'plant them closer'. So I have."],
 		["ridge", "Goats! There are wild goats! What are they like? Are they rude? I bet they're so rude."],
 		["hollow", "Are there newts? You went to an ancient drowned temple and you didn't check for newts?"],
+		["hall", "Is one of them really a fox? Does it want anything? Would it like to be brushed?"],
 		["line", "I put a hen in the basket. Only halfway! She loved it. She's insufferable now."],
 		["works", "Everyone's been so nice about it I've started mending things that aren't broken."],
 		["after spring", "Eleven lambs. No bad ones. My dad used to say you'd get a spring like that once, and you'd know."],
@@ -461,6 +470,7 @@ const LINES := {
 		["beacon", "Two lights. I've waited all my life to be able to say 'keep the lighthouse under the beacon'. I said it to a gull this morning."],
 		["skerry", "He took you out to the Skerry. He's never taken me. No, that's right. That's as it should be. ...What did he say?"],
 		["hollow", "All water's joined up, you know. You pour it out in the hills and I'm mopping it up in a week."],
+		["hall", "I'd have the Knight. You don't have to talk to a knight. You just both stand there."],
 		["works", "I don't hold with fuss. But I went and had a look at it, and then I went back and had another one."],
 		["storm", "Everything's tied down. I went round twice. Then I went round once more for you."]],
 	"wren": [
@@ -506,6 +516,7 @@ const LINES := {
 		["after", "The honey's different this year. It doesn't taste of anything new. It's just stopped tasting of something."],
 		["ridge", "There's heather on the ridge, under the snow. If the wind's right they'll go all that way for it, and come home drunk."],
 		["hollow", "Moon lilies. They open at night, and the moths do the work. It's the same as mine, only everybody's whispering."],
+		["hall", "The Warden's all thorn and moss. I'd like to know what pollinates it. I'd like to know very much."],
 		["beacon", "Moths, now, up there. Hundreds. I went and asked them to be sensible."],
 		["works", "I brought the flowers. Nobody asked me. Nobody said anything. They just moved up so there'd be room."],
 		["night", "Shh. They're asleep. You can hear it if you put your ear just there."],
@@ -553,6 +564,7 @@ const LINES := {
 		["after", "Contracts are different now. Last week someone asked us to go down and see if it was nice."],
 		["ridge", "Skysilver. We'd a lad came back with a lump of that once. Wouldn't sell it, wouldn't say where. Just kept taking it out and looking at it."],
 		["hollow", "The vow stone's real? I've got a whole shelf of guild rules that start 'no member shall touch the vow stone', and I thought it was a joke."],
+		["hall", "They let you take a totem out? Is there a form? There should be a form. I'll draw up a form."],
 		["vow", "You went down under a vow and you came back. I've added a column. It's a very small column. It's just you."],
 		["line", "Can the dog go in the basket? She's asking. I'm not asking. She's asking."],
 		["works", "I'd have sent the guild round to help, but I counted, and they were all there already."],

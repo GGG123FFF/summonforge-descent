@@ -2,9 +2,9 @@ extends "res://world_shed.gd"
 # ---------------------------------------------------------------- what you can hear (v1.7)
 # Three questions, each answered in one place: what are your feet on (ground_kind), what's going on round you (place_beds),
 # and what did that tool just hit (tool_sound). The sounds themselves are made by tools/bake_sfx.py and played by sfx.gd.
-const STONE_ROOMS := ["smith", "cellar", "camp", "vault", "carvers", "noon", "dome", "choir", "fallcave", "seacave", "healer"]
+const STONE_ROOMS := ["smith", "cellar", "camp", "vault", "carvers", "noon", "dome", "choir", "tmhall", "fallcave", "seacave", "healer"]
 const FIRE_ROOMS := ["smith", "elder", "house", "camp", "dome", "hm_tolly", "hm_marta", "hm_wren", "hm_fenn", "hm_bree", "hm_brann", "hm_wick", "hm_pip", "hm_odo"]
-const CAVE_ROOMS := ["cellar", "camp", "vault", "carvers", "noon", "choir", "fallcave", "seacave"]
+const CAVE_ROOMS := ["cellar", "camp", "vault", "carvers", "noon", "choir", "tmhall", "fallcave", "seacave"]
 const ANIMAL_SAYS := {"hen": "hen", "duck": "duck", "sheep": "sheep", "goat": "sheep", "pig": "pig", "cow": "cow", "highland": "cow"}
 var ear_t := 0.0
 var call_t := 6.0
