@@ -4247,6 +4247,17 @@ func test_land() -> void:
 	check("lava: the streams and the lake have their sheets", lvd.streams.size() == 4 and Art.tex("lava_lake.png") != null and Art.tex("lava_streams.png") != null)
 	check("lava: you can't step onto a stream anywhere along it", lava_solid().size() > 20 and lava_solid().all(func(q): return blocked(q[0])))
 	check("lava: every stream keeps well off the road", lava_solid().all(func(q): return cinder_road_d(q[0]) > 90.0))
+	# v2.6: the ravine as one baked picture
+	var cgt: Texture2D = Art.tex("cinder_ground.png")
+	check("Cinder Stair: its picture covers the whole ravine, to the bottom of the world", cgt != null and Rect2(CINDER_AT, cgt.get_size() * 2.0).encloses(Rect2(CIN_X0 - 90.0, CINDER_Y0, CIN_X1 - CIN_X0 + 180.0, H - CINDER_Y0)))
+	check("Cinder Stair: the dais's runes sit round the gate", Art.tex("cinder_runes.png") != null and Rect2(CINDER_RUNES_AT, Art.tex("cinder_runes.png").get_size() * 2.0).has_point(GATE + Vector2(0, -30)))
+	var pic: Image = cgt.get_image()
+	var rock_l: float = 0.0; var road_l: float = 0.0
+	for k in 40:
+		var rl: Color = pic.get_pixelv(Vector2i((Vector2(1280 + (k % 5) * 8 - 16, 3700 + k * 3) - CINDER_AT) / 2.0)); var fl2: Color = pic.get_pixelv(Vector2i((Vector2(1560 + (k % 5) * 8, 3700 + k * 3) - CINDER_AT) / 2.0))
+		road_l += rl.get_luminance(); rock_l += fl2.get_luminance()
+	check("Cinder Stair: the road is plainly lighter than the rock beside it", road_l > rock_l * 1.4)
+	check("Cinder Stair: no woodland floor laid over it, and no snow in it", forest_floor_hole(Vector2(640, 4000)) and not harbour_ground(Vector2i(60, 125), Vector2(1936, 4016)) and hot_ground(GATE) and not hot_ground(Vector2(1280, 3500)))
 	# v0.59: the lift
 	var lbest: int = int(G.s.descent_best); var lch: bool = G.s.ch1_done
 	G.s.ch1_done = true; G.s.descent_best = 4

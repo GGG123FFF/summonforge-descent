@@ -362,3 +362,8 @@ Not ported yet (export skips them): Terrain (tr_*) and Set traps (set_*), the Va
 - To give a new plant its seasons add it to a list in bake_seasons.py: `TREES` (autumn colour; winter grows bare branches from the trunk), the pine list (`frost`), `ROOFS` (snow on the tiles, with how far down the picture the roof goes), `CAPS` (a rim of snow).
 - The forest floor and paving edges use `turf_tint` now, so they match the lawn beside them. `on_cliff_face`: no tufts on the Brookside cliff.
 - Village gardens (`draw_gardens`) are dug over in winter.
+
+## v2.6: the Cinder Stair as one picture
+- `python3 tools/bake_lava.py`, then `python3 -I tools/bake_cinder.py project/art`. The second bakes cinder_ground.png (walls of basalt columns, floor, ash, road, both flights of steps, dais, the lava's mouths) and cinder_runes.png (`dais_runes`, they breathe once the gate's open). One baked pixel = two world pixels, from `CINDER_AT`. It prints where the runes go: keep `CINDER_RUNES_AT` the same.
+- It copies the shapes in the code: `cin_x0`/`cin_x1`, `CINDER_ROAD`/`_FEN`/`_LIFT`/`_LANDINGS`, `GATE`, and lava.json. Change one of those and bake again.
+- `in_ravine`: no woodland floor or harbour ground there. `hot_ground`: no snow on what stands there.

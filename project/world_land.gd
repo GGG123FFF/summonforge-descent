@@ -820,13 +820,11 @@ func draw_lava(vis: Rect2) -> void:
 func lx_cinder(vis: Rect2) -> void:
 	var r: Rect2 = Rect2(0, CINDER_Y0, W, H - CINDER_Y0).intersection(vis.grow(40))
 	if r.size.y <= 0.0: return
-	var tm: Texture2D = Art.tex("cl_mine.png")
 	var tms := float(Time.get_ticks_msec())
-	if gs():
-		cinder_floor(r, tm, tms)
-		cinder_steps(vis)
+	if gs(): cinder_floor(r)
 	if chunk_pass: return
 	draw_lava(vis)
+	dais_runes()
 	draw_lift_shaft(vis)
 	# the dark of the ruins doorway, behind its arch
 	if vis.grow(80).has_point(RUINS_POS): cv.draw_rect(Rect2(RUINS_POS.x - 26.0, RUINS_POS.y - 74.0, 52, 72), Color(0.06, 0.04, 0.05))
@@ -853,7 +851,7 @@ func lx_cinder(vis: Rect2) -> void:
 		var ph := fposmod(tms / 4200.0 + float(i) * 0.137, 1.0)
 		var ex := CIN_X0 + fposmod(float(i) * 173.0 + sin(ph * 6.0 + float(i)) * 30.0, CIN_X1 - CIN_X0)
 		var ey := 4580.0 - ph * 980.0
-		if vis.has_point(Vector2(ex, ey)): cv.draw_circle(Vector2(ex, ey), 2.0, Color(1.0, 0.6, 0.2, 0.8 * (1.0 - ph)))
+		if vis.has_point(Vector2(ex, ey)): cv.draw_rect(Rect2(floorf(ex / 2.0) * 2.0, floorf(ey / 2.0) * 2.0, 4 if i % 3 == 0 else 2, 4 if i % 3 == 0 else 2), Color(1.0, 0.78, 0.32) if ph < 0.35 else Color(0.95, 0.46, 0.16, 1.0 - ph))
 
 
 # ---------------------------------------------------------------- Phase 8 (v0.55): Delvers' Landing, the Gate Court's lip, the Harbour Road and Lantern Quay
@@ -865,36 +863,18 @@ const CAMP_STASH := Vector2(1176, 3682)
 const LIFT := Vector2(1500, 3862)
 const WARN_SIGNS := [Vector2(1186, 3856), Vector2(1374, 3856)]
 
-# the ravine floor: ash, basalt and scorched earth, the road, the crust of the lake (drawn into the ground chunks)
-func cinder_floor(r: Rect2, tm: Texture2D, tms: float) -> void:
-	for ty in range(int(floor(r.position.y / 32.0)), int(ceil(r.end.y / 32.0))):
-		var cy: float = float(ty) * 32.0 + 16.0
-		var wl: float = cin_x0(cy)
-		var wr: float = cin_x1(cy)
-		for tx in range(int(floor(r.position.x / 32.0)), int(ceil(r.end.x / 32.0))):
-			var at := Vector2(float(tx) * 32.0, float(ty) * 32.0)
-			var c := at + Vector2(16, 16)
-			var hv := hash_f(tx + 7, ty + 3)
-			if (c.x < wl - 16.0 or c.x > wr + 16.0) and forest_floor_hole(c): continue   # the Harbour Road and the quay have their own ground
-			if c.y > CIN_END + 10.0 and c.y < 4660.0 and c.x >= wl - 16.0 and c.x <= wr + 16.0:
-				if tm != null: cv.draw_texture_rect_region(tm, Rect2(at, Vector2(32, 32)), Rect2(224 + 32 * (int(hv * 977.0) % 4), 352 + 32 * (int(hash_f(ty, tx) * 977.0) % 2), 32, 32), Color(0.40, 0.33, 0.38))
-				continue   # rock round the lake; the lake itself is a sprite (draw_lava)
-			if c.x < wl - 16.0 or c.x > wr + 16.0 or c.y > 4660.0:
-				if tm != null: cv.draw_texture_rect_region(tm, Rect2(at, Vector2(32, 32)), Rect2(224 + 32 * (int(hv * 977.0) % 4), 352 + 32 * (int(hash_f(ty, tx) * 977.0) % 2), 32, 32), Color(0.46, 0.40, 0.46))
-				continue
-			# one cold ash that darkens towards the gate and under the walls (three hard-edged patches of colour before v0.59)
-			var rd := cinder_road_d(c)
-			var dn: float = clampf((c.y - 3640.0) / 620.0, 0.0, 1.0)
-			var wd: float = clampf(0.80 + minf(c.x - wl, wr - c.x) / 900.0, 0.80, 1.0)
-			var gc: Color = Color(0.50, 0.50, 0.66).lerp(Color(0.22, 0.20, 0.30), dn) * (wd * (0.96 + hv * 0.06))
-			_tile_tint("sd%d" % (int(hv * 10.0) % 4), at, Color(gc, 1.0))
-			var rc: Color = Color(0.80, 0.72, 0.72).lerp(Color(0.43, 0.36, 0.42), dn)
-			if rd < 46.0:
-				Art.piece_tl(cv, "cl_cobble", at, Vector2(32, 32), rc)
-			elif rd < 70.0:
-				Art.piece_tl(cv, "cl_cobble", at, Vector2(32, 32), Color(rc.r * 0.9, rc.g * 0.9, rc.b * 0.9, clampf((70.0 - rd) / 24.0, 0.0, 1.0) * 0.8))
-				if hv < 0.2: Art.piece(cv, "e2_rock%d" % (1 + int(hv * 100.0) % 3), c + Vector2(hv * 20.0 - 6.0, 12), 0.55, Color(0.62, 0.55, 0.52))
-			elif hv > 0.975: Art.piece(cv, "e2_rock%d" % (1 + int(hv * 1000.0) % 3), c + Vector2(0, 12), 0.6, Color(0.55, 0.48, 0.46))
+# the ravine: walls, floor, road, steps and dais are one baked picture (v2.6, tools/bake_cinder.py), drawn into the ground chunks
+const CINDER_AT := Vector2(576, 3584)
+const CINDER_RUNES_AT := Vector2(1186, 4120)
+func cinder_floor(r: Rect2) -> void:
+	var t: Texture2D = Art.tex("cinder_ground.png")
+	if t == null: return
+	var v: Rect2 = r.grow(4.0).intersection(Rect2(CINDER_AT, t.get_size() * 2.0))
+	if v.size.x <= 0.0 or v.size.y <= 0.0: return
+	var a := ((v.position - CINDER_AT) / 2.0).floor(); var b := ((v.end - CINDER_AT) / 2.0).ceil()      # whole pixels, so they stay square
+	cv.draw_texture_rect_region(t, Rect2(CINDER_AT + a * 2.0, (b - a) * 2.0), Rect2(a, b - a))
+
+func in_ravine(p: Vector2) -> bool: return p.y >= CINDER_AT.y and p.x >= CINDER_AT.x and p.x < 1984.0
 
 # ---- the Harbour Road: out of Brookside through a gap in the wall, down the river's east bank to the sea
 # v0.63: Lantern Quay at full size: a green, a paved quay with a stone wall, a beach under it, two piers and a
@@ -963,7 +943,7 @@ func forest_hole(p: Vector2) -> bool:
 
 # the forest's floor stops further back than its trees do, so the join is always under the front row of trunks
 func forest_floor_hole(p: Vector2) -> bool:
-	return forest_hole(p) or (p.x > 3640.0 and forest_hole(p + Vector2(0, 80)))
+	return in_ravine(p) or forest_hole(p) or (p.x > 3640.0 and forest_hole(p + Vector2(0, 80)))
 
 # the still ground: the valley's own turf and earth, so the road reads as the same road, then the paving, the sand
 # and the quay wall between them
@@ -971,7 +951,7 @@ var _hg_cache := {}
 func harbour_ground(cell: Vector2i, c: Vector2) -> bool:
 	var g = _hg_cache.get(cell)
 	if g != null: return g
-	var k: bool = forest_floor_hole(c) and c.y <= sea_y(c.x) + 16.0 and not (c.y > 3570.0 and absf(c.x - 3512.0) < 220.0 and river_d(c) < 4.0)
+	var k: bool = not in_ravine(c) and forest_floor_hole(c) and c.y <= sea_y(c.x) + 16.0 and not (c.y > 3570.0 and absf(c.x - 3512.0) < 220.0 and river_d(c) < 4.0)
 	_hg_cache[cell] = k
 	return k
 
@@ -1131,15 +1111,6 @@ func landing_ds(ds: Array, vis: Rect2) -> void:
 func lift_running() -> bool:
 	return not G.lift_stops().is_empty()
 
-# worn stone steps across the full width of the road, on the two drops between the landings
-func cinder_steps(vis: Rect2) -> void:
-	for y in [3842.0, 3866.0, 3890.0, 4048.0, 4072.0, 4096.0]:
-		if y < vis.position.y - 20.0 or y > vis.end.y + 20.0: continue
-		var dn: float = clampf((y - 3640.0) / 620.0, 0.0, 1.0)
-		cv.draw_rect(Rect2(1216, y, 128, 10), Color(0.05, 0.03, 0.06, 0.62))
-		cv.draw_rect(Rect2(1216, y + 10.0, 128, 6), Color(0.05, 0.03, 0.06, 0.25))
-		cv.draw_rect(Rect2(1216, y - 4.0, 128, 4), Color(0.47, 0.39, 0.37).lerp(Color(0.30, 0.25, 0.29), dn))
-
 # the shaft and what hangs in it: a plank cage on four ropes once a guardian is down, boards and a skull till then
 func draw_lift_shaft(vis: Rect2) -> void:
 	if not vis.grow(200).has_point(LIFT): return
@@ -1155,18 +1126,13 @@ func draw_lift_shaft(vis: Rect2) -> void:
 		cv.draw_line(Vector2(LIFT.x + rx * 0.8, LIFT.y - 160.0), dk + Vector2(rx, -60), Color("3a2a1c"), 4.0)
 		cv.draw_line(Vector2(LIFT.x + rx * 0.8, LIFT.y - 160.0), dk + Vector2(rx, -60), Color("b89868"), 2.0)
 
-# the approach gets darker as you go down; lit braziers and the lake below the gate are what's left to see by
-func cinder_dark() -> void:
-	var vr := Rect2(cam.position - Vector2(640, 360), Vector2(1280, 720))
-	if vr.end.y < 3820.0 or room != "": return
-	var c0 := Color(0.03, 0.02, 0.07, 0.0); var c1 := Color(0.03, 0.02, 0.07, 0.24)
-	draw_polygon(PackedVector2Array([Vector2(CIN_X0 - 200, 3820), Vector2(CIN_X1 + 200, 3820), Vector2(CIN_X1 + 200, CIN_END), Vector2(CIN_X0 - 200, CIN_END)]), PackedColorArray([c0, c0, c1, c1]))
-	if G.s.ch1_done:
-		var pu: float = 0.5 + 0.5 * sin(float(Time.get_ticks_msec()) / 800.0)
-		for k in 3: draw_circle(GATE + Vector2(0, -44), 60.0 + float(k) * 34.0, Color(0.62, 0.45, 1.0, 0.045 + 0.015 * pu))
+# the runes let into the dais round the gate: dull till the gate's open, then they breathe
+func dais_runes() -> void:
+	if not G.s.ch1_done or room != "" or not Rect2(cam.position - Vector2(800, 520), Vector2(1600, 1040)).has_point(GATE): return
+	var t: Texture2D = Art.tex("cinder_runes.png")
+	if t != null: cv.draw_texture_rect(t, Rect2(CINDER_RUNES_AT, t.get_size() * 2.0), false, Color(1, 1, 1, 0.55 + 0.45 * sin(float(Time.get_ticks_msec()) / 800.0)))
 
 func landing_fx() -> void:
-	cinder_dark()
 	if not Rect2(cam.position - Vector2(700, 420), Vector2(1400, 840)).has_point(LANDING_FIRE): return
 	var tms := float(Time.get_ticks_msec())
 	for k in 5:

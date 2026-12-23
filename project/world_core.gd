@@ -2935,6 +2935,9 @@ func cross_gate_now(down: bool) -> void:
 	toast("Lanternrest village" if down else "Hearthfield farm", 2.0)
 	autosave()
 
+# between the ravine's walls, where the lava keeps the snow off (v2.6)
+func hot_ground(p: Vector2) -> bool: return p.y >= CINDER_Y0 + 30.0 and p.x > CIN_X0 and p.x < CIN_X1
+
 func in_cinder(p: Vector2) -> bool:
 	return p.y >= CINDER_Y0
 
@@ -7448,7 +7451,11 @@ func draw_world(o: Vector2, f: Font) -> void:
 			"tree":
 				if not tree_blocked("", d.p, 1.0): draw_tree(d.p)
 			"ftree":
-				if not tree_blocked(d.nm, d.p, d.sc): Art.piece(self, d.nm, d.p, d.sc, d.mod)
+				if tree_blocked(d.nm, d.p, d.sc): continue
+				var warm: bool = hot_ground(d.p); var was: String = Art.sea
+				if warm: Art.sea = ""                 # snow doesn't lie in the ravine
+				Art.piece(self, d.nm, d.p, d.sc, d.mod)
+				Art.sea = was
 			"board":
 				Art.piece(self, "a13_board", BOARD + Vector2(0, 30), 2.2)
 				# the label rides above the board: below it, whoever was reading the board stood on it
@@ -7460,7 +7467,10 @@ func draw_world(o: Vector2, f: Font) -> void:
 			"cpil": draw_circle_pillar(d.i, d.pk)
 			"bld":
 				var bp: Vector2 = d.get("at", d.b.at)
+				var was2: String = Art.sea
+				if hot_ground(bp): Art.sea = ""
 				Art.piece(self, d.b.p, bp, d.b.s)
+				Art.sea = was2
 				if d.b.p == "cl_smith": draw_smith_smoke(bp, d.b.s)
 				if d.b.n != "": draw_fade_label(f, bp + Vector2(-100, 8), d.b.n, label_fade(bp, 110.0, 210.0))
 			"wild": draw_wild(d.m, f)

@@ -57,6 +57,7 @@ def lake():
     rim = edge(x/7, 0*y+5.5, 0)*5 + edge(x/2.7, 0*y+9.5, 0)*3        # the ragged lip of the court
     top = rim+1; foot = top+CLIFF+edge(x/5, 0*y+2.5, 0)*6
     inside = np.minimum.reduce([x-left, right-x, (bot-y)*1.4, (y-foot)*1.6])
+    for cx_, sx_ in ((left+16, -1), (right-16, 1)): cor = ((x-cx_)*sx_ > 0) & (y > bot-14); inside = np.where(cor, np.minimum(inside, 15-np.hypot(x-cx_, (y-bot+14)*1.1)), inside)
     for f in range(N):
         z = 3*f/N
         d1, d2, who, ox, oy = plates(x+(mid(x/24, y/16, 4*f/N)-.5)*5, y, f, 27.0, 14.0, 21, LW, LH)
@@ -69,10 +70,10 @@ def lake():
         flow = mid(x/24+.0, y/11, 4*f/N)*.6+fine(x/6, y/4.6, z)*.4
         heat = np.where(h > 0, (.10+.62*h**.8+(flow-.5)*.45)*(.16+.84*gain), 0)
         open_ = np.clip((b-.58)*9, 0, 1)                                 # stretches where the crust has melted right through
-        heat = np.maximum(heat, open_*(.47+(flow-.5)*1.3))
+        heat = np.maximum(heat, open_*(.52+(flow-.5)*1.55)); heat = np.where(heat > .12, heat*1.10, heat)
         img = np.zeros((LH, LW, 4)); t = tone[who % 9000]
         # crust: three dark tones, a lit upper-left edge and a glow bleeding in from the seams
-        cr = .9+t*1.3+(fine(x/3, y/2.4, 0)-.5)*1.5+np.where((gap < w+2.2) & (ox+oy < 0), 1.35, 0)-np.where((gap < w+2.2) & (ox+oy > 0), .6, 0)
+        cr = .9+t*1.3+(fine(x/3, y/2.4, 0)-.5)*1.5+np.where((gap < w+2.2) & (ox+oy < 0), 1.9, 0)-np.where((gap < w+2.2) & (ox+oy > 0), 1.0, 0)
         c = ROCK[np.clip(np.rint(cr+BAYER[yy % 2, xx % 2]*.5), 0, 5).astype(int)]
         warm = (np.clip(1-(gap-w)/8, 0, 1)*gain)[..., None]*.42; c = c*(1-warm)+RAMP[2]*warm
         c = np.where(((h > .25) & (heat <= .12))[..., None], ROCK[0], c)
@@ -86,8 +87,8 @@ def lake():
         img[..., :3] = np.where(((inside >= 0) & (inside < 1.7))[..., None], RAMP[7], img[..., :3])
         # the cliff under the court: strata and cracks, lit from below
         cl = (y >= top) & (y < foot); v = np.clip((y-top)/np.maximum(foot-top, 1), 0, 1)
-        crack = edge(x/2.2, y/14, 0) > .63
-        ck = 3.1-v*1.9+(edge(x/9, y/2.6, 0)-.5)*2.6-crack*1.4
+        rib = (x+np.floor(edge(x/3.0, 0*y+1.5, 0)*3)) % 7          # upright basalt, like the walls
+        ck = 3.9-v*1.7+(edge(x/9, y/2.6, 0)-.5)*2.0-np.where(rib < 1, 2.4, np.where(rib < 2, -.9, np.where(rib > 5.5, .8, 0)))+(fine(x/3, y/2.4, 0)-.5)*1.4
         cc = ROCK[np.clip(np.rint(ck), 0, 4).astype(int)]; g2 = (np.clip(v-.45, 0, 1)*1.5)[..., None]*(.62+.12*np.sin(2*np.pi*f/N+x/40)[..., None]); cc = cc*(1-g2)+RAMP[4]*g2
         side = np.minimum(x-left, right-x) > -6
         img[..., :3] = np.where((cl & side)[..., None], cc, img[..., :3])
@@ -121,13 +122,17 @@ def stream(s, seed):
     e = Noise(64, 64, 1, seed); rag = (e(x/6, y/6, 0)-.5)*5+(e(x/2.4+7, y/2.4, 0)-.5)*2.6
     half = 6.6+2.6*np.sin(al/13+seed)+1.6*np.clip(1-al/14, 0, 1)*2
     fall = np.clip((y-SHORE+9)/9, 0, 1) if not s["pool"] else 0      # a stream that reaches the lake fans out as it pours in
-    ins = half+fall*5-d+rag*.7
+    ins = half+fall*5-d+rag*.7; ins0 = ins
     if s["pool"]:
         px, py, rx, ry = a; r = np.hypot((x-px)/rx, (y-py)/ry); pin = (1-r)*min(rx, ry)*1.15+rag*.8
         ins = np.where((ins > -6) & (pin > -6), np.maximum(ins, pin)+np.clip(3-abs(ins-pin), 0, 3)*.5, np.maximum(ins, pin)); inpool = np.clip(pin/4, 0, 1)
     else: inpool = np.zeros_like(d)
     tg = np.gradient(c, axis=0)[k]; side = np.where(tg[..., 0]*(y-c[k, 1])-tg[..., 1]*(x-c[k, 0]) > 0, 1, -1)*d
     f1, f2, still, boil, stone = Noise(3, 32, 2, seed+1), Noise(2, 32, 2, seed+2), Noise(64, 64, 1, seed+3), Noise(64, 64, 3, seed+4), Noise(96, 96, 1, seed+5)
+    tn = np.random.RandomState(seed+9).rand(997); run = al/7.0      # the kerb's blocks: along the stream, and round the pool
+    if s["pool"]: th = np.arctan2((y-py)/ry, (x-px)/rx); rnd = pin > ins0; run = np.where(rnd, 200+th/6.2832*26, run)
+    kn = np.floor(run).astype(int)+np.where(side > 0, 300, 0)*(~rnd if s["pool"] else 1); kj = run-np.floor(run)
+    gy_, gx_ = np.gradient(ins); lit = -(gx_*.5+gy_*.85)*-1; lit = np.clip(lit, -1, 1)
     out = []
     for f in range(N):
         t = f/N
@@ -141,15 +146,17 @@ def stream(s, seed):
         cr = ROCK[np.clip(np.rint(1.6+(stone(x/2.6, y/2.2, 0)-.5)*3), 0, 4).astype(int)]*.75+RAMP[1]*.25
         img[..., :3] = np.where(crust[..., None], cr, img[..., :3])
         img[..., :3] = np.where(((ins >= 0) & (ins < 1.3))[..., None], RAMP[7] if f % 6 < 3 else RAMP[6], img[..., :3])
-        # the bank: a ring of broken basalt, lit along its inner edge, darker to the south-east
-        bw = 4.6+(stone(x/4, y/4, 0)-.5)*4.5; bank = (ins < 0) & (ins > -bw)
-        bk = 2.5+(stone(x/3.0, y/2.6, 0)-.5)*4.4+np.where(ins < -bw+1.3, -1.6, 0)
-        bc = ROCK[np.clip(np.rint(bk), 0, 5).astype(int)]; g = (np.clip(1+ins/2.6, 0, 1)*.7)[..., None]; bc = bc*(1-g)+RAMP[4]*g
+        # the bank: a kerb of cut basalt, block by block, lit along its inner edge and dark on the side away from the light
+        bw = 5.0+(np.floor(stone(kn*1.7, side*0+3.5, 0)*3)-1)*.7; bank = (ins < 0) & (ins > -bw)
+        bk = 3.0+(tn[kn % 997]-.5)*1.3+(stone(x/2.2, y/2.0, 0)-.5)*1.6+np.where(ins < -bw+1.2, lit*1.7, 0)+np.where(ins > -1.6, .9, 0)
+        bk = np.where(kj < .16, .4, np.where(kj < .30, bk+.8, bk))
+        bc = ROCK[np.clip(np.rint(bk+BAYER[yy % 2, xx % 2]*.5), 0, 5).astype(int)]; g = (np.clip(1+ins/3.0, 0, 1)*.78)[..., None]; bc = bc*(1-g)+RAMP[5]*g
         img[..., :3] = np.where(bank[..., None], bc, img[..., :3])
         # heat on the ground round it, in three flat steps
         o = -ins-bw; pulse = .9+.1*np.sin(2*np.pi*t); lvl = np.where(o < 4, 62, np.where(o < 9, 36, np.where(o < 15, 16, 0)))*pulse
         out_ = ins <= -bw
         img[..., :3] = np.where(out_[..., None], (232, 84, 30), img[..., :3]); img[..., 3] = np.where(out_, lvl, 255)
+        img[..., 3] = np.where((al < 2.5) & (ins <= 0), 0, img[..., 3])       # it starts inside a stone mouth (tools/bake_cinder.py)
         if not s["pool"]: img[..., 3] = np.where(y > SHORE+rag*.6, 0, img[..., 3])      # and stops at the lake's surface, with no bank round its end
         out.append(img.clip(0, 255).astype("uint8"))
     return (x0*2, y0*2), out
