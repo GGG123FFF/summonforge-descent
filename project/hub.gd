@@ -32,7 +32,7 @@ func has_game() -> bool:
 func items() -> Array:
 	match page:
 		"confirm": return [["Yes, start over", "new"], ["No, keep my save", "back"]]
-		"options": return [[Mus.label(), "music"], [Sfx.label(), "sfx"], ["Window: %s" % ("fullscreen" if Save.is_fullscreen() else "windowed"), "full"], [Save.fps_label(), "fps"], [Save.descend_label(), "desc"], ["Reading and comfort", "comfort"], ["Controls", "controls"], ["Set your own buttons", "rebind"], [Inp.check_label(), "padcheck"], ["Updating the game", "update"], ["Back", "back"]]
+		"options": return [[Mus.label(), "music"], [Sfx.label(), "sfx"], ["Window: %s" % ("fullscreen" if Save.is_fullscreen() else "windowed"), "full"], [Save.fps_label(), "fps"], [Save.descend_label(), "desc"], ["Reading and comfort", "comfort"], ["Controls", "controls"], ["Change buttons", "rebind"], [Inp.check_label(), "padcheck"], ["Updating the game", "update"], ["Back", "back"]]
 		"comfort": return Save.comfort_rows() + [["Back", "options"]]
 		"extras": return [["Combat arena (practice waves)", "arena"], ["Walk and art browser", "walk"], ["Credits", "credits"], ["Back", "back"]]
 		"update":
@@ -155,7 +155,7 @@ func go(id: String) -> void:
 			secret_msg = "Copied. Paste it wherever you are asking for help."; secret_t = 4.0
 		"updback": page = "update"; sel = 0
 		"padcheck": Inp.toggle_check()
-		"rebind": Inp.rb = 0; Inp.rb_ms = Time.get_ticks_msec() + 500
+		"rebind": Inp.open_binds()
 		"music": Mus.cycle()
 		"sfx": Sfx.cycle(); Sfx.play("coin", -4.0)
 		"full": Save.toggle_fullscreen()

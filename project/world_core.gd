@@ -4610,7 +4610,7 @@ func npc_pick(a, id: String) -> bool:
 			"smith": smith_menu()
 			"next": say_lines([{"who": n.n, "text": objective()}])
 			"cloud":
-				if G.s.gold >= 1800: G.s.gold -= 1800; G.s.cloud = true; G.save(); toast("Cloudwing acquired! Press M (or L3) to ride in the open world.", 3.5)
+				if G.s.gold >= 1800: G.s.gold -= 1800; G.s.cloud = true; G.save(); toast("Cloudwing acquired! Press M (or %s) to ride in the open world." % Inp.pname("lock"), 3.5)
 				else: toast("Not enough gold (1800g).", 1.5)
 			_: vx_npc_pick(id, String(a))
 		return false
@@ -5453,8 +5453,8 @@ var tut_tool := ""
 
 const TUT_STEPS := [
 	["Walk the place", "WASD, the arrow keys or the left stick. Have a look round before you decide what you've bought."],
-	["Pick up a tool", "LB and RB (the mouse wheel, or 1 to 0) step along your hotbar, or click it. Anything but Auto will do."],
-	["Break the ground", "Stand on open grass with the Hoe out and hold Interact (A / F). Forty years of nothing comes up easier than you'd think."],
+	["Pick up a tool", "{slot_prev} and {slot_next} (the mouse wheel, or 1 to 0) step along your hotbar, or click it. Anything but Auto will do."],
+	["Break the ground", "Stand on open grass with the Hoe out and hold Interact ({interact} on a pad). Forty years of nothing comes up easier than you'd think."],
 	["Get something in", "Your seeds sit on the hotbar too: pick a packet, then Interact on the soil you turned."],
 	["Go and be seen", "South through the gate to Lanternrest. Talk to anyone (Interact). They'll have opinions either way, so you may as well pick which."],
 	["Listen to the hum", "East, past the stone gate, to the Lost Temple. Find the Ember circle and stand in it. Ashe won't say more than that."]]
@@ -5492,10 +5492,10 @@ func draw_tutorial(o: Vector2, f: Font) -> void:
 	var r := Rect2(o + Vector2(340, 86), Vector2(600, 74))
 	Art.panel(self, r, 0.92)
 	Art.ds(self, f, r.position + Vector2(16, 24), "TUTORIAL  %d / %d  -  %s" % [tut + 1, TUT_STEPS.size(), TUT_STEPS[tut][0]], HORIZONTAL_ALIGNMENT_LEFT, 560, 15, Art.UI_BRASS)
-	Art.dms(self, f, r.position + Vector2(16, 46), TUT_STEPS[tut][1], HORIZONTAL_ALIGNMENT_LEFT, 570, 15, 2, Art.UI_INK)
+	Art.dms(self, f, r.position + Vector2(16, 46), Inp.say(TUT_STEPS[tut][1]), HORIZONTAL_ALIGNMENT_LEFT, 570, 15, 2, Art.UI_INK)
 	var sk := Rect2(o + TUT_SKIP.position, TUT_SKIP.size)
 	draw_rect(sk, Color(0, 0, 0, 0.55)); draw_rect(sk, Color(Art.UI_BRASS, 0.7), false, 1.5)
-	Art.ds(self, f, sk.position + Vector2(0, 21), "Skip tutorial  (%s)" % ("R3" if Inp.pad_last else "K"), HORIZONTAL_ALIGNMENT_CENTER, sk.size.x, 14, Art.UI_INK)
+	Art.ds(self, f, sk.position + Vector2(0, 21), "Skip tutorial  (%s)" % (Inp.pname("elem") if Inp.pad_last else "K"), HORIZONTAL_ALIGNMENT_CENTER, sk.size.x, 14, Art.UI_INK)
 
 func awaken(i: int) -> void:
 	var first: bool = not G.s.ch1_done
@@ -5515,7 +5515,7 @@ func awaken(i: int) -> void:
 		{"t": "flash", "d": 1.0},
 		{"t": "call", "f": func(): fx_burst(c, col, 14, 60.0, 50.0)},
 		{"t": "say", "who": "", "text": "The pillars answer in order. %s runs up your arm like warm water, and the last unburnt thread glows in your palm." % en},
-		{"t": "say", "who": "", "text": "%s is awake. Pick it with Q / R3 in a fight. Foes weak to it take more damage." % en},
+		{"t": "say", "who": "", "text": "%s is awake. Pick it with %s in a fight. Foes weak to it take more damage." % [en, Inp.pname("elem") if Inp.pad_last else Inp.glyph("elem")]},
 	]
 	if first:
 		G.s.ch1_done = true; G.s.chapter = 2
@@ -5649,7 +5649,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 	# Back, which since v0.54 also opens the backpack, so one press did both
 	if mode == "play" and tut >= 0 and ((ev is InputEventKey and ev.pressed and not ev.echo and ev.physical_keycode == KEY_K) or (ev is InputEventJoypadButton and ev.pressed and ev.is_action("elem"))):
 		tut_skip(); get_viewport().set_input_as_handled(); return
-	if mode == "play" and ((ev is InputEventKey and ev.pressed and not ev.echo and ev.physical_keycode == KEY_M) or (ev is InputEventJoypadButton and ev.pressed and ev.button_index == 7)):
+	if mode == "play" and ((ev is InputEventKey and ev.pressed and not ev.echo and ev.physical_keycode == KEY_M) or (Inp.is_pad(ev) and ev.is_action_pressed("lock"))):
 		toggle_cloud()
 	if ev is InputEventKey and ev.pressed and not ev.echo and mode == "play" and act.is_empty():
 		if ev.physical_keycode == KEY_B and room == "" and area_of(P.pos) == "farm": ed_open(); return
@@ -6148,7 +6148,7 @@ func comfort_menu() -> void:
 
 func options_menu() -> void:
 	open_menu("Options", [{"label": Mus.label(), "id": "mus"}, {"label": Sfx.label(), "id": "sfx"}, {"label": "Window: %s" % ("fullscreen" if Save.is_fullscreen() else "windowed"), "id": "full"},
-		{"label": Save.fps_label(), "id": "fps"}, {"label": Save.descend_label(), "id": "desc"}, {"label": "Reading and comfort", "id": "comf"}, {"label": "Controls", "id": "ctl"}, {"label": "Set your own buttons", "id": "rb"}, {"label": Inp.check_label(), "id": "chk"}, {"label": "Your name: %s" % (G.hero_name() if G.hero_name() != "" else "(none)"), "id": "nm"}, {"label": "Replay the tutorial", "id": "tut"}, {"label": "Credits", "id": "cred"}, {"label": "Save now", "id": "save"}, {"label": "Back", "id": "b"}], func(a):
+		{"label": Save.fps_label(), "id": "fps"}, {"label": Save.descend_label(), "id": "desc"}, {"label": "Reading and comfort", "id": "comf"}, {"label": "Controls", "id": "ctl"}, {"label": "Change buttons", "id": "rb"}, {"label": Inp.check_label(), "id": "chk"}, {"label": "Your name: %s" % (G.hero_name() if G.hero_name() != "" else "(none)"), "id": "nm"}, {"label": "Replay the tutorial", "id": "tut"}, {"label": "Credits", "id": "cred"}, {"label": "Save now", "id": "save"}, {"label": "Back", "id": "b"}], func(a):
 		match a:
 			"mus": Mus.cycle(); call_deferred("options_menu")
 			"sfx": Sfx.cycle(); Sfx.play("coin", -4.0); call_deferred("options_menu")
@@ -6172,7 +6172,7 @@ func options_menu() -> void:
 			"ctl": panel_kind = "controls"; mode = "panel"
 			"chk": Inp.toggle_check(); call_deferred("options_menu")
 			"rb":
-				if not soak: Inp.rb = 0; Inp.rb_ms = Time.get_ticks_msec() + 500
+				if not soak: Inp.open_binds()
 			"nm": call_deferred("name_menu")
 			"tut": tut_start()
 			"save": autosave(true)
@@ -6301,7 +6301,7 @@ func draw_panel(o: Vector2, f: Font) -> void:
 			var r := Rect2(o + Vector2(tx0 + i * 140.0, 40), Vector2(132, 36))
 			Art.button(self, r, TABS[i] == panel_kind)
 			Art.ds(self, f, r.position + Vector2(0, 24), TAB_N[TABS[i]], HORIZONTAL_ALIGNMENT_CENTER, 132, 16, Art.UI_BRASS_INK if TABS[i] == panel_kind else Art.UI_INK)
-		hs(f, o, Vector2(0, 706), "Tabs: LB / RB     Pages: LT / RT     Close: B / Start" if panel_kind != "bag" else "Tabs: LB / RB (with nothing held)     Close: B / Start / View", 14, Art.UI_MUTED, HORIZONTAL_ALIGNMENT_CENTER, 1280.0)
+		hs(f, o, Vector2(0, 706), Inp.say("Tabs: {slot_prev} / {slot_next}     Pages: {row_prev} / {row_next}     Close: {roll} / {restart}" if panel_kind != "bag" else "Tabs: {slot_prev} / {slot_next} (with nothing held)     Close: {roll} / {restart} / {inventory}"), 14, Art.UI_MUTED, HORIZONTAL_ALIGNMENT_CENTER, 1280.0)
 	match panel_kind:
 		"journal": vx_draw_journal(o, f)
 		"controls": Inp.draw_controls(self, Rect2(o + Vector2(240, 120), Vector2(800, 480)))
@@ -6619,7 +6619,7 @@ func draw_bag(o: Vector2, f: Font) -> void:
 	if inv_msg != "":
 		hs(f, o, Vector2(190, 596), inv_msg, 15, Art.UI_INK, HORIZONTAL_ALIGNMENT_CENTER, 900.0)
 	var pad: bool = Inp.pad_last
-	var hint: String = "A pick up / put down   ·   hold A: half   ·   LB / RB: one at a time   ·   Y sort   ·   X eat   ·   B close" if pad else "Click: pick up / put down   ·   right-click: half, or one at a time   ·   drag to move   ·   %s sort   ·   %s eat   ·   Esc close" % [Inp.glyph("block"), Inp.glyph("attack")]
+	var hint: String = Inp.say("{interact} pick up / put down   ·   hold {interact}: half   ·   {slot_prev} / {slot_next}: one at a time   ·   {block} sort   ·   {attack} eat   ·   {roll} close") if pad else "Click: pick up / put down   ·   right-click: half, or one at a time   ·   drag to move   ·   %s sort   ·   %s eat   ·   Esc close" % [Inp.glyph("block"), Inp.glyph("attack")]
 	hs(f, o, Vector2(190, 626), hint, 13, Art.UI_MUTED, HORIZONTAL_ALIGNMENT_CENTER, 900.0)
 	var e2 := ""
 	for k in 4:
@@ -6798,7 +6798,7 @@ func pg_draw(o: Vector2, f: Font, cells: Array, sel: int, at: Vector2, head: Str
 	var pages: int = pg_pages(n)
 	var foot: String = ("%s   ·   " % head) if head != "" else ""
 	foot += "Page %d of %d" % [p + 1, pages]
-	if pages > 1: foot += "     LT / RT, or walk off the edge, to turn the page"
+	if pages > 1: foot += Inp.say("     {row_prev} / {row_next}") + ", or walk off the edge, to turn the page"
 	Art.ds(self, f, o + at + Vector2(0, gh + 28.0), foot, HORIZONTAL_ALIGNMENT_LEFT, gw + 220.0, 14, Art.UI_MUTED)
 
 func draw_skills(o: Vector2, f: Font) -> void:
@@ -6968,7 +6968,7 @@ func draw_map(o: Vector2, f: Font) -> void:
 		draw_arc(mr.position + gp * sc, pulse, 0, TAU, 16, Art.UI_BRASS, 3.0)
 	var pp: Vector2 = room_out if room != "" else P.pos
 	draw_circle(mr.position + pp * sc, 6, Color.WHITE); draw_circle(mr.position + pp * sc, 4, Color("e0384a"))
-	Art.ds(self, f, Vector2(o.x + 40.0, mr.end.y + 32), "You (red)   Goal (brass ring)   Rune circles glow when awake   Dug-up secret (gold cross)   LT / RT: who's where", HORIZONTAL_ALIGNMENT_CENTER, 1200.0, 14, Art.UI_MUTED)
+	Art.ds(self, f, Vector2(o.x + 40.0, mr.end.y + 32), "You (red)   Goal (brass ring)   Rune circles glow when awake   Dug-up secret (gold cross)   %s / %s: who's where" % [Inp.pname("row_prev"), Inp.pname("row_next")], HORIZONTAL_ALIGNMENT_CENTER, 1200.0, 14, Art.UI_MUTED)
 	var sline: String = "Secrets turned over: %d of %d." % [G.secrets_found(), G.secrets_total()]
 	if G.pet_active() < 0: sline += "  A companion would sniff the rest out for you."
 	elif scent >= 0: sline += "  %s keeps pulling toward %s." % [String(G.pets()[G.pet_active()].name), String(G.OSECRETS[scent].where)]

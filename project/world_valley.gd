@@ -1019,7 +1019,7 @@ func vx_draw_journal(o: Vector2, f: Font) -> void:
 		var tr := Rect2(o + Vector2(214.0 + float(k) * 150.0, 106), Vector2(140, 32))
 		Art.button(self, tr, sk == journal_sub)
 		Art.ds(self, f, tr.position + Vector2(0, 22), JOURNAL_SUB_N[sk], HORIZONTAL_ALIGNMENT_CENTER, 140, 15, Art.UI_BRASS_INK if sk == journal_sub else Art.UI_INK)
-	hs(f, o, Vector2(674, 128), "LT / RT: next section", 14, Art.UI_MUTED, HORIZONTAL_ALIGNMENT_RIGHT, 392.0)
+	hs(f, o, Vector2(674, 128), Inp.say("{row_prev} / {row_next}: next section"), 14, Art.UI_MUTED, HORIZONTAL_ALIGNMENT_RIGHT, 392.0)
 	match journal_sub:
 		"stories": draw_journal_stories(o, f)
 		"books":

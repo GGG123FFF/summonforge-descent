@@ -294,6 +294,9 @@ func _setup_shot() -> void:
 			Inp.rb = -1; G.s.time = 11.0; G.s.ch1_done = false; P.pos = TGATE_F + Vector2(-260, 40); cam.position = cam_for(TGATE_F + Vector2(-60, -40))
 		"layout":
 			Inp.rb = Inp.CARD; Inp.rb_ms = 0
+		"binds", "bindwait", "bindmsg":
+			Inp.pad_last = true; Inp.open_binds(); Inp.b_col = 0; Inp.b_row = 2; if shot == "bindwait": Inp.b_wait = true; Inp.b_t = Time.get_ticks_msec()
+			if shot == "bindmsg": Inp.b_wait = true; Inp.bind_take(Inp._from_d({"t": "ja", "i": 5, "v": 1.0}))
 		"minetop":
 			G.s.ch1_done = true; P.pos = MINE_DOOR + Vector2(0, 40); cam.position = cam_for(P.pos)
 		"minecorner":
@@ -2965,7 +2968,7 @@ func run_tests() -> void:
 	test_dig()
 	test_waste()
 	test_shed()
-	test_ear(); test_comfort(); test_editor()
+	test_ear(); test_comfort(); test_editor(); test_binds()
 	test_cast()
 	test_works()
 	test_cards()
@@ -5307,6 +5310,62 @@ func test_shed() -> void:
 	room = ""; room_via = {}; mode = "play"; reach_by = ""
 
 # ---- a cast always goes into the water you're facing (v1.5)
+func pev(i: int) -> InputEvent: return Inp._from_d({"t": "jb", "i": i})
+func kev(k: int) -> InputEvent: return Inp._from_d({"t": "k", "i": k})
+func binds_whole() -> bool:      # every action has a pad button, and nothing is used twice
+	for pad in [true, false]:
+		var used := {}
+		for a in Inp.PLAY + ([] if pad else Inp.MOVES):
+			if pad and Inp.evs(a, true).size() != 1: return false
+			if not pad and Inp.evs(a, false).is_empty() and not a.begins_with("slot") and not a.begins_with("row"): return false
+			for e in Inp.evs(a, pad):
+				if used.has(Inp.sid(e)): return false
+				used[Inp.sid(e)] = true
+	return Inp.evs("up", true).size() == 2 and Inp.names("ui_cancel", true) == Inp.names("roll", true) and Inp.names("pg_next", true) == Inp.names("row_next", true)
+
+func test_binds() -> void:
+	var kept: Variant = FileAccess.get_file_as_string(Inp.BIND_FILE) if FileAccess.file_exists(Inp.BIND_FILE) else null; var krb: int = Inp.rb; var kpl: bool = Inp.pad_last
+	Inp._reset_defaults(); check("buttons: the recommended layout is whole", binds_whole())
+	check("buttons: a pad change leaves the keys alone", Inp.bind("attack", pev(JOY_BUTTON_RIGHT_SHOULDER)) == "slot_next" and Inp.names("attack", false) == "J" and Inp.pname("attack") == "RB")
+	check("buttons: whoever had it gets the old one", Inp.pname("slot_next") == "X" and binds_whole())
+	Inp.bind("interact", pev(JOY_BUTTON_B)); check("buttons: swap A and B, and Back follows", Inp.pname("roll") == "A" and pev(JOY_BUTTON_A).is_action("ui_cancel") and not pev(JOY_BUTTON_B).is_action("ui_cancel") and binds_whole())
+	Inp.bind("attack", Inp._from_d({"t": "ja", "i": JOY_AXIS_TRIGGER_RIGHT, "v": 1.0})); check("buttons: attack on a trigger, and page turning moves with the row", Inp.pname("attack") == "RT" and Inp.pname("row_next") == "RB" and binds_whole())
+	Inp.bind("attack", kev(KEY_E)); check("buttons: taking one of two keys leaves the other", Inp.names("interact", false) == "F" and Inp.names("attack", false) == "E" and binds_whole())
+	Inp.bind("attack", kev(KEY_W)); check("buttons: a walking key swaps too, and the arrows stay", Inp.names("up", false) == "E or Up" and binds_whole())
+	var again: String = Inp.pname("attack"); Inp._save(); Inp._reset_defaults(); Inp._load(); check("buttons: saved and read back", Inp.pname("attack") == again and Inp.names("up", false) == "E or Up" and Inp.pname("roll") == "A" and binds_whole())
+	check("buttons: words follow the layout", Inp.say("Press {attack}") == "Press RT")
+	# what the old one-by-one screen could leave behind: no keys, one button on two jobs, no d-pad
+	var f := FileAccess.open(Inp.BIND_FILE, FileAccess.WRITE); var old := {}
+	for a in Inp.ACTIONS: old[a] = [{"t": "jb", "i": 0}]
+	old["attack"] = [{"t": "jb", "i": 6}]; old["block"] = [{"t": "k", "i": KEY_TAB}]; old["up"] = [{"t": "ja", "i": 1, "v": -1.0}]
+	f.store_string(JSON.stringify(old)); f.close(); Inp._reset_defaults(); Inp._load()
+	check("buttons: an old muddled layout is put right", binds_whole() and Inp.pname("attack") == "Menu" and not kev(KEY_TAB).is_action("block"))
+	# 400 random changes never break it
+	var rng2 := RandomNumberGenerator.new(); rng2.seed = 7; Inp._reset_defaults(); var fine := true
+	var pool: Array = [pev(0), pev(1), pev(2), pev(3), pev(4), pev(6), pev(7), pev(8), pev(9), pev(10), pev(16), Inp._from_d({"t": "ja", "i": 4, "v": 1.0}), Inp._from_d({"t": "ja", "i": 5, "v": 1.0}), Inp._from_d({"t": "mb", "i": 2})]
+	for k in range(KEY_A, KEY_Z + 1): pool.append(kev(k))
+	for q in 400:
+		var e: InputEvent = pool[rng2.randi() % pool.size()]; var list: Array = Inp.PLAY + ([] if Inp.is_pad(e) else Inp.MOVES)
+		if Inp.may(e, Inp.is_pad(e)): Inp.bind(list[rng2.randi() % list.size()], e)
+		if not binds_whole(): fine = false; print("BIND BAD ", q, " ", Inp.ev_name(e)); break
+	check("buttons: 400 random changes leave every job with a button", fine)
+	# through the screen itself
+	Inp._reset_defaults(); Inp.pad_last = true; Inp.open_binds(); Inp.b_col = 0; Inp.rb_ms = 0
+	var hit := func(e: InputEvent) -> void: e.pressed = true; Inp.bind_input(e); Inp.rb_ms = 0
+	hit.call(pev(JOY_BUTTON_DPAD_DOWN)); hit.call(pev(JOY_BUTTON_A)); var w1: bool = Inp.b_row == 1 and Inp.b_wait
+	hit.call(pev(JOY_BUTTON_DPAD_LEFT)); var w2: bool = Inp.b_wait and Inp.b_msg.contains("walking")
+	hit.call(pev(JOY_BUTTON_Y)); check("buttons: pick a row, press the new one", w1 and w2 and not Inp.b_wait and Inp.pname("roll") == "Y" and Inp.pname("block") == "B" and Inp.b_msg.contains("is now B"))
+	hit.call(pev(JOY_BUTTON_A)); Inp.b_t -= Inp.WAIT_MS + 1; Inp.bind_tick(); check("buttons: wait, and nothing changes", not Inp.b_wait and Inp.pname("roll") == "Y")
+	hit.call(pev(JOY_BUTTON_Y)); var shut1: bool = Inp.rb == Inp.LIST and Inp.b_shut; Inp.b_t = 0; Inp.bind_tick(); check("buttons: Back closes it, a moment later so the game doesn't hear the press", shut1 and Inp.rb == -1)
+	Inp.open_binds(); Inp.b_row = Inp.rows().find("reset"); Inp.bind_start(); var asks: bool = Inp.pname("roll") == "Y"; Inp.bind_start(); check("buttons: recommended asks first", asks and Inp.pname("roll") == "B" and binds_whole())
+	var ft: Font = ThemeDB.fallback_font; var fits := true
+	for a in Inp.ROWN: if ft.get_string_size(Inp.ROWN[a], HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x > 360.0: fits = false
+	check("buttons: every name fits its column", fits)
+	Inp._reset_defaults()
+	if kept == null: DirAccess.remove_absolute(Inp.BIND_FILE)
+	else: var kf := FileAccess.open(Inp.BIND_FILE, FileAccess.WRITE); kf.store_string(kept); kf.close(); Inp._load()
+	Inp.rb = krb; Inp.pad_last = kpl; Inp.b_shut = false; Inp.b_wait = false
+
 func test_editor() -> void:
 	var keep: Dictionary = G.s.duplicate(true); var kp: Vector2 = P.pos
 	G.fresh(); G.s.intro = true; G.s.ch1_done = true; room = ""; mode = "play"; farm_migrate(); _build_solids(); rebuild_fences()

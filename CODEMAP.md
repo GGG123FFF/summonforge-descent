@@ -300,3 +300,10 @@ Not ported yet (export skips them): Terrain (tr_*) and Set traps (set_*), the Va
 - `Save.big_text()`, `shake_on()`, `calm()`; rows in `comfort_rows()`. New shakes go through `shake()`; new full-screen flashes must ask `Save.calm()`.
 - Farm editor: `ed_why(at, kind)` and `bld_why(building, at)` in core are the only rules for what fits, and return the reason in words. A stroke calls `ed_begin()` before it changes anything. Shots: `editor` (`--area`, `--bld`), `editfarm`.
 - Editor cursor: compare the mouse by its SCREEN position (`ed_aim`). Its world position changes whenever the camera moves, which made the cursor run away in every version before 1.8.
+
+## v1.9: changing buttons (inp.gd, "change buttons")
+- `Inp.open_binds()` opens the list anywhere (`rb == LIST`; the game waits on `rb >= 0`). One row per action, a pad column and a keyboard column. `bind(a, ev)` swaps, or returns "!<action>" when it would leave another job with nothing. `_mend()` puts any loaded file right. Rule: every action has exactly one pad button and none is shared (`binds_whole` in the tests).
+- `_sync()` keeps `ui_cancel`, `ui_accept`, `pg_prev` and `pg_next` on the player's own Back, OK and row buttons. Never check a pad button by number in the game: use the action.
+- Words: never write "LB" or "X" in a line. `Inp.pname("attack")` is the pad button's name, `Inp.say("Press {attack}")` fills it in, `Inp.glyph(a)` is the short one for the device in use.
+- A held trigger only counts once: `_input` swallows the repeats.
+- Shots: `binds`, `bindwait`, `bindmsg` (this one saves a change: delete user://binds_v4.json after), `layout`.

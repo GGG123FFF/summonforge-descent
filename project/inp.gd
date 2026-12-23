@@ -1,18 +1,16 @@
 extends CanvasLayer
 # Input for the whole game. Works with a real gamepad, keyboard, and the Steam Deck Desktop-mode layout
 # (which turns the pad into keyboard/mouse): hold LEFT CLICK (RT in Desktop mode) or touch the screen to walk toward the pointer.
-# First launch asks you to set your buttons; F2 or Back/View redoes it. F10 skips and keeps the defaults.
+# First launch shows the layout; F2 or Options > Change buttons opens the list (v1.9, "change buttons" below).
 
 const BN := ["A", "B", "X", "Y", "Back/View", "Guide", "Start/Menu", "L3", "R3", "LB", "RB", "D-up", "D-down", "D-left", "D-right"]
 const AN := ["LeftX", "LeftY", "RightX", "RightY", "LT", "RT"]
 # v0.54: one map everywhere. The shoulders pick hotbar slots, the triggers swap the hotbar row, X attacks,
 # Y blocks, and the bow is a weapon in a slot (the old bow button is gone).
 const ACTIONS := ["attack", "block", "lock", "roll", "interact", "elem", "slot_prev", "slot_next", "row_prev", "row_next", "inventory", "up", "down", "left", "right"]
-const NAMES := {"attack": "ATTACK", "block": "BLOCK / PARRY", "lock": "LOCK-ON", "roll": "DODGE ROLL", "interact": "INTERACT / TALK / CONFIRM", "elem": "NEXT ELEMENT",
-	"slot_prev": "PREVIOUS HOTBAR SLOT", "slot_next": "NEXT HOTBAR SLOT", "row_prev": "PREVIOUS HOTBAR ROW", "row_next": "NEXT HOTBAR ROW", "inventory": "INVENTORY",
-	"up": "MOVE UP (push stick up)", "down": "MOVE DOWN (push stick down)", "left": "MOVE LEFT (push stick left)", "right": "MOVE RIGHT (push stick right)"}
 const BIND_FILE := "user://binds_v4.json"
 const CARD := 100   # rb value while the layout card is up (>= 0 so the game ignores input behind it)
+const LIST := 101   # rb value while the change-buttons list is up
 
 # Pads are matched whatever number the system gives them. A fresh binding event is for pad 0 only, and a
 # Deck can hand the game its controls as pad 1 or later, which used to leave every button dead (v0.58.2)
@@ -21,6 +19,7 @@ const ANY_PAD := -1
 var last_input := "(press any button)"
 var pad_last := false   # true when the most recent input came from a gamepad, so prompts show pad glyphs
 var rb := -1
+var trig := {}          # triggers held down
 var rb_ms := 0
 var ov: Control
 
@@ -32,6 +31,7 @@ func _ready() -> void:
 		_load()
 	else:
 		rb = CARD; rb_ms = Time.get_ticks_msec() + 800   # first launch: show the recommended layout first
+	_sync()
 	ov = Control.new(); ov.set_anchors_preset(Control.PRESET_FULL_RECT); ov.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(ov); ov.draw.connect(_draw_ov)
 
@@ -110,7 +110,7 @@ func _from_d(d: Dictionary) -> InputEvent:
 
 func _save() -> void:
 	var out := {}
-	for a in ACTIONS:
+	for a in ACTIONS + ["restart"]:
 		var arr := []
 		for ev in InputMap.action_get_events(a):
 			var d := _to_d(ev)
@@ -130,9 +130,15 @@ func _load() -> void:
 			var ev := _from_d(d)
 			if ev: InputMap.action_add_event(a, ev)
 			if ev is InputEventJoypadMotion: InputMap.action_set_deadzone(a, 0.3)
+	_mend()
 
 func _input(ev: InputEvent) -> void:
 	note_input(ev)
+	if rb == LIST: bind_input(ev); return
+	# a trigger being held sends a stream of events, and each one would count as a new press in the menus
+	if ev is InputEventJoypadMotion and ev.axis in [JOY_AXIS_TRIGGER_LEFT, JOY_AXIS_TRIGGER_RIGHT]:
+		var was: bool = trig.get(ev.axis, false); trig[ev.axis] = ev.axis_value >= 0.3
+		if was and trig[ev.axis]: get_viewport().set_input_as_handled(); return
 	if warn_up and rb < 0 and (ev is InputEventKey or ev is InputEventJoypadButton or ev is InputEventMouseButton) and ev.pressed and Time.get_ticks_msec() > warn_ms:
 		warn_up = false; get_viewport().set_input_as_handled(); return
 	if ev is InputEventJoypadButton or (ev is InputEventJoypadMotion and absf(ev.axis_value) > 0.6): pad_last = true
@@ -144,7 +150,7 @@ func _input(ev: InputEvent) -> void:
 			var cust: bool = (ev is InputEventJoypadButton and ev.button_index == JOY_BUTTON_Y) or (ev is InputEventKey and ev.physical_keycode in [KEY_F2, KEY_C])
 			var reset: bool = ev is InputEventJoypadButton and ev.button_index == JOY_BUTTON_X
 			if yes: rb = -1; _save(); get_viewport().set_input_as_handled()
-			elif cust: rb = 0; rb_ms = Time.get_ticks_msec() + 500; get_viewport().set_input_as_handled()
+			elif cust: open_binds(); get_viewport().set_input_as_handled()
 			elif reset: _reset_defaults(); rb = -1; _save(); get_viewport().set_input_as_handled()
 		return
 	var s := describe(ev)
@@ -152,36 +158,18 @@ func _input(ev: InputEvent) -> void:
 	if ev is InputEventJoypadMotion and abs(ev.axis_value) < 0.6: return
 	if (ev is InputEventKey or ev is InputEventJoypadButton or ev is InputEventMouseButton) and not ev.pressed: return
 	if not (ev is InputEventJoypadMotion and rb < 0 and ev.axis <= 1): last_input = s
-	if rb < 0:
-		if ev is InputEventKey and ev.physical_keycode == KEY_F2:
-			rb = CARD; rb_ms = Time.get_ticks_msec() + 400; get_viewport().set_input_as_handled()
-		return
-	get_viewport().set_input_as_handled()
-	if ev is InputEventKey and ev.physical_keycode == KEY_F10:
-		rb = -1; _save(); return
-	if Time.get_ticks_msec() < rb_ms: return
-	var a: String = ACTIONS[rb]
-	var is_move: bool = a in ["up", "down", "left", "right"]
-	if ev is InputEventJoypadMotion and not is_move and ev.axis <= 1: return
-	if is_move and ev is InputEventJoypadMotion and ev.axis > 1: return
-	InputMap.action_erase_events(a)
-	if ev is InputEventJoypadMotion:
-		var m := InputEventJoypadMotion.new(); m.device = ANY_PAD; m.axis = ev.axis; m.axis_value = signf(ev.axis_value); InputMap.action_add_event(a, m); InputMap.action_set_deadzone(a, 0.3)
-	elif ev is InputEventJoypadButton:
-		var pb := InputEventJoypadButton.new(); pb.device = ANY_PAD; pb.button_index = ev.button_index; InputMap.action_add_event(a, pb)
-	else:
-		InputMap.action_add_event(a, ev)
-	rb += 1; rb_ms = Time.get_ticks_msec() + 450
-	if rb >= ACTIONS.size():
-		rb = -1; _save()
+	if ev is InputEventKey and ev.physical_keycode == KEY_F2:
+		rb = CARD; rb_ms = Time.get_ticks_msec() + 400; get_viewport().set_input_as_handled()
 
 func _process(_d: float) -> void:
+	if rb == LIST: bind_tick()
 	ov.queue_redraw()
 
 func _reset_defaults() -> void:
 	for a in ACTIONS + ["restart"]:
 		if InputMap.has_action(a): InputMap.action_erase_events(a)
-	_defaults()
+	for a in ["pg_prev", "pg_next", "advance"]: InputMap.action_erase_events(a)
+	_defaults(); _sync()
 
 const SHORT_ACT := {"attack": "Attack", "block": "Block / parry", "bow": "Bow", "lock": "Lock-on", "roll": "Dodge roll", "interact": "Interact / use",
 	"elem": "Next element", "restart": "Menu", "slot_prev": "Previous slot", "slot_next": "Next slot", "row_prev": "Previous row", "row_next": "Next row",
@@ -243,7 +231,7 @@ func _draw_card() -> void:
 	var L := [
 		["LT", act_for_axis(JOY_AXIS_TRIGGER_LEFT), Vector2(485, 253), Vector2(420, 190), true],
 		["LB", act_for_btn(JOY_BUTTON_LEFT_SHOULDER), Vector2(470, 285), Vector2(420, 238), true],
-		["L-Stick", "Move   (click: " + act_for_btn(JOY_BUTTON_LEFT_STICK) + " / Cloudwing)", Vector2(480, 345), Vector2(420, 300), true],
+		["L-Stick", "Move   (click: " + act_for_btn(JOY_BUTTON_LEFT_STICK) + ")", Vector2(480, 345), Vector2(420, 300), true],
 		["D-pad", "Menus (also moves)", Vector2(545, 430), Vector2(420, 430), true],
 		["View", act_for_btn(JOY_BUTTON_BACK), Vector2(618, 337), Vector2(420, 480), true],
 		["RT", act_for_axis(JOY_AXIS_TRIGGER_RIGHT), Vector2(795, 253), Vector2(860, 190), false],
@@ -262,9 +250,9 @@ func _draw_card() -> void:
 			Art.ds(ov, f, ap + Vector2(-300, 0), "%s  %s" % [e[0], e[1]], HORIZONTAL_ALIGNMENT_RIGHT, 300, 16, Art.UI_INK)
 		else:
 			Art.ds(ov, f, ap, "%s  %s" % [e[0], e[1]], HORIZONTAL_ALIGNMENT_LEFT, 300, 16, Art.UI_INK)
-	Art.ds(ov, f, Vector2(pr.position.x, 560), "Hotbar: LB / RB pick the slot, LT / RT swap the row. The bow and sword are slots too: X uses the one in hand.", HORIZONTAL_ALIGNMENT_CENTER, pr.size.x, 15, Art.UI_MUTED)
-	Art.ds(ov, f, Vector2(pr.position.x, 590), "Cloudwing: L-Stick click (lock-on in fights).   Touchscreen and trackpad: hold to walk toward the pointer, tap a hotbar slot.", HORIZONTAL_ALIGNMENT_CENTER, pr.size.x, 15, Art.UI_MUTED)
-	Art.ds(ov, f, Vector2(pr.position.x, 628), "A / Enter / click  Keep this layout        Y / F2  Set buttons one by one        X  Reset to recommended", HORIZONTAL_ALIGNMENT_CENTER, pr.size.x, 18, Art.UI_BRASS)
+	Art.ds(ov, f, Vector2(pr.position.x, 560), say("Hotbar: {slot_prev} / {slot_next} pick the slot, {row_prev} / {row_next} swap the row. The bow and sword are slots too: {attack} uses the one in hand."), HORIZONTAL_ALIGNMENT_CENTER, pr.size.x, 15, Art.UI_MUTED)
+	Art.ds(ov, f, Vector2(pr.position.x, 590), say("Cloudwing: {lock} (lock-on in fights).   Touchscreen and trackpad: hold to walk toward the pointer, tap a hotbar slot."), HORIZONTAL_ALIGNMENT_CENTER, pr.size.x, 15, Art.UI_MUTED)
+	Art.ds(ov, f, Vector2(pr.position.x, 628), "A / Enter / click  Keep this layout        Y / F2  Change buttons        X  Reset to recommended", HORIZONTAL_ALIGNMENT_CENTER, pr.size.x, 18, Art.UI_BRASS)
 
 # ---- controller check (v0.58.2). On the Deck's DESKTOP button layout Steam sends keys instead of a pad, and
 # X means "show keyboard": Steam keeps that press, the game never hears it, and the controls stay with the
@@ -346,16 +334,7 @@ func _draw_ov() -> void:
 	if rb < 0 and warn_up: _draw_warn(); return
 	if rb < 0: return
 	if rb == CARD: _draw_card(); return
-	var f := ThemeDB.fallback_font
-	ov.draw_rect(Rect2(0, 0, 1280, 720), Color(0, 0, 0, 0.6))
-	Art.panel(ov, Rect2(190, 200, 900, 300), 0.97)
-	Art.ds(ov, f, Vector2(190, 250), "SET YOUR BUTTONS", HORIZONTAL_ALIGNMENT_CENTER, 900, 18, Art.UI_MUTED)
-	Art.ds(ov, f, Vector2(190, 296), "Press the button you want for", HORIZONTAL_ALIGNMENT_CENTER, 900, 24, Art.UI_INK)
-	Art.ds(ov, f, Vector2(190, 360), NAMES[ACTIONS[rb]], HORIZONTAL_ALIGNMENT_CENTER, 900, 40, Art.UI_BRASS)
-	for i in ACTIONS.size():
-		ov.draw_circle(Vector2(640 - ACTIONS.size() * 11 + i * 22 + 11, 400), 6, Art.UI_BRASS if i <= rb else Art.UI_LINE)
-	Art.ds(ov, f, Vector2(190, 440), "%d of %d     Last pressed: %s" % [rb + 1, ACTIONS.size(), last_input], HORIZONTAL_ALIGNMENT_CENTER, 900, 16, Art.UI_MUTED)
-	Art.ds(ov, f, Vector2(190, 470), "F10 keeps the default buttons", HORIZONTAL_ALIGNMENT_CENTER, 900, 15, Art.UI_MUTED)
+	if rb == LIST: _draw_binds()
 
 # ---- controls page (title Options and in-game pause)
 const PAGE := [["Move", "up"], ["Interact / use what's in hand", "interact"], ["Attack with your weapon (hold to charge)", "attack"], ["Dodge roll", "roll"], ["Block / parry", "block"],
@@ -372,8 +351,8 @@ func short(ev: InputEvent) -> String:
 
 func binding_text(a: String) -> String:
 	if a == "up": return "WASD / arrows / left stick"
-	if a == "slot_prev": return "LB / RB  /  mouse wheel  /  keys 1-0"
-	if a == "row_prev": return "LT / RT  /  Tab, Shift+Tab"
+	if a == "slot_prev": return "%s, %s  /  mouse wheel  /  keys 1-0" % [pname("slot_prev"), pname("slot_next")]
+	if a == "row_prev": return "%s, %s  /  Tab, Shift+Tab" % [pname("row_prev"), pname("row_next")]
 	var keys: Array = []
 	for ev in InputMap.action_get_events(a):
 		var s := short(ev)
@@ -388,5 +367,243 @@ func draw_controls(ci: CanvasItem, r: Rect2) -> void:
 		var y := r.position.y + 84.0 + i * 36.0
 		Art.ds(ci, f, Vector2(r.position.x + 40, y), PAGE[i][0], HORIZONTAL_ALIGNMENT_LEFT, 360, 17, Art.UI_INK)
 		Art.ds(ci, f, Vector2(r.position.x + 400, y), binding_text(PAGE[i][1]), HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 440, 17, Art.UI_MUTED)
-	Art.ds(ci, f, Vector2(r.position.x, r.end.y - 50), "Cloudwing: M / L3     Hold left click or touch to walk toward the pointer", HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 15, Art.UI_MUTED)
-	Art.ds(ci, f, Vector2(r.position.x, r.end.y - 22), "F2 opens the controller layout page.   Press any button to close.", HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 15, Art.UI_BRASS)
+	Art.ds(ci, f, Vector2(r.position.x, r.end.y - 50), "Cloudwing: M / %s     Hold left click or touch to walk toward the pointer" % pname("lock"), HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 15, Art.UI_MUTED)
+	Art.ds(ci, f, Vector2(r.position.x, r.end.y - 22), "To change these: Options > Change buttons.   Press any button to close.", HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 15, Art.UI_BRASS)
+
+
+# ---- change buttons (v1.9): one list, a pad column and a keyboard column. Each is changed on its own.
+# Every action always has a pad button, and no two share one: taking a button hands yours to whoever had it.
+const PLAY := ["attack", "roll", "block", "interact", "inventory", "restart", "lock", "elem", "slot_prev", "slot_next", "row_prev", "row_next"]
+const MOVES := ["up", "down", "left", "right"]
+const ROWN := {"attack": "Attack", "roll": "Dodge roll, and back in menus", "block": "Block and parry", "interact": "Interact, and OK in menus", "inventory": "Inventory", "restart": "Menu",
+	"lock": "Lock on, and ride the Cloudwing", "elem": "Next element", "slot_prev": "Hotbar slot: previous", "slot_next": "Hotbar slot: next", "row_prev": "Hotbar row: previous", "row_next": "Hotbar row: next",
+	"up": "Walk up", "down": "Walk down", "left": "Walk left", "right": "Walk right"}
+const PADN := {0: "A", 1: "B", 2: "X", 3: "Y", 4: "View", 6: "Menu", 7: "L3", 8: "R3", 9: "LB", 10: "RB", 15: "Extra", 16: "Paddle 1", 17: "Paddle 2", 18: "Paddle 3", 19: "Paddle 4"}
+# keys that always do one thing: changing them would leave two jobs on one key
+const FIXED := {KEY_TAB: "the hotbar row", KEY_K: "skipping the tutorial", KEY_C: "the mine cart", KEY_M: "the Cloudwing", KEY_B: "the farm editor", KEY_ENTER: "OK", KEY_KP_ENTER: "OK", KEY_ESCAPE: "going back",
+	KEY_UP: "walking", KEY_DOWN: "walking", KEY_LEFT: "walking", KEY_RIGHT: "walking", KEY_F2: "the button layout", KEY_F3: "the game itself", KEY_F10: "the button layout"}
+const SPARE := [KEY_G, KEY_H, KEY_N, KEY_O, KEY_P, KEY_L, KEY_U, KEY_Y, KEY_X]
+const WAIT_MS := 6000
+const BL := Rect2(150, 16, 980, 688)
+
+var b_row := 0
+var b_col := 0              # 0 the pad, 1 the keyboard
+var b_wait := false         # waiting for the new button
+var b_t := 0                # when that started, or when the list may close
+var b_msg := ""
+var b_sure := false         # "recommended" has been pressed once
+var b_shut := false
+var b_ax := {}              # axes past the halfway mark, so a held trigger counts once
+
+func is_pad(ev: InputEvent) -> bool: return ev is InputEventJoypadButton or ev is InputEventJoypadMotion
+func evs(a: String, pad: bool) -> Array: return InputMap.action_get_events(a).filter(func(e): return is_pad(e) == pad)
+func sid(ev: InputEvent) -> String: var d := _to_d(ev); return "%s%d" % [d.get("t", ""), int(d.get("i", 0))]
+
+func put(a: String, pad: bool, list: Array) -> void:
+	for e in evs(a, pad): InputMap.action_erase_event(a, e)
+	for e in list:
+		InputMap.action_add_event(a, e)
+		if e is InputEventJoypadMotion: InputMap.action_set_deadzone(a, 0.3)
+
+# the recommended buttons for one action, read from _defaults so there's only one list of them
+var _def := {}
+func def_evs(a: String, pad: bool) -> Array:
+	if _def.is_empty():
+		var keep := {}
+		for q in PLAY + MOVES: keep[q] = InputMap.action_get_events(q); InputMap.action_erase_events(q)
+		for q in ["pg_prev", "pg_next", "advance"]: InputMap.action_erase_events(q)
+		_defaults()
+		for q in PLAY + MOVES:
+			_def[q] = InputMap.action_get_events(q); InputMap.action_erase_events(q)
+			for e in keep[q]: InputMap.action_add_event(q, e)
+	return _def[a].filter(func(e): return is_pad(e) == pad)
+
+# Puts a saved layout right. Before v1.9 setting a pad button wiped that action's key, and two actions could share
+# a button. Whoever comes first in PLAY keeps it; anything left with nothing gets its usual button, or a free one.
+func _mend() -> void:
+	for a in MOVES:
+		put(a, true, def_evs(a, true))
+		var own: Array = evs(a, false).filter(func(e): return not (e is InputEventKey and FIXED.has(e.physical_keycode)))
+		put(a, false, own.slice(0, 1) + def_evs(a, false).slice(0 if own.is_empty() else 1))
+	for pad in [true, false]:
+		var used := {}
+		if not pad: for a in MOVES: for e in evs(a, false): used[sid(e)] = a
+		for a in PLAY:
+			var ok: Array = []
+			for e in evs(a, pad):
+				if used.has(sid(e)) or not may(e, pad): continue
+				used[sid(e)] = a; ok.append(e)
+			put(a, pad, ok)
+		for a in PLAY:
+			if not evs(a, pad).is_empty(): continue
+			var want: Array = def_evs(a, pad)
+			if want.is_empty(): continue                  # the hotbar has no letter keys of its own
+			var give: Array = want.filter(func(e): return not used.has(sid(e)))
+			if give.is_empty():
+				if pad: for q in PLAY: give += def_evs(q, true).filter(func(e): return not used.has(sid(e)))
+				else:
+					for k in SPARE:
+						var ke := InputEventKey.new(); ke.physical_keycode = k
+						if not used.has(sid(ke)): give.append(ke)
+				give = give.slice(0, 1)
+			for e in give: used[sid(e)] = a
+			put(a, pad, give)
+	_sync()
+
+# "Back" and page turning follow the layout: B and the triggers used to do those jobs whatever you'd chosen
+func _sync() -> void:
+	put("ui_cancel", true, evs("roll", true)); put("ui_accept", true, evs("interact", true))
+	put("pg_prev", true, evs("row_prev", true)); put("pg_next", true, evs("row_next", true))
+
+# can this be given to a play action at all?
+func may(ev: InputEvent, pad: bool) -> bool:
+	if ev is InputEventJoypadButton: return pad and PADN.has(ev.button_index)
+	if ev is InputEventJoypadMotion: return pad and ev.axis in [JOY_AXIS_TRIGGER_LEFT, JOY_AXIS_TRIGGER_RIGHT]
+	if ev is InputEventKey: return not pad and ev.physical_keycode != 0 and not FIXED.has(ev.physical_keycode) and not (ev.physical_keycode >= KEY_0 and ev.physical_keycode <= KEY_9)
+	if ev is InputEventMouseButton: return not pad and ev.button_index in [MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE, MOUSE_BUTTON_XBUTTON1, MOUSE_BUTTON_XBUTTON2]
+	return false
+
+# give `a` this button. Returns the action it was taken from ("" if nobody had it)
+func bind(a: String, ev: InputEvent) -> String:
+	var pad := is_pad(ev); var id := sid(ev); var had: Array = evs(a, pad); var from := ""
+	for e in had: if sid(e) == id: return ""
+	for q in PLAY + ([] if pad else MOVES): if q != a and evs(q, pad).any(func(e): return sid(e) == id): from = q
+	# nothing to hand over in return, and it's their only one: leave it be
+	if from != "" and had.is_empty() and (from in MOVES or evs(from, pad).size() == 1) and not def_evs(from, pad).is_empty(): return "!" + from
+	var left: Array = [] if from == "" else evs(from, pad).filter(func(e): return sid(e) != id)
+	var clean: InputEvent = _from_d(_to_d(ev))
+	put(a, pad, [clean] + (def_evs(a, false).slice(1) if a in MOVES else []))
+	if from in MOVES: put(from, false, had.slice(0, 1) + left)
+	elif from != "": put(from, pad, left if not left.is_empty() else (had.slice(0, 1) if a in MOVES else had))
+	_sync()
+	return from
+
+# the name of a pad button in words, whatever was used last
+func pname(a: String) -> String:
+	for e in evs(a, true): return ev_name(e)
+	return "-"
+
+func ev_name(e: InputEvent) -> String:
+	if e is InputEventJoypadButton: return PADN.get(e.button_index, "Button %d" % e.button_index)
+	if e is InputEventJoypadMotion: return "LT" if e.axis == JOY_AXIS_TRIGGER_LEFT else "RT"
+	if e is InputEventMouseButton: return {2: "Right click", 3: "Middle click", 8: "Side button 1", 9: "Side button 2"}.get(e.button_index, "Mouse %d" % e.button_index)
+	if e is InputEventKey: return OS.get_keycode_string(e.physical_keycode)
+	return "?"
+
+# "{attack}" in a line becomes the pad button that does it
+func say(t: String) -> String:
+	if not t.contains("{"): return t
+	for a in PLAY: t = t.replace("{" + a + "}", pname(a))
+	return t
+
+func open_binds() -> void:
+	rb = LIST; b_row = 0; b_col = 0 if pad_last or not Input.get_connected_joypads().is_empty() else 1
+	b_wait = false; b_msg = ""; b_sure = false; b_shut = false; b_ax = {}; rb_ms = Time.get_ticks_msec() + 350
+
+func rows() -> Array: return PLAY + MOVES + ["reset", "done"]
+func row_rect(i: int) -> Rect2:
+	var n := PLAY.size() + MOVES.size()
+	if i >= n: return Rect2(BL.position.x + (24.0 if i == n else 502.0), 634, 454, 32)
+	return Rect2(BL.position.x + 24, 104.0 + 31.0 * float(i), BL.size.x - 48, 29)
+func cell_rect(i: int, c: int) -> Rect2: return Rect2(BL.position.x + (400.0 if c == 0 else 676.0), row_rect(i).position.y, 260 if c == 0 else 276, 29)
+
+func bind_close() -> void: _save(); b_wait = false; b_shut = true; b_t = Time.get_ticks_msec() + 120       # not at once: the same press would reach the game
+
+func bind_tick() -> void:
+	if b_shut and Time.get_ticks_msec() >= b_t: b_shut = false; rb = -1
+	elif b_wait and Time.get_ticks_msec() - b_t > WAIT_MS: b_wait = false; b_msg = "Nothing pressed, so nothing changed."
+
+func bind_start() -> void:
+	var a: String = rows()[b_row]
+	if a == "done": bind_close(); return
+	if a == "reset":
+		if not b_sure: b_sure = true; b_msg = "This clears all your changes. Press it again to go ahead."; return
+		b_sure = false; _reset_defaults(); _save(); b_msg = "Back to the recommended buttons."; return
+	if a in MOVES and b_col == 0: b_msg = "The left stick and the d-pad always walk. The keys can be changed."; return
+	b_wait = true; b_t = Time.get_ticks_msec(); rb_ms = b_t + 200; b_msg = ""
+
+func bind_move(dx: int, dy: int) -> void:
+	b_sure = false; b_msg = ""; var n: int = PLAY.size() + MOVES.size()
+	if b_row >= n:
+		if dx != 0: b_row = n + 1 if b_row == n else n
+		elif dy < 0: b_row = n - 1
+		elif dy > 0: b_row = 0
+		return
+	if dx != 0: b_col = 1 - b_col
+	if dy != 0: b_row = posmod(b_row + dy, n + 1)
+
+# every event while the list is up comes here, and none of them go further
+func bind_input(ev: InputEvent) -> void:
+	get_viewport().set_input_as_handled()
+	if b_shut: return
+	var down := false
+	if ev is InputEventJoypadMotion:
+		var k: String = "%d%s" % [ev.axis, "+" if ev.axis_value >= 0.0 else "-"]
+		if absf(ev.axis_value) < 0.4: b_ax.erase("%d+" % ev.axis); b_ax.erase("%d-" % ev.axis)
+		elif absf(ev.axis_value) > 0.6 and not b_ax.has(k): b_ax[k] = true; down = true
+	elif ev is InputEventMouseMotion:
+		if not b_wait:
+			for i in rows().size(): if row_rect(i).has_point(ev.position):
+				if i != b_row: b_row = i; b_sure = false
+				if i < PLAY.size() + MOVES.size(): b_col = 1 if ev.position.x >= cell_rect(i, 1).position.x else 0
+		return
+	elif ev is InputEventJoypadButton or ev is InputEventMouseButton: down = ev.pressed
+	elif ev is InputEventKey: down = ev.pressed and not ev.echo
+	if ev is InputEventKey and ev.echo and ev.pressed and not b_wait: down = ev.physical_keycode in [KEY_UP, KEY_DOWN]
+	if not down: return
+	pad_last = is_pad(ev)
+	if Time.get_ticks_msec() < rb_ms: return
+	if b_wait: bind_take(ev); return
+	if ev is InputEventMouseButton:
+		if ev.button_index != MOUSE_BUTTON_LEFT: return
+		for i in rows().size(): if row_rect(i).has_point(ev.position):
+			b_row = i; b_col = 1 if ev.position.x >= cell_rect(i, 1).position.x else 0; bind_start(); return
+		return
+	for m in [["up", 0, -1], ["down", 0, 1], ["left", -1, 0], ["right", 1, 0]]:
+		if ev.is_action(m[0]): bind_move(m[1], m[2]); return
+	if ev.is_action("interact") or (ev is InputEventKey and ev.physical_keycode in [KEY_ENTER, KEY_KP_ENTER]): bind_start()
+	elif ev.is_action("ui_cancel") or ev.is_action("restart"): bind_close()
+
+func bind_take(ev: InputEvent) -> void:
+	var a: String = rows()[b_row]; var pad: bool = b_col == 0
+	if (ev is InputEventKey and ev.physical_keycode == KEY_ESCAPE) or (ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT): b_wait = false; b_msg = "Nothing changed."; return
+	if is_pad(ev) != pad: b_msg = "That's a key. Press a button on the pad, or Esc to stop." if pad else "That's the pad. Press a key, or click to stop."; return
+	if not may(ev, pad):
+		if ev is InputEventJoypadMotion or ev is InputEventMouseButton: return
+		var why: String = "the hotbar" if ev is InputEventKey and ev.physical_keycode >= KEY_0 and ev.physical_keycode <= KEY_9 else (String(FIXED.get(ev.physical_keycode, "something else")) if ev is InputEventKey else "walking and menus")
+		b_msg = "That one's always for %s. Try another." % why; return
+	b_wait = false; rb_ms = Time.get_ticks_msec() + 250
+	var from: String = bind(a, ev); var nm: String = ev_name(ev)
+	if from.begins_with("!"): b_msg = "%s is the only one for \"%s\". Change that first." % [nm, ROWN[from.substr(1)]]
+	elif from == "": b_msg = "%s: %s." % [ROWN[a], nm]
+	else: var now: String = names(from, pad); b_msg = "%s: %s. \"%s\" is now %s." % [ROWN[a].get_slice(",", 0), nm, ROWN[from].get_slice(",", 0), now if now != "" else "not set"]
+	_save()
+
+func names(a: String, pad: bool) -> String:
+	return " or ".join(PackedStringArray(evs(a, pad).map(func(e): return ev_name(e))))
+
+func _draw_binds() -> void:
+	var f := ThemeDB.fallback_font
+	ov.draw_rect(Rect2(0, 0, 1280, 720), Color(0, 0, 0, 0.72)); Art.panel(ov, BL, 0.98)
+	Art.ds(ov, f, Vector2(BL.position.x, 52), "CHANGE BUTTONS", HORIZONTAL_ALIGNMENT_CENTER, BL.size.x, 24, Art.UI_BRASS)
+	for c in 2: Art.ds(ov, f, Vector2(cell_rect(0, c).position.x + 12, 92), ["Controller", "Keyboard and mouse"][c], HORIZONTAL_ALIGNMENT_LEFT, 250, 16, Art.UI_BRASS if b_col == c else Art.UI_MUTED)
+	var rs := rows()
+	for i in rs.size():
+		var r := row_rect(i); var on: bool = i == b_row; var a: String = rs[i]
+		if a in ["reset", "done"]:
+			ov.draw_rect(r, Color(Art.UI_BRASS, 0.32 if on else 0.08)); ov.draw_rect(r, Color(Art.UI_BRASS, 1.0 if on else 0.4), false, 2.0 if on else 1.0)
+			Art.ds(ov, f, Vector2(r.position.x, r.position.y + 22), "Done" if a == "done" else ("Sure? Press again" if b_sure else "Recommended buttons"), HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 17, Art.UI_INK); continue
+		if i % 2 == 0: ov.draw_rect(r, Color(1, 1, 1, 0.035))
+		if on: ov.draw_rect(r, Color(Art.UI_BRASS, 0.12))
+		Art.ds(ov, f, Vector2(r.position.x + 12, r.position.y + 21), ROWN[a], HORIZONTAL_ALIGNMENT_LEFT, 360, 17, Art.UI_INK)
+		for c in 2:
+			var q := cell_rect(i, c); var fixed: bool = c == 0 and a in MOVES; var t: String = names(a, c == 0)
+			if fixed: t = "Left stick, d-pad"
+			elif t == "": t = "Mouse wheel, 1 to 0" if a.begins_with("slot") else ("Tab" if a == "row_next" else "Shift and Tab")
+			if on and b_col == c:
+				ov.draw_rect(q, Color(Art.UI_BRASS, 0.32)); ov.draw_rect(q, Art.UI_BRASS, false, 2.0)
+				if b_wait: t = "Press a %s   %d" % ["button" if c == 0 else "key", ceili(float(WAIT_MS - (Time.get_ticks_msec() - b_t)) / 1000.0)]
+			Art.ds(ov, f, Vector2(q.position.x + 12, q.position.y + 21), t, HORIZONTAL_ALIGNMENT_LEFT, q.size.x - 20, 17, Art.UI_MUTED if fixed or evs(a, c == 0).is_empty() else Art.UI_INK)
+	Art.ds(ov, f, Vector2(BL.position.x, 621), b_msg, HORIZONTAL_ALIGNMENT_CENTER, BL.size.x, 16, Art.UI_BRASS)
+	var ok: String = pname("interact") if pad_last else "Enter or click"; var bk: String = pname("roll") if pad_last else "Esc"
+	Art.ds(ov, f, Vector2(BL.position.x, 690), ("Press the new one now.   Esc or click to stop, or just wait." if b_wait else "%s change     %s done     Changes save as you go" % [ok, bk]), HORIZONTAL_ALIGNMENT_CENTER, BL.size.x, 15, Art.UI_MUTED)

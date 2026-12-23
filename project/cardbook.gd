@@ -232,7 +232,7 @@ func _draw() -> void:
 	var line: String = "%d %s  ·  page %d of %d" % [ids.size(), "card" if ids.size() == 1 else "cards", page + 1, pages()]
 	_txt(line, Vector2(GX + 2, 112), 330, 18, INK)
 	if msg_t > 0.0: _txt(msg, Vector2(GX + 230, 112), 610, 18, Color(BRASS, minf(1.0, msg_t)), false, HORIZONTAL_ALIGNMENT_RIGHT)
-	elif Inp.pad_last: _txt("%s %s faction    %s %s page    %s show    %s clear" % [Inp.glyph("slot_prev"), Inp.glyph("slot_next"), "LT", "RT", Inp.glyph("block"), Inp.glyph("attack")], Vector2(GX + 230, 114), 610, 16, MUTED, false, HORIZONTAL_ALIGNMENT_RIGHT)
+	elif Inp.pad_last: _txt("%s %s faction    %s %s page    %s show    %s clear" % [Inp.glyph("slot_prev"), Inp.glyph("slot_next"), Inp.pname("row_prev"), Inp.pname("row_next"), Inp.glyph("block"), Inp.glyph("attack")], Vector2(GX + 230, 114), 610, 16, MUTED, false, HORIZONTAL_ALIGNMENT_RIGHT)
 	for i in mini(PER, ids.size() - page * PER): _draw_cell(i)
 	if ids.is_empty(): _txt("Nothing matches. %s" % ("You've found every one of these." if String(SHOWS[f_show][0]) == "miss" and f_tag == "" and f_type == 0 and f_cost == 0 and f_rar == 0 else "Clear a filter or two."), Vector2(GX, 320), 846, 20, MUTED, false, HORIZONTAL_ALIGNMENT_CENTER)
 	if ids.is_empty() and filtered(): _btn(Rect2(GX + 343, 360, 160, 42), "f", "clear", "Clear filters")
