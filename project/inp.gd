@@ -140,8 +140,6 @@ func _input(ev: InputEvent) -> void:
 	if ev is InputEventJoypadMotion and ev.axis in [JOY_AXIS_TRIGGER_LEFT, JOY_AXIS_TRIGGER_RIGHT]:
 		var was: bool = trig.get(ev.axis, false); trig[ev.axis] = ev.axis_value >= 0.3
 		if was and trig[ev.axis]: get_viewport().set_input_as_handled(); return
-	if warn_up and rb < 0 and (ev is InputEventKey or ev is InputEventJoypadButton or ev is InputEventMouseButton) and ev.pressed and Time.get_ticks_msec() > warn_ms:
-		warn_up = false; get_viewport().set_input_as_handled(); return
 	if ev is InputEventJoypadButton or (ev is InputEventJoypadMotion and absf(ev.axis_value) > 0.6): pad_last = true
 	elif ev is InputEventKey or ev is InputEventMouseButton: pad_last = false
 	if rb == CARD:
@@ -255,25 +253,13 @@ func _draw_card() -> void:
 	Art.ds(ov, f, Vector2(pr.position.x, 590), say("Cloudwing: {lock} (lock-on in fights).   Touchscreen and trackpad: hold to walk toward the pointer, tap a hotbar slot."), HORIZONTAL_ALIGNMENT_CENTER, pr.size.x, 15, Art.UI_MUTED)
 	Art.ds(ov, f, Vector2(pr.position.x, 628), "A / Enter / click  Keep this layout        Y / F2  Change buttons        X  Reset to recommended", HORIZONTAL_ALIGNMENT_CENTER, pr.size.x, 18, Art.UI_BRASS)
 
-# ---- controller check (v0.58.2). On the Deck's DESKTOP button layout Steam sends keys instead of a pad, and
-# X means "show keyboard": Steam keeps that press, the game never hears it, and the controls stay with the
-# keyboard until something closes it. The game can't stop that, but it can say so.
-var warn_up := false       # the "this Deck is on the desktop layout" card is showing (the game waits behind it)
-var warned := false        # shown once per launch
-var warn_ms := 0
-var pad_ever := false      # a real pad event has arrived since launch
+# ---- controller check, from Options: what the pad's sending, live. (v0.58.2 also put a card up when a Deck sent keys
+# instead of a pad. X was confirmed good on the Deck on 23 Dec 2026, so v2.7 took the card out.)
 var check_on := false      # the live readout, from Options
 var in_log: Array = []     # the last few inputs: {s, t}
 var focused := true
 
-func on_deck() -> bool:
-	return OS.get_environment("SteamDeck") == "1" or OS.get_distribution_name().to_lower().contains("steamos")
-
-func note_input(ev: InputEvent, deck: bool = on_deck()) -> void:
-	if ev is InputEventJoypadButton or (ev is InputEventJoypadMotion and absf(ev.axis_value) > 0.6): pad_ever = true
-	# keys the desktop layout makes out of the A, B, Y buttons and the d-pad, on a Deck that has sent no pad input at all
-	if deck and not pad_ever and not warned and ev is InputEventKey and ev.pressed and not ev.echo and ev.physical_keycode in [KEY_ENTER, KEY_ESCAPE, KEY_SPACE, KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT]:
-		warned = true; warn_up = true; warn_ms = Time.get_ticks_msec() + 700
+func note_input(ev: InputEvent) -> void:
 	if not check_on or (ev is InputEventKey and ev.echo): return
 	var s := describe(ev)
 	if s == "": return
@@ -319,20 +305,8 @@ func _draw_check() -> void:
 	for q in in_log.slice(0, 5):
 		Art.ds(ov, f, Vector2(r.position.x + 18, y + 4), "%5.1fs ago   %s" % [float(Time.get_ticks_msec() - int(q.t)) / 1000.0, q.s], HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 34, 14, Art.UI_MUTED); y += 19.0
 
-func _draw_warn() -> void:
-	var f := ThemeDB.fallback_font
-	ov.draw_rect(Rect2(0, 0, 1280, 720), Color(0, 0, 0, 0.72))
-	Art.panel(ov, Rect2(190, 170, 900, 380), 0.98)
-	Art.ds(ov, f, Vector2(190, 222), "THIS DECK IS SENDING KEYS, NOT A GAMEPAD", HORIZONTAL_ALIGNMENT_CENTER, 900, 24, Art.UI_BRASS)
-	var ls := ["Steam's desktop button layout is on. In that layout X opens Steam's keyboard,", "so you can't attack, and you stand still until it closes.", "",
-		"To fix it, play from Gaming Mode:", "1.  In Desktop Mode, add the game to Steam as a Non-Steam Game.", "2.  Double-click \"Return to Gaming Mode\" and start it from your library.",
-		"3.  If this shows again: controller icon on the game's page, then pick a Gamepad layout."]
-	for i in ls.size(): Art.ds(ov, f, Vector2(250, 268 + i * 32), ls[i], HORIZONTAL_ALIGNMENT_LEFT, 800, 18, Art.UI_INK)
-	Art.ds(ov, f, Vector2(190, 522), "Using a real keyboard? Ignore this. Press any button to carry on.", HORIZONTAL_ALIGNMENT_CENTER, 900, 16, Art.UI_MUTED)
-
 func _draw_ov() -> void:
 	if check_on and rb < 0: _draw_check()
-	if rb < 0 and warn_up: _draw_warn(); return
 	if rb < 0: return
 	if rb == CARD: _draw_card(); return
 	if rb == LIST: _draw_binds()

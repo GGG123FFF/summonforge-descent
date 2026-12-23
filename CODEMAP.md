@@ -367,3 +367,13 @@ Not ported yet (export skips them): Terrain (tr_*) and Set traps (set_*), the Va
 - `python3 tools/bake_lava.py`, then `python3 -I tools/bake_cinder.py project/art`. The second bakes cinder_ground.png (walls of basalt columns, floor, ash, road, both flights of steps, dais, the lava's mouths) and cinder_runes.png (`dais_runes`, they breathe once the gate's open). One baked pixel = two world pixels, from `CINDER_AT`. It prints where the runes go: keep `CINDER_RUNES_AT` the same.
 - It copies the shapes in the code: `cin_x0`/`cin_x1`, `CINDER_ROAD`/`_FEN`/`_LIFT`/`_LANDINGS`, `GATE`, and lava.json. Change one of those and bake again.
 - `in_ravine`: no woodland floor or harbour ground there. `hot_ground`: no snow on what stands there.
+
+## v2.7: what lives in the Descent (combat.gd, the section of that name)
+- Five more foes in `TYPES`: bat, hound, eye (watcher), wisp (mender), shield. `ROSTER` says which realm keeps which, `FOE_CAP` how many at once, `FOE_SPR` their sheet and size, `FOE_TIP` the one line shown the first time (flags `foe_<kind>`). `roster(plan)` swaps them in from floor 2. bat/hound/eye/wisp think in `foe_think`; the shield uses the grunt's code and `shield_up` stops blows from the front (it turns slowly, and drops it to swing).
+- `zones`: ground about to burst (`zone_add`). Watchers, guardians and the floor's own `vents` (from floor 6, `lay_vents`) all use it. Vents hurt foes too.
+- Guardians: `MOVES` (by guardian) and `LAND_MOVES`, `boss_think` / `boss_move` / `boss_move_end`. Health is `G.guardian_hp`. A blow during a wind-up only staggers one every 4 s. Other foes' health by floor: `G.foe_tough`.
+- Guardian rooms are drawn by `draw_guardian_room` from the realm's tiles; `draw_boss_bar` along the top; `draw_shot` for anything in the air.
+- Totems: `G.tot_today()` is the one the Descent leans towards (each once in four days): first floor charged, fills 1.5x. Each call answers something: see `tot_call_text`.
+- Balance: `combat.tscn -- --fights` prints seconds and half hearts lost for a practice fighter, old rules against new, by floor and totem. The tests keep the shape of it.
+- Shots: `--fl=N --foes`, and on a guardian floor `--mv=K` for its K-th move.
+- The desktop-layout warning card is gone (Jon confirmed X on the Deck). Options' Controller check stays.

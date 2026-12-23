@@ -1190,6 +1190,7 @@ func depth_board() -> void:
 	if db <= 0: lines.append({"who": "", "text": "Your name isn't up yet. The first guardian waits on floor 5: %s." % G.BOSSES[0].n})
 	else:
 		lines.append({"who": "", "text": "Your deepest: floor %d, in %s. Next guardian: floor %d, %s." % [db, G.realm(db).n, nb, G.BOSSES[clampi(nb / 5 - 1, 0, G.BOSSES.size() - 1)].n]})
+	lines.append({"who": "", "text": "Under that, in a different chalk: TODAY IT LIKES THE %s." % String(G.TOTEMS[G.tot_today()].n).to_upper()})
 	lines.append({"who": "", "text": "The Old Mine, up on the farm: your deepest is floor %d." % int(G.s.mine_best)})
 	lines.append({"who": "", "text": ("The lift stops at floors %s." % ", ".join(PackedStringArray(G.lift_stops().map(func(x): return str(x))))) if lift_running() else "The lift opens once the floor 5 guardian is beaten."})
 	say_lines(lines)

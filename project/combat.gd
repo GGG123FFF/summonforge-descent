@@ -11,6 +11,12 @@ const TYPES := {
 	"archer": {"hp": 2.0, "spd": 75.0, "r": 14.0, "wind": 0.55, "dmg": 1, "reach": 0.0, "col": Color("7ec850"), "lunge": 0.0, "el": 2},
 	"boss": {"hp": 26.0, "spd": 62.0, "r": 36.0, "wind": 0.9, "dmg": 2, "reach": 84.0, "col": Color("7a4aa8"), "lunge": 50.0, "el": 0},
 	"brute": {"hp": 9.0, "spd": 58.0, "r": 26.0, "wind": 0.95, "dmg": 2, "reach": 62.0, "col": Color("9a5cd0"), "lunge": 30.0, "el": 3},
+	# v2.7, the Descent's own (see "what lives in the Descent" further down)
+	"bat": {"hp": 1.5, "spd": 150.0, "r": 13.0, "wind": 0.4, "dmg": 1, "reach": 34.0, "col": Color("ff7a4a"), "lunge": 0.0, "el": 2},
+	"hound": {"hp": 2.5, "spd": 128.0, "r": 16.0, "wind": 0.5, "dmg": 1, "reach": 40.0, "col": Color("5a3a3a"), "lunge": 0.0, "el": 0},
+	"eye": {"hp": 2.5, "spd": 62.0, "r": 14.0, "wind": 0.9, "dmg": 1, "reach": 0.0, "col": Color("d8d0e8"), "lunge": 0.0, "el": 1},
+	"wisp": {"hp": 3.0, "spd": 88.0, "r": 14.0, "wind": 0.9, "dmg": 1, "reach": 0.0, "col": Color("ff9a7a"), "lunge": 0.0, "el": 0},
+	"shield": {"hp": 5.0, "spd": 66.0, "r": 19.0, "wind": 0.75, "dmg": 1, "reach": 50.0, "col": Color("8a8a98"), "lunge": 40.0, "el": 3},
 }
 
 var P := {}
@@ -86,6 +92,7 @@ func _ready() -> void:
 	if soak:
 		G.fresh(); G.s.elems = [true, true, true, true]
 		soak_start()
+	if "--fights" in OS.get_cmdline_user_args(): test_mode = true; sim_table(); get_tree().quit(0); return
 	if test_mode:
 		await run_tests()
 		get_tree().quit(0)
@@ -167,7 +174,20 @@ func _ready() -> void:
 			cam_o = cam_target()
 			frames = 10
 			return
-	if "--shot" in OS.get_cmdline_user_args():
+	if "--foes" in OS.get_cmdline_user_args():      # dev: --fl=N --foes: one of each round you, a watcher's mark, a vent; on a guardian floor, its next move (--mv=K)
+		shot_mode = true; Inp.rb = -1; paused = false
+		if enemies.size() > 0 and enemies[0].type == "boss":
+			var bo: Dictionary = enemies[0]; bo.pos = P.pos + Vector2(170, -30); bo.face = Vector2.LEFT; var k := 0
+			for ar in OS.get_cmdline_user_args(): if ar.begins_with("--mv="): k = int(ar.substr(5))
+			boss_move(bo, boss_moves()[k % boss_moves().size()])
+			if bo.mk in ["fan", "ring", "call"]: boss_move_end(bo)
+		else:
+			enemies.clear(); var ks: Array = FOE_SPR.keys(); var c0: Vector2 = (groom[0] as Rect2).get_center() if gen_on else P.pos; P.pos = c0
+			for i in ks.size(): var q: Dictionary = spawn(ks[i], c0 + Vector2(-190 + i * 95, -70 if i % 2 == 0 else 60)); q.doze = false; q.pos = c0 + Vector2(-190 + i * 95, -70 if i % 2 == 0 else 60)
+			zone_add(c0 + Vector2(120, 100), 60.0, 0.85, 1, Color("c89aff")); zones[0].t = 0.5; vents.append({"pos": c0 + Vector2(-120, 110), "t": 9.0})
+			enemies[1].st = "chargewind"; enemies[1].cdir = Vector2.RIGHT; enemies[1].t = 0.3; enemies[1].cs = 520.0; enemies[1].ct = 0.44
+		G.flag_get("x"); msg_t = 0.0; cam_o = cam_target()
+	elif "--shot" in OS.get_cmdline_user_args():
 		shot_mode = true; Inp.rb = -1
 		enemies[0].st = "wind"; enemies[0].t = 0.3; enemies[0].pos = P.pos + Vector2(70, 10)
 		lock = enemies[0]; P.block = true; P.parry_t = 0.1; held_atk = 0.5
@@ -184,7 +204,7 @@ func _reset() -> void:
 		"roll_t": 0.0, "roll_cd": 0.0, "roll_dir": Vector2.RIGHT, "invul": 0.0, "block": false, "parry_t": 0.0,
 		"flurry": 0.0, "swing_t": 0.0, "swing_step": 1, "swing_a": 0.0, "wind": 0.0, "swing_k": "sword", "bow_cd": 0.0, "spin_cd": 0.0, "vel": Vector2.ZERO}
 	enemies.clear(); projs.clear(); fx.clear(); wave = 0; kills = 0; lock = null; state = "play"
-	rocks.clear(); ore_got = 0; done_msg = ""; atk_buf = 0.0; hitstop = 0.0
+	rocks.clear(); ore_got = 0; done_msg = ""; atk_buf = 0.0; hitstop = 0.0; zones.clear(); vents.clear(); vent_hush = 0.0
 	if "--mine" in OS.get_cmdline_user_args(): G.fight = {"mode": "mine", "floor": 12 if "--deep" in OS.get_cmdline_user_args() else 3}
 	fmode = G.fight.get("mode", ""); ffloor = int(G.fight.get("floor", 1))
 	G.fight["toff"] = false
@@ -194,6 +214,7 @@ func _reset() -> void:
 	if fmode != "":
 		if G.totem_ready(): G.s.totem_day = int(G.s.day)
 		else: G.fight["toff"] = true
+		if fmode == "descent" and G.tot_first() and G.tot_i() == G.tot_today(): G.tot_set(100.0)
 	if fmode != "":
 		P.maxhp = G.max_hp() + (3 if tot() == 1 else 0)
 		if G.vow_on("thin"): P.maxhp = maxi(3, int(P.maxhp) / 2)
@@ -232,6 +253,7 @@ var tc_busy := false     # the call's own blows don't fill it again
 
 func tot_fill(v: float) -> void:
 	if tot() < 0 or tc_busy or tc_t > 0.0: return
+	if fmode == "descent" and tot() == G.tot_today(): v *= G.TOT_LEAN
 	if G.tot_add(v): ftext(P.pos + Vector2(0, -72), "%s is ready" % G.TOTEMS[tot()].call, G.TOTEMS[tot()].col, 18); Sfx.play("power", -8.0)
 
 func totem_call() -> bool:
@@ -251,8 +273,11 @@ func totem_call() -> bool:
 		2:
 			for e in enemies.duplicate():
 				if e.hp > 0.0 and e.pos.distance_to(P.pos) <= G.tot_reach(2) + e.r: hurt_enemy(e, G.tot_hit(2), 320.0, P.pos); e.burn = 6.0 if G.tot_deep(2) else 3.0
+			projs = projs.filter(func(q): return q.team == "p" or q.pos.distance_to(P.pos) > G.tot_reach(2))
+			zones = zones.filter(func(z): return z.pos.distance_to(P.pos) > G.tot_reach(2))
 		3:
 			for e in enemies: if e.hp > 0.0 and e.pos.distance_to(P.pos) <= G.tot_reach(3) + e.r: stagger(e, G.tot_dur(3)); burst(e.pos, c, 8)
+			vent_hush = 14.0; zones = zones.filter(func(z): return not z.get("vent", false))
 	tc_busy = false
 	var m: int = mini(G.tot_mend(i), int(P.maxhp - P.hp))
 	if m > 0: P.hp += m; ftext(P.pos + Vector2(0, -50), "+%d" % m, Color("8affa0"))
@@ -265,10 +290,12 @@ func totem_tick(dt: float) -> void:
 	if tot() != 0 or tc_shot > 0.0: return
 	tc_shot = 0.5
 	var near: Array = enemies.filter(func(e): return e.hp > 0.0 and e.pos.distance_to(P.pos) < G.tot_reach(0))
-	near.sort_custom(func(a, b): return a.pos.distance_squared_to(P.pos) < b.pos.distance_squared_to(P.pos))
+	near.sort_custom(func(a, b): return a.pos.distance_squared_to(P.pos) - (1e6 if a.type in ["wisp", "eye"] else 0.0) < b.pos.distance_squared_to(P.pos) - (1e6 if b.type in ["wisp", "eye"] else 0.0))
 	if near.is_empty(): return
 	var from: Vector2 = tc_spirit(int(tc_t * 2.0) % 3)
-	projs.append({"team": "p", "tot": true, "pos": from, "v": (near[int(tc_t * 2.0) % mini(3, near.size())].pos - from).normalized() * 560.0, "r": 6.0, "dmg": G.tot_hit(0), "pierce": 0, "hit": [], "life": 1.2})
+	var pick: int = int(tc_t * 2.0) % mini(3, near.size())
+	if near[0].type in ["wisp", "eye"] and int(tc_t * 2.0) % 4 != 0: pick = 0      # three cards in four, while there's one about
+	projs.append({"team": "p", "tot": true, "pos": from, "v": (near[pick].pos - from).normalized() * 560.0, "r": 6.0, "dmg": G.tot_hit(0), "pierce": 0, "hit": [], "life": 1.2})
 
 func tc_spirit(k: int) -> Vector2:
 	var a: float = float(Time.get_ticks_msec()) / 500.0 + float(k) * TAU / 3.0
@@ -313,6 +340,7 @@ func fight_plan() -> Array:
 		if ffloor >= 4 and r < 0.18 + 0.02 * ffloor: plan.append("brute")
 		elif r < 0.5: plan.append("archer")
 		else: plan.append("grunt")
+	if fmode == "descent": plan = roster(plan)
 	if mod == "swarm": plan.append("grunt"); plan.append("grunt")
 	if mod == "quiet" and plan.size() > 2: plan.pop_back()
 	if G.vow_on("crowd"): plan.append("grunt"); plan.append("archer")
@@ -1301,7 +1329,7 @@ func next_wave() -> void:
 				say("%s: \"%s\"" % [L.boss, L.q], 4.0); Sfx.play("boss")
 			elif t == "boss":
 				var b: Dictionary = G.BOSSES[clampi(ffloor / 5 - 1, 0, 7)]
-				boss_info = b; e.el = b.el; e.maxhp = 20.0 + ffloor * 1.2; e.hp = e.maxhp
+				boss_info = b; e.el = b.el; e.maxhp = G.guardian_hp(ffloor); e.hp = e.maxhp
 				say("%s: \"%s\"" % [b.n, b.q], 4.0); Sfx.play("boss")
 		if fmode == "mine": spawn_rocks()
 		return
@@ -1336,7 +1364,8 @@ func spawn(t: String, at: Variant = null) -> Dictionary:
 		if not prop_hit(pos, d.r): break
 		pos = rand_floor(P.pos, d.r) if gen_on else Vector2(rng.randf_range(ARENA.position.x + 40, ARENA.end.x - 40), rng.randf_range(ARENA.position.y + 40, ARENA.end.y - 40))
 	var e := {"type": t, "pos": pos, "hp": d.hp, "maxhp": d.hp, "r": d.r, "st": "chase", "t": 0.0, "cd": rng.randf_range(0.6, 1.6),
-		"kb": Vector2.ZERO, "face": Vector2.LEFT, "hurt": 0.0, "dodged": false, "el": d.el, "burn": 0.0, "slow": 0.0, "strafe": 1.0 if rng.randf() < 0.5 else -1.0, "doze": t != "boss" and fmode != "" and rng.randf() < 0.3, "sa": rng.randf() * TAU, "rt": false, "fast": 1.0}
+		"kb": Vector2.ZERO, "face": Vector2.LEFT, "hurt": 0.0, "dodged": false, "el": d.el, "burn": 0.0, "slow": 0.0, "strafe": 1.0 if rng.randf() < 0.5 else -1.0, "doze": t != "boss" and fmode != "" and rng.randf() < 0.3, "sa": rng.randf() * TAU, "rt": false, "fast": 1.0, "token": true}
+	if fmode == "descent" and t != "boss": e.hp *= 1.0 if sim_old else G.foe_tough(ffloor); e.maxhp = e.hp
 	if G.vow_on("stone"): e.hp *= 1.5; e.maxhp = e.hp
 	if G.vow_on("wind"): e.fast *= 1.25
 	enemies.append(e)
@@ -1366,6 +1395,9 @@ func hurt_enemy(e: Dictionary, dmg: float, kb: float, from: Vector2, dot: bool =
 	if fmode != "" and not dot:
 		dmg *= G.dmg_mult()
 		if on_high(P.pos): dmg *= 1.25
+	if not dot and shield_up(e, from):
+		ftext(e.pos + Vector2(0, -56), "Shield!", Color("c8d0e0")); Sfx.play("block"); burst(e.pos + (from - e.pos).normalized() * 18.0, Color("e0e4f0"), 6)
+		dmg *= 0.15; kb *= 0.3
 	if not dot:
 		if STRONG[e.el] == elem:
 			dmg *= 1.35; ftext(e.pos + Vector2(0, -56), "Weak!", EL_COL[elem])
@@ -1378,8 +1410,10 @@ func hurt_enemy(e: Dictionary, dmg: float, kb: float, from: Vector2, dot: bool =
 			3:
 				if rng.randf() < 0.25 and e.st != "stun":
 					e.st = "stun"; e.t = 0.5; ftext(e.pos + Vector2(0, -44), "Stunned", EL_COL[3])
-	if e.st == "wind":
+	if e.st == "wind" and e.type == "boss" and not sim_old and float(e.get("stag_at", -9.0)) > arm_clock - 4.0: pass      # a guardian only falls for that every four seconds
+	elif e.st == "wind":
 		# Zelda-style: interrupt the tell and the foe staggers
+		if e.type == "boss": e["stag_at"] = arm_clock
 		e.st = "stun"; e.t = 0.7; dmg *= 1.5
 		ftext(e.pos + Vector2(0, -40), "Stagger!", Color("ffe08a")); hit_stop(0.07)
 	elif e.st == "stun":
@@ -1481,7 +1515,7 @@ func do_swing() -> void:
 	P.face = d
 	var dmg := 2.0 if fin else 1.0
 	if tot() == 1: dmg *= G.tot_sword()
-	if tot() == 2: dmg *= 0.85
+	if tot() == 2: dmg *= 0.92
 	dmg *= 1.0 + G.pstat("dmg")
 	if P.flurry > 0.0:
 		dmg *= 2.0
@@ -1510,7 +1544,7 @@ func do_swing() -> void:
 # ---- the spear and the hammer (v1.5): what they are is in g.gd (ARMS)
 func arm_dmg(k: String, base: float) -> float:
 	if tot() == 1: base *= G.tot_sword()
-	if tot() == 2: base *= 0.85
+	if tot() == 2: base *= 0.92
 	return base * (1.0 + G.pstat("dmg")) * (2.0 if P.flurry > 0.0 else 1.0)
 
 func arm_dir() -> Vector2:
@@ -1686,7 +1720,7 @@ func _process(delta: float) -> void:
 		hitstop -= delta
 		queue_redraw()
 		return
-	if Inp.rb >= 0 or Inp.warn_up:
+	if Inp.rb >= 0:
 		queue_redraw()
 		return
 	if paused:
@@ -1722,6 +1756,7 @@ func tick(dt: float) -> void:
 		ad_tick(dt, Input.is_action_just_pressed("block"))
 	enemy_tick(dt)
 	proj_tick(dt)
+	zone_tick(dt)
 	if state == "play" and fmode != "mine" and enemies.filter(func(e): return e.hp > 0.0).is_empty():
 		next_wave()
 	enemies = enemies.filter(func(e): return e.hp > 0.0)
@@ -1892,13 +1927,13 @@ func ai_prepare(dt: float) -> void:
 	var tok := 0
 	for e in enemies:
 		e.token = true
-		if e.hp <= 0.0 or not (e.type in ["grunt", "brute"]) or e.get("doze", false): continue
+		if e.hp <= 0.0 or not (e.type in ["grunt", "brute", "bat", "hound", "shield"]) or e.get("doze", false): continue
 		if e.pos.distance_to(P.pos) > 340.0: continue
 		if e.st in ["wind", "recover", "charge", "chargewind"]: tok += 1; continue
 		melee.append(e)
 	melee.sort_custom(func(a, b): return a.pos.distance_to(P.pos) < b.pos.distance_to(P.pos))
 	for e in melee:
-		if tok < ENGAGE_MAX: tok += 1
+		if tok < ENGAGE_MAX + (1 if fmode == "descent" and ffloor > 20 and not sim_old else 0): tok += 1
 		else: e.token = false
 
 func hero_faces(e: Dictionary) -> bool:
@@ -1929,11 +1964,12 @@ func enemy_tick(dt: float) -> void:
 			continue
 		var to: Vector2 = P.pos - e.pos
 		var dist := to.length()
-		e.face = to.normalized()
+		e.face = to.normalized() if e.type != "shield" else Vector2.from_angle(rotate_toward(e.face.angle(), to.angle(), 1.7 * dt))   # a shield comes round slowly: that's the way past it
 		if e.get("doze", false):
 			if dist < 230.0 and los(e.pos, P.pos):
 				e.doze = false; ftext(e.pos + Vector2(0, -50), "!", Color("ffe08a"))
 			continue
+		meet(e, dist)
 		if not e.rt and e.type in ["grunt", "archer"] and e.hp < e.maxhp * 0.35 and e.st == "chase":
 			e.rt = true
 			if rng.randf() < 0.45:
@@ -1952,10 +1988,10 @@ func enemy_tick(dt: float) -> void:
 			"chargewind":
 				e.t -= dt
 				e.face = e.cdir
-				if e.t <= 0.0: e.st = "charge"; e.t = 0.75; e.hit = false
+				if e.t <= 0.0: e.st = "charge"; e.t = float(e.get("ct", 0.75)); e.hit = false
 			"charge":
 				e.t -= dt
-				var np2: Vector2 = e.pos + e.cdir * 400.0 * dt
+				var np2: Vector2 = e.pos + e.cdir * float(e.get("cs", 400.0)) * dt
 				var bad: bool = not ARENA.grow(-e.r).has_point(np2) or prop_hit(np2, e.r) or (gen_on and tile_wall(tile_of(np2 + e.cdir * e.r).x, tile_of(np2 + e.cdir * e.r).y))
 				if bad:
 					e.st = "stun"; e.t = 1.4; ftext(e.pos + Vector2(0, -60), "Dazed!", Color("ffe08a")); hit_stop(0.06)
@@ -1974,8 +2010,13 @@ func enemy_tick(dt: float) -> void:
 				e.t -= dt
 				if e.t <= 0.0:
 					e.st = "chase"
+			"cast":
+				e.t -= dt
+				if e.t <= 0.0: boss_move_end(e)
 			_:
-				if e.type == "archer":
+				if e.type == "boss" and boss_think(e, dt, dist): pass
+				elif e.type in ["bat", "hound", "eye", "wisp"]: foe_think(e, T, dt, dist)
+				elif e.type == "archer":
 					var seen: bool = los(e.pos, P.pos)
 					if not seen:
 						e.pos += nav_dir(e.pos, e.face) * T.spd * dt
@@ -2034,9 +2075,11 @@ func fire_attack(e: Dictionary, T: Dictionary) -> void:
 		var shot: Vector2 = (lead - e.pos).normalized()
 		projs.append({"team": "e", "pos": e.pos, "v": shot * 340.0, "r": 6.0, "dmg": T.dmg, "pierce": 0, "hit": [], "life": 2.5, "src": e}); Sfx.play("shot")
 		return
+	if e.type == "eye": zone_add(P.pos + hero_v * 0.35, 60.0, 0.85, 1, Color("c89aff")); Sfx.play("shot", -6.0); return
+	if e.type == "wisp": wisp_mend(e); return
 	e.pos += e.face * T.lunge * 0.4
 	var to: Vector2 = P.pos - e.pos
-	if to.length() <= T.reach + e.r + 22.0:
+	if to.length() <= T.reach + e.r + 22.0 and (e.type != "shield" or e.face.dot(to.normalized()) > 0.1):
 		hurt_player(T.dmg, e.pos, e)
 	fx.append({"k": "arc", "pos": e.pos, "a": e.face.angle(), "half": 0.9, "r": T.reach + e.r, "t": 0.0, "max": 0.15, "col": Color("ff8a6a")})
 
@@ -2062,6 +2105,9 @@ func proj_tick(dt: float) -> void:
 						break
 		else:
 			if state == "play" and (P.pos - p.pos).length() < 16.0 + p.r:
+				if tot() == 1 and tc_t > 0.0:      # Hold the Line sends it back
+					p.team = "p"; p.v = -p.v * 1.4; p.dmg = 2.0 + G.tot_rank(); p.hit = []; p.life = 1.6; p["tot"] = true
+					ftext(P.pos + Vector2(0, -50), "Sent back", G.TOTEMS[1].col); Sfx.play("block"); continue
 				var src = p.get("src")
 				hurt_player(p.dmg, p.pos - p.v.normalized() * 8, src if (src != null and src.hp > 0.0) else null)
 				p.life = 0.0
@@ -2084,7 +2130,9 @@ func _draw() -> void:
 	elif fmode == "descent": ground = G.realm(ffloor).ground
 	elif fmode == "land": ground = G.LANDS[ffloor].ground
 	draw_rect(ARENA, ground)
-	if USE_ART:
+	var hall: bool = fmode == "descent" and not gen_on
+	if hall: draw_guardian_room()
+	if USE_ART and not hall and not gen_on:
 		var cx := int(ARENA.position.x + 32.0 * floorf(maxf(0.0, cam_o.x - ARENA.position.x) / 32.0))
 		while cx < minf(ARENA.end.x, cam_o.x + 1320.0):
 			var cy := int(ARENA.position.y + 32.0 * floorf(maxf(0.0, cam_o.y - ARENA.position.y) / 32.0))
@@ -2158,15 +2206,15 @@ func _draw() -> void:
 		while sx < l.end.x:
 			draw_line(Vector2(sx, l.position.y + 14), Vector2(sx + 6, l.end.y), Color(0, 0, 0, 0.35), 2.0); sx += 22.0
 		draw_rect(l, Color(0.1, 0.1, 0.14), false, 3.0)
-	var x := ARENA.position.x
+	var x := ARENA.position.x if fmode == "" else ARENA.end.x      # the practice yard's chalk grid
 	while x < ARENA.end.x:
 		draw_line(Vector2(x, ARENA.position.y), Vector2(x, ARENA.end.y), Color(0, 0, 0, 0.06))
 		x += 40
-	var y := ARENA.position.y
+	var y := ARENA.position.y if fmode == "" else ARENA.end.y
 	while y < ARENA.end.y:
 		draw_line(Vector2(ARENA.position.x, y), Vector2(ARENA.end.x, y), Color(0, 0, 0, 0.06))
 		y += 40
-	if not cave(): draw_rect(ARENA, Color("2a1c10"), false, 6.0)
+	if not cave() and not hall: draw_rect(ARENA, Color("2a1c10"), false, 6.0)
 	for r in rocks:
 		if r.hp > 0.0:
 			draw_circle(r.pos + Vector2(0, 14), 24, Color(0, 0, 0, 0.25))
@@ -2181,6 +2229,7 @@ func _draw() -> void:
 				for kk in 3: draw_line(r.pos + Vector2(-8 + kk * 8, -8), r.pos + Vector2(-2 + kk * 6, 12 + kk * 2), Color(0, 0, 0, 0.7), 2.0)
 	if cave(): draw_mine_things()
 	if deep and gen_on: draw_deep_things()
+	draw_zones()
 	for pr in props:
 		if pr.pos.y <= P.pos.y: draw_prop(pr)
 	# foes in front of the hero draw over the hero, foes behind draw under (a small slime used to vanish behind you)
@@ -2191,8 +2240,7 @@ func _draw() -> void:
 		if e.pos.y > P.pos.y: draw_enemy(e)
 	for pr in props:
 		if pr.pos.y > P.pos.y: draw_prop(pr)
-	for p in projs:
-		draw_circle(p.pos, p.r, Color("ffd24a") if p.team == "p" else Color("ff6a4a"))
+	for p in projs: draw_shot(p)
 	for f in fx:
 		var k: float = f.t / f.max
 		match f.k:
@@ -2206,6 +2254,7 @@ func _draw() -> void:
 			"text":
 				var grow: float = 1.0 + maxf(0.0, 0.12 - float(f.t)) * 3.0
 				Art.otext(self, ThemeDB.fallback_font, f.pos + Vector2(0, -k * 34.0), f.s, int(float(f.get("sz", 18)) * grow), Color(f.col, 1.0 - k * 0.6), 160.0)
+			"beam": draw_line(f.pos, f.to, Color(f.col, 0.8 * (1.0 - k)), 5.0 * (1.0 - k) + 1.0)
 			"ring":
 				draw_arc(f.pos, f.r * (0.3 + 0.7 * k), 0.0, TAU, 24, Color(f.col, (1.0 - k) * 0.9), 3.0 * (1.0 - k) + 1.0)
 	if cave() and seen.size() == GW * GH: mine_fog()
@@ -2379,6 +2428,7 @@ func deep_fill(lr: RandomNumberGenerator, rects: Array, pockets: Array, vault: R
 		var pr2: Rect2 = veins[lr.randi() % veins.size()]
 		chests.append({"pos": pr2.get_center() + Vector2(0, 6), "open": false, "gold": true, "secret": false})
 	if G.descent_picked(ffloor): crates.clear(); chests.clear()
+	lay_vents(lr, rooms)
 
 # a spot in one of the rooms that A won't confuse with the Ring's lever
 func deep_spot(rooms: Array, lr: RandomNumberGenerator) -> Vector2:
@@ -2400,7 +2450,7 @@ func deep_populate() -> void:
 		if e.pos.distance_to(P.pos) > 520.0: e.doze = true; asleep_n += 1
 	# a deeper floor brings a few more
 	for k in mini(1 + ffloor / 4, 4):
-		var e2 := spawn("grunt" if k % 2 == 0 else "archer")
+		var e2 := spawn(roster(["grunt" if k % 2 == 0 else "archer"])[0])
 		if e2.pos.distance_to(P.pos) > 520.0: e2.doze = true; asleep_n += 1
 
 func foes_left() -> int:
@@ -2515,6 +2565,60 @@ func dg_face(tx: int, ty: int) -> bool:
 func _dh(a: int, b: int) -> float:
 	return float(((a * 73856093) ^ (b * 19349663)) & 0xffff) / 65535.0
 
+# the realm's own floor and wall tiles, for a room that isn't made of cells: the guardians' (v2.7)
+func dg_tile(key: String, tx: int, ty: int, wall: bool) -> Array:
+	var h := _dh(tx, ty); var r := _dh(ty * 5 + 1, tx * 3)
+	if key == "st":
+		if wall: return ["dgt0.png", int(DGPOS0["w%d" % (int(r * 977.0) % 4)])]
+		return ["dgt0.png", int(DGPOS0["fc0" if h < 0.04 else ("fc1" if h < 0.065 else "f%d" % (int(h * 977.0) % 4))])]
+	var m: Dictionary = DGM[key]
+	if wall:
+		if m.b: r = _dh(tx >> 1, ty * 3 + 1)
+		return ["dgt1.png", int(m.W[int(r * 977.0) % m.W.size()]) + ((tx & 1) * 32 if m.b else 0)]
+	var a: Array = m.RF if (m.RF.size() > 0 and h < 0.03) else (m.F if h > 0.90 else (m.F as Array).slice(0, 2))      # the quiet ones mostly: this is a floor to fight on
+	return ["dgt1.png", int(a[int(h * 977.0) % a.size()])]
+
+func draw_guardian_room() -> void:
+	var key := dg_key(); var o := ARENA.position
+	draw_rect(ARENA.grow(700), DG_TOP.get(key, Color("1d1612")))
+	var nx := int(ceil(ARENA.size.x / 32.0)); var ny := int(ceil(ARENA.size.y / 32.0))
+	for ty in range(-2, ny + 2):
+		for tx in range(-2, nx + 2):
+			var at := o + Vector2(tx, ty) * 32.0
+			var wall: bool = tx < 0 or ty < 0 or at.x >= ARENA.end.x - 1.0 or at.y >= ARENA.end.y - 1.0
+			var q: Array = dg_tile(key, tx + 90, ty + 40, wall); var t: Texture2D = Art.tex(q[0])
+			var sz := Vector2(32, 32)
+			if not wall: sz = Vector2(minf(32.0, ARENA.end.x - at.x), minf(32.0, ARENA.end.y - at.y))
+			elif tx >= nx or ty >= ny or tx < 0 or ty < 0: at = Vector2(ARENA.end.x + float(tx - nx) * 32.0 if tx >= nx else at.x, ARENA.end.y + float(ty - ny) * 32.0 if ty >= ny else at.y)
+			if t != null: draw_texture_rect_region(t, Rect2(at, sz), Rect2(q[1], 0, sz.x, sz.y))
+	var dim: float = {"ec": 0.34, "ic": 0.20, "sg": 0.22, "dr": 0.12}.get(key, 0.0)
+	if dim > 0.0: draw_rect(ARENA, Color(0.03, 0.02, 0.07, dim))
+	# the walls stand over the floor: shadow under the top one, and down the left
+	for i in 3: draw_rect(Rect2(o, Vector2(ARENA.size.x, 22.0 - float(i) * 7.0)), Color(0, 0, 0, 0.16)); draw_rect(Rect2(o, Vector2(14.0 - float(i) * 4.0, ARENA.size.y)), Color(0, 0, 0, 0.12))
+	draw_rect(Rect2(o - Vector2(0, 4), Vector2(ARENA.size.x, 4)), Color(0, 0, 0, 0.45)); draw_rect(Rect2(o.x, ARENA.end.y, ARENA.size.x, 4), Color(1, 1, 1, 0.10))
+	# the ring it was set to guard, cut into the floor in its own colour
+	var c: Color = EL_COL[int(boss_info.get("el", 0))]; var m := ARENA.get_center(); var up: float = 0.55 + 0.2 * sin(float(Time.get_ticks_msec()) / 700.0)
+	for rr in [[206.0, 5.0], [186.0, 2.0], [118.0, 3.0]]: draw_arc(m, rr[0] + 2.0, 0, TAU, 72, Color(0, 0, 0, 0.35), rr[1] + 2.0); draw_arc(m, rr[0], 0, TAU, 72, Color(c, up * 0.6), rr[1])
+	for i in 16:
+		var a: float = float(i) * TAU / 16.0; var v := Vector2.from_angle(a)
+		if i % 4 == 0: draw_line(m + v * 122.0, m + v * 184.0, Color(c, up * 0.5), 3.0)
+		var g := m + v.rotated(TAU / 32.0) * 152.0
+		draw_polyline(PackedVector2Array([g + v * 9.0, g + v.orthogonal() * 7.0, g - v * 9.0, g - v.orthogonal() * 7.0, g + v * 9.0]), Color(c, up * 0.6), 2.0)
+
+# an arrow, a spirit's card, or whatever's coming the other way
+func draw_shot(p: Dictionary) -> void:
+	var v: Vector2 = p.v.normalized()
+	if p.team == "p" and not p.get("tot", false):
+		draw_line(p.pos - v * 20.0, p.pos + v * 6.0, Color(0.16, 0.10, 0.08), 5.0); draw_line(p.pos - v * 20.0, p.pos + v * 4.0, Color("c89a5a"), 2.0)
+		draw_colored_polygon(PackedVector2Array([p.pos + v * 13.0, p.pos + v * 3.0 + v.orthogonal() * 5.0, p.pos + v * 3.0 - v.orthogonal() * 5.0]), Color("ffb060") if p.get("fire", false) else Color("e8ecf4"))
+		for k in [-1.0, 1.0]: draw_line(p.pos - v * 14.0, p.pos - v * 21.0 + v.orthogonal() * 5.0 * k, Color("f0e8d8"), 2.0)
+		return
+	var c: Color = G.TOTEMS[clampi(tot(), 0, 3)].col if p.team == "p" else Color("ff6a4a")
+	var src = p.get("src")
+	if p.team == "e" and src != null and src.type == "boss": c = EL_COL[src.el]
+	for k in 3: draw_circle(p.pos - v * (7.0 + 7.0 * float(k)), p.r * (0.8 - 0.2 * float(k)), Color(c, 0.35 - 0.09 * float(k)))
+	draw_circle(p.pos, p.r + 3.0, Color(0.10, 0.04, 0.08, 0.85)); draw_circle(p.pos, p.r + 1.0, c); draw_circle(p.pos - Vector2(1.5, 1.5), p.r * 0.45, Color(1, 1, 0.92))
+
 const USE_ART := true
 
 func draw_prop(pr: Dictionary) -> void:
@@ -2522,6 +2626,7 @@ func draw_prop(pr: Dictionary) -> void:
 	Art.piece(self, pr.k, pr.pos, pr.sc)
 
 func mon_key(e: Dictionary) -> String:
+	if FOE_SPR.has(e.type): return FOE_SPR[e.type][0]
 	if fmode == "descent" or fmode == "land":
 		var R: Dictionary = G.realm(ffloor) if fmode == "descent" else G.LANDS[ffloor]
 		match e.type:
@@ -2539,6 +2644,10 @@ func mon_key(e: Dictionary) -> String:
 
 func draw_enemy(e: Dictionary) -> void:
 	var T: Dictionary = TYPES[e.type]
+	if e.type == "boss" and fmode in ["descent", "land"]:
+		draw_set_transform_matrix(Art.base_xf * Transform2D(0.0, Vector2(1.0, 0.45), 0.0, e.pos + Vector2(0, e.r * 0.8)))
+		for k in 3: draw_circle(Vector2.ZERO, 70.0 - 16.0 * float(k), Color(EL_COL[e.el], 0.13))
+		draw_set_transform_matrix(Art.base_xf)
 	Art.shadow(self, e.pos + Vector2(0, e.r * 0.8 - 2.0), e.r * 1.05)
 	var col: Color = T.col
 	if e.hurt > 0.0:
@@ -2547,23 +2656,24 @@ func draw_enemy(e: Dictionary) -> void:
 		col = col.lerp(Color("c8d8ff"), 0.5)
 	var drew := false
 	if USE_ART:
-		var stt := "wind" if e.st == "wind" else ("stun" if e.st == "stun" else "walk")
-		var prog: float = clampf(1.0 - e.t / T.wind, 0.0, 1.0) if e.st == "wind" else 0.0
-		var tint := Color(2.2, 2.2, 2.2) if e.hurt > 0.0 else Color.WHITE
-		drew = Art.mon(self, mon_key(e), e.pos + Vector2(0, e.r * 0.8), e.face.x, stt, prog, float(Time.get_ticks_msec()) + e.pos.x * 3.0, tint)
+		var stt := "wind" if e.st in ["wind", "chargewind", "charge", "cast"] else ("stun" if e.st == "stun" else "walk")
+		var prog: float = clampf(1.0 - e.t / T.wind, 0.0, 1.0) if e.st == "wind" else (0.35 if e.st == "chargewind" else (0.75 if e.st == "charge" else (clampf(1.0 - e.t, 0.0, 1.0) if e.st == "cast" else 0.0)))
+		var tint := Color(2.2, 2.2, 2.2) if e.hurt > 0.0 else (Color(1.38, 1.32, 1.42) if FOE_SPR.has(e.type) or (e.type == "boss" and fmode == "descent") else Color.WHITE)      # their sheets are drawn very dark
+		drew = Art.mon(self, mon_key(e), e.pos + Vector2(0, e.r * 0.8 - foe_lift(e)), e.face.x, stt, prog, float(Time.get_ticks_msec()) + e.pos.x * 3.0, tint, FOE_SPR[e.type][1] if FOE_SPR.has(e.type) else (1.45 if e.type == "boss" and fmode in ["descent", "land"] else 1.0))
 	if not drew:
 		draw_circle(e.pos, e.r, col)
 		draw_arc(e.pos, e.r, 0, TAU, 20, Color(0, 0, 0, 0.5), 2.0)
 		var eye: Vector2 = e.face.orthogonal() * e.r * 0.3
 		draw_circle(e.pos + e.face * e.r * 0.4 + eye, 3, Color.WHITE)
 		draw_circle(e.pos + e.face * e.r * 0.4 - eye, 3, Color.WHITE)
+	draw_foe_marks(e)
 	if e.st == "wind":
 		var k: float = clampf(1.0 - e.t / T.wind, 0.0, 1.0)
 		var pulse := 0.6 + 0.4 * sin(Time.get_ticks_msec() * 0.04)
 		Art.otext(self, ThemeDB.fallback_font, e.pos + Vector2(0, -e.r - 34 - 6 * k), "!", 28, Color(1, 0.25, 0.18, pulse), 30.0)
 		if e.type == "archer":
 			draw_line(e.pos, e.pos + e.face * 300.0, Color(1, 0.3, 0.2, 0.25 + 0.4 * k), 2.0)
-		else:
+		elif T.reach > 0.0:
 			draw_arc(e.pos, T.reach + e.r, e.face.angle() - 0.9, e.face.angle() + 0.9, 16, Color(1, 0.25, 0.2, 0.2 + 0.5 * k), 4.0)
 	if e.burn > 0.0:
 		draw_arc(e.pos, e.r + 3, 0, TAU, 16, Color(1, 0.5, 0.1, 0.8), 2.0)
@@ -2571,7 +2681,7 @@ func draw_enemy(e: Dictionary) -> void:
 		draw_arc(e.pos, e.r + 6, 0, TAU, 16, Color(0.3, 0.7, 1, 0.8), 2.0)
 	if e.st == "stun":
 		Art.ds(self, ThemeDB.fallback_font, e.pos + Vector2(-8, -e.r - 8), "*", HORIZONTAL_ALIGNMENT_CENTER, 20, 28, Color("ffe08a"))
-	if e.hp < e.maxhp:
+	if e.hp < e.maxhp and not (e.type == "boss" and fmode in ["descent", "land"]):
 		draw_rect(Rect2(e.pos + Vector2(-e.r, e.r + 6), Vector2(e.r * 2, 4)), Color(0, 0, 0, 0.6))
 		draw_rect(Rect2(e.pos + Vector2(-e.r, e.r + 6), Vector2(e.r * 2 * e.hp / e.maxhp, 4)), Color("ff6a4a"))
 	if lock == e:
@@ -2644,7 +2754,19 @@ func draw_minimap() -> void:
 	draw_rect(Rect2(mr.position + (P.pos - ARENA.position) * k - Vector2(2, 2), Vector2(4, 4)), Color("5ac8ff"))
 	draw_rect(Rect2(mr.position + (cam_o - ARENA.position) * k, Vector2(1280, 720) * k), Color(1, 1, 1, 0.3), false, 1.0)
 
+# the guardian's name and what's left of it, along the top between the hearts and the floor
+func draw_boss_bar() -> void:
+	if not fmode in ["descent", "land"]: return
+	for e in enemies:
+		if e.type != "boss" or e.hp <= 0.0: continue
+		var f := ThemeDB.fallback_font; var r := Rect2(400, 42, 480, 14); var k: float = clampf(e.hp / e.maxhp, 0.0, 1.0); var c: Color = EL_COL[e.el]
+		Art.otext(self, f, Vector2(640, 34), String(boss_info.get("n", "Guardian")), 18, Color("ffe8c0"), 480.0)
+		draw_rect(r.grow(3), Color(0.05, 0.03, 0.06, 0.9)); draw_rect(r, Color(0.20, 0.12, 0.14)); draw_rect(Rect2(r.position, Vector2(r.size.x * k, r.size.y)), Color("ffffff") if e.hurt > 0.05 else c.lerp(Color("e84a3a"), 0.35)); draw_rect(Rect2(r.position, Vector2(r.size.x * k, 4)), Color(1, 1, 1, 0.30))
+		draw_line(Vector2(640, 42), Vector2(640, 56), Color(0, 0, 0, 0.55), 2.0)      # the half-way mark: it changes there
+		return
+
 func draw_hud() -> void:
+	draw_boss_bar()
 	draw_minimap()
 	draw_deep_hud()
 	var f := ThemeDB.fallback_font
@@ -2775,6 +2897,7 @@ func draw_pause() -> void:
 	var k: int = tot()
 	Art.panel(self, Rect2(860, 220, 390, 300), 0.97); Art.totem_badge(self, Vector2(896, 258), k, G.tot_ch())
 	Art.ds(self, f, Vector2(928, 264), G.TOTEMS[k].n, HORIZONTAL_ALIGNMENT_LEFT, 310, 19, G.TOTEMS[k].col)
+	if fmode == "descent" and k == G.tot_today(): Art.ds(self, f, Vector2(928, 282), "The Descent leans its way today", HORIZONTAL_ALIGNMENT_LEFT, 310, 14, Art.UI_BRASS)
 	Art.dms(self, f, Vector2(880, 306), G.tot_always(k), HORIZONTAL_ALIGNMENT_LEFT, 352, 15, 5, Art.UI_INK)
 	Art.ds(self, f, Vector2(880, 418), "%s: %s" % [Inp.totem_how(), G.TOTEMS[k].call], HORIZONTAL_ALIGNMENT_LEFT, 352, 16, G.TOTEMS[k].col)
 	Art.dms(self, f, Vector2(880, 442), G.tot_call_text(k), HORIZONTAL_ALIGNMENT_LEFT, 352, 15, 4, Art.UI_INK)
@@ -2893,18 +3016,6 @@ func run_tests() -> void:
 		pm = pm.duplicate(); pm.axis_value = 0.0; Input.parse_input_event(pm); Input.flush_buffered_events()
 		check("pad %d: the stick walks, and stops" % dv, pv > 0.9 and Input.get_vector("left", "right", "up", "down").length() < 0.01)
 	check("bindings read back from a save also take any pad", Inp._from_d({"t": "jb", "i": 2}).device == -1 and Inp._from_d({"t": "ja", "i": 0, "v": 1.0}).device == -1)
-	# the desktop-layout warning: only on a Deck, only while no pad has spoken, once
-	var sv: Array = [Inp.pad_ever, Inp.warned, Inp.warn_up]
-	var kd := InputEventKey.new(); kd.physical_keycode = KEY_ENTER; kd.pressed = true
-	Inp.pad_ever = false; Inp.warned = false; Inp.warn_up = false; Inp.note_input(kd, false)
-	check("deck warning: never on a PC", not Inp.warn_up)
-	Inp.note_input(kd, true)
-	check("deck warning: a Deck sending desktop keys is told", Inp.warn_up)
-	Inp.warn_up = false; Inp.note_input(kd, true)
-	check("deck warning: only once", not Inp.warn_up)
-	Inp.warned = false; Inp.pad_ever = true; Inp.note_input(kd, true)
-	check("deck warning: not once a pad has been used", not Inp.warn_up)
-	Inp.pad_ever = sv[0]; Inp.warned = sv[1]; Inp.warn_up = sv[2]
 	for p in [["row_prev", JOY_AXIS_TRIGGER_LEFT], ["row_next", JOY_AXIS_TRIGGER_RIGHT]]:
 		var ev2 := InputEventJoypadMotion.new(); ev2.axis = p[1]; ev2.axis_value = 1.0
 		Input.parse_input_event(ev2); Input.flush_buffered_events()
@@ -3356,6 +3467,7 @@ func run_tests() -> void:
 	check("feel: the heart art draws (28-point outline)", Art.heart_pts(Vector2.ZERO, 10.0).size() == 28)
 	check("feel: monsters stand on their feet (the slime's empty rows are measured)", Art.mon_foot("tf_slime_green", Art.tex("mon/tf_slime_green.png"), 32, 32, 4) == 11)
 	await test_arms()
+	test_depths()
 	G.fresh(); _reset()
 
 # ---- the spear and the hammer (v1.5): what they reach, what they stop, and that none of the three runs away with it
@@ -3441,11 +3553,325 @@ func duel(k: String, sd: int, foes: Array, put: Callable) -> Array:
 		t += dt + hitstop; hitstop = 0.0; state = "play"
 	return [t, hits]
 
+# ---------------------------------------------------------------- what lives in the Descent (v2.7)
+# Five kinds of foe besides the grunt, the archer and the brute, two or three to a realm; ground that bursts; and eight
+# guardians who each fight their own way. Each totem's call answers one of them: see tot_call_text in g.gd.
+const FOE_SPR := {"bat": ["tr_hellbat", 0.95], "hound": ["tr_hellhound", 1.25], "eye": ["tr_eyeball", 1.35], "wisp": ["tr_ghostfire", 0.85], "shield": ["tr_bknightB", 0.9]}
+const ROSTER := [["bat"], ["eye", "bat"], ["hound", "bat"], ["hound", "eye"], ["shield", "wisp"], ["wisp", "eye", "hound"], ["shield", "eye", "bat"], ["shield", "hound", "wisp"]]      # by realm
+const FOE_CAP := {"wisp": 1, "eye": 2, "shield": 3, "bat": 4, "hound": 4}
+const FOE_TIP := {"bat": "Hellbat: it dives in a straight line. Step aside and it hits the wall.", "hound": "Hound: it circles, then leaps. Roll through it.",
+	"eye": "Watcher: the ground it looks at bursts. Keep moving, and get to it.", "wisp": "Mender: it heals the others. Put it out first.",
+	"shield": "Shieldbearer: nothing gets through the front. Get behind it, or hit it as it swings."}
+
+# swaps some of a plan for what this realm keeps. Floor 1 is left alone
+func roster(plan: Array) -> Array:
+	if ffloor < 2 or sim_old: return plan
+	var kinds: Array = ROSTER[((ffloor - 1) / 5) % ROSTER.size()]
+	var out: Array = []
+	for t in plan:
+		var k: String = t
+		if t != "brute" and t != "boss" and rng.randf() < 0.5:
+			k = kinds[rng.randi() % kinds.size()]
+			if out.count(k) + enemies.filter(func(e): return e.type == k).size() >= int(FOE_CAP[k]): k = t
+		out.append(k)
+	return out
+
+func shield_up(e: Dictionary, from: Vector2) -> bool:
+	return e.type == "shield" and not tc_busy and not e.st in ["stun", "wind", "recover"] and e.face.dot((from - e.pos).normalized()) > 0.15
+
+# the first time you meet each kind, one line about it
+func meet(e: Dictionary, dist: float) -> void:
+	if not FOE_TIP.has(e.type) or dist > 330.0 or msg_t > 0.0 or test_mode or soak: return
+	if G.flag_get("foe_" + e.type): return
+	G.set_flag("foe_" + e.type); say(FOE_TIP[e.type], 4.5)
+
+func foe_lift(e: Dictionary) -> float:
+	if e.type == "bat": return 16.0 + 4.0 * sin(float(Time.get_ticks_msec()) / 160.0 + float(e.sa))
+	return 8.0 + 3.0 * sin(float(Time.get_ticks_msec()) / 300.0 + float(e.sa)) if e.type == "wisp" else 0.0
+
+func foe_step(e: Dictionary, d: Vector2, sp: float, dt: float) -> void:
+	var np: Vector2 = e.pos + d * sp * e.fast * (0.55 if e.slow > 0.0 else 1.0) * dt
+	if prop_hit(np, e.r) or (gen_on and tile_wall(tile_of(np + d * e.r).x, tile_of(np + d * e.r).y)): e.strafe = -e.strafe; np = e.pos + nav_dir(e.pos, d, true) * sp * dt
+	e.pos = np
+
+func foe_think(e: Dictionary, T: Dictionary, dt: float, dist: float) -> void:
+	var sees: bool = los(e.pos, P.pos)
+	if not sees and dist > 60.0: foe_step(e, nav_dir(e.pos, e.face), T.spd, dt); return
+	var side: Vector2 = e.face.orthogonal() * e.strafe
+	match e.type:
+		"bat", "hound":
+			var hound: bool = e.type == "hound"
+			if e.cd <= 0.0 and e.token and dist < (260.0 if hound else 240.0):
+				e.st = "chargewind"; e.t = T.wind; e.cdir = e.face; e.cs = 520.0 if hound else 430.0; e.ct = 0.44 if hound else 0.62; e.cd = rng.randf_range(2.2, 3.2); e.dodged = false; return
+			var ring: float = 170.0 if hound else 140.0
+			foe_step(e, (side + e.face * clampf((dist - ring) / 60.0, -1.0, 1.0)).normalized(), T.spd, dt)
+		"eye", "wisp":
+			var near: float = 240.0
+			var d: Vector2 = -e.face if dist < near else (e.face if dist > 400.0 else side * 0.6)
+			foe_step(e, d, T.spd, dt)
+			if e.cd > 0.0 or dist > 520.0: return
+			if e.type == "wisp" and wisp_who(e).is_empty() and enemies.any(func(o): return o != e and o.hp > 0.0 and o.type != "wisp" and not o.get("doze", false)): return      # nobody's hurt yet: it waits
+			e.st = "wind"; e.t = T.wind; e.dodged = false
+
+func wisp_who(e: Dictionary) -> Dictionary:
+	var best := {}
+	for o in enemies:
+		if o == e or o.hp <= 0.0 or o.hp >= o.maxhp or o.type == "boss" or o.pos.distance_to(e.pos) > 380.0: continue
+		if best.is_empty() or o.hp / o.maxhp < best.hp / best.maxhp: best = o
+	return best
+func wisp_mend(e: Dictionary) -> void:
+	var o: Dictionary = wisp_who(e)
+	e.cd = 2.4
+	if o.is_empty():
+		projs.append({"team": "e", "pos": e.pos, "v": e.face * 260.0, "r": 7.0, "dmg": 1, "pierce": 0, "hit": [], "life": 2.5, "src": e}); Sfx.play("fire", -4.0); return
+	var h: float = minf(o.maxhp - o.hp, o.maxhp * 0.35); o.hp += h
+	ftext(o.pos + Vector2(0, -o.r - 26.0), "+%d" % int(round(h * 10.0)), Color("8affa0")); burst(o.pos, Color("8affa0"), 8); Sfx.play("power", -10.0)
+	fx.append({"k": "beam", "pos": e.pos + Vector2(0, -14), "to": o.pos, "t": 0.0, "max": 0.4, "col": Color("8affa0")})
+
+# ---- ground that's about to burst: a watcher's stare, a guardian's marks, the floor's own vents
+var zones: Array = []       # {pos, r, t, max, dmg, col, vent}
+var vents: Array = []       # {pos, t}
+var vent_hush := 0.0        # the Thicket chokes them for a while
+const VENT_COL := [Color("ff8a4a"), Color("8ad8ff"), Color("9ae07a"), Color("ff7a3a"), Color("c8ecff"), Color("6ae0d0"), Color("c89aff"), Color("e0a0ff")]
+func zone_add(at: Vector2, r: float, wait: float, dmg: int, col: Color, vent: bool = false) -> void:
+	zones.append({"pos": at, "r": r, "t": 0.0, "max": wait, "dmg": dmg, "col": col, "vent": vent})
+
+func lay_vents(lr: RandomNumberGenerator, rooms: Array) -> void:
+	vents.clear()
+	if ffloor < 6 or rooms.is_empty(): return
+	var n: int = mini(3 + ffloor / 10, 6)
+	for k in n * 5:
+		if vents.size() >= n: break
+		var p: Vector2 = deep_spot(rooms, lr)
+		if p.distance_to(stairs) < 150.0 or vents.any(func(v): return v.pos.distance_to(p) < 170.0): continue
+		if chests.any(func(c): return c.pos.distance_to(p) < 80.0) or shrooms.any(func(c): return c.pos.distance_to(p) < 80.0) or crates.any(func(c): return c.pos.distance_to(p) < 60.0): continue
+		vents.append({"pos": p, "t": lr.randf_range(0.5, 4.0)})
+
+func zone_tick(dt: float) -> void:
+	vent_hush = maxf(0.0, vent_hush - dt)
+	if state != "play": return
+	for v in vents:
+		if vent_hush > 0.0 or floor_clear or v.pos.distance_to(P.pos) > 460.0: continue
+		v.t -= dt
+		if v.t <= 0.0: v.t = 4.4; zone_add(v.pos, 54.0, 1.1, 1, VENT_COL[((ffloor - 1) / 5) % 8], true)
+	for z in zones:
+		z.t += dt
+		if z.t < z.max: continue
+		burst(z.pos, z.col, 14); fx.append({"k": "ring", "pos": z.pos, "r": z.r, "t": 0.0, "max": 0.3, "col": z.col}); Sfx.play("fire", -5.0)
+		if P.pos.distance_to(z.pos) <= z.r + 6.0: hurt_player(z.dmg, z.pos)
+		if z.vent:
+			for e in enemies: if e.hp > 0.0 and e.pos.distance_to(z.pos) <= z.r + e.r * 0.5: tc_busy = true; hurt_enemy(e, 1.5, 160.0, z.pos); tc_busy = false      # it doesn't care whose side you're on
+	zones = zones.filter(func(z): return z.t < z.max)
+
+func draw_zones() -> void:
+	for v in vents:
+		if v.pos.distance_to(P.pos) > 900.0 or not is_seen(v.pos): continue
+		var c: Color = VENT_COL[((ffloor - 1) / 5) % 8]
+		var hush: bool = vent_hush > 0.0 or floor_clear
+		draw_circle(v.pos, 17.0, Color(0, 0, 0, 0.45)); draw_arc(v.pos, 17.0, 0, TAU, 14, Color(0.45, 0.42, 0.46), 3.0)
+		for i in 5: var a: float = float(i) * TAU / 5.0 + v.pos.x; draw_line(v.pos + Vector2.from_angle(a) * 5.0, v.pos + Vector2.from_angle(a + 0.25) * 14.0, Color(0.3, 0.3, 0.3) if hush else Color(c, 0.75), 2.0)
+	for z in zones:
+		var k: float = clampf(z.t / z.max, 0.0, 1.0)
+		draw_circle(z.pos, z.r, Color(z.col, 0.13 + 0.10 * k)); draw_circle(z.pos, z.r * k, Color(z.col, 0.22))
+		draw_arc(z.pos, z.r, 0, TAU, 36, Color(1, 1, 1, 0.85) if k > 0.75 and int(z.t * 16.0) % 2 == 0 else Color(z.col, 0.95), 3.0)
+
+func draw_foe_marks(e: Dictionary) -> void:
+	if e.st == "chargewind": draw_line(e.pos, e.pos + e.cdir * float(e.get("cs", 400.0)) * float(e.get("ct", 0.75)), Color(1, 0.3, 0.2, 0.55), 4.0)
+	elif e.st == "cast": Art.otext(self, ThemeDB.fallback_font, e.pos + Vector2(0, -e.r - 44), String(MOVE_SAY.get(String(e.get("mk", "")), "")), 18, Color("ffb090"), 260.0)
+	if e.type == "shield" and not e.st in ["stun", "wind", "recover"]: draw_arc(e.pos, e.r + 9.0, e.face.angle() - 1.15, e.face.angle() + 1.15, 14, Color("d0d8ec"), 5.0)
+	if e.type == "wisp" and e.st == "wind":
+		var o: Dictionary = wisp_who(e)
+		if not o.is_empty(): draw_line(e.pos + Vector2(0, -14), o.pos, Color(0.54, 1.0, 0.63, 0.35), 2.0)
+
+# ---- the guardians. Each has its own moves, taken in turn; below half they come quicker
+const MOVES := [["dash", "quake"], ["fan", "marks"], ["line", "call"], ["quake", "marks", "dash"], ["ring", "dash", "line"], ["marks", "ring", "fan"], ["blink", "fan", "call"], ["blink", "ring", "quake", "fan"]]
+const LAND_MOVES := [["ring", "dash"], ["line", "dash"], ["quake", "call"], ["marks", "dash"], ["fan", "quake"]]
+const MOVE_SAY := {"quake": "Get clear!", "fan": "Loosing!", "ring": "Find the gap!", "marks": "Watch the floor!", "line": "Step aside!", "call": "Calling!", "blink": "Behind you!"}
+const MOVE_T := {"quake": 1.1, "fan": 0.7, "ring": 0.9, "marks": 0.6, "line": 0.5, "call": 0.9, "blink": 0.55}
+func boss_moves() -> Array:
+	if fmode == "descent": return MOVES[clampi(ffloor / 5 - 1, 0, 7)] if ffloor <= 40 else MOVES[posmod(ffloor / 5 - 1, 8)]
+	return LAND_MOVES[clampi(ffloor, 0, LAND_MOVES.size() - 1)] if fmode == "land" else []
+
+func boss_think(e: Dictionary, dt: float, dist: float) -> bool:
+	var ms: Array = boss_moves()
+	if ms.is_empty() or sim_old: return false
+	e.mv = float(e.get("mv", 2.2)) - dt
+	if e.mv > 0.0 or dist > 720.0: return false
+	var i: int = int(e.get("mi", 0)); e["mi"] = i + 1
+	boss_move(e, ms[i % ms.size()]); return true
+
+func boss_move(e: Dictionary, m: String) -> void:
+	var c: Color = EL_COL[e.el]
+	e.mv = rng.randf_range(3.2, 4.4) * (0.7 if e.hp < e.maxhp * 0.5 else 1.0); e["mk"] = m; e.dodged = false
+	if m == "dash":
+		e.st = "chargewind"; e.t = 0.85; e.cdir = e.face; e.cs = 470.0; e.ct = 0.8; ftext(e.pos + Vector2(0, -70), "Charging!", Color("ff9a7a")); return
+	e.st = "cast"; e.t = MOVE_T[m]
+	match m:
+		"quake": zone_add(e.pos, 160.0, 1.1, 2, c)
+		"marks":
+			zone_add(P.pos, 62.0, 1.0, 1, c)
+			for k in 4: zone_add(boss_spot(P.pos + Vector2.from_angle(float(k) * TAU / 4.0 + float(e.sa)) * rng.randf_range(95.0, 170.0)), 56.0, 1.15 + 0.16 * float(k), 1, c)
+			e.sa += 0.7
+		"line":
+			for k in 8: zone_add(e.pos + e.face * (70.0 + 66.0 * float(k)), 40.0, 0.7 + 0.08 * float(k), 1, c)
+
+func boss_spot(p: Vector2) -> Vector2: return p.clamp(ARENA.position + Vector2(50, 50), ARENA.end - Vector2(50, 50))
+
+func boss_move_end(e: Dictionary) -> void:
+	e.st = "recover"; e.t = 0.55; e.cd = 0.8
+	var shoot := func(a: float, sp: float): projs.append({"team": "e", "pos": e.pos + Vector2.from_angle(a) * e.r, "v": Vector2.from_angle(a) * sp, "r": 7.0, "dmg": 1, "pierce": 0, "hit": [], "life": 3.0, "src": e})
+	match String(e.mk):
+		"quake": shake = 0.3; Sfx.play("slam")
+		"fan": for k in 5: shoot.call(e.face.angle() + (float(k) - 2.0) * 0.24, 330.0)
+		"ring":
+			var g: int = rng.randi() % 16       # three missing in a row: the way through
+			for k in 16: if posmod(k - g, 16) > 2: shoot.call(float(k) * TAU / 16.0, 210.0)
+		"call":
+			var kinds: Array = ROSTER[((ffloor - 1) / 5) % 8] if fmode == "descent" else ["grunt"]
+			if enemies.size() < 5: for k in 2: var n: Dictionary = spawn(kinds[k % kinds.size()], boss_spot(e.pos + Vector2(90 - 180 * k, 20))); n.doze = false; burst(n.pos, Color("d8b0ff"), 10)
+		"blink":
+			burst(e.pos, EL_COL[e.el], 14)
+			var to: Vector2 = boss_spot(P.pos - P.face * 95.0)
+			if not prop_hit(to, e.r) and not (gen_on and tile_wall(tile_of(to).x, tile_of(to).y)): e.pos = to
+			burst(e.pos, EL_COL[e.el], 14); e.st = "wind"; e.t = 0.6; e.dodged = false
+	if String(e.mk) in ["fan", "ring"]: Sfx.play("shot")
+
+# ---- the practice fighter: walks up and swings, steps out of marked ground, rolls about half the time, calls its totem
+# when it's full. sim_floor gives [seconds, half hearts lost]; --fights prints the table (tests use a few of them)
+var sim_old := false
+func sim_floor(fl: int, ti: int, sd: int, boss: bool = false) -> Array:
+	G.s.totem = ti; G.s.forge = mini(fl / 6, 5); G.s.bosses = mini(fl / 5, 4); G.s.tot_ch = [0.0, 0.0, 0.0, 0.0]; G.fight = {"mode": "descent", "floor": fl, "toff": true}
+	fmode = "descent"; ffloor = fl; mod = ""; gen_on = false; deep = false; props.clear(); enemies.clear(); projs.clear(); fx.clear(); zones.clear(); vents.clear(); rng.seed = 4000 + sd * 17 + fl
+	state = "play"; lock = null; wave = 99; elem = sd % 4; tc_t = 0.0; P.maxhp = 9999; P.hp = 9999; P.pos = ARENA.get_center(); P.vel = Vector2.ZERO
+	for k in ["wind", "cd", "combo_t", "invul", "flurry", "spin_cd", "roll_t", "roll_cd"]: P[k] = 0.0
+	P.swing_step = 0; hitstop = 0.0
+	var plan: Array = ["boss"] if boss else fight_plan()
+	if not boss: for k in mini(1 + fl / 4, 4): plan.append(roster(["grunt" if k % 2 == 0 else "archer"])[0])
+	var t := 0.0; var lost := 0.0; var dt := 1.0 / 60.0; var next := 0
+	while t < 180.0:
+		# they come in twos and threes, the way the rooms hand them to you
+		if next < plan.size() and enemies.filter(func(e): return e.hp > 0.0).size() < (2 if next % 3 == 0 else 1):
+			for k in mini(3, plan.size() - next):
+				var e: Dictionary = spawn(plan[next], boss_spot(P.pos + Vector2.from_angle(rng.randf() * TAU) * 260.0)); e.doze = false; next += 1
+				if boss: e.maxhp = 20.0 + fl * 1.2 if sim_old else G.guardian_hp(fl); e.hp = e.maxhp; e.el = G.BOSSES[clampi(fl / 5 - 1, 0, 7)].el
+		var near = null
+		for e in enemies: if e.hp > 0.0 and (near == null or e.pos.distance_to(P.pos) - (120.0 if e.type == "wisp" else 0.0) < near.pos.distance_to(P.pos) - (120.0 if near.type == "wisp" else 0.0)): near = e
+		if near == null and next >= plan.size(): break
+		if near != null:
+			lock = near
+			var to: Vector2 = near.pos - P.pos; var want: float = 52.0 + near.r; var step := Vector2.ZERO
+			if to.length() > want: step = to.normalized() * 230.0
+			elif shield_up(near, P.pos): step = to.normalized().orthogonal() * 230.0
+			for z in zones: if P.pos.distance_to(z.pos) < z.r + 14.0: step = (P.pos - z.pos + Vector2(0.1, 0)).normalized() * 230.0
+			P.pos = (P.pos + step * dt).clamp(ARENA.position + Vector2(20, 20), ARENA.end - Vector2(20, 20)); P.face = to.normalized()
+			if P.roll_cd <= 0.0 and rng.randf() < 0.05 and enemies.any(func(e): return e.hp > 0.0 and e.st in ["wind", "charge"] and e.t < 0.22 and e.pos.distance_to(P.pos) < 130.0): do_roll()
+			if to.length() <= want + 8.0 and P.cd <= 0.0 and P.wind <= 0.0: do_swing()
+			if G.tot_ch() >= 100.0 and tc_t <= 0.0 and (boss or enemies.size() > 1): totem_call()
+		var h0: float = P.hp
+		player_tick(dt); enemy_tick(dt); proj_tick(dt); zone_tick(dt); enemies = enemies.filter(func(e): return e.hp > 0.0)
+		if P.hp < h0: lost += h0 - P.hp
+		t += dt + hitstop; hitstop = 0.0; state = "play"; P.hp = minf(P.hp, 9999)
+	return [t, lost]
+
+func sim_table() -> void:
+	var keep: Dictionary = G.s.duplicate(true); G.fresh()
+	for old in [true, false]:
+		sim_old = old
+		for boss in [false, true]:
+			for fl in ([5, 10, 15, 20, 25, 30, 35, 40] if boss else [3, 8, 13, 18, 23, 28, 33, 38]):
+				var row := ""
+				for ti in 4:
+					var a := 0.0; var b := 0.0
+					for sd in 12: var q: Array = sim_floor(fl, ti, sd, boss); a += q[0]; b += q[1]
+					row += "   %5.1fs %4.1f" % [a / 12.0, b / 12.0]
+				print("FIGHT %s %s %2d %s" % ["old" if old else "new", "guardian" if boss else "floor", fl, row])
+	sim_old = false; G.s = keep
+
 # ---------------------------------------------------------------- v2.4: totems
 func tot_setup(i: int) -> Dictionary:
 	G.s.totem = i; G.start_fight("descent", 3); _reset(); enemies.clear(); projs.clear(); G.fight["mod"] = ""; state = "play"; elem = 2
 	spawn("grunt", P.pos + Vector2(80, 0)); var e: Dictionary = enemies[enemies.size() - 1]; e.hp = 200.0; e.maxhp = 200.0; e.el = 2; e["doze"] = false; hitstop = 0.0
 	return e
+func test_depths() -> void:
+	var keep: Dictionary = G.s.duplicate(true); G.s["vows"] = []
+	var foe := func(k: String, at: Vector2) -> Dictionary:
+		var q: Dictionary = spawn(k, at); q.pos = at; q.hp = 50.0; q.maxhp = 50.0; q.cd = 99.0; q.doze = false; q.face = Vector2.LEFT; q.el = 2; return q
+	check("depths: foes are no tougher to floor five, then a little more each floor", G.foe_tough(5) == 1.0 and G.foe_tough(6) > 1.0 and G.foe_tough(40) > 2.0 and G.foe_tough(40) < 2.4)
+	check("depths: a picture for every new foe", FOE_SPR.values().all(func(v): return Art._json("res://art/mon.json").has(v[0])) and FOE_SPR.keys().all(func(k): return TYPES.has(k) and FOE_TIP.has(k) and FOE_CAP.has(k)))
+	var seen_k := {}
+	for fl in range(1, 41):
+		G.start_fight("descent", fl); fmode = "descent"; ffloor = fl; enemies.clear(); mod = ""
+		if fl % 5 == 0: continue
+		for sd in 12: for t in fight_plan(): seen_k["%d%s" % [(fl - 1) / 5, t]] = true; if fl == 1: seen_k["one" + t] = true
+	check("depths: every realm keeps the foes it says it does", range(8).all(func(r): return ROSTER[r].all(func(k): return seen_k.has("%d%s" % [r, k]))))
+	check("depths: floor one's only what you'd expect", not FOE_SPR.keys().any(func(k): return seen_k.has("one" + k)))
+	var e: Dictionary = tot_setup(3); enemies.clear(); P.pos = Vector2(600, 360); P.invul = 0.0; P.block = false; P.roll_t = 0.0; gen_on = false; props.clear(); ledges.clear()
+	# the shield
+	var sh: Dictionary = foe.call("shield", Vector2(660, 360)); elem = 2
+	hurt_enemy(sh, 2.0, 0.0, P.pos); check("shieldbearer: next to nothing gets through the front", sh.hp > 49.4)
+	var h0: float = sh.hp; hurt_enemy(sh, 2.0, 0.0, Vector2(740, 360)); check("shieldbearer: its back's another matter", h0 - float(sh.hp) > 1.3)
+	h0 = sh.hp; sh.st = "wind"; sh.t = 0.5; hurt_enemy(sh, 2.0, 0.0, P.pos); check("shieldbearer: and it has to lower it to swing", h0 - float(sh.hp) > 2.0)
+	sh.st = "chase"; h0 = sh.hp; stagger(sh, 1.0); hurt_enemy(sh, 2.0, 0.0, P.pos); check("shieldbearer: a stagger brings it down", h0 - float(sh.hp) > 1.3)
+	# the mender and the watcher
+	enemies.clear(); var ws: Dictionary = foe.call("wisp", Vector2(800, 360)); var gr: Dictionary = foe.call("grunt", Vector2(860, 360)); gr.hp = 10.0
+	wisp_mend(ws); check("mender: heals whoever's worst off", gr.hp > 25.0)
+	gr.hp = gr.maxhp; check("mender: with nobody hurt it has nobody to heal", wisp_who(ws).is_empty())
+	enemies.clear(); zones.clear(); var ey: Dictionary = foe.call("eye", Vector2(900, 360)); P.pos = Vector2(600, 360); hero_v = Vector2.ZERO; P.hp = 8; P.maxhp = 12
+	fire_attack(ey, TYPES.eye); check("watcher: marks the ground under you", zones.size() == 1 and zones[0].pos.distance_to(P.pos) < 5.0)
+	P.pos = Vector2(760, 360); for i in 60: zone_tick(0.016)
+	check("watcher: which you can walk out of", P.hp == 8 and zones.is_empty())
+	fire_attack(ey, TYPES.eye); P.invul = 0.0; for i in 60: zone_tick(0.016)
+	check("watcher: or not", P.hp == 7)
+	# hound: it leaps, and it lands
+	enemies.clear(); projs.clear(); var ho: Dictionary = foe.call("hound", Vector2(760, 360)); P.pos = Vector2(600, 360); P.invul = 0.0; P.hp = 8; ho.cd = 0.0; ho.token = true
+	var leapt := false
+	for i in 120: enemy_tick(1.0 / 60.0); leapt = leapt or ho.st == "charge"; hitstop = 0.0
+	check("hound: circles, then leaps", leapt and P.hp < 8)
+	# guardians
+	check("guardians: eight of them, no two with the same moves", MOVES.size() == 8 and range(8).all(func(a): return range(8).all(func(b): return a == b or MOVES[a] != MOVES[b])))
+	for fl in [5, 10, 15, 20, 25, 30, 35, 40]:
+		G.start_fight("descent", fl); fmode = "descent"; ffloor = fl; enemies.clear(); zones.clear(); projs.clear(); P.pos = Vector2(640, 360)
+		var bo: Dictionary = foe.call("boss", Vector2(860, 360)); bo["mv"] = 0.0; var used := {}
+		for i in 2600: P.hp = 12; P.invul = 9.0; enemy_tick(1.0 / 60.0); zone_tick(1.0 / 60.0); hitstop = 0.0; if bo.has("mk"): used[bo.mk] = true
+		check("guardian of floor %d: uses all of its moves" % fl, MOVES[fl / 5 - 1].all(func(m): return used.has(m)))
+	enemies.clear(); projs.clear(); zones.clear(); var g1: Dictionary = foe.call("boss", Vector2(700, 360)); arm_clock = 50.0; g1.st = "wind"; g1.t = 0.5; hurt_enemy(g1, 1.0, 0.0, P.pos); var once: bool = g1.st == "stun"
+	arm_clock = 51.0; g1.st = "wind"; g1.t = 0.5; hurt_enemy(g1, 1.0, 0.0, P.pos); check("guardian: can be caught out mid-swing, but not every time", once and g1.st == "wind")
+	# what each totem's call is for
+	tot_setup(1); G.tot_set(100.0); totem_call(); projs.clear(); var ar: Dictionary = enemies[0]; P.invul = 0.0; var hp1: float = P.hp
+	projs.append({"team": "e", "pos": P.pos + Vector2(10, 0), "v": Vector2(-300, 0), "r": 6.0, "dmg": 1, "pierce": 0, "hit": [], "life": 2.0, "src": ar}); proj_tick(0.01)
+	check("totem: Hold the Line sends a shot back", P.hp == hp1 and projs.size() == 1 and projs[0].team == "p" and projs[0].v.x > 300.0)
+	tot_setup(2); zone_add(P.pos, 60.0, 1.0, 1, Color.WHITE); projs.append({"team": "e", "pos": P.pos + Vector2(60, 0), "v": Vector2(-1, 0), "r": 6.0, "dmg": 1, "pierce": 0, "hit": [], "life": 2.0}); G.tot_set(100.0); totem_call()
+	check("totem: the Fox-fire Ring burns off shots and marked ground", zones.is_empty() and projs.is_empty())
+	tot_setup(3); vents = [{"pos": P.pos, "t": 0.1}]; G.tot_set(100.0); totem_call(); for i in 60: zone_tick(0.016)
+	check("totem: the Thicket chokes the vents", zones.is_empty()); vent_hush = 0.0; for i in 20: zone_tick(0.016)
+	check("totem: which come back", zones.size() == 1); vents.clear(); zones.clear()
+	tot_setup(0); enemies.clear(); foe.call("grunt", P.pos + Vector2(60, 0)); foe.call("wisp", P.pos + Vector2(300, 0)); G.tot_set(100.0); totem_call(); tc_t = 5.6; tc_shot = 0.0; totem_tick(0.01)
+	check("totem: the Full Hand goes for the mender first", not projs.is_empty() and projs[0].v.x > 400.0 and enemies[1].type == "wisp")
+	# the day's lean
+	var days := {}
+	for d in 4: days[G.tot_today(8 + d)] = true
+	check("totem: the Descent leans each one's way once in every four days", days.size() == 4)
+	G.s.day = 12; G.s.totem = G.tot_today(); G.s.totem_day = 3; G.tot_set(0.0); G.start_fight("descent", 3); _reset(); check("totem: the day's totem starts the day full", G.tot_ch() >= 100.0)
+	G.tot_set(0.0); tot_fill(10.0); check("totem: and fills half as fast again", is_equal_approx(G.tot_ch(), 15.0))
+	# vents never sit on what you'd walk to
+	var vok := true; var vn := 0
+	for fl in [6, 7, 8, 9, 16, 27, 38]:
+		G.start_fight("descent", fl); _reset(); vn += vents.size()
+		for v in vents: if v.pos.distance_to(stairs) < 150.0 or v.pos.distance_to(P.pos) < 90.0 or chests.any(func(c): return c.pos.distance_to(v.pos) < 80.0): vok = false
+	check("depths: vents keep off the stairs, the chests and where you start (%d)" % vn, vok and vn > 10)
+	# the shape of it: a floor's harder further down, no totem's hopeless, and a guardian is a fight
+	G.fresh()
+	var lo := 0.0; var hi := 0.0; var per := [0.0, 0.0, 0.0, 0.0]; var gt := 0.0; var gh := 0.0
+	for ti in 4:
+		for sd in 5:
+			lo += float(sim_floor(8, ti, sd)[0]); var q2: Array = sim_floor(33, ti, sd); hi += float(q2[0]); per[ti] += float(q2[0])
+			var q3: Array = sim_floor(20, ti, sd, true); gt += float(q3[0]); gh += float(q3[1])
+	print("BALANCE depths: floor 8 %.1fs, floor 33 %.1fs, a guardian at 20 %.1fs and %.1f half hearts" % [lo / 20.0, hi / 20.0, gt / 20.0, gh / 20.0])
+	check("balance: a deep floor takes longer than a shallow one, but not for ever", hi > lo * 1.3 and hi < lo * 3.0)
+	check("balance: no totem's half as slow again as another", per.max() < per.min() * 1.55)
+	check("balance: a guardian lands something, and isn't over in ten seconds", gt / 20.0 > 11.0 and gh / 20.0 > 0.6)
+	G.s = keep; tc_t = 0.0; enemies.clear(); projs.clear(); zones.clear(); vents.clear(); lock = null; G.fight = {}; _reset()
+
 func test_totems() -> void:
 	var keep: Dictionary = G.s.duplicate(true)
 	G.s.tot_ch = [0.0, 0.0, 0.0, 0.0]; G.s.day = int(G.s.day) + 1; G.s["vows"] = []

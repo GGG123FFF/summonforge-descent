@@ -5875,7 +5875,7 @@ func _process_all(delta: float) -> void:
 		if save_t <= 0.0: autosave()
 	fade = move_toward(fade, fade_to, delta * 1.2)
 	shake_mag = move_toward(shake_mag, 0.0, delta * 26.0)
-	if Inp.rb >= 0 or Inp.warn_up:
+	if Inp.rb >= 0:
 		chunk_tick(); queue_redraw(); return
 	match mode:
 		"play":

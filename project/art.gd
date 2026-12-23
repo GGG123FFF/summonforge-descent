@@ -261,7 +261,7 @@ func mon_foot(key: String, t: Texture2D, fw: int, fh: int, n: int) -> int:
 	mon_pad[key] = maxi(0, fh - 1 - low) if low > 0 else 0
 	return int(mon_pad[key])
 
-func mon(ci: CanvasItem, key: String, feet: Vector2, face_x: float, state: String, prog: float, t_ms: float, tint: Color = Color.WHITE) -> bool:
+func mon(ci: CanvasItem, key: String, feet: Vector2, face_x: float, state: String, prog: float, t_ms: float, tint: Color = Color.WHITE, size: float = 1.0) -> bool:
 	if mon_info.is_empty():
 		mon_info = _json("res://art/mon.json")
 	if not mon_info.has(key): return false
@@ -284,7 +284,7 @@ func mon(ci: CanvasItem, key: String, feet: Vector2, face_x: float, state: Strin
 			blk = 1; fr = int(t_ms / 200.0) % int(na[1])
 		_:
 			blk = 0; fr = int(t_ms / 110.0) % int(na[0])
-	var sc: float = float(inf.H5) / float(fh)
+	var sc: float = float(inf.H5) / float(fh) * size
 	var sz := Vector2(fw, fh) * sc
 	var pad: float = float(mon_foot(key, t, fw, fh, int(na[0]))) * sc
 	ci.draw_set_transform_matrix(base_xf * Transform2D(0.0, Vector2(-1.0 if face_x < 0.0 else 1.0, 1.0), 0.0, feet))

@@ -238,7 +238,7 @@ func vx_door_out(r: String) -> Vector2: return TM_HALL_DOOR + Vector2(0, 30) if 
 func vx_room_target(pp: Vector2) -> Dictionary:
 	if room != "tmhall": return super(pp)
 	var l: Array = [{"id": "r:out", "pos": Vector2(640, 596), "r": 60.0, "label": "Back out to the temple"}]
-	for i in G.TOTEMS.size(): l.append({"id": "tot:%d" % i, "pos": Vector2(TH_AT[i].x, 332), "r": 62.0, "label": String(G.TOTEMS[i].n) + ("  (with you)" if int(G.s.get("totem", 0)) == i else "")})
+	for i in G.TOTEMS.size(): l.append({"id": "tot:%d" % i, "pos": Vector2(TH_AT[i].x, 332), "r": 62.0, "label": String(G.TOTEMS[i].n) + ("  (with you)" if int(G.s.get("totem", 0)) == i else "") + ("  the Descent's today" if G.tot_today() == i else "")})
 	return pick_target(l, pp)
 
 func vx_interact(id: String) -> bool:
@@ -248,7 +248,7 @@ func vx_interact(id: String) -> bool:
 # ---- choosing, reading and deepening a totem: the same talk in the hall and from the pause menu (v2.4)
 func totem_menu() -> void:
 	var its: Array = []
-	for i in G.TOTEMS.size(): its.append({"label": "%s%s   %d%%" % [G.TOTEMS[i].n, "  (with you)" if G.tot_i() == i else "", int(G.tot_ch(i))], "id": str(i)})
+	for i in G.TOTEMS.size(): its.append({"label": "%s%s   %d%%" % [G.TOTEMS[i].n, ("  (with you)" if G.tot_i() == i else "") + ("  the Descent's today" if G.tot_today() == i else ""), int(G.tot_ch(i))], "id": str(i)})
 	its.append({"label": "Done", "id": "done"})
 	open_menu("Your totem", its, func(c):
 		if c == "done": return false
@@ -257,6 +257,7 @@ func totem_menu() -> void:
 func totem_lines(i: int) -> Array:
 	var n: String = G.TOTEMS[i].n
 	var l: Array = [{"who": n, "text": "Always: " + G.tot_always(i)}, {"who": n, "text": "%s, when it's charged (%s): %s" % [G.TOTEMS[i].call, Inp.totem_how(), G.tot_call_text(i)]}]
+	if G.tot_today() == i: l.append({"who": n, "text": "The Descent leans its way today. It starts your first floor charged, and fills half as fast again down there. Tomorrow it'll be another's turn."})
 	if G.tot_deep(i): l.append({"who": n, "text": G.TOTEMS[i].deep})
 	elif G.tot_deep_ok(i): l.append({"who": n, "text": "It's ready to be deepened. " + ("Do it here." if room == "tmhall" else "Go and see it in the Hall of Totems.")})
 	else: l.append({"who": n, "text": "It could go deeper. %s, then come to the Hall of Totems." % G.TOTEMS[i].need})

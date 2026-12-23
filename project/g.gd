@@ -331,6 +331,17 @@ const TOTEMS := [
 	{"n": "Thorn Warden", "tint": Color(0.75, 1.0, 0.78), "col": Color("8ee07a"), "call": "Thicket",
 		"deep": "With a cutting from Wren's wood, the thicket holds longer and mends one more heart.", "need": "4 hearts with Wren, once you've been to Thornwood"},
 ]
+# each day the Descent leans one totem's way (v2.7): its charge fills half as fast again down there, and it starts the day full
+func tot_today(day: int = -1) -> int:
+	var d: int = int(s.day) if day < 0 else day
+	var ord: Array = [[0, 2, 1, 3], [3, 1, 0, 2], [2, 3, 1, 0], [1, 0, 3, 2]][posmod(d / 4, 4)]      # all four in every four days
+	return int(ord[posmod(d, 4)])
+const TOT_LEAN := 1.5
+# how tough a foe is by floor: nothing extra to floor 5, then a little more on every one below
+func foe_tough(fl: int) -> float: return 1.0 + 0.035 * float(clampi(fl - 5, 0, 40))
+
+func guardian_hp(fl: int) -> float: return 22.0 + 2.0 * float(mini(fl, 60))
+
 const TOT_HIT := 1.5
 const TOT_KILL := 4.0
 const TOT_PARRY := 8.0
@@ -371,14 +382,14 @@ func tot_always(i: int) -> String:
 	match i:
 		0: return "A spirit fights beside you, a little harder for every guardian you've laid to rest. The day's first floor pays 25% more gold."
 		1: return "+1½ hearts, +%d%% weapon damage, and the big hits hurt half a heart less." % int(round((tot_sword() - 1.0) * 100.0))
-		2: return "Arrows hit twice as hard and set fire to things, and you roll sooner. Other weapons hit 15% softer."
+		2: return "Arrows hit twice as hard and set fire to things, and you roll sooner. Other weapons hit 8% softer."
 	return "Mends half a heart every %d seconds. Rocks break in one hit, and give 1 more ore on the day's first floor." % int(round(tot_regen()))
 func tot_call_text(i: int) -> String:
 	match i:
-		0: return "Three spirits deal themselves in for %d seconds." % int(tot_dur(0))
-		1: return "Nothing gets past the shield for %s seconds, and whatever hits it is knocked silly.%s" % [String.num(tot_dur(1), 1).trim_suffix(".0"), " Mends a heart." if tot_deep(1) else ""]
-		2: return "A ring of fire bursts out of you, and everything it touches keeps burning."
-	return "Thorns hold everything near you for %s seconds. Mends %d heart%s." % [String.num(tot_dur(3), 1).trim_suffix(".0"), tot_mend(3) / 2, "" if tot_mend(3) == 2 else "s"]
+		0: return "Three spirits deal themselves in for %d seconds. They go for menders and watchers first, and a shield won't stop them." % int(tot_dur(0))
+		1: return "Nothing gets past the shield for %s seconds, whatever hits it is knocked silly, and shots go back where they came from.%s" % [String.num(tot_dur(1), 1).trim_suffix(".0"), " Mends a heart." if tot_deep(1) else ""]
+		2: return "A ring of fire bursts out of you. Everything it touches keeps burning, shields or not, and it clears shots and marked ground."
+	return "Thorns hold everything near you for %s seconds, pull shields down and choke the floor's vents. Mends %d heart%s." % [String.num(tot_dur(3), 1).trim_suffix(".0"), tot_mend(3) / 2, "" if tot_mend(3) == 2 else "s"]
 # the money side: once a day, for the first floor or fight of it (it was the whole totem before v2.4)
 func tot_first() -> bool: return not bool(fight.get("toff", false))
 const MODS := {"swarm": "Swarm: more foes", "champ": "Champions: one tough foe", "bounty": "Bountiful: +50% gold", "frail": "Frail: foes are weaker", "quiet": "Quiet: fewer foes"}
@@ -676,7 +687,7 @@ func pet_day(news: Array) -> void:
 			s.gold += take
 			news.append("%s left %dg on the doorstep. You decide not to ask." % [p.name, take])
 
-const VERSION := "2.6.0"
+const VERSION := "2.7.0"
 const VERSION_DATE := "23 Dec 2026"
 # mine easter eggs by floor (found in the hidden chambers); EGGS holds what they say and give
 const MINE_EGGS := {2: "duck", 3: "frog", 4: "bell", 5: "ghost", 8: "cat", 9: "bat", 11: "totem", 13: "rock", 17: "bard", 21: "jon", 25: "map", 33: "dev", 42: "answer"}
