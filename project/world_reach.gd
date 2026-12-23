@@ -478,7 +478,7 @@ func vx_draw_back() -> void:
 		for i in 4: draw_colored_polygon(PackedVector2Array([Vector2(600 - i * 16, 620), Vector2(680 + i * 16, 620), Vector2(720 + i * 40, 440 - i * 10), Vector2(560 - i * 40, 440 - i * 10)]), Color(0.70, 0.90, 1.0, 0.05 + 0.012 * sin(t * 2.0 + float(i))))
 		draw_seam(Vector2(900, 386), "hrc", "hr_vein", Color(0.86, 0.93, 1.0))
 		var f: Font = ThemeDB.fallback_font
-		for e in [["A. BRANNOCK", Vector2(560, 250), 12], ["T.B.", Vector2(700, 236), 13], ["ODO, AGE 9", Vector2(660, 262), 11], ["ALDRIC WAS HERE", Vector2(560, 288), 16]]: draw_string(f, e[1], e[0], HORIZONTAL_ALIGNMENT_LEFT, -1, e[2], Color(0.90, 0.94, 1.0, 0.45))
+		for e in [["A. BRANNOCK", Vector2(560, 250), 12], ["T.B.", Vector2(700, 236), 13], ["ODO, AGE 9", Vector2(660, 262), 11], ["ALDRIC WAS HERE", Vector2(560, 288), 16]]: Art.ds(self, f, e[1], e[0], HORIZONTAL_ALIGNMENT_LEFT, -1, e[2], Color(0.90, 0.94, 1.0, 0.45))
 		return
 	if room == "choir":
 		cave_floor(Color(0.62, 0.86, 0.82), Color(0.50, 0.70, 0.70))
@@ -533,7 +533,7 @@ func draw_zone_sorted(ds: Array, f: Font, tms: float) -> void:
 				var ph: Dictionary = G.pets()[G.pet_active()]
 				draw_circle(pet_pos + Vector2(0, 2), 9, Color(0, 0, 0, 0.2))
 				Art.animal(self, String(ph.sh), pet_pos + Vector2(0, 6), pet_face, pet_moving, tms, 1.5)
-				draw_string(f, pet_pos + Vector2(-40, -34), String(ph.name), HORIZONTAL_ALIGNMENT_CENTER, 80, 11, Color(1, 1, 1, 0.8))
+				Art.ds(self, f, pet_pos + Vector2(-40, -34), String(ph.name), HORIZONTAL_ALIGNMENT_CENTER, 80, 11, Color(1, 1, 1, 0.8))
 			"me":
 				if mode == "glide" and glide_k == "sled": Art.piece(self, "hr_sledge", P.pos + Vector2(0, 16), 0.9)
 				else: draw_circle(P.pos + Vector2(0, 2), 12, Color(0, 0, 0, 0.22))

@@ -425,15 +425,15 @@ func vx_map_people(o: Vector2, mr: Rect2, sc: float, f: Font, _lab: Callable) ->
 	for k in who.size():
 		var c: Vector2 = Vector2(at[k]).round()
 		var nm: String = map_name(who[k][0])
-		var tw: float = f.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 6.0
+		var tw: float = Art.tw(f, nm, 12) + 6.0
 		draw_circle(c, 14.0, Color(0.05, 0.09, 0.08, 0.94)); draw_arc(c, 14.0, 0, TAU, 24, Art.UI_BRASS, 1.5)
 		Art.person(self, "npc_dani" if who[k][0] == "dani" else G.npc_sheet(who[k][0]), c + Vector2(0, 14), Vector2.DOWN, false, 0.0, 1.0)
 		draw_rect(Rect2(c + Vector2(-tw * 0.5, 13), Vector2(tw, 15)), Color(0.04, 0.08, 0.07, 0.86))
-		draw_string(f, c + Vector2(-tw * 0.5 + 3.0, 25), nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Art.UI_INK)
+		Art.ds(self, f, c + Vector2(-tw * 0.5 + 3.0, 25), nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Art.UI_INK)
 	var pp: Vector2 = room_out if room != "" else P.pos
 	draw_circle(mr.position + pp * sc, 6, Color.WHITE); draw_circle(mr.position + pp * sc, 4, Color("e0384a"))
-	draw_string(f, Vector2(o.x + 40.0, mr.end.y + 32), "Who's where, just now. You're in red.   LT / RT: places", HORIZONTAL_ALIGNMENT_CENTER, 1200.0, 14, Art.UI_INK)
-	if not away.is_empty(): draw_string(f, Vector2(o.x + 40.0, mr.end.y + 52), "%s: %s." % [", ".join(PackedStringArray(away)), String(G.ev_now().get("where", "out of the valley"))], HORIZONTAL_ALIGNMENT_CENTER, 1200.0, 14, Art.UI_BRASS)
+	Art.ds(self, f, Vector2(o.x + 40.0, mr.end.y + 32), "Who's where, just now. You're in red.   LT / RT: places", HORIZONTAL_ALIGNMENT_CENTER, 1200.0, 14, Art.UI_INK)
+	if not away.is_empty(): Art.ds(self, f, Vector2(o.x + 40.0, mr.end.y + 52), "%s: %s." % [", ".join(PackedStringArray(away)), String(G.ev_now().get("where", "out of the valley"))], HORIZONTAL_ALIGNMENT_CENTER, 1200.0, 14, Art.UI_BRASS)
 
 # ---------------------------------------------------------------- drawing
 func hook_draw(r: String) -> void:

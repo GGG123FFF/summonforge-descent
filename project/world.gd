@@ -1,4 +1,4 @@
-extends "res://world_ear.gd"
+extends "res://world_edit.gd"
 # The overworld's test layer. world_core.gd holds the game itself (data, logic, drawing, HUD); this file
 # extends it with the screenshot presets (--shot=<name>) and the self-test (--selftest).
 # The scene attaches THIS script, so the game runs through here - core calls run_tests()/_setup_shot()
@@ -254,7 +254,9 @@ func _setup_shot() -> void:
 			G.s.gold = 900; P.pos = Vector2(900, 980); P.face = Vector2(1, 0)
 			for q in 6: G.s.decor.append({"k": "fence", "x": 1000.0 + 32.0 * q, "y": 1040.0})
 			G.s.decor.append({"k": "pine", "x": 820.0, "y": 1010.0}); G.s.decor.append({"k": "boulder", "x": 1250.0, "y": 1030.0}); G.s.decor.append({"k": "cobble", "x": 1000.0 + 16, "y": 1000.0 + 16})
-			rebuild_fences(); ed_open(); ed_i = 5; ed_c = Vector2(1104.0, 976.0); cam_pos = ed_c
+			rebuild_fences(); G.stone_add(60); ed_open(); ed_i = ed_pal.find("cobble"); ed_c = Vector2(1104.0, 912.0); cam_pos = ed_c + Vector2(0, 70); Inp.pad_last = true
+			if "--area" in OS.get_cmdline_user_args(): ed_area = ed_c - Vector2(160, 96)
+			if "--bld" in OS.get_cmdline_user_args(): ed_i = 0; for b in BUILD: if bld_up(b) and b.has("id"): bmove = {"id": b.id, "b": b, "old": bat(b)}
 		"barn":
 			G.s.barn = 1; G.s.feed = 5; G.s.ranch = 0; G.s.gold = 9000
 			for bi3 in 8: G.buy_animal(["hen", "cow", "sheep", "pig"][bi3 % 4])
@@ -2237,7 +2239,7 @@ func run_tests() -> void:
 		if b.get("id", "") == "silo": silo_b = b
 	var old_at: Vector2 = bat(silo_b)
 	P.pos = Vector2(1000, 760)
-	ed_open(); ed_i = ed_pal.find("bmove"); ed_c = old_at + Vector2(0, -20)
+	ed_open(); ed_i = ed_pal.find("move"); ed_c = old_at + Vector2(0, -20)
 	ed_bmove()
 	check("editor picks up a farm building", not bmove.is_empty() and bmove.id == "silo")
 	var spot := Vector2(-1, -1)
@@ -2963,7 +2965,7 @@ func run_tests() -> void:
 	test_dig()
 	test_waste()
 	test_shed()
-	test_ear()
+	test_ear(); test_comfort(); test_editor()
 	test_cast()
 	test_works()
 	test_cards()
@@ -3213,6 +3215,8 @@ func test_quarry_year() -> void:
 	var q_pace: int = quarry_year([1, 2, 3, 4])
 	var q_top: int = quarry_year([4])
 	print("BALANCE farming year %d   quarry year at pace %d   quarry year with the best pick %d   full-play year %d   (quarry items left on the ground %d)" % [bal_farm_gold, q_pace, q_top, bal_farm_gold + q_pace, quarry_spilled])
+	check("economy: a farming year still earns about 24,500 (%d)" % bal_farm_gold, bal_farm_gold >= 23300 and bal_farm_gold <= 25800)
+	check("economy: a full-play year still earns about 59,000 (%d)" % (bal_farm_gold + q_pace), bal_farm_gold + q_pace >= 57500 and bal_farm_gold + q_pace <= 60500)
 	check("a quarry year with the real backpack never has to leave anything behind", quarry_spilled == 0)
 	check("the quarry pays something across a year, after charges", q_pace > 0 and q_top >= q_pace)
 	# Bands set from measurement, each +-25%. v0.44.1 (no curve): farming 24,216g, quarry at pace 47,896g,
@@ -4487,6 +4491,47 @@ func run_out_cs() -> void:
 
 # ---- the fuzzer (dev, --fuzz [--seed=N] [--steps=N]): walks up to everything it can find, in every place, at every
 # hour, picks from every menu at random, and shouts if the save goes bad, a mode gets stuck or the hero ends up in a wall
+# ---- old saves (dev, --savecheck=<folder>): loads every save in the folder, makes sure nothing in it was lost, goes
+# everywhere, sleeps three nights, saves, reloads and compares. tools/testsaves has real ones from every version since 1.0
+func run_savecheck(dir: String) -> void:
+	test_mode = true; soak = true; Tr.instant = true
+	var names: Array = Array(DirAccess.get_files_at(dir)).filter(func(q): return String(q).ends_with(".json")); names.sort()
+	var bad := 0
+	for nm in names:
+		var why: Array = []
+		var d = JSON.parse_string(FileAccess.get_file_as_string(dir.path_join(nm)))
+		if typeof(d) != TYPE_DICTIONARY or not d.has("g"): print("SAVE BAD %s: can't be read" % nm); bad += 1; continue
+		var was: Dictionary = d.g.duplicate(true)
+		Save.data = {"gold": 0, "chapter": 0, "flags": {}}; Save.data.merge(d, true); G.reload(); room = ""; room_via = {}; mode = "play"
+		_build_solids(); build_roads(); sync_herd(); npc_init()
+		for k in was:
+			if not G.s.has(k): why.append("lost '%s'" % k)
+			elif typeof(was[k]) in [TYPE_FLOAT, TYPE_INT, TYPE_STRING, TYPE_BOOL] and str(G.s[k]) != str(was[k]) and not (typeof(was[k]) != TYPE_STRING and is_equal_approx(float(G.s[k]), float(was[k]))): why.append("'%s' was %s, now %s" % [k, was[k], G.s[k]])
+		for grp in ["crops", "seeds", "friend", "flags"]:
+			for it in was.get(grp, {}): if str(G.s[grp].get(it, null)) != str(was[grp][it]): why.append("%s.%s changed" % [grp, it])
+		for r in ROOMS:
+			room = ""; room_via = {}; enter_room_now(String(r)); mode = "play"; unstick(); vx_tick(0.1)
+			if room != String(r): why.append("couldn't get into %s" % r)
+			elif blocked(P.pos): why.append("stuck in %s" % r)
+		room = ""; room_via = {}; mode = "play"; P.pos = HOUSE_DOOR + Vector2(0, 40)
+		for kd in ["bag", "journal", "skills", "social", "calendar", "map"]: panel_kind = kd; mode = "panel"; panel_tick(); mode = "play"
+		var gold0: int = int(G.s.gold); var day0: int = int(G.s.day)
+		for _n in 3:
+			sleep_now()
+			for _q in 60:
+				if mode == "dlg": dlg_c = 999.0; advance_dlg()
+				elif mode == "cs": run_out_cs()
+				elif mode != "play": mode = "play"
+			mode = "play"
+		if int(G.s.day) != day0 + 3: why.append("three nights took %d days" % (int(G.s.day) - day0))
+		if int(G.s.gold) < 0 or int(G.s.gold) < gold0 - 2000: why.append("gold went from %d to %d overnight" % [gold0, int(G.s.gold)])
+		var a1: Dictionary = JSON.parse_string(JSON.stringify(G.s)); G.save(); Save.load_game(); G.reload()
+		if JSON.stringify(JSON.parse_string(JSON.stringify(G.s))).length() != JSON.stringify(a1).length(): why.append("changed when saved and loaded")
+		if why.is_empty(): print("SAVE OK %s  day %d, %d gold" % [nm, day0, gold0])
+		else:
+			bad += 1; print("SAVE BAD %s: %s" % [nm, "; ".join(why.slice(0, 6))])
+	print("SAVES %d checked, %d bad" % [names.size(), bad]); get_tree().quit(0)
+
 func run_fuzz() -> void:
 	var seed_n := 1; var steps := 6000
 	for ua in OS.get_cmdline_user_args():
@@ -4522,7 +4567,9 @@ func run_fuzz() -> void:
 	for k in G.CART_STOPS: pts.append(Vector2(G.CART_STOPS[k].pos) + Vector2(0, 36))
 	for k in NODES: pts.append(NODES[k])
 	var seen := {}; var bad := {}; var modes := {}; var rooms := {}
+	var mem0 := 0.0; var obj0 := 0
 	for n in steps:
+		if n == 1000: mem0 = Performance.get_monitor(Performance.MEMORY_STATIC); obj0 = int(Performance.get_monitor(Performance.OBJECT_COUNT))
 		var before: String = "%s|%s" % [room, mode]
 		var did := ""
 		modes[mode] = int(modes.get(mode, 0)) + 1; rooms[room] = int(rooms.get(room, 0)) + 1
@@ -4581,6 +4628,7 @@ func run_fuzz() -> void:
 			if a2.length() != a3.length(): bad["save changed size on reload: %d -> %d" % [a2.length(), a3.length()]] = n
 			sync_herd()
 	print("FUZZ seed %d: %d steps, day %d, %d kinds of thing touched, %d places, modes %s" % [seed_n, steps, int(G.s.day), seen.size(), rooms.size(), str(modes)])
+	print("FUZZ memory: %.1f MB after 1,000 steps, %.1f MB at the end; %d things alive then, %d now; %d left without an owner" % [mem0 / 1048576.0, Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0, obj0, int(Performance.get_monitor(Performance.OBJECT_COUNT)), int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))])
 	print("FUZZ places %s" % str(rooms))
 	for b in bad: print("FUZZ BAD step %d: %s" % [bad[b], b])
 	print("FUZZ DONE"); get_tree().quit(0)
@@ -5259,6 +5307,90 @@ func test_shed() -> void:
 	room = ""; room_via = {}; mode = "play"; reach_by = ""
 
 # ---- a cast always goes into the water you're facing (v1.5)
+func test_editor() -> void:
+	var keep: Dictionary = G.s.duplicate(true); var kp: Vector2 = P.pos
+	G.fresh(); G.s.intro = true; G.s.ch1_done = true; room = ""; mode = "play"; farm_migrate(); _build_solids(); rebuild_fences()
+	G.s.gold = 2000; G.stone_add(200); P.pos = Vector2(1000, 760); P.face = Vector2.RIGHT; ed_open()
+	var tabs := {}
+	for k in ed_pal: tabs[ed_tab_of(k)] = int(tabs.get(ed_tab_of(k), 0)) + 1
+	var sorted_ok := true
+	for i in ed_pal.size() - 1: if ed_tab_of(ed_pal[i]) > ed_tab_of(ed_pal[i + 1]): sorted_ok = false
+	check("editor: five tabs, each with something in it, in order", tabs.size() == ED_TABS.size() and sorted_ok)
+	ed_tab(1); var a1: bool = ed_tab_of(ed_pal[ed_i]) == 1; ed_tab(5); check("editor: tabs go round", a1 and ed_tab_of(ed_pal[ed_i]) == 0)
+	# undo gives back the piece, the gold and the stone
+	var spot := Vector2(-1, -1)
+	for y in range(20, 40):
+		for x in range(20, 44):
+			var c := Vector2(x * 32 + 16, y * 32 + 16); var free := true
+			for dx in 5: for dy in 4: if not ed_ok(c + Vector2(dx * 32, dy * 32 + 14), "pine") or not ed_ok(c + Vector2(dx * 32, dy * 32), "fence"): free = false
+			if free and spot.x < 0: spot = c
+	check("editor: there's clear ground to test on", spot.x > 0)
+	var n0: int = G.s.decor.size(); var g0: int = int(G.s.gold); var s0: int = G.stone()
+	ed_c = spot; ed_place("pine"); ed_stroke = false; ed_c = spot + Vector2(64, 0); ed_place("fence"); ed_stroke = false
+	var mid: bool = G.s.decor.size() == n0 + 2 and int(G.s.gold) < g0 and G.stone() == s0 - 1
+	ed_take_back(); ed_take_back(); check("editor: undo takes back each thing and what it cost", mid and G.s.decor.size() == n0 and int(G.s.gold) == g0 and G.stone() == s0)
+	ed_take_back(); check("editor: undo stops where you came in", ed_msg == "Nothing to undo" and G.s.decor.size() == n0)
+	# painting is one stroke
+	for q in 4: ed_c = spot + Vector2(q * 32, 0); ed_place("cobble")
+	ed_stroke = false; var pn: int = G.s.decor.size(); ed_take_back(); check("editor: a painted line is one thing to undo", pn == n0 + 4 and G.s.decor.size() == n0)
+	# areas
+	ed_i = ed_pal.find("fence"); ed_c = spot; ed_area_key(); ed_c = spot + Vector2(128, 96); ed_fill("fence")
+	check("editor: a fence goes round the edge of an area", G.s.decor.size() == n0 + 14 and ed_area == null)
+	ed_i = ed_pal.find("cobble"); ed_c = spot + Vector2(32, 32); ed_area_key(); ed_c = spot + Vector2(96, 64); ed_fill("cobble")
+	check("editor: a path fills one", G.s.decor.size() == n0 + 14 + 6)
+	ed_i = ed_pal.find("erase"); ed_c = spot; ed_area_key(); ed_c = spot + Vector2(128, 96); ed_fill("erase")
+	check("editor: erase empties one, and all the stone comes back", G.s.decor.size() == n0 and G.stone() == s0)
+	ed_take_back(); check("editor: and an area is one thing to undo", G.s.decor.size() == n0 + 20); ed_take_back(); ed_take_back()
+	G.stone_take(G.stone() - 3); ed_i = ed_pal.find("cobble"); ed_c = spot; ed_area_key(); ed_c = spot + Vector2(128, 0); ed_fill("cobble")
+	check("editor: an area stops when the stone does, and says so", G.stone() == 0 and ed_msg.contains("ran out")); ed_take_back()
+	# moving, copying, and saying why not
+	G.stone_add(50); ed_c = spot; ed_place("apple"); ed_stroke = false; var n1: int = G.s.decor.size(); ed_i = 0; ed_move(); var up: bool = not ed_hold.is_empty() and G.s.decor.size() == n1 - 1
+	ed_c = spot + Vector2(96, 32); ed_move(); check("editor: the move tool carries a piece", up and ed_hold.is_empty() and G.s.decor.size() == n1 and Vector2(G.s.decor.back().x, G.s.decor.back().y) == ed_c + Vector2(0, 14))
+	ed_move(); ed_cancel(); check("editor: cancelling puts it back where it was", ed_hold.is_empty() and G.s.decor.size() == n1 and Vector2(G.s.decor.back().x, G.s.decor.back().y) == ed_c + Vector2(0, 14))
+	ed_copy(); check("editor: copy picks up what's under the cursor", ed_pal[ed_i] == "apple")
+	check("editor: it says why a piece won't go somewhere", ed_why(ed_c + Vector2(0, 14), "pine").contains("apple") and ed_why(P.pos, "pine") != "" and ed_why(Vector2(20, 20), "pine") == "Off the farm")
+	# the tray: every tab and cell can be clicked, and the words fit
+	var clicks := true
+	for t in ED_TABS.size(): ed_click(ed_tab_rect(t).get_center()); if ed_tab_of(ed_pal[ed_i]) != t: clicks = false
+	ed_tab(2); ed_click(ed_tray_cell(2).get_center()); clicks = clicks and ed_i == ed_slice()[0] + 2
+	check("editor: tabs and pieces can be clicked", clicks)
+	var ft: Font = ThemeDB.fallback_font; var long_ok := true; var pl := Inp.pad_last
+	for pd in [false, true]: Inp.pad_last = pd; for i in ed_pal.size(): ed_i = i; if ft.get_string_size(ed_help(), HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x > 756.0: long_ok = false
+	Inp.pad_last = pl; check("editor: the button line fits, on a pad and on a keyboard", long_ok)
+	# a mouse left alone must never move the cursor or the view, wherever it's parked (v1.8: it used to run away)
+	ed_c = spot; cam_pos = spot; ed_mouse = Vector2(900, 200); ed_by_mouse = false
+	for q in 60: ed_aim(Vector2(900, 200), 0.016); cam_pos = cam_pos.lerp(ed_c + Vector2(0, 70), 0.13)
+	var still: bool = ed_c == spot
+	ed_aim(Vector2(700, 300), 0.016); var c1: Vector2 = ed_c; var v1: Vector2 = cam_pos
+	for q in 60: ed_aim(Vector2(700, 300), 0.016)
+	check("editor: a still mouse moves nothing", still and ed_by_mouse and ed_c == c1 and cam_pos == v1)
+	check("editor: the cursor is the square under the pointer", c1.distance_to(cam_for(v1) + Vector2(60, -60)) < 24.0)
+	for q in 30: ed_aim(Vector2(1275, 300), 0.016)
+	check("editor: the edge of the screen slides the view", cam_pos.x > cam_for(v1).x + 100.0)
+	ed_close(); check("editor: leaving clears up after itself", mode == "play" and ed_undo.is_empty() and not cam_over)
+	G.s = keep; P.pos = kp; _build_solids(); rebuild_fences()
+
+func test_comfort() -> void:
+	var cf: Array = [Save.big_text(), Save.shake_on(), Save.calm()]; var ft: Font = ThemeDB.fallback_font
+	Save.set_setting("comfort", "big_text", false); Save.set_setting("comfort", "shake", true); Save.set_setting("comfort", "calm", false)
+	check("text: nothing's smaller than 13, and normal sizes are left alone", Art.fit_sz(ft, "Perch", 200.0, 10) == 13 and Art.fit_sz(ft, "Perch", 200.0, 18) == 18)
+	Save.comfort_flip("big_text")
+	check("text: large is about a fifth bigger", Save.big_text() and Art.fit_sz(ft, "Perch", 200.0, 18) == 22 and Art.fit_sz(ft, "Perch", -1.0, 15) == 18)
+	var long_s := "Fenn's catalogue of everything that ever came out of the ground"
+	var zl: int = Art.fit_sz(ft, long_s, 330.0, 14)
+	check("text: it never outgrows the space it's given", zl < 17 and (zl == 14 or ft.get_string_size(long_s, HORIZONTAL_ALIGNMENT_LEFT, -1, zl).x <= 330.0))
+	var over: Array = []
+	for sid in St.STORIES:
+		for sg in St.STORIES[sid].stages:
+			var pz: int = Art.para_sz(ft, String(sg.t), HORIZONTAL_ALIGNMENT_LEFT, 418.0, 15, 10)
+			if pz > 15 and ft.get_multiline_string_size(String(sg.t), HORIZONTAL_ALIGNMENT_LEFT, 418.0, pz).y > ft.get_height(15) * 10.0: over.append(sid)
+	check("text: every story step still fits its box at the large size", over.is_empty())
+	shake_mag = 0.0; shake(5.0); var s1: float = shake_mag; Save.comfort_flip("shake"); shake_mag = 0.0; shake(5.0)
+	check("comfort: screen shake can be turned off", s1 == 5.0 and shake_mag == 0.0)
+	Save.comfort_flip("calm"); check("comfort: flashes can be softened", Save.calm() and Save.comfort_rows()[2][0] == "Flashes: soft")
+	comfort_menu(); check("comfort: the menu lists all three and a way back", mode == "menu" and menu_items.size() == 4); mode = "play"
+	Save.set_setting("comfort", "big_text", cf[0]); Save.set_setting("comfort", "shake", cf[1]); Save.set_setting("comfort", "calm", cf[2])
+
 func test_ear() -> void:
 	var keep: Dictionary = G.s.duplicate(true); var kr := room; var kp: Vector2 = P.pos
 	G.fresh(); G.s.intro = true; G.s.ch1_done = true; G.s.time = 11.0; G.s.wx = 0; G.s.day = 6; room = ""; mode = "play"

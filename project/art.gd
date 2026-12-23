@@ -408,13 +408,43 @@ func shadow(ci: CanvasItem, c: Vector2, rx: float, a: float = 0.28) -> void:
 	ci.draw_colored_polygon(pts, Color(0, 0, 0, a))
 
 # text with a dark outline: damage numbers, combat calls, anything that floats over the world
+# ---- words (v1.8). Every word the game writes goes through ds / dms, so one setting makes them all bigger, and nothing's ever
+# smaller than TEXT_MIN (a capital 9 pixels tall, which a Deck's screen needs). Text never outgrows the width or the lines
+# it was given: it steps back towards the size it was asked for until it fits.
+const TEXT_MIN := 13
+func big_sz(sz: int) -> int: return maxi(maxi(sz, TEXT_MIN), int(round(float(sz) * 1.22)) if Save.big_text() and sz < 34 else 0)
+
+func fit_sz(f: Font, t: String, w: float, sz: int) -> int:
+	var z: int = big_sz(sz)
+	if w > 0.0:
+		while z > sz and f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, z).x > w: z -= 1
+	return z
+
+func tw(f: Font, t: String, sz: int) -> float: return f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, big_sz(sz)).x
+
+func ds(ci: CanvasItem, f: Font, pos: Vector2, t: String, al: int = HORIZONTAL_ALIGNMENT_LEFT, w: float = -1.0, sz: int = 16, col: Color = Color.WHITE) -> void:
+	ci.draw_string(f, pos, t, al, w, fit_sz(f, t, w, sz), col)
+
+# the size a paragraph can be drawn at in the room its line count allowed for
+func para_sz(f: Font, t: String, al: int, w: float, sz: int, lines: int) -> int:
+	var z: int = big_sz(sz)
+	if z == sz: return sz
+	var room: float = f.get_height(sz) * float(lines) if lines > 0 else INF
+	while z > sz and f.get_multiline_string_size(t, al, w, z).y > room: z -= 1
+	return z
+
+func dms(ci: CanvasItem, f: Font, pos: Vector2, t: String, al: int = HORIZONTAL_ALIGNMENT_LEFT, w: float = -1.0, sz: int = 16, lines: int = -1, col: Color = Color.WHITE) -> void:
+	ci.draw_multiline_string(f, pos, t, al, w, para_sz(f, t, al, w, sz, lines), lines, col)
+
 func otext(ci: CanvasItem, f: Font, pos: Vector2, s: String, sz: int, col: Color, w: float = 160.0) -> void:
 	var ff: Font = f_body if f_body != null else f
+	sz = fit_sz(ff, s, w, sz)
 	ci.draw_string_outline(ff, pos - Vector2(w * 0.5, 0), s, HORIZONTAL_ALIGNMENT_CENTER, w, sz, 5, Color(0.05, 0.03, 0.04, col.a * 0.9))
-	ci.draw_string(ff, pos - Vector2(w * 0.5, 0), s, HORIZONTAL_ALIGNMENT_CENTER, w, sz, col)
+	ds(ci, ff, pos - Vector2(w * 0.5, 0), s, HORIZONTAL_ALIGNMENT_CENTER, w, sz, col)
 
 # a red wash in from the screen edges: getting hit, and a slower pulse when nearly out of hearts
 func vignette(ci: CanvasItem, r: Rect2, col: Color, a: float) -> void:
+	if Save.calm(): a *= 0.45
 	if a <= 0.01: return
 	var steps := 10
 	for i in steps:
@@ -666,14 +696,14 @@ func hotbar_slot_at(p: Vector2, y: float) -> int:
 func pack_cell(ci: CanvasItem, f: Font, r: Rect2, e: Dictionary, on: bool, key_n: int = -1, dim: bool = false) -> void:
 	button(ci, r, on)
 	var id := String(e.get("id", ""))
-	if key_n >= 0: ci.draw_string(f, r.position + Vector2(4, 13), str((key_n + 1) % 10), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, UI_BRASS_INK if on else UI_MUTED)
+	if key_n >= 0: ds(ci, f, r.position + Vector2(4, 13), str((key_n + 1) % 10), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, UI_BRASS_INK if on else UI_MUTED)
 	if id == "": return
 	var ic: Array = G.pack_icon(id)
 	var mod: Color = ic[1]
 	if dim: mod.a = 0.35
 	var isz: float = minf(36.0, r.size.x - 18.0)
 	if String(ic[0]) == "":
-		ci.draw_string(f, r.position + Vector2(0, r.size.y * 0.5 + 5.0), "AUTO", HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 12, UI_BRASS_INK if on else UI_INK)
+		ds(ci, f, r.position + Vector2(0, r.size.y * 0.5 + 5.0), "AUTO", HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 12, UI_BRASS_INK if on else UI_INK)
 	elif String(ic[0]) == "g_d_scare":
 		piece_tl(ci, "g_d_scare", r.position + Vector2((r.size.x - isz * 0.6) * 0.5, 6), Vector2(isz * 0.6, isz), mod)
 	else:
@@ -719,8 +749,8 @@ func hotbar(ci: CanvasItem, f: Font, o: Vector2, y: float, flash_i: int = -1, fl
 		var pr := Rect2(o + Vector2(px + 4 + k * 11, y + 6), Vector2(8, 8))
 		var open: bool = k < G.pack_rows()
 		ci.draw_rect(pr, UI_BRASS if k == row else (UI_INK if open else Color(UI_MUTED, 0.3)))
-	ci.draw_string(f, o + Vector2(px - 6, y + 32), "ROW %d" % (row + 1), HORIZONTAL_ALIGNMENT_CENTER, 58, 12, UI_INK)
-	ci.draw_string(f, o + Vector2(px - 6, y + 48), "LT  RT" if pad else "Tab", HORIZONTAL_ALIGNMENT_CENTER, 58, 11, UI_MUTED)
+	ds(ci, f, o + Vector2(px - 6, y + 32), "ROW %d" % (row + 1), HORIZONTAL_ALIGNMENT_CENTER, 58, 12, UI_INK)
+	ds(ci, f, o + Vector2(px - 6, y + 48), "LT  RT" if pad else "Tab", HORIZONTAL_ALIGNMENT_CENTER, 58, 11, UI_MUTED)
 	# the name plate over what's in hand
 	var he: Dictionary = p[row * 10 + sel]
 	var hid := String(he.get("id", ""))
@@ -729,13 +759,13 @@ func hotbar(ci: CanvasItem, f: Font, o: Vector2, y: float, flash_i: int = -1, fl
 		var tt: int = G.tool_tier_of(G.ns_key(hid))
 		if tt >= 0: nm += "  ·  " + TIER_N[tt]
 	if G.stackable(hid): nm += "   x%d" % G.pack_count(hid)
-	var tw: float = f.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x + 22.0
+	var tw: float = tw(f, nm, 14) + 22.0
 	var cx: float = HB_X0 + sel * HB_PITCH + HB_CELL * 0.5
 	var plx: float = clampf(cx - tw * 0.5, 8.0, 1272.0 - tw)
 	panel(ci, Rect2(o + Vector2(plx, y - 40), Vector2(tw, 26)), 0.9, false)
-	ci.draw_string(f, o + Vector2(plx, y - 22), nm, HORIZONTAL_ALIGNMENT_CENTER, tw, 14, UI_INK)
+	ds(ci, f, o + Vector2(plx, y - 22), nm, HORIZONTAL_ALIGNMENT_CENTER, tw, 14, UI_INK)
 
 func _hb_tag(ci: CanvasItem, f: Font, at: Vector2, s: String) -> void:
 	if s == "": return
 	tag(ci, Rect2(at, Vector2(30, 18)))
-	ci.draw_string(f, at + Vector2(0, 13), s, HORIZONTAL_ALIGNMENT_CENTER, 30, 11, UI_BRASS_INK)
+	ds(ci, f, at + Vector2(0, 13), s, HORIZONTAL_ALIGNMENT_CENTER, 30, 11, UI_BRASS_INK)

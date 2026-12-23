@@ -988,26 +988,26 @@ func draw_mine_things() -> void:
 		for k in 4: draw_line(lp + Vector2(-18, -26 + k * 12), lp + Vector2(18, -26 + k * 12), Color("c8a060"), 3.0)
 	Art.piece(self, "tf_secret", stairs + Vector2(0, 26), 2.0)
 	var f := ThemeDB.fallback_font
-	if near_pos(ladder, 70.0): draw_string(f, ladder + Vector2(-130, -48), "A: climb out with your haul", HORIZONTAL_ALIGNMENT_CENTER, 260, 14, Color("e8d8a8"))
-	if near_pos(stairs, 70.0): draw_string(f, stairs + Vector2(-130, -44), (("Sealed: %d foes left" % foes_left()) if (deep and not floor_clear) else ("Sealed: defeat the guardian" if boss_alive() else "A: descend to floor %d" % (ffloor + 1))), HORIZONTAL_ALIGNMENT_CENTER, 260, 14, Color("e8d8a8"))
+	if near_pos(ladder, 70.0): Art.ds(self, f, ladder + Vector2(-130, -48), "A: climb out with your haul", HORIZONTAL_ALIGNMENT_CENTER, 260, 14, Color("e8d8a8"))
+	if near_pos(stairs, 70.0): Art.ds(self, f, stairs + Vector2(-130, -44), (("Sealed: %d foes left" % foes_left()) if (deep and not floor_clear) else ("Sealed: defeat the guardian" if boss_alive() else "A: descend to floor %d" % (ffloor + 1))), HORIZONTAL_ALIGNMENT_CENTER, 260, 14, Color("e8d8a8"))
 	if carts.size() >= 2:
 		for k in carts.size():
-			if near_pos(carts[k].pos, 64.0): draw_string(f, carts[k].pos + Vector2(-110, -40), "A: ride the cart to %s" % cart_name(cart_far(k)), HORIZONTAL_ALIGNMENT_CENTER, 220, 14, Color("ffd890"))
+			if near_pos(carts[k].pos, 64.0): Art.ds(self, f, carts[k].pos + Vector2(-110, -40), "A: ride the cart to %s" % cart_name(cart_far(k)), HORIZONTAL_ALIGNMENT_CENTER, 220, 14, Color("ffd890"))
 	for c in chests:
 		draw_circle(c.pos + Vector2(0, 14), 20, Color(0, 0, 0, 0.25))
 		Art.piece(self, "cr_chest" if not c.gold else "cr_chestL", c.pos + Vector2(0, 18), 1.5, Color(0.5, 0.5, 0.5) if c.open else Color.WHITE)
-		if not c.open and near_pos(c.pos): draw_string(f, c.pos + Vector2(-60, -26), "A: open", HORIZONTAL_ALIGNMENT_CENTER, 120, 14, Color("ffe08a"))
+		if not c.open and near_pos(c.pos): Art.ds(self, f, c.pos + Vector2(-60, -26), "A: open", HORIZONTAL_ALIGNMENT_CENTER, 120, 14, Color("ffe08a"))
 	for s in shrooms:
 		Art.piece(self, "cm_mush%d" % (int(s.pos.x) % 8), s.pos + Vector2(0, 18), 2.0, Color(0.5, 0.5, 0.5) if s.used else Color(1.2, 1.3, 1.2))
 		if not s.used:
 			draw_circle(s.pos + Vector2(0, -2), 26.0 + 3.0 * sin(tms * 3.0), Color(0.4, 1.0, 0.7, 0.10))
-			if near_pos(s.pos): draw_string(f, s.pos + Vector2(-60, -30), "A: eat (+3 health)", HORIZONTAL_ALIGNMENT_CENTER, 120, 14, Color("9affb8"))
+			if near_pos(s.pos): Art.ds(self, f, s.pos + Vector2(-60, -30), "A: eat (+3 health)", HORIZONTAL_ALIGNMENT_CENTER, 120, 14, Color("9affb8"))
 	for e in eggs:
 		if e.done: continue
 		var gl: float = 0.5 + 0.5 * sin(tms * 4.0 + e.pos.x)
 		draw_circle(e.pos, 16.0 + 4.0 * gl, Color(1.0, 0.9, 0.4, 0.18))
 		for k in 3: draw_circle(e.pos + Vector2(cos(tms * 2.0 + k * 2.1) * 12.0, sin(tms * 2.0 + k * 2.1) * 8.0 - 4.0), 2.0, Color(1, 0.95, 0.6, 0.9))
-		if near_pos(e.pos, 60.0): draw_string(f, e.pos + Vector2(-60, -26), "A: look closer", HORIZONTAL_ALIGNMENT_CENTER, 120, 14, Color("ffe08a"))
+		if near_pos(e.pos, 60.0): Art.ds(self, f, e.pos + Vector2(-60, -26), "A: look closer", HORIZONTAL_ALIGNMENT_CENTER, 120, 14, Color("ffe08a"))
 
 func gen_clear() -> void:
 	gen_on = false; grid.clear(); groom.clear(); gflow.clear()
@@ -2002,7 +2002,7 @@ func cam_target() -> Vector2:
 func _draw() -> void:
 	cam_o = cam_o.lerp(cam_target(), 0.25) if cam_o.distance_to(cam_target()) < 400.0 else cam_target()
 	var off := Vector2.ZERO
-	if shake > 0.0:
+	if shake > 0.0 and Save.shake_on():
 		off = Vector2(rng.randf_range(-1, 1), rng.randf_range(-1, 1)) * shake * 24.0
 	draw_set_transform(off - cam_o)
 	Art.base_xf = Transform2D(0.0, off - cam_o)
@@ -2388,7 +2388,7 @@ func draw_deep_things() -> void:
 		var hd := Vector2(14, -18) if g.open else Vector2(-14, -18)
 		draw_line(lp + Vector2(0, -20), lp + Vector2(0, -20) + hd, Color("c8a060"), 4.0)
 		draw_circle(lp + Vector2(0, -20) + hd, 5.0, Color("e84a3a") if not g.open else Color("6ac86a"))
-		if not g.open and near_pos(lp, 64.0): draw_string(f, lp + Vector2(-100, -44), "A: pull the lever", HORIZONTAL_ALIGNMENT_CENTER, 200, 14, Color("ffe08a"))
+		if not g.open and near_pos(lp, 64.0): Art.ds(self, f, lp + Vector2(-100, -44), "A: pull the lever", HORIZONTAL_ALIGNMENT_CENTER, 200, 14, Color("ffe08a"))
 	# the stairs: dark and sealed while foes remain, lit once the floor is clear
 	if floor_clear:
 		var gl: float = 0.5 + 0.5 * sin(tms * 3.0)
@@ -2498,7 +2498,7 @@ func draw_enemy(e: Dictionary) -> void:
 	if e.slow > 0.0:
 		draw_arc(e.pos, e.r + 6, 0, TAU, 16, Color(0.3, 0.7, 1, 0.8), 2.0)
 	if e.st == "stun":
-		draw_string(ThemeDB.fallback_font, e.pos + Vector2(-8, -e.r - 8), "*", HORIZONTAL_ALIGNMENT_CENTER, 20, 28, Color("ffe08a"))
+		Art.ds(self, ThemeDB.fallback_font, e.pos + Vector2(-8, -e.r - 8), "*", HORIZONTAL_ALIGNMENT_CENTER, 20, 28, Color("ffe08a"))
 	if e.hp < e.maxhp:
 		draw_rect(Rect2(e.pos + Vector2(-e.r, e.r + 6), Vector2(e.r * 2, 4)), Color(0, 0, 0, 0.6))
 		draw_rect(Rect2(e.pos + Vector2(-e.r, e.r + 6), Vector2(e.r * 2 * e.hp / e.maxhp, 4)), Color("ff6a4a"))
@@ -2512,7 +2512,7 @@ func draw_player() -> void:
 	var col := Color("5aa0ff")
 	if P.roll_t > 0.0:
 		col = Color("9fd8ff")
-	elif P.invul > 0.0 and int(P.invul * 20) % 2 == 0:
+	elif P.invul > 0.0 and (Save.calm() or int(P.invul * 20) % 2 == 0):
 		col = Color(1, 1, 1, 0.5)
 	if P.flurry > 0.0:
 		draw_arc(pos, 24, 0, TAU, 20, Color("9fd8ff"), 3.0)
@@ -2601,10 +2601,10 @@ func draw_hud() -> void:
 		elif deep: sub += "   ·   %dg   ·   %d ore" % [int(G.fight.get("gold", 0)), ore_got]
 		if mod != "": sub += "   ·   " + G.MODS[mod].split(":")[0]
 		if fmode == "descent" and not G.vows().is_empty(): sub += "   ·   %d vow%s" % [G.vows().size(), "" if G.vows().size() == 1 else "s"]
-	var tw: float = maxf(f.get_string_size(tx, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x, f.get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x) + 36.0
+	var tw: float = maxf(Art.tw(f, tx, 18), Art.tw(f, sub, 14)) + 36.0
 	Art.panel(self, Rect2(1268 - tw, 10, tw, 56), 0.86, false)
-	draw_string(f, Vector2(1268 - tw, 34), tx, HORIZONTAL_ALIGNMENT_CENTER, tw, 18, Art.UI_INK)
-	draw_string(f, Vector2(1268 - tw, 56), sub, HORIZONTAL_ALIGNMENT_CENTER, tw, 14, Art.UI_MUTED)
+	Art.ds(self, f, Vector2(1268 - tw, 34), tx, HORIZONTAL_ALIGNMENT_CENTER, tw, 18, Art.UI_INK)
+	Art.ds(self, f, Vector2(1268 - tw, 56), sub, HORIZONTAL_ALIGNMENT_CENTER, tw, 14, Art.UI_MUTED)
 	var ne := 0
 	for i in 4:
 		if elem_ok(i): ne += 1
@@ -2619,7 +2619,7 @@ func draw_hud() -> void:
 			draw_circle(c, 11 if i == elem else 7, EL_COL[i])
 			if i == elem: draw_arc(c, 16, 0, TAU, 20, Art.UI_BRASS, 2.0)
 			k += 1
-		draw_string(f, Vector2(40 + ne * 40, 91), "%s: %s" % [EL_NAME[elem], EL_FX[elem]], HORIZONTAL_ALIGNMENT_LEFT, 320, 16, EL_COL[elem])
+		Art.ds(self, f, Vector2(40 + ne * 40, 91), "%s: %s" % [EL_NAME[elem], EL_FX[elem]], HORIZONTAL_ALIGNMENT_LEFT, 320, 16, EL_COL[elem])
 	if state == "play":
 		Art.hotbar(self, f, Vector2.ZERO, 646.0, int(G.s.get("hb_sel", 0)), hb_flash)
 		var fk := food_in_hand()
@@ -2630,12 +2630,12 @@ func draw_hud() -> void:
 			var tip := "%s: eat  +%d health  (%d left)" % [Inp.glyph("interact"), food_heal(fk), int(G.s.crops.get(fk, 0))]
 			if P.hp >= P.maxhp: tip = "%s: eat (you're not hurt)" % Inp.glyph("interact")
 			Art.otext(self, f, Vector2(clampf(sx, 180.0, 1100.0), 586.0), tip, 14, Color("c8ffb0") if P.hp < P.maxhp else Color("c8c8c8"), 340.0)
-	draw_string(f, Vector2(0, 704), "Start / R: pause", HORIZONTAL_ALIGNMENT_RIGHT, 1266, 13, Color(Art.UI_MUTED, 0.8))
+	Art.ds(self, f, Vector2(0, 704), "Start / R: pause", HORIZONTAL_ALIGNMENT_RIGHT, 1266, 13, Color(Art.UI_MUTED, 0.8))
 	if msg_t > 0.0:
-		var mw: float = minf(f.get_string_size(msg, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x + 48.0, 1100.0)
+		var mw: float = minf(Art.tw(f, msg, 22) + 48.0, 1100.0)
 		var ma: float = clampf(msg_t * 3.0, 0.0, 1.0)
 		Art.panel(self, Rect2(640 - mw * 0.5, 84, mw, 44), 0.9 * ma)
-		draw_string(f, Vector2(640 - mw * 0.5, 114), msg, HORIZONTAL_ALIGNMENT_CENTER, mw, 22, Color(Art.UI_INK, ma))
+		Art.ds(self, f, Vector2(640 - mw * 0.5, 114), msg, HORIZONTAL_ALIGNMENT_CENTER, mw, 22, Color(Art.UI_INK, ma))
 	if state != "play": draw_results()
 	if paused: draw_pause()
 
@@ -2687,33 +2687,33 @@ func draw_pause() -> void:
 		Inp.draw_controls(self, Rect2(240, 120, 800, 480)); return
 	var its := pause_items()
 	Art.panel(self, Rect2(440, 220, 400, 80 + its.size() * 58), 0.97)
-	draw_string(f, Vector2(440, 262), "PAUSED", HORIZONTAL_ALIGNMENT_CENTER, 400, 22, Art.UI_BRASS)
+	Art.ds(self, f, Vector2(440, 262), "PAUSED", HORIZONTAL_ALIGNMENT_CENTER, 400, 22, Art.UI_BRASS)
 	for i in its.size():
 		var r := Rect2(470, 282 + i * 58, 340, 50)
 		Art.button(self, r, i == psel)
-		draw_string(f, r.position + Vector2(0, 32), its[i], HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 18, Art.UI_BRASS_INK if i == psel else Art.UI_INK)
+		Art.ds(self, f, r.position + Vector2(0, 32), its[i], HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 18, Art.UI_BRASS_INK if i == psel else Art.UI_INK)
 
 func draw_results() -> void:
 	var f := ThemeDB.fallback_font
 	var won := state == "won"
 	draw_rect(Rect2(0, 0, 1280, 720), Color(0, 0, 0, 0.5))
 	Art.panel(self, Rect2(340, 190, 600, 320), 0.97)
-	draw_string(Art.f_title if Art.f_title != null else f, Vector2(340, 250), "VICTORY" if won else "DEFEATED", HORIZONTAL_ALIGNMENT_CENTER, 600, 48, Art.UI_BRASS if won else Color("e05a4a"))
+	Art.ds(self, Art.f_title if Art.f_title != null else f, Vector2(340, 250), "VICTORY" if won else "DEFEATED", HORIZONTAL_ALIGNMENT_CENTER, 600, 48, Art.UI_BRASS if won else Color("e05a4a"))
 	var where := "Arena"
 	if fmode == "mine": where = "The Old Mine: reached floor %d" % ffloor
 	elif fmode == "descent": where = "%s, floor %d" % [G.realm(ffloor).n, ffloor]
 	elif fmode == "land": where = G.LANDS[ffloor].n
-	draw_string(f, Vector2(340, 284), where, HORIZONTAL_ALIGNMENT_CENTER, 600, 17, Art.UI_MUTED)
-	draw_string(f, Vector2(380, 330), "Foes beaten", HORIZONTAL_ALIGNMENT_LEFT, 260, 18, Art.UI_INK)
-	draw_string(f, Vector2(640, 330), str(kills), HORIZONTAL_ALIGNMENT_RIGHT, 260, 18, Art.UI_BRASS)
+	Art.ds(self, f, Vector2(340, 284), where, HORIZONTAL_ALIGNMENT_CENTER, 600, 17, Art.UI_MUTED)
+	Art.ds(self, f, Vector2(380, 330), "Foes beaten", HORIZONTAL_ALIGNMENT_LEFT, 260, 18, Art.UI_INK)
+	Art.ds(self, f, Vector2(640, 330), str(kills), HORIZONTAL_ALIGNMENT_RIGHT, 260, 18, Art.UI_BRASS)
 	if fmode == "mine":
-		draw_string(f, Vector2(380, 360), "Ore  ·  chests  ·  secrets", HORIZONTAL_ALIGNMENT_LEFT, 260, 18, Art.UI_INK)
-		draw_string(f, Vector2(640, 360), "%d  ·  %d  ·  %d" % [ore_got, run_chests, run_secrets], HORIZONTAL_ALIGNMENT_RIGHT, 260, 18, Art.UI_BRASS)
+		Art.ds(self, f, Vector2(380, 360), "Ore  ·  chests  ·  secrets", HORIZONTAL_ALIGNMENT_LEFT, 260, 18, Art.UI_INK)
+		Art.ds(self, f, Vector2(640, 360), "%d  ·  %d  ·  %d" % [ore_got, run_chests, run_secrets], HORIZONTAL_ALIGNMENT_RIGHT, 260, 18, Art.UI_BRASS)
 	var m: String = done_msg if fmode != "" else ("You held all five waves." if won else "The arena got you this time.")
-	draw_multiline_string(f, Vector2(380, 404), m, HORIZONTAL_ALIGNMENT_CENTER, 520, 16, 3, Art.UI_INK)
+	Art.dms(self, f, Vector2(380, 404), m, HORIZONTAL_ALIGNMENT_CENTER, 520, 16, 3, Art.UI_INK)
 	var hint := "A: back to the village" if fmode != "" else "A: fight again     B: back to the title"
 	Art.tag(self, Rect2(500, 466, 280, 30))
-	draw_string(f, Vector2(500, 487), hint, HORIZONTAL_ALIGNMENT_CENTER, 280, 15, Art.UI_BRASS_INK)
+	Art.ds(self, f, Vector2(500, 487), hint, HORIZONTAL_ALIGNMENT_CENTER, 280, 15, Art.UI_BRASS_INK)
 
 # ---------------------------------------------------------------- headless self-test
 func check(name: String, ok: bool) -> void:

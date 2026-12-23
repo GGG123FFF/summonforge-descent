@@ -62,6 +62,14 @@ func toggle_auto_descend() -> void:
 func descend_label() -> String:
 	return "Auto-descend: %s" % ("on" if auto_descend() else "off")
 
+# v1.8: easier to read, easier on the eyes. All three belong to the player, not the save
+var force_big := "--big" in OS.get_cmdline_user_args()      # dev: screenshots with large text
+func big_text() -> bool: return force_big or bool(setting("comfort", "big_text", false))
+func shake_on() -> bool: return bool(setting("comfort", "shake", true))
+func calm() -> bool: return bool(setting("comfort", "calm", false))
+func comfort_rows() -> Array: return [["Text size: %s" % ("large" if big_text() else "normal"), "big_text"], ["Screen shake: %s" % ("on" if shake_on() else "off"), "shake"], ["Flashes: %s" % ("soft" if calm() else "full"), "calm"]]
+func comfort_flip(k: String) -> void: set_setting("comfort", k, not {"big_text": big_text(), "shake": shake_on(), "calm": calm()}[k])
+
 func fps_label() -> String:
 	return "Frame rate: %d%s" % [fps_cap(), "  (battery saver)" if fps_cap() < 60 else ""]
 

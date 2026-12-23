@@ -32,8 +32,9 @@ func has_game() -> bool:
 func items() -> Array:
 	match page:
 		"confirm": return [["Yes, start over", "new"], ["No, keep my save", "back"]]
-		"options": return [[Mus.label(), "music"], [Sfx.label(), "sfx"], ["Window: %s" % ("fullscreen" if Save.is_fullscreen() else "windowed"), "full"], [Save.fps_label(), "fps"], [Save.descend_label(), "desc"], ["Controls", "controls"], ["Set your own buttons", "rebind"], [Inp.check_label(), "padcheck"], ["Updating the game", "update"], ["Credits", "credits"], ["Back", "back"]]
-		"extras": return [["Combat arena (practice waves)", "arena"], ["Walk and art browser", "walk"], ["Back", "back"]]
+		"options": return [[Mus.label(), "music"], [Sfx.label(), "sfx"], ["Window: %s" % ("fullscreen" if Save.is_fullscreen() else "windowed"), "full"], [Save.fps_label(), "fps"], [Save.descend_label(), "desc"], ["Reading and comfort", "comfort"], ["Controls", "controls"], ["Set your own buttons", "rebind"], [Inp.check_label(), "padcheck"], ["Updating the game", "update"], ["Back", "back"]]
+		"comfort": return Save.comfort_rows() + [["Back", "options"]]
+		"extras": return [["Combat arena (practice waves)", "arena"], ["Walk and art browser", "walk"], ["Credits", "credits"], ["Back", "back"]]
 		"update":
 			match upd_state:
 				"idle": return [["Check for updates", "upd_check"], ["Show update details", "upd_diag"], ["Back", "back"]]
@@ -64,6 +65,7 @@ func _ready() -> void:
 		if a2 == "--selftest": call_deferred("selftest"); return
 		if a2 == "--updtest": call_deferred("updtest"); return
 	if shot == "options": page = "options"
+	if shot == "comfort": page = "comfort"
 	if shot == "updating": page = "update"; upd_state = "downloading"; upd_remote_ver = "1.7.0"; upd.step = "fetch"; upd.bytes_all = 5242880; upd.bytes_done = 2150000; upd.left = 17
 	if shot == "updated": page = "update"; upd_state = "done"; upd_swapped = true; upd_msg = "Version 1.7.0 is in. Close the game and start it again to play it.\n\nThe old one's still there, next to it, with .previous on the end."
 	if shot == "credits": page = "credits"
@@ -81,7 +83,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 	if page == "credits":
 		if ev.is_action_pressed("up") or ev.is_action_pressed("ui_up"): cred_y = maxf(0.0, cred_y - 60.0); cred_hold = 4.0; return
 		if ev.is_action_pressed("down") or ev.is_action_pressed("ui_down"): cred_y = minf(cred_max, cred_y + 60.0); cred_hold = 4.0; return
-		if (ev is InputEventKey or ev is InputEventJoypadButton or ev is InputEventMouseButton) and ev.pressed: page = "options"; sel = opt_row("credits")
+		if (ev is InputEventKey or ev is InputEventJoypadButton or ev is InputEventMouseButton) and ev.pressed: page = "extras"; sel = opt_row("credits")
 		return
 	if page == "controls":
 		if (ev is InputEventKey or ev is InputEventJoypadButton or ev is InputEventMouseButton) and ev.pressed: page = "options"; sel = opt_row("controls")
@@ -119,7 +121,7 @@ func row_pitch() -> float:
 
 func row(i: int) -> Rect2:
 	var p := row_pitch()
-	return Rect2(MENU_X if page in ["main", "confirm", "options", "extras"] else 470.0, row_top() + float(i) * p, 340, maxf(32.0, p - 8.0))
+	return Rect2(MENU_X if page in ["main", "confirm", "options", "extras", "comfort"] else 470.0, row_top() + float(i) * p, 340, maxf(32.0, p - 8.0))
 
 var went: Array = []       # what's been pressed, and `dry` notes it without doing it: for the checks below
 var dry := false
@@ -137,6 +139,8 @@ func go(id: String) -> void:
 		"back":
 			page = "options" if page == "update" or page == "upddiag" else "main"; sel = 0
 		"options": page = "options"; sel = 0
+		"comfort": page = "comfort"; sel = 0
+		"big_text", "shake", "calm": Save.comfort_flip(String(id))
 		"extras": page = "extras"; sel = 0
 		"controls": page = "controls"
 		"credits": page = "credits"; cred_y = 0.0; cred_hold = 2.5
@@ -522,7 +526,7 @@ func oval(c: Vector2, r: Vector2) -> PackedVector2Array:
 	return o
 
 func shadow_text(f: Font, at: Vector2, s: String, al: HorizontalAlignment, w: float, sz: int, c: Color) -> void:
-	draw_string_outline(f, at, s, al, w, sz, 5, Color(0.05, 0.05, 0.13, 0.8 * c.a)); draw_string(f, at, s, al, w, sz, c)
+	draw_string_outline(f, at, s, al, w, sz, 5, Color(0.05, 0.05, 0.13, 0.8 * c.a)); Art.ds(self, f, at, s, al, w, sz, c)
 
 func _draw() -> void:
 	var f := ThemeDB.fallback_font
@@ -538,18 +542,18 @@ func _draw() -> void:
 	if page == "update": draw_update(f)
 	if page == "upddiag": draw_upddiag(f)
 	var its := items()
-	var head: String = {"main": "", "confirm": "Start a new game? Your current save will be replaced.", "options": "OPTIONS", "extras": "EXTRAS", "update": "", "upddiag": ""}[page]
+	var head: String = {"main": "", "confirm": "Start a new game? Your current save will be replaced.", "options": "OPTIONS", "comfort": "READING AND COMFORT", "extras": "EXTRAS", "update": "", "upddiag": ""}[page]
 	var p_top: float = row_top() - 30.0 - (40.0 if head != "" else 0.0)
 	var p_bot: float = (row(its.size() - 1).end.y + 18.0) if its.size() > 0 else 400.0
 	var px: float = row(0).position.x - 30.0
 	var panel_r := Rect2(px, p_top, 400, p_bot - p_top)
 	draw_rect(panel_r.grow(10), Color(0, 0, 0, 0.18))
 	Art.panel(self, panel_r, 0.92)
-	if head != "": draw_string(f, Vector2(px + 10.0, 292), head, HORIZONTAL_ALIGNMENT_CENTER, 380, 15 if page == "confirm" else 18, Art.UI_BRASS)
+	if head != "": Art.ds(self, f, Vector2(px + 10.0, 292), head, HORIZONTAL_ALIGNMENT_CENTER, 380, 15 if page == "confirm" else 18, Art.UI_BRASS)
 	for i in its.size():
 		var r := row(i)
 		Art.button(self, r, i == sel)
-		draw_string(f, r.position + Vector2(0, r.size.y * 0.5 + 7.0), its[i][0], HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 20, Art.UI_BRASS_INK if i == sel else Art.UI_INK)
+		Art.ds(self, f, r.position + Vector2(0, r.size.y * 0.5 + 7.0), its[i][0], HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 20, Art.UI_BRASS_INK if i == sel else Art.UI_INK)
 		if i == sel:
 			var pulse: float = 0.7 + 0.3 * sin(t * 6.0)
 			for sx in [-14.0, r.size.x + 14.0]:
@@ -557,7 +561,7 @@ func _draw() -> void:
 				draw_colored_polygon(PackedVector2Array([gp + Vector2(-5, 0), gp + Vector2(0, -5), gp + Vector2(5, 0), gp + Vector2(0, 5)]), Color(Art.UI_BRASS, pulse))
 	if secret_t > 0.0:
 		draw_rect(Rect2(240, 640, 800, 40), Color(0, 0, 0, 0.6 * clampf(secret_t, 0.0, 1.0)))
-		draw_string(f, Vector2(0, 666), secret_msg, HORIZONTAL_ALIGNMENT_CENTER, 1280, 18, Color(Art.UI_BRASS, clampf(secret_t, 0.0, 1.0)))
+		Art.ds(self, f, Vector2(0, 666), secret_msg, HORIZONTAL_ALIGNMENT_CENTER, 1280, 18, Color(Art.UI_BRASS, clampf(secret_t, 0.0, 1.0)))
 	shadow_text(f, Vector2(0, 708), "v%s  ·  %s" % [G.VERSION, G.VERSION_DATE], HORIZONTAL_ALIGNMENT_CENTER, 1280, 13, Color(1, 0.98, 0.9, 0.85))
 	if page == "main" and Save.recovered:
 		shadow_text(f, Vector2(56, 254), "Your last save could not be read, so the backup copy was loaded.", HORIZONTAL_ALIGNMENT_CENTER, 938, 15, Color("ffb48a"))
@@ -586,17 +590,17 @@ func draw_credits(f: Font) -> void:
 	for q in rows:
 		if y > 180.0 and y < 552.0:
 			var a: float = clampf(minf((y - 178.0) / 22.0, (554.0 - y) / 22.0), 0.0, 1.0)
-			draw_string(f, Vector2(240, y), q[0], HORIZONTAL_ALIGNMENT_CENTER, 800, 22 if q[1] else 16, Color(Art.UI_BRASS if q[1] else Art.UI_INK, a))
+			Art.ds(self, f, Vector2(240, y), q[0], HORIZONTAL_ALIGNMENT_CENTER, 800, 22 if q[1] else 16, Color(Art.UI_BRASS if q[1] else Art.UI_INK, a))
 		y += 26.0
-	draw_string(f, Vector2(240, 576), "Up and down to scroll. Any button to go back", HORIZONTAL_ALIGNMENT_CENTER, 800, 13, Art.UI_MUTED)
+	Art.ds(self, f, Vector2(240, 576), "Up and down to scroll. Any button to go back", HORIZONTAL_ALIGNMENT_CENTER, 800, 13, Art.UI_MUTED)
 
 func draw_update(f: Font) -> void:
 	var msg_lines: int = wrap_text(f, upd_msg, 860.0, 17).size() if upd_msg != "" else 1
 	var r := Rect2(190, 150, 900, maxf(196.0, 150.0 + float(msg_lines) * 22.0))
 	draw_rect(r.grow(10), Color(0, 0, 0, 0.18))
 	Art.panel(self, r, 0.94)
-	draw_string(f, Vector2(190, 182), "UPDATING THE GAME", HORIZONTAL_ALIGNMENT_CENTER, 900, 20, Art.UI_BRASS)
-	draw_string(f, Vector2(190, 208), "You have version %s (%s)." % [G.VERSION, G.VERSION_DATE], HORIZONTAL_ALIGNMENT_CENTER, 900, 14, Art.UI_MUTED)
+	Art.ds(self, f, Vector2(190, 182), "UPDATING THE GAME", HORIZONTAL_ALIGNMENT_CENTER, 900, 20, Art.UI_BRASS)
+	Art.ds(self, f, Vector2(190, 208), "You have version %s (%s)." % [G.VERSION, G.VERSION_DATE], HORIZONTAL_ALIGNMENT_CENTER, 900, 14, Art.UI_MUTED)
 	var status := ""
 	var col := Art.UI_INK
 	match upd_state:
@@ -611,7 +615,7 @@ func draw_update(f: Font) -> void:
 	# long diagnostics need wrapping, or the useful half of the message runs off the panel
 	var y := 242.0
 	for line in wrap_text(f, status, 860.0, 17):
-		draw_string(f, Vector2(190, y), line, HORIZONTAL_ALIGNMENT_CENTER, 900, 17, col)
+		Art.ds(self, f, Vector2(190, y), line, HORIZONTAL_ALIGNMENT_CENTER, 900, 17, col)
 		y += 22.0
 	if upd_state == "downloading":                      # something that moves, so you can see it hasn't stopped
 		var bar := Rect2(390, y - 8.0, 500, 14)
@@ -622,8 +626,8 @@ func draw_update(f: Font) -> void:
 		if x1 > x0: draw_rect(Rect2(bar.position + Vector2(x0, 0), Vector2(x1 - x0, 14)), Color(1, 1, 1, 0.16))
 		y += 26.0
 	if not upd_state in ["idle", "checking", "uptodate", "avail"]: return
-	draw_string(f, Vector2(190, y + 8.0), "Installs into: %s" % upd_target(), HORIZONTAL_ALIGNMENT_CENTER, 900, 11, Art.UI_MUTED)
-	draw_string(f, Vector2(190, y + 26.0), "Needs an internet connection. Your saves are kept either way.", HORIZONTAL_ALIGNMENT_CENTER, 900, 12, Art.UI_MUTED)
+	Art.ds(self, f, Vector2(190, y + 8.0), "Installs into: %s" % upd_target(), HORIZONTAL_ALIGNMENT_CENTER, 900, 11, Art.UI_MUTED)
+	Art.ds(self, f, Vector2(190, y + 26.0), "Needs an internet connection. Your saves are kept either way.", HORIZONTAL_ALIGNMENT_CENTER, 900, 12, Art.UI_MUTED)
 
 # Everything anybody needs in order to work out why an update did or did not land, on one
 # screen, copyable. Cheaper than a conversation across three days and two time zones.
@@ -632,14 +636,14 @@ func draw_upddiag(f: Font) -> void:
 	var r := Rect2(130, 244, 1020, 52.0 + float(rep.size()) * 19.0)
 	draw_rect(r.grow(10), Color(0, 0, 0, 0.18))
 	Art.panel(self, r, 0.95)
-	draw_string(f, Vector2(130, 272), "UPDATE DETAILS", HORIZONTAL_ALIGNMENT_CENTER, 1020, 18, Art.UI_BRASS)
+	Art.ds(self, f, Vector2(130, 272), "UPDATE DETAILS", HORIZONTAL_ALIGNMENT_CENTER, 1020, 18, Art.UI_BRASS)
 	var y := 298.0
 	for line in rep:
 		var ln: String = String(line)
 		var col: Color = Art.UI_INK
 		if ln.contains("NO"): col = Color("e08a5a")
 		elif ln.begins_with("  "): col = Art.UI_MUTED
-		draw_string(f, Vector2(156, y), ln, HORIZONTAL_ALIGNMENT_LEFT, 980, 13, col)
+		Art.ds(self, f, Vector2(156, y), ln, HORIZONTAL_ALIGNMENT_LEFT, 980, 13, col)
 		y += 19.0
 
 func wrap_text(f: Font, s: String, w: float, sz: int) -> Array:
@@ -654,7 +658,7 @@ func wrap_text(f: Font, s: String, w: float, sz: int) -> Array:
 	var line := ""
 	for word in s.split(" "):
 		var t2: String = word if line == "" else line + " " + word
-		if f.get_string_size(t2, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x > w and line != "":
+		if Art.tw(f, t2, sz) > w and line != "":
 			out.append(line); line = word
 		else:
 			line = t2
@@ -717,7 +721,7 @@ func updtest() -> void:
 	get_tree().quit(0 if upd_state == "done" else 1)
 
 func selftest() -> void:
-	for pg in ["main", "options", "extras", "confirm", "update"]:
+	for pg in ["main", "options", "comfort", "extras", "confirm", "update"]:
 		page = pg
 		var n: int = items().size()
 		tcheck("%s has rows" % pg, n > 0)
@@ -749,7 +753,7 @@ func selftest() -> void:
 	upd_state = "idle"
 	page = "credits"; cred_y = 0.0
 	var cr_rows: Array = credit_rows(ThemeDB.fallback_font)
-	tcheck("every credits line fits its panel", cr_rows.size() > 15 and cr_rows.all(func(q): return ThemeDB.fallback_font.get_string_size(q[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 22 if q[1] else 16).x <= 760.0))
+	tcheck("every credits line fits its panel", cr_rows.size() > 15 and cr_rows.all(func(q): return Art.tw(ThemeDB.fallback_font, q[0], 22 if q[1] else 16) <= 760.0))
 	page = "main"
 	tcheck("credits text ships with the game", FileAccess.get_file_as_string("res://credits.txt").length() > 50)
 	tcheck("a newer version is offered", ver_gt("0.36.0", "0.35.0") and ver_gt("1.0.0", "0.99.9"))

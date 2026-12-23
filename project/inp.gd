@@ -222,8 +222,8 @@ func _draw_card() -> void:
 	ov.draw_rect(Rect2(0, 0, 1280, 720), Color(0, 0, 0, 0.72))
 	var pr := Rect2(110, 60, 1060, 600)
 	Art.panel(ov, pr, 0.98)
-	ov.draw_string(f, Vector2(pr.position.x, 108), "CONTROLLER LAYOUT", HORIZONTAL_ALIGNMENT_CENTER, pr.size.x, 26, Art.UI_BRASS)
-	ov.draw_string(f, Vector2(pr.position.x, 138), "Set up for Steam Deck and Xbox-style pads. Left stick moves.", HORIZONTAL_ALIGNMENT_CENTER, pr.size.x, 16, Art.UI_MUTED)
+	Art.ds(ov, f, Vector2(pr.position.x, 108), "CONTROLLER LAYOUT", HORIZONTAL_ALIGNMENT_CENTER, pr.size.x, 26, Art.UI_BRASS)
+	Art.ds(ov, f, Vector2(pr.position.x, 138), "Set up for Steam Deck and Xbox-style pads. Left stick moves.", HORIZONTAL_ALIGNMENT_CENTER, pr.size.x, 16, Art.UI_MUTED)
 	var bc := Color("1f3438"); var ln := Color("5b8088"); var bt := Color("0e1c1e")
 	# the pad body
 	ov.draw_rect(Rect2(450, 300, 380, 190), bc); ov.draw_rect(Rect2(450, 300, 380, 190), ln, false, 2.0)
@@ -237,7 +237,7 @@ func _draw_card() -> void:
 	for d in [Vector2(0, -16), Vector2(0, 16), Vector2(-16, 0), Vector2(16, 0)]: ov.draw_rect(Rect2(Vector2(560, 430) + d - Vector2(9, 9), Vector2(18, 18)), bt)
 	var fb := {"Y": [Vector2(775, 335), Color("e8c34a")], "X": [Vector2(748, 362), Color("4a8be8")], "B": [Vector2(802, 362), Color("e8574a")], "A": [Vector2(775, 389), Color("5ac85a")]}
 	for k in fb:
-		ov.draw_circle(fb[k][0], 15, fb[k][1]); ov.draw_string(f, fb[k][0] + Vector2(-8, 7), k, HORIZONTAL_ALIGNMENT_CENTER, 16, 18, Color.BLACK)
+		ov.draw_circle(fb[k][0], 15, fb[k][1]); Art.ds(ov, f, fb[k][0] + Vector2(-8, 7), k, HORIZONTAL_ALIGNMENT_CENTER, 16, 18, Color.BLACK)
 	ov.draw_rect(Rect2(618, 332, 18, 10), bt); ov.draw_rect(Rect2(660, 332, 18, 10), bt)
 	# labels with leader lines: [text, control point, label anchor, align right?]
 	var L := [
@@ -259,12 +259,12 @@ func _draw_card() -> void:
 		var ex: Vector2 = ap + Vector2(8 if right_al else -8, -5)
 		ov.draw_line(cp, ex, Color(0.85, 0.7, 0.35, 0.55), 1.5)
 		if right_al:
-			ov.draw_string(f, ap + Vector2(-300, 0), "%s  %s" % [e[0], e[1]], HORIZONTAL_ALIGNMENT_RIGHT, 300, 16, Art.UI_INK)
+			Art.ds(ov, f, ap + Vector2(-300, 0), "%s  %s" % [e[0], e[1]], HORIZONTAL_ALIGNMENT_RIGHT, 300, 16, Art.UI_INK)
 		else:
-			ov.draw_string(f, ap, "%s  %s" % [e[0], e[1]], HORIZONTAL_ALIGNMENT_LEFT, 300, 16, Art.UI_INK)
-	ov.draw_string(f, Vector2(pr.position.x, 560), "Hotbar: LB / RB pick the slot, LT / RT swap the row. The bow and sword are slots too: X uses the one in hand.", HORIZONTAL_ALIGNMENT_CENTER, pr.size.x, 15, Art.UI_MUTED)
-	ov.draw_string(f, Vector2(pr.position.x, 590), "Cloudwing: L-Stick click (lock-on in fights).   Touchscreen and trackpad: hold to walk toward the pointer, tap a hotbar slot.", HORIZONTAL_ALIGNMENT_CENTER, pr.size.x, 15, Art.UI_MUTED)
-	ov.draw_string(f, Vector2(pr.position.x, 628), "A / Enter / click  Keep this layout        Y / F2  Set buttons one by one        X  Reset to recommended", HORIZONTAL_ALIGNMENT_CENTER, pr.size.x, 18, Art.UI_BRASS)
+			Art.ds(ov, f, ap, "%s  %s" % [e[0], e[1]], HORIZONTAL_ALIGNMENT_LEFT, 300, 16, Art.UI_INK)
+	Art.ds(ov, f, Vector2(pr.position.x, 560), "Hotbar: LB / RB pick the slot, LT / RT swap the row. The bow and sword are slots too: X uses the one in hand.", HORIZONTAL_ALIGNMENT_CENTER, pr.size.x, 15, Art.UI_MUTED)
+	Art.ds(ov, f, Vector2(pr.position.x, 590), "Cloudwing: L-Stick click (lock-on in fights).   Touchscreen and trackpad: hold to walk toward the pointer, tap a hotbar slot.", HORIZONTAL_ALIGNMENT_CENTER, pr.size.x, 15, Art.UI_MUTED)
+	Art.ds(ov, f, Vector2(pr.position.x, 628), "A / Enter / click  Keep this layout        Y / F2  Set buttons one by one        X  Reset to recommended", HORIZONTAL_ALIGNMENT_CENTER, pr.size.x, 18, Art.UI_BRASS)
 
 # ---- controller check (v0.58.2). On the Deck's DESKTOP button layout Steam sends keys instead of a pad, and
 # X means "show keyboard": Steam keeps that press, the game never hears it, and the controls stay with the
@@ -322,24 +322,24 @@ func _draw_check() -> void:
 	var f := ThemeDB.fallback_font
 	var r := Rect2(14, 392, 440, 226)
 	Art.panel(ov, r, 0.94)
-	ov.draw_string(f, r.position + Vector2(18, 28), "CONTROLLER CHECK", HORIZONTAL_ALIGNMENT_LEFT, 300, 15, Art.UI_BRASS)
+	Art.ds(ov, f, r.position + Vector2(18, 28), "CONTROLLER CHECK", HORIZONTAL_ALIGNMENT_LEFT, 300, 15, Art.UI_BRASS)
 	var y := r.position.y + 52.0
 	for l in check_lines():
-		ov.draw_string(f, Vector2(r.position.x + 18, y), l, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 34, 14, Art.UI_INK); y += 20.0
-	if in_log.is_empty(): ov.draw_string(f, Vector2(r.position.x + 18, y + 4), "Press a button. If nothing shows here, Steam kept it.", HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 34, 14, Art.UI_MUTED)
+		Art.ds(ov, f, Vector2(r.position.x + 18, y), l, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 34, 14, Art.UI_INK); y += 20.0
+	if in_log.is_empty(): Art.ds(ov, f, Vector2(r.position.x + 18, y + 4), "Press a button. If nothing shows here, Steam kept it.", HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 34, 14, Art.UI_MUTED)
 	for q in in_log.slice(0, 5):
-		ov.draw_string(f, Vector2(r.position.x + 18, y + 4), "%5.1fs ago   %s" % [float(Time.get_ticks_msec() - int(q.t)) / 1000.0, q.s], HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 34, 14, Art.UI_MUTED); y += 19.0
+		Art.ds(ov, f, Vector2(r.position.x + 18, y + 4), "%5.1fs ago   %s" % [float(Time.get_ticks_msec() - int(q.t)) / 1000.0, q.s], HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 34, 14, Art.UI_MUTED); y += 19.0
 
 func _draw_warn() -> void:
 	var f := ThemeDB.fallback_font
 	ov.draw_rect(Rect2(0, 0, 1280, 720), Color(0, 0, 0, 0.72))
 	Art.panel(ov, Rect2(190, 170, 900, 380), 0.98)
-	ov.draw_string(f, Vector2(190, 222), "THIS DECK IS SENDING KEYS, NOT A GAMEPAD", HORIZONTAL_ALIGNMENT_CENTER, 900, 24, Art.UI_BRASS)
+	Art.ds(ov, f, Vector2(190, 222), "THIS DECK IS SENDING KEYS, NOT A GAMEPAD", HORIZONTAL_ALIGNMENT_CENTER, 900, 24, Art.UI_BRASS)
 	var ls := ["Steam's desktop button layout is on. In that layout X opens Steam's keyboard,", "so you can't attack, and you stand still until it closes.", "",
 		"To fix it, play from Gaming Mode:", "1.  In Desktop Mode, add the game to Steam as a Non-Steam Game.", "2.  Double-click \"Return to Gaming Mode\" and start it from your library.",
 		"3.  If this shows again: controller icon on the game's page, then pick a Gamepad layout."]
-	for i in ls.size(): ov.draw_string(f, Vector2(250, 268 + i * 32), ls[i], HORIZONTAL_ALIGNMENT_LEFT, 800, 18, Art.UI_INK)
-	ov.draw_string(f, Vector2(190, 522), "Using a real keyboard? Ignore this. Press any button to carry on.", HORIZONTAL_ALIGNMENT_CENTER, 900, 16, Art.UI_MUTED)
+	for i in ls.size(): Art.ds(ov, f, Vector2(250, 268 + i * 32), ls[i], HORIZONTAL_ALIGNMENT_LEFT, 800, 18, Art.UI_INK)
+	Art.ds(ov, f, Vector2(190, 522), "Using a real keyboard? Ignore this. Press any button to carry on.", HORIZONTAL_ALIGNMENT_CENTER, 900, 16, Art.UI_MUTED)
 
 func _draw_ov() -> void:
 	if check_on and rb < 0: _draw_check()
@@ -349,13 +349,13 @@ func _draw_ov() -> void:
 	var f := ThemeDB.fallback_font
 	ov.draw_rect(Rect2(0, 0, 1280, 720), Color(0, 0, 0, 0.6))
 	Art.panel(ov, Rect2(190, 200, 900, 300), 0.97)
-	ov.draw_string(f, Vector2(190, 250), "SET YOUR BUTTONS", HORIZONTAL_ALIGNMENT_CENTER, 900, 18, Art.UI_MUTED)
-	ov.draw_string(f, Vector2(190, 296), "Press the button you want for", HORIZONTAL_ALIGNMENT_CENTER, 900, 24, Art.UI_INK)
-	ov.draw_string(f, Vector2(190, 360), NAMES[ACTIONS[rb]], HORIZONTAL_ALIGNMENT_CENTER, 900, 40, Art.UI_BRASS)
+	Art.ds(ov, f, Vector2(190, 250), "SET YOUR BUTTONS", HORIZONTAL_ALIGNMENT_CENTER, 900, 18, Art.UI_MUTED)
+	Art.ds(ov, f, Vector2(190, 296), "Press the button you want for", HORIZONTAL_ALIGNMENT_CENTER, 900, 24, Art.UI_INK)
+	Art.ds(ov, f, Vector2(190, 360), NAMES[ACTIONS[rb]], HORIZONTAL_ALIGNMENT_CENTER, 900, 40, Art.UI_BRASS)
 	for i in ACTIONS.size():
 		ov.draw_circle(Vector2(640 - ACTIONS.size() * 11 + i * 22 + 11, 400), 6, Art.UI_BRASS if i <= rb else Art.UI_LINE)
-	ov.draw_string(f, Vector2(190, 440), "%d of %d     Last pressed: %s" % [rb + 1, ACTIONS.size(), last_input], HORIZONTAL_ALIGNMENT_CENTER, 900, 16, Art.UI_MUTED)
-	ov.draw_string(f, Vector2(190, 470), "F10 keeps the default buttons", HORIZONTAL_ALIGNMENT_CENTER, 900, 15, Art.UI_MUTED)
+	Art.ds(ov, f, Vector2(190, 440), "%d of %d     Last pressed: %s" % [rb + 1, ACTIONS.size(), last_input], HORIZONTAL_ALIGNMENT_CENTER, 900, 16, Art.UI_MUTED)
+	Art.ds(ov, f, Vector2(190, 470), "F10 keeps the default buttons", HORIZONTAL_ALIGNMENT_CENTER, 900, 15, Art.UI_MUTED)
 
 # ---- controls page (title Options and in-game pause)
 const PAGE := [["Move", "up"], ["Interact / use what's in hand", "interact"], ["Attack with your weapon (hold to charge)", "attack"], ["Dodge roll", "roll"], ["Block / parry", "block"],
@@ -383,10 +383,10 @@ func binding_text(a: String) -> String:
 func draw_controls(ci: CanvasItem, r: Rect2) -> void:
 	var f := ThemeDB.fallback_font
 	Art.panel(ci, r, 0.97)
-	ci.draw_string(f, r.position + Vector2(0, 40), "CONTROLS", HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 22, Art.UI_BRASS)
+	Art.ds(ci, f, r.position + Vector2(0, 40), "CONTROLS", HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 22, Art.UI_BRASS)
 	for i in PAGE.size():
 		var y := r.position.y + 84.0 + i * 36.0
-		ci.draw_string(f, Vector2(r.position.x + 40, y), PAGE[i][0], HORIZONTAL_ALIGNMENT_LEFT, 360, 17, Art.UI_INK)
-		ci.draw_string(f, Vector2(r.position.x + 400, y), binding_text(PAGE[i][1]), HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 440, 17, Art.UI_MUTED)
-	ci.draw_string(f, Vector2(r.position.x, r.end.y - 50), "Cloudwing: M / L3     Hold left click or touch to walk toward the pointer", HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 15, Art.UI_MUTED)
-	ci.draw_string(f, Vector2(r.position.x, r.end.y - 22), "F2 opens the controller layout page.   Press any button to close.", HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 15, Art.UI_BRASS)
+		Art.ds(ci, f, Vector2(r.position.x + 40, y), PAGE[i][0], HORIZONTAL_ALIGNMENT_LEFT, 360, 17, Art.UI_INK)
+		Art.ds(ci, f, Vector2(r.position.x + 400, y), binding_text(PAGE[i][1]), HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 440, 17, Art.UI_MUTED)
+	Art.ds(ci, f, Vector2(r.position.x, r.end.y - 50), "Cloudwing: M / L3     Hold left click or touch to walk toward the pointer", HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 15, Art.UI_MUTED)
+	Art.ds(ci, f, Vector2(r.position.x, r.end.y - 22), "F2 opens the controller layout page.   Press any button to close.", HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 15, Art.UI_BRASS)

@@ -210,7 +210,7 @@ var bars := 0.0
 var cam_over := false
 var cam_pos := Vector2(1000, 760)
 var shake_mag := 0.0   # screen-shake amplitude in px, decays on its own each frame
-func shake(m: float) -> void: shake_mag = maxf(shake_mag, m)
+func shake(m: float) -> void: if Save.shake_on(): shake_mag = maxf(shake_mag, m)
 var pan_from := Vector2.ZERO
 var pan_to := Vector2.ZERO
 var flash_t := 0.0
@@ -765,6 +765,7 @@ func _ready() -> void:
 		call("run_measure")   # dev: zone sizes and walk times, world.gd
 		get_tree().quit(0)
 		return
+	for sc0 in a: if sc0.begins_with("--savecheck="): call_deferred("run_savecheck", sc0.substr(12)); return
 	if "--fuzz" in a:
 		call_deferred("run_fuzz"); return
 	if "--doors" in a:
@@ -1908,7 +1909,7 @@ func draw_sleep_lump(pos: Vector2, tms: float) -> void:
 		var ph: float = fmod(tms / 1000.0 + float(i) * 0.6, 1.8)
 		var za: float = clampf(1.0 - ph / 1.8, 0.0, 1.0)
 		if za > 0.02:
-			draw_string(ThemeDB.fallback_font, hp + Vector2(12.0 + float(i) * 3.0, -14.0 - ph * 16.0), "Z", HORIZONTAL_ALIGNMENT_LEFT, -1, 12 + i * 2, Color(1, 1, 1, za))
+			Art.ds(self, ThemeDB.fallback_font, hp + Vector2(12.0 + float(i) * 3.0, -14.0 - ph * 16.0), "Z", HORIZONTAL_ALIGNMENT_LEFT, -1, 12 + i * 2, Color(1, 1, 1, za))
 
 func talk_dani() -> void:
 	if not G.is_jon():
@@ -2001,7 +2002,7 @@ func draw_pops(f: Font) -> void:
 		var c: Color = q.c; c.a = a
 		Art.otext(self, f, q.p, String(q.s), int(float(q.sz) * grow), c)
 		if bool(q.heart):
-			var tw: float = f.get_string_size(String(q.s), HORIZONTAL_ALIGNMENT_LEFT, -1, int(q.sz)).x
+			var tw: float = Art.tw(f, String(q.s), int(q.sz))
 			Art.heart(self, q.p + Vector2(tw * 0.5 + 12.0, -6.0), 7.0, 1)
 
 func wmax() -> int:
@@ -2479,7 +2480,7 @@ func place_confirm() -> void:
 	rebuild_fences(); G.save(); toast("Placed.", 1.0); place = {}; mode = "play"
 
 
-# ---------------------------------------------------------------- FARM EDITOR
+# ---------------------------------------------------------------- FARM EDITOR (what it does is in world_edit.gd; the rules for what fits are here)
 var ed_c := Vector2(1000, 760)       # cursor, cell centre
 var ed_i := 0
 var ed_pal: Array = []
@@ -2514,113 +2515,56 @@ func farm_migrate() -> void:
 	rebuild_fences()
 
 func ed_open() -> void:
-	if room != "" or area_of(P.pos) != "farm":
-		toast("The editor only works out on the farm.", 2.0); return
-	ed_pal = ["move", "bmove", "erase"]
-	for k in G.LAY: ed_pal.append(k)
-	for k in G.DECOR: if G.decor_known(k): ed_pal.append(k)
-	ed_i = 2; ed_hold = {}; ed_dirty = false
-	var cc := cell_of(P.pos + P.face.normalized() * 40.0)
-	ed_c = Vector2(float(cc.x) * 32.0 + 16.0, float(cc.y) * 32.0 + 16.0)
-	ed_mouse = get_global_mouse_position()
-	mode = "edit"; cam_over = true; cam_pos = ed_c
-	toast("Farm editor", 1.2)
+	pass
 
 func ed_close() -> void:
-	bmove = {}
-	if not ed_hold.is_empty():
-		G.s.decor.append(ed_hold); ed_hold = {}; rebuild_fences()
-	mode = "play"; cam_over = false
-	if ed_dirty: G.save()
-	toast("Left the editor.", 1.2)
+	pass
 
-func ed_ok(ctr: Vector2, k: String) -> bool:
-	if ctr.x < 64 or ctr.x > W - 64 or ctr.y < 340.0 or ctr.y > BAND_Y0 - 24.0: return false
-	if area_of(ctr) != "farm": return false
+func ed_ok(ctr: Vector2, k: String) -> bool: return ed_why(ctr, k) == ""
+
+# what's stopping a piece going here, in words ("" if nothing is)
+func ed_why(ctr: Vector2, k: String) -> String:
+	if ctr.x < 64 or ctr.x > W - 64 or ctr.y < 340.0 or ctr.y > BAND_Y0 - 24.0 or area_of(ctr) != "farm": return "Off the farm"
 	var pc3 := Vector2i(int(floor((ctr.x - PL.x) / PS)), int(floor((ctr.y - PL.y) / PS)))
-	if G.s.plots.has(G.plot_key(pc3)): return false
-	if cell_of(ctr) == cell_of(P.pos): return false
-	var tile: bool = G.LAY.has(k) and G.LAY[k].has("tile")
-	if blocked(ctr) and not tile: return false
+	if G.s.plots.has(G.plot_key(pc3)): return "That's tilled soil"
+	if cell_of(ctr) == cell_of(P.pos): return "You're standing there"
 	for d in G.s.decor:
 		var dc := Vector2(d.x, d.y)
 		if G.LAY.has(d.k):
-			if G.LAY.has(k) and d.k == k and cell_of(dc) == cell_of(ctr): return false
-			if G.LAY.has(k) and G.LAY[d.k].has("solid") == G.LAY[k].has("solid") and cell_of(dc) == cell_of(ctr): return false
-		elif not G.LAY.has(k) and dc.distance_to(ctr) < 26.0: return false
-	return true
+			if G.LAY.has(k) and d.k == k and cell_of(dc) == cell_of(ctr): return "Already done"
+			if G.LAY.has(k) and G.LAY[d.k].has("solid") == G.LAY[k].has("solid") and cell_of(dc) == cell_of(ctr): return "There's a %s here" % dinfo(d.k).n.to_lower()
+		elif not G.LAY.has(k) and dc.distance_to(ctr) < 26.0: return "Too close to the %s" % dinfo(d.k).n.to_lower()
+	if blocked(ctr) and not (G.LAY.has(k) and G.LAY[k].has("tile")): return "Something's in the way"
+	return ""
 
-func ed_tick(dt: float) -> void:
-	var mp := get_global_mouse_position()
-	if mp.distance_to(ed_mouse) > 3.0:
-		ed_mouse = mp
-		var mc := cell_of(mp); ed_c = Vector2(float(mc.x) * 32.0 + 16.0, float(mc.y) * 32.0 + 16.0)
-	var v := Input.get_vector("left", "right", "up", "down")
-	ed_rep -= dt
-	if v.length() > 0.5 and ed_rep <= 0.0:
-		ed_rep = 0.11
-		var st := Vector2(signf(v.x) if absf(v.x) > 0.4 else 0.0, signf(v.y) if absf(v.y) > 0.4 else 0.0)
-		ed_c += st * 32.0
-	ed_c = ed_c.clamp(Vector2(80, 340), Vector2(W - 80, BAND_Y0 - 30.0))
-	cam_pos = cam_pos.lerp(ed_c, minf(1.0, dt * 8.0))
-	if Input.is_action_just_pressed("elem"): ed_i = (ed_i + 1) % ed_pal.size()
-	if Input.is_action_just_pressed("block"): ed_i = (ed_i - 1 + ed_pal.size()) % ed_pal.size()
-	if Input.is_action_just_pressed("lock") or Input.is_action_just_pressed("ui_cancel"):
-		ed_close(); return
-	var k: String = ed_pal[ed_i]
-	var held: bool = Input.is_action_pressed("interact") or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
-	var fresh: bool = Input.is_action_just_pressed("interact") or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
-	if Input.is_action_pressed("attack") or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
-		if not bmove.is_empty(): bmove = {}; toast("Left where it was.", 1.0); return
-		ed_erase(); return
-	if k == "erase":
-		if held: ed_erase()
-	elif k == "move":
-		if fresh: ed_move()
-	elif k == "bmove":
-		if Input.is_action_just_pressed("interact") or (Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and not ed_mouse_down): ed_bmove()
-	elif held:
-		ed_place(k)
-	ed_mouse_down = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+func ed_tick(_dt: float) -> void:
+	pass
 
 func ed_bmove() -> void:
-	if bmove.is_empty():
-		var best := {}; var bd := 120.0
-		for b in BUILD:
-			if not b.has("id") or not bld_up(b): continue
-			var at := bat(b)
-			var dd: float = minf(at.distance_to(ed_c), (at - Vector2(0, Art.piece_size(b.p).y * float(b.s) * 0.4)).distance_to(ed_c))
-			if dd < bd: bd = dd; best = b
-		if best.is_empty(): toast("Point the cursor at a farm building (barn, silo, coop, mill, greenhouse, stable).", 2.2); return
-		bmove = {"id": String(best.id), "b": best, "old": bat(best)}
-		toast("Picked up the %s. Move it and press Interact to set it down (Attack cancels)." % String(best.id), 2.4)
-	else:
-		var at := (ed_c + Vector2(0, 16)).snapped(Vector2(16, 16))
-		if not bld_ok(bmove.b, at): toast("It won't fit there.", 1.2); return
-		if not G.s.has("bpos"): G.s.bpos = {}
-		G.s.bpos[bmove.id] = [at.x, at.y]
-		bmove = {}; _build_solids(); ed_dirty = true; toast("Moved.", 1.0)
+	pass
 
-func bld_ok(b: Dictionary, at: Vector2) -> bool:
+func bld_ok(b: Dictionary, at: Vector2) -> bool: return bld_why(b, at) == ""
+
+func bld_why(b: Dictionary, at: Vector2) -> String:
 	var r := bld_rect(b, at)
-	if area_of(at) != "farm" or r.position.x < 80.0 or r.end.x > TWALL.position.x - 20.0 or r.position.y < 560.0 or r.end.y > BAND_Y0 - 40.0: return false
-	if r.grow(24).has_point(P.pos): return false
+	if area_of(at) != "farm" or r.position.x < 80.0 or r.end.x > TWALL.position.x - 20.0 or r.position.y < 560.0 or r.end.y > BAND_Y0 - 40.0: return "Too near the edge of the farm"
+	if r.grow(24).has_point(P.pos): return "You're standing there"
 	for o in BUILD:
 		if o == b: continue
-		if bld_rect(o, bat(o)).grow(20).intersects(r): return false
+		if bld_rect(o, bat(o)).grow(20).intersects(r): return "Too close to another building"
 	for pr in PENS:
-		if pr.grow(30).intersects(r): return false
-	if Rect2(PL - Vector2(20, 20), Vector2(PCOLS * PS + 40, PROWS * PS + 40)).intersects(r): return false
+		if pr.grow(30).intersects(r): return "Too close to a paddock"
+	if Rect2(PL - Vector2(20, 20), Vector2(PCOLS * PS + 40, PROWS * PS + 40)).intersects(r): return "That's the crop field"
 	for k in G.s.plots:
 		var xy: PackedStringArray = String(k).split(",")
-		if r.grow(8).has_point(plot_center(Vector2i(int(xy[0]), int(xy[1])))): return false
+		if r.grow(8).has_point(plot_center(Vector2i(int(xy[0]), int(xy[1])))): return "There are crops here"
 	for d in G.s.decor:
-		if r.grow(10).has_point(Vector2(d.x, d.y)): return false
+		if r.grow(10).has_point(Vector2(d.x, d.y)): return "Clear the pieces here first"
 	for x in range(int(r.position.x), int(r.end.x), 16):
 		for y in [r.position.y, r.end.y, r.end.y + 40.0]:
-			if is_dirt(cell_of(Vector2(x, y))) and y < r.end.y + 1.0: return false
-	if Vector2(BIN).distance_to(r.get_center()) < 120.0 or CHEST.distance_to(r.get_center()) < 100.0 or HOUSE_DOOR.distance_to(r.get_center()) < 140.0: return false
-	return true
+			if is_dirt(cell_of(Vector2(x, y))) and y < r.end.y + 1.0: return "That's a path people use"
+	if Vector2(BIN).distance_to(r.get_center()) < 120.0 or CHEST.distance_to(r.get_center()) < 100.0 or HOUSE_DOOR.distance_to(r.get_center()) < 140.0: return "Too close to your door or chests"
+	return ""
 
 func ed_nearest(maxd: float) -> int:
 	var bi := -1; var bd := maxd
@@ -2632,96 +2576,19 @@ func ed_nearest(maxd: float) -> int:
 	return bi
 
 func ed_erase() -> void:
-	var bi := ed_nearest(40.0)
-	if bi < 0: return
-	var k0: String = G.s.decor[bi].k
-	if G.MACHINES.has(k0): return
-	G.refund_place(dinfo(k0)); G.s.decor.remove_at(bi); rebuild_fences(); ed_dirty = true
+	pass
 
 func ed_move() -> void:
-	if ed_hold.is_empty():
-		var bi := ed_nearest(40.0)
-		if bi < 0: toast("Nothing here to pick up.", 1.0); return
-		if G.LAY.has(G.s.decor[bi].k): toast("Fences and paths are erased, not moved.", 1.5); return
-		ed_hold = G.s.decor[bi]; G.s.decor.remove_at(bi); rebuild_fences()
-		toast("Picked up. Move the cursor and press Interact to put it down.", 2.0)
-	else:
-		var at := ed_c + Vector2(0, 14)
-		if not ed_ok(at, String(ed_hold.k)): toast("Can't put it there.", 1.0); return
-		ed_hold.x = at.x; ed_hold.y = at.y; G.s.decor.append(ed_hold); ed_hold = {}; rebuild_fences(); ed_dirty = true
+	pass
 
-func ed_place(k: String) -> void:
-	var gi: Dictionary = dinfo(k)
-	var lay: bool = G.LAY.has(k)
-	var at := ed_c if lay else ed_c + Vector2(0, 14)
-	if not ed_ok(at, k): return
-	if lay and G.s.decor.size() - decor_count() >= 800: toast("That is enough fence and path for one farm.", 1.5); return
-	if not lay and decor_count() >= 80: toast("Too much decor already (80 max).", 1.4); return
-	if not G.pay_place(gi): toast("Not enough %s." % ("stone" if int(gi.get("stone", 0)) > 0 else "gold"), 1.0); return
-	G.s.decor.append({"k": k, "x": at.x, "y": at.y})
-	if lay and gi.has("solid"): rebuild_fences()
-	ed_dirty = true
+func ed_place(_k: String) -> void:
+	pass
 
-func draw_editor_world(f: Font) -> void:
-	var vis := Rect2(cam.position - Vector2(640, 360), Vector2(1280, 720))
-	var x0 := int(floor(vis.position.x / 32.0)); var y0 := int(floor(vis.position.y / 32.0))
-	for cx in 41:
-		for cy in 24:
-			var c := Vector2i(x0 + cx, y0 + cy)
-			var ctr := Vector2(float(c.x) * 32.0 + 16.0, float(c.y) * 32.0 + 16.0)
-			if ctr.y < 340.0 or ctr.y > BAND_Y0 - 24.0 or area_of(ctr) != "farm": continue
-			draw_rect(Rect2(ctr - Vector2(16, 16), Vector2(32, 32)), Color(1, 1, 1, 0.10), false, 1.0)
-	var k: String = ed_pal[ed_i]
-	var ok := true
-	if not ed_hold.is_empty():
-		var at2 := ed_c + Vector2(0, 14)
-		ok = ed_ok(at2, String(ed_hold.k))
-		var hd: Dictionary = dinfo(String(ed_hold.k))
-		Art.piece(self, hd.p, at2, float(hd.sc), Color(1, 1, 1, 0.8))
-	elif k != "move" and k != "erase":
-		var lay: bool = G.LAY.has(k)
-		var at := ed_c if lay else ed_c + Vector2(0, 14)
-		ok = ed_ok(at, k) and G.can_place(dinfo(k))
-		var gi: Dictionary = dinfo(k)
-		var tint := Color(0.7, 1.0, 0.7, 0.8) if ok else Color(1.0, 0.5, 0.5, 0.6)
-		if lay and gi.has("tile"): Art.piece_tl(self, String(gi.tile), ed_c - Vector2(16, 16), Vector2(32, 32), tint)
-		elif lay:
-			Art.piece_tl(self, "fp_post", ed_c + Vector2(-6, -34), Vector2(12, 50), tint)
-		else: Art.piece(self, gi.p, at, float(gi.sc), tint)
-	elif k == "erase": ok = ed_nearest(40.0) >= 0
-	elif k == "bmove" and not bmove.is_empty():
-		var at3 := (ed_c + Vector2(0, 16)).snapped(Vector2(16, 16))
-		ok = bld_ok(bmove.b, at3)
-		Art.piece(self, bmove.b.p, at3, float(bmove.b.s), Color(0.7, 1.0, 0.7, 0.75) if ok else Color(1.0, 0.5, 0.5, 0.6))
-		draw_rect(bld_rect(bmove.b, at3), Color(0.5, 1, 0.5, 0.6) if ok else Color(1, 0.4, 0.4, 0.6), false, 2.0)
-	var col := Color(0.5, 1.0, 0.5, 0.95) if ok else Color(1.0, 0.45, 0.4, 0.95)
-	if k == "erase": col = Color(1.0, 0.6, 0.3, 0.95)
-	draw_rect(Rect2(ed_c - Vector2(16, 16), Vector2(32, 32)), col, false, 2.0)
+func draw_editor_world(_f: Font) -> void:
+	pass
 
-func draw_editor_hud(o: Vector2, f: Font) -> void:
-	Art.panel(self, Rect2(o + Vector2(240, 600), Vector2(800, 100)), 0.94, false)
-	var n := ed_pal.size()
-	for j in range(-3, 4):
-		var idx: int = (ed_i + j + n * 4) % n
-		var k: String = ed_pal[idx]
-		var cp := o + Vector2(640 + j * 100, 636)
-		var sel := j == 0
-		draw_rect(Rect2(cp - Vector2(36, 30), Vector2(72, 60)), Color(0.95, 0.8, 0.35, 0.35) if sel else Color(0, 0, 0, 0.18))
-		if k == "move": hs(f, o, cp - o + Vector2(-30, 6), "MOVE", 16, Art.UI_INK, HORIZONTAL_ALIGNMENT_CENTER, 60.0)
-		elif k == "bmove": Art.piece(self, "tf_barn", cp + Vector2(0, 24), 0.55)
-		elif k == "erase": hs(f, o, cp - o + Vector2(-30, 6), "ERASE", 16, Art.UI_INK, HORIZONTAL_ALIGNMENT_CENTER, 60.0)
-		else:
-			var gi: Dictionary = dinfo(k)
-			if G.LAY.has(k) and gi.has("tile"): Art.piece_tl(self, String(gi.tile), cp - Vector2(16, 24), Vector2(32, 32))
-			elif G.LAY.has(k): Art.piece_tl(self, "fp_post", cp + Vector2(-6, -34), Vector2(12, 50))
-			else:
-				var ps: Vector2 = Art.piece_size(String(gi.p)) * float(gi.sc)
-				var kk: float = minf(1.0, 44.0 / maxf(ps.x, ps.y))
-				Art.piece(self, gi.p, cp + Vector2(0, 20), float(gi.sc) * kk)
-	var cur: String = ed_pal[ed_i]
-	var nm := "Move a building" if cur == "bmove" else "Move a piece" if cur == "move" else ("Erase (refund half)" if cur == "erase" else "%s   %s" % [dinfo(cur).n, G.place_cost_text(dinfo(cur))])
-	hs(f, o, Vector2(250, 618), nm + "     Gold: %d     Decor %d/80" % [G.s.gold, decor_count()], 16, Art.UI_INK, HORIZONTAL_ALIGNMENT_LEFT, 500.0)
-	hs(f, o, Vector2(250, 692), "Move cursor: stick / WASD / mouse    Place: Interact / click (hold to paint)    Erase: Attack / right-click    Palette: Block / Next element    Exit: Lock-on / Esc", 13, Art.UI_INK, HORIZONTAL_ALIGNMENT_LEFT, 790.0)
+func draw_editor_hud(_o: Vector2, _f: Font) -> void:
+	pass
 
 func place_cancel() -> void:
 	toast("Left where it was.", 1.0); place = {}; mode = "play"
@@ -2796,9 +2663,9 @@ func draw_machine_state(dc: Dictionary, f: Font) -> void:
 	var inn: String = String(dc.get("in", ""))
 	if inn == "": return
 	if int(dc.get("days", 0)) <= 0:
-		draw_circle(at + Vector2(0, -58), 9, Art.UI_BRASS); draw_string(f, at + Vector2(-6, -52), "!", HORIZONTAL_ALIGNMENT_CENTER, 12, 15, Art.UI_BRASS_INK)
+		draw_circle(at + Vector2(0, -58), 9, Art.UI_BRASS); Art.ds(self, f, at + Vector2(-6, -52), "!", HORIZONTAL_ALIGNMENT_CENTER, 12, 15, Art.UI_BRASS_INK)
 	else:
-		draw_string(f, at + Vector2(-40, -54), "%dd" % int(dc.days), HORIZONTAL_ALIGNMENT_CENTER, 80, 12, Color(1, 1, 1, 0.85))
+		Art.ds(self, f, at + Vector2(-40, -54), "%dd" % int(dc.days), HORIZONTAL_ALIGNMENT_CENTER, 80, 12, Color(1, 1, 1, 0.85))
 
 func machine_menu(i: int) -> void:
 	var d: Dictionary = G.s.decor[i]
@@ -4269,8 +4136,8 @@ func draw_festival() -> void:
 	Art.piece(self, "a9_stall", FEST_POS + Vector2(0, 20), 1.6)
 	var f2: Font = ThemeDB.fallback_font
 	Art.person(self, "hl_F121", FEST_POS + Vector2(140, 38), Vector2.LEFT, false, float(Time.get_ticks_msec()))
-	draw_string(f2, FEST_POS + Vector2(100, -10), "Vesper", HORIZONTAL_ALIGNMENT_CENTER, 80, 11, Color(1, 1, 1, 0.85))
-	draw_string(f2, FEST_POS + Vector2(-110, -70), String(G.FEST[G.fest_key()].n), HORIZONTAL_ALIGNMENT_CENTER, 220, 16, Color("ffe08a"))
+	Art.ds(self, f2, FEST_POS + Vector2(100, -10), "Vesper", HORIZONTAL_ALIGNMENT_CENTER, 80, 11, Color(1, 1, 1, 0.85))
+	Art.ds(self, f2, FEST_POS + Vector2(-110, -70), String(G.FEST[G.fest_key()].n), HORIZONTAL_ALIGNMENT_CENTER, 220, 16, Color("ffe08a"))
 
 func draw_glade_gate() -> void:
 	if not Rect2(cam.position - Vector2(760, 440), Vector2(1520, 880)).has_point(GLADE_DOOR): return
@@ -4283,13 +4150,13 @@ func draw_wild_gates() -> void:
 		Art.piece(self, "cl_apple", ORCHARD_DOOR + Vector2(-46, 8), 1.1)
 		Art.piece(self, "cl_pear", ORCHARD_DOOR + Vector2(46, 2), 1.1)
 		Art.piece(self, "a13_post", ORCHARD_DOOR + Vector2(0, 6), 0.9)
-		draw_string(ThemeDB.fallback_font, ORCHARD_DOOR + Vector2(-80, -58), "The Old Orchard", HORIZONTAL_ALIGNMENT_CENTER, 160, 13, Color("ffe08a"))
+		Art.ds(self, ThemeDB.fallback_font, ORCHARD_DOOR + Vector2(-80, -58), "The Old Orchard", HORIZONTAL_ALIGNMENT_CENTER, 160, 13, Color("ffe08a"))
 	if vr.has_point(FEN_DOOR):
 		for rd in 7:
 			var rp: Vector2 = FEN_DOOR + Vector2(-52.0 + float(rd) * 17.0, 10.0 + sin(float(rd)) * 6.0)
 			Art.piece(self, "cl_tuft", rp, 0.8, Color(0.78, 0.84, 0.56))
 		Art.piece(self, "a13_post", FEN_DOOR + Vector2(0, 6), 0.9)
-		draw_string(ThemeDB.fallback_font, FEN_DOOR + Vector2(-80, -58), "The Hollow Fen", HORIZONTAL_ALIGNMENT_CENTER, 160, 13, Color("ffe08a"))
+		Art.ds(self, ThemeDB.fallback_font, FEN_DOOR + Vector2(-80, -58), "The Hollow Fen", HORIZONTAL_ALIGNMENT_CENTER, 160, 13, Color("ffe08a"))
 
 func draw_museum_gate() -> void:
 	if not Rect2(cam.position - Vector2(760, 440), Vector2(1520, 880)).has_point(MUSEUM_DOOR): return
@@ -4372,7 +4239,7 @@ func draw_cart_stops() -> void:
 			# a little wooden sign: this stop can be restored
 			draw_rect(Rect2(cp.x - 2, cp.y - 30, 4, 34), Color("4a3018"))
 			draw_rect(Rect2(cp.x - 22, cp.y - 40, 44, 18), Color("2e1e10")); draw_rect(Rect2(cp.x - 21, cp.y - 39, 42, 16), Color("9a6a3a"))
-			draw_string(ThemeDB.fallback_font, Vector2(cp.x - 21, cp.y - 27), "CART", HORIZONTAL_ALIGNMENT_CENTER, 42, 10, Color("2e1e10"))
+			Art.ds(self, ThemeDB.fallback_font, Vector2(cp.x - 21, cp.y - 27), "CART", HORIZONTAL_ALIGNMENT_CENTER, 42, 10, Color("2e1e10"))
 
 func moon_pool_ready() -> bool:
 	return float(G.s.time) >= 23.0 and not G.flag_get("moon_pool") and G.s.get("gotfish", true)
@@ -4617,7 +4484,7 @@ func draw_room(f: Font) -> void:
 		for mi in 6:
 			if not baked: draw_rect(Rect2(606.0 + float(mi) * 12.0, 598, 7, 18), Color("7d5a30"))
 		if not baked: draw_rect(Rect2(598, 592, 84, 30), Color("241a10"), false, 2.0)
-		draw_string(f, Vector2(440, 118 if baked else 134), rd.n.capitalize(), HORIZONTAL_ALIGNMENT_CENTER, 400, 16, Color("f0e0c0"))
+		Art.ds(self, f, Vector2(440, 118 if baked else 134), rd.n.capitalize(), HORIZONTAL_ALIGNMENT_CENTER, 400, 16, Color("f0e0c0"))
 	if room == "glade":
 		for hi2 in G.GLADE_HERBS:
 			if G.glade_herb_ready(hi2): Art.piece(self, G.forage_node(String(G.glade_herb_item(hi2))), glade_herb_pos(hi2), 1.6)
@@ -4651,12 +4518,12 @@ func draw_room(f: Font) -> void:
 				var sps: Vector2 = stable_spot(e.i)
 				draw_circle(sps + Vector2(0, 2), 9, Color(0, 0, 0, 0.2))
 				Art.animal(self, String(sph.sh), sps + Vector2(0, 6), Vector2.DOWN, false, tms + e.i * 200.0, 1.7)
-				draw_string(f, sps + Vector2(-40, -36), String(sph.name) + ("  (with you)" if e.i == G.pet_active() else ""), HORIZONTAL_ALIGNMENT_CENTER, 120, 11, Color(1, 1, 1, 0.85))
+				Art.ds(self, f, sps + Vector2(-40, -36), String(sph.name) + ("  (with you)" if e.i == G.pet_active() else ""), HORIZONTAL_ALIGNMENT_CENTER, 120, 11, Color(1, 1, 1, 0.85))
 			"wpet":
 				var wph: Dictionary = G.pets()[G.pet_active()]
 				draw_circle(pet_pos + Vector2(0, 2), 9, Color(0, 0, 0, 0.2))
 				Art.animal(self, String(wph.sh), pet_pos + Vector2(0, 6), pet_face, pet_moving, tms, 1.5)
-				draw_string(f, pet_pos + Vector2(-40, -34), String(wph.name), HORIZONTAL_ALIGNMENT_CENTER, 80, 11, Color(1, 1, 1, 0.8))
+				Art.ds(self, f, pet_pos + Vector2(-40, -34), String(wph.name), HORIZONTAL_ALIGNMENT_CENTER, 80, 11, Color(1, 1, 1, 0.8))
 			"ghost": draw_place(f)
 			"vx": vx_draw_ds(e, f, tms)
 			"p": Art.piece(self, e.d[0], Vector2(e.d[1], e.d[2]), e.d[3])
@@ -5624,11 +5491,11 @@ func draw_tutorial(o: Vector2, f: Font) -> void:
 	if tut < 0 or mode != "play" or room != "": return
 	var r := Rect2(o + Vector2(340, 86), Vector2(600, 74))
 	Art.panel(self, r, 0.92)
-	draw_string(f, r.position + Vector2(16, 24), "TUTORIAL  %d / %d  -  %s" % [tut + 1, TUT_STEPS.size(), TUT_STEPS[tut][0]], HORIZONTAL_ALIGNMENT_LEFT, 560, 15, Art.UI_BRASS)
-	draw_multiline_string(f, r.position + Vector2(16, 46), TUT_STEPS[tut][1], HORIZONTAL_ALIGNMENT_LEFT, 570, 15, 2, Art.UI_INK)
+	Art.ds(self, f, r.position + Vector2(16, 24), "TUTORIAL  %d / %d  -  %s" % [tut + 1, TUT_STEPS.size(), TUT_STEPS[tut][0]], HORIZONTAL_ALIGNMENT_LEFT, 560, 15, Art.UI_BRASS)
+	Art.dms(self, f, r.position + Vector2(16, 46), TUT_STEPS[tut][1], HORIZONTAL_ALIGNMENT_LEFT, 570, 15, 2, Art.UI_INK)
 	var sk := Rect2(o + TUT_SKIP.position, TUT_SKIP.size)
 	draw_rect(sk, Color(0, 0, 0, 0.55)); draw_rect(sk, Color(Art.UI_BRASS, 0.7), false, 1.5)
-	draw_string(f, sk.position + Vector2(0, 21), "Skip tutorial  (%s)" % ("R3" if Inp.pad_last else "K"), HORIZONTAL_ALIGNMENT_CENTER, sk.size.x, 14, Art.UI_INK)
+	Art.ds(self, f, sk.position + Vector2(0, 21), "Skip tutorial  (%s)" % ("R3" if Inp.pad_last else "K"), HORIZONTAL_ALIGNMENT_CENTER, sk.size.x, 14, Art.UI_INK)
 
 func awaken(i: int) -> void:
 	var first: bool = not G.s.ch1_done
@@ -6273,9 +6140,15 @@ func pause_menu() -> void:
 					G.s.pos = pos_arr(); G.save(); Tr.scene("res://hub.tscn")
 		return false)
 
+func comfort_menu() -> void:
+	open_menu("Reading and comfort", Save.comfort_rows().map(func(r): return {"label": r[0], "id": r[1]}) + [{"label": "Back", "id": "b"}], func(a):
+		if a == "b": call_deferred("options_menu")
+		else: Save.comfort_flip(a); call_deferred("comfort_menu")
+		return false)
+
 func options_menu() -> void:
 	open_menu("Options", [{"label": Mus.label(), "id": "mus"}, {"label": Sfx.label(), "id": "sfx"}, {"label": "Window: %s" % ("fullscreen" if Save.is_fullscreen() else "windowed"), "id": "full"},
-		{"label": Save.fps_label(), "id": "fps"}, {"label": Save.descend_label(), "id": "desc"}, {"label": "Controls", "id": "ctl"}, {"label": "Set your own buttons", "id": "rb"}, {"label": Inp.check_label(), "id": "chk"}, {"label": "Your name: %s" % (G.hero_name() if G.hero_name() != "" else "(none)"), "id": "nm"}, {"label": "Replay the tutorial", "id": "tut"}, {"label": "Credits", "id": "cred"}, {"label": "Save now", "id": "save"}, {"label": "Back", "id": "b"}], func(a):
+		{"label": Save.fps_label(), "id": "fps"}, {"label": Save.descend_label(), "id": "desc"}, {"label": "Reading and comfort", "id": "comf"}, {"label": "Controls", "id": "ctl"}, {"label": "Set your own buttons", "id": "rb"}, {"label": Inp.check_label(), "id": "chk"}, {"label": "Your name: %s" % (G.hero_name() if G.hero_name() != "" else "(none)"), "id": "nm"}, {"label": "Replay the tutorial", "id": "tut"}, {"label": "Credits", "id": "cred"}, {"label": "Save now", "id": "save"}, {"label": "Back", "id": "b"}], func(a):
 		match a:
 			"mus": Mus.cycle(); call_deferred("options_menu")
 			"sfx": Sfx.cycle(); Sfx.play("coin", -4.0); call_deferred("options_menu")
@@ -6295,6 +6168,7 @@ func options_menu() -> void:
 			"fps":
 				Save.cycle_fps()
 				call_deferred("options_menu")
+			"comf": call_deferred("comfort_menu")
 			"ctl": panel_kind = "controls"; mode = "panel"
 			"chk": Inp.toggle_check(); call_deferred("options_menu")
 			"rb":
@@ -6426,7 +6300,7 @@ func draw_panel(o: Vector2, f: Font) -> void:
 		for i in TABS.size():
 			var r := Rect2(o + Vector2(tx0 + i * 140.0, 40), Vector2(132, 36))
 			Art.button(self, r, TABS[i] == panel_kind)
-			draw_string(f, r.position + Vector2(0, 24), TAB_N[TABS[i]], HORIZONTAL_ALIGNMENT_CENTER, 132, 16, Art.UI_BRASS_INK if TABS[i] == panel_kind else Art.UI_INK)
+			Art.ds(self, f, r.position + Vector2(0, 24), TAB_N[TABS[i]], HORIZONTAL_ALIGNMENT_CENTER, 132, 16, Art.UI_BRASS_INK if TABS[i] == panel_kind else Art.UI_INK)
 		hs(f, o, Vector2(0, 706), "Tabs: LB / RB     Pages: LT / RT     Close: B / Start" if panel_kind != "bag" else "Tabs: LB / RB (with nothing held)     Close: B / Start / View", 14, Art.UI_MUTED, HORIZONTAL_ALIGNMENT_CENTER, 1280.0)
 	match panel_kind:
 		"journal": vx_draw_journal(o, f)
@@ -6695,7 +6569,7 @@ func draw_bag(o: Vector2, f: Font) -> void:
 		var lr0: Rect2 = inv_rect(30)
 		var lrr := Rect2(o + lr0.position + Vector2(2 * INV_P, 16), Vector2(6 * INV_P - 6, 28))
 		draw_rect(lrr, Color(0.05, 0.08, 0.08, 0.9)); draw_rect(lrr, Color(Art.UI_BRASS, 0.6), false, 1.5)
-		draw_string(f, lrr.position + Vector2(0, 19), "Row 4 locked  ·  Marta at the general store sells it for %dg" % G.ROW4_COST, HORIZONTAL_ALIGNMENT_CENTER, lrr.size.x, 13, Art.UI_INK)
+		Art.ds(self, f, lrr.position + Vector2(0, 19), "Row 4 locked  ·  Marta at the general store sells it for %dg" % G.ROW4_COST, HORIZONTAL_ALIGNMENT_CENTER, lrr.size.x, 13, Art.UI_INK)
 	# trash and sort
 	var tr := Rect2(o + inv_rect(INV_TRASH).position, inv_rect(INV_TRASH).size)
 	Art.button(self, tr, inv_c == INV_TRASH)
@@ -6707,7 +6581,7 @@ func draw_bag(o: Vector2, f: Font) -> void:
 	if inv_c == INV_TRASH: draw_rect(tr.grow(2), Art.UI_BRASS, false, 3.0)
 	var sr := Rect2(o + inv_rect(INV_SORT).position, inv_rect(INV_SORT).size)
 	Art.button(self, sr, inv_c == INV_SORT)
-	draw_string(f, sr.position + Vector2(0, 28), "Sort  (%s)" % Inp.glyph("block"), HORIZONTAL_ALIGNMENT_CENTER, sr.size.x, 16, Art.UI_BRASS_INK if inv_c == INV_SORT else Art.UI_INK)
+	Art.ds(self, f, sr.position + Vector2(0, 28), "Sort  (%s)" % Inp.glyph("block"), HORIZONTAL_ALIGNMENT_CENTER, sr.size.x, 16, Art.UI_BRASS_INK if inv_c == INV_SORT else Art.UI_INK)
 	# the group key
 	var gx: float = INV_X0 + 2 * INV_P + 110.0
 	for gi in GROUP_N.size():
@@ -6723,19 +6597,19 @@ func draw_bag(o: Vector2, f: Font) -> void:
 	if did != "":
 		var ic: Array = G.pack_icon(did)
 		if String(ic[0]) != "": Art.piece_tl(self, String(ic[0]), dr.position + Vector2(dr.size.x * 0.5 - 24, 10), Vector2(48, 48), ic[1])
-		else: draw_string(f, dr.position + Vector2(0, 44), "AUTO", HORIZONTAL_ALIGNMENT_CENTER, dr.size.x, 20, Art.UI_INK)
-		draw_multiline_string(f, dr.position + Vector2(8, 80), G.pack_name(did), HORIZONTAL_ALIGNMENT_CENTER, dr.size.x - 16.0, 16, 2, Art.UI_BRASS)
+		else: Art.ds(self, f, dr.position + Vector2(0, 44), "AUTO", HORIZONTAL_ALIGNMENT_CENTER, dr.size.x, 20, Art.UI_INK)
+		Art.dms(self, f, dr.position + Vector2(8, 80), G.pack_name(did), HORIZONTAL_ALIGNMENT_CENTER, dr.size.x - 16.0, 16, 2, Art.UI_BRASS)
 		var g: int = G.pack_group(did)
-		var cw: float = f.get_string_size(GROUP_N[g], HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x + 14.0
+		var cw: float = Art.tw(f, GROUP_N[g], 11) + 14.0
 		var chip := Rect2(dr.position + Vector2((dr.size.x - cw) * 0.5, 104), Vector2(cw, 16))
 		draw_rect(chip, Color(GROUP_COL[g], 0.22)); draw_rect(chip, GROUP_COL[g], false, 1.0)
-		draw_string(f, chip.position + Vector2(0, 12), GROUP_N[g].to_upper(), HORIZONTAL_ALIGNMENT_CENTER, cw, 10, GROUP_COL[g].lightened(0.25))
+		Art.ds(self, f, chip.position + Vector2(0, 12), GROUP_N[g].to_upper(), HORIZONTAL_ALIGNMENT_CENTER, cw, 10, GROUP_COL[g].lightened(0.25))
 		var ly: float = 138.0
 		for ln in pack_lines(did):
-			draw_multiline_string(f, dr.position + Vector2(10, ly), String(ln), HORIZONTAL_ALIGNMENT_LEFT, dr.size.x - 20.0, 13, 4, Art.UI_INK)
-			ly += 18.0 * ceilf(f.get_string_size(String(ln), HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x / (dr.size.x - 20.0)) + 4.0
+			Art.dms(self, f, dr.position + Vector2(10, ly), String(ln), HORIZONTAL_ALIGNMENT_LEFT, dr.size.x - 20.0, 13, 4, Art.UI_INK)
+			ly += 18.0 * ceilf(Art.tw(f, String(ln), 13) / (dr.size.x - 20.0)) + 4.0
 	else:
-		draw_multiline_string(f, dr.position + Vector2(10, 40), "An empty slot." if inv_c < 40 else ("Sorts everything: tools and weapons, seeds, crops and forage, animal products, materials, then food." if inv_c == INV_SORT else "Drop a stack here to throw it away."), HORIZONTAL_ALIGNMENT_CENTER, dr.size.x - 20.0, 13, 6, Art.UI_MUTED)
+		Art.dms(self, f, dr.position + Vector2(10, 40), "An empty slot." if inv_c < 40 else ("Sorts everything: tools and weapons, seeds, crops and forage, animal products, materials, then food." if inv_c == INV_SORT else "Drop a stack here to throw it away."), HORIZONTAL_ALIGNMENT_CENTER, dr.size.x - 20.0, 13, 6, Art.UI_MUTED)
 	# the stack in hand follows the cursor
 	if not G.held.is_empty():
 		var hc: Rect2 = inv_rect(inv_c)
@@ -6876,7 +6750,7 @@ func pg_icon(f: Font, it: Dictionary, c: Vector2, sc: float) -> void:
 		elif G.FISH.has(nm.split(" ")[0]) or nm.contains("fish") or nm.contains("fin") or nm.contains("bass") or nm.contains("eel") or nm.contains("carp") or nm.contains("salmon") or nm.contains("trout"): ic = Color("5aa8d8")
 		draw_circle(c, 14.0 * sc, Color(0, 0, 0, 0.35))
 		draw_circle(c, 12.0 * sc, ic * tint)
-		draw_string(f, c + Vector2(-12.0 * sc, 6.0 * sc), String(it.n).substr(0, 1).to_upper(), HORIZONTAL_ALIGNMENT_CENTER, 24.0 * sc, int(16.0 * sc), Art.UI_BRASS_INK)
+		Art.ds(self, f, c + Vector2(-12.0 * sc, 6.0 * sc), String(it.n).substr(0, 1).to_upper(), HORIZONTAL_ALIGNMENT_CENTER, 24.0 * sc, int(16.0 * sc), Art.UI_BRASS_INK)
 
 # draws one page of cells (the page holding sel) at x0,y0, its detail box to the right and the counter below
 func pg_draw(o: Vector2, f: Font, cells: Array, sel: int, at: Vector2, head: String = "") -> void:
@@ -6897,9 +6771,9 @@ func pg_draw(o: Vector2, f: Font, cells: Array, sel: int, at: Vector2, head: Str
 			draw_colored_polygon(PackedVector2Array([cell.position + Vector2(3, 3), cell.position + Vector2(25, 3), cell.position + Vector2(3, 25)]), cc if i != sel else cc.darkened(0.35))
 		pg_icon(f, it, cell.position + Vector2(PG_CW * 0.5, 40), 1.4)
 		var ink: Color = Art.UI_BRASS_INK if i == sel else (Art.UI_MUTED if bool(it.get("dim", false)) else Art.UI_INK)
-		draw_string(f, cell.position + Vector2(6, 88), String(it.n), HORIZONTAL_ALIGNMENT_CENTER, PG_CW - 12.0, 14, ink)
+		Art.ds(self, f, cell.position + Vector2(6, 88), String(it.n), HORIZONTAL_ALIGNMENT_CENTER, PG_CW - 12.0, 14, ink)
 		if int(it.get("c", -1)) >= 0:
-			draw_string(f, cell.position + Vector2(6, 110), "x%d" % int(it.c), HORIZONTAL_ALIGNMENT_RIGHT, PG_CW - 14.0, 15, Art.UI_BRASS_INK if i == sel else Art.UI_BRASS)
+			Art.ds(self, f, cell.position + Vector2(6, 110), "x%d" % int(it.c), HORIZONTAL_ALIGNMENT_RIGHT, PG_CW - 14.0, 15, Art.UI_BRASS_INK if i == sel else Art.UI_BRASS)
 	# the detail box: everything the cell is too small to say
 	var gw: float = PG_COLS * (PG_CW + PG_GAP) - PG_GAP
 	var gh: float = PG_ROWS * (PG_CH + PG_GAP) - PG_GAP
@@ -6908,24 +6782,24 @@ func pg_draw(o: Vector2, f: Font, cells: Array, sel: int, at: Vector2, head: Str
 	draw_rect(dr, Art.UI_LINE, false, 1.5)
 	var sit: Dictionary = cells[sel]
 	pg_icon(f, sit, dr.position + Vector2(dr.size.x * 0.5, 58), 2.2)
-	draw_multiline_string(f, dr.position + Vector2(12, 128), String(sit.n), HORIZONTAL_ALIGNMENT_CENTER, dr.size.x - 24.0, 18, 2, Art.UI_BRASS)
+	Art.dms(self, f, dr.position + Vector2(12, 128), String(sit.n), HORIZONTAL_ALIGNMENT_CENTER, dr.size.x - 24.0, 18, 2, Art.UI_BRASS)
 	var ly: float = 176.0
 	if sit.has("cat"):
 		var cc2: Color = Art.CAT_COL.get(String(sit.cat), Art.UI_MUTED)
-		var cw: float = f.get_string_size(String(sit.cat), HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 16.0
+		var cw: float = Art.tw(f, String(sit.cat), 12) + 16.0
 		var cr := Rect2(dr.position + Vector2((dr.size.x - cw) * 0.5, 160), Vector2(cw, 18))
 		draw_rect(cr, Color(cc2, 0.22)); draw_rect(cr, cc2, false, 1.0)
-		draw_string(f, cr.position + Vector2(0, 13), String(sit.cat).to_upper(), HORIZONTAL_ALIGNMENT_CENTER, cw, 11, cc2.lightened(0.25))
+		Art.ds(self, f, cr.position + Vector2(0, 13), String(sit.cat).to_upper(), HORIZONTAL_ALIGNMENT_CENTER, cw, 11, cc2.lightened(0.25))
 		ly = 200.0
 	for ln in sit.get("lines", []):
-		draw_multiline_string(f, dr.position + Vector2(14, ly), String(ln), HORIZONTAL_ALIGNMENT_LEFT, dr.size.x - 28.0, 14, 4, Art.UI_INK)
-		ly += 18.0 * float(mini(4, 1 + int(f.get_string_size(String(ln), HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x / maxf(1.0, dr.size.x - 28.0)))) + 6.0
+		Art.dms(self, f, dr.position + Vector2(14, ly), String(ln), HORIZONTAL_ALIGNMENT_LEFT, dr.size.x - 28.0, 14, 4, Art.UI_INK)
+		ly += 18.0 * float(mini(4, 1 + int(Art.tw(f, String(ln), 14) / maxf(1.0, dr.size.x - 28.0)))) + 6.0
 	# the page counter, with the book or section name when there is one
 	var pages: int = pg_pages(n)
 	var foot: String = ("%s   ·   " % head) if head != "" else ""
 	foot += "Page %d of %d" % [p + 1, pages]
 	if pages > 1: foot += "     LT / RT, or walk off the edge, to turn the page"
-	draw_string(f, o + at + Vector2(0, gh + 28.0), foot, HORIZONTAL_ALIGNMENT_LEFT, gw + 220.0, 14, Art.UI_MUTED)
+	Art.ds(self, f, o + at + Vector2(0, gh + 28.0), foot, HORIZONTAL_ALIGNMENT_LEFT, gw + 220.0, 14, Art.UI_MUTED)
 
 func draw_skills(o: Vector2, f: Font) -> void:
 	Art.panel(self, Rect2(o + Vector2(190, 90), Vector2(900, 540)), 0.97)
@@ -6934,7 +6808,7 @@ func draw_skills(o: Vector2, f: Font) -> void:
 		var y: float = 140.0 + i * 92.0
 		var lv: int = G.skill(k)
 		hs(f, o, Vector2(230, y), G.SKILL_N[k], 22, Art.UI_INK)
-		draw_multiline_string(f, o + Vector2(230, y + 22), G.SKILL_PERK[k], HORIZONTAL_ALIGNMENT_LEFT, 310, 13, 2, Art.UI_MUTED)
+		Art.dms(self, f, o + Vector2(230, y + 22), G.SKILL_PERK[k], HORIZONTAL_ALIGNMENT_LEFT, 310, 13, 2, Art.UI_MUTED)
 		for s2 in 10:
 			var r := Rect2(o + Vector2(560 + s2 * 34, y - 20), Vector2(28, 28))
 			draw_rect(r, Art.UI_BRASS if s2 < lv else Color(0, 0, 0, 0.4))
@@ -6956,18 +6830,18 @@ func draw_social(o: Vector2, f: Font) -> void:
 		var r := Rect2(o + Vector2(208.0 + float(i % 2) * 434.0, 108.0 + float(i / 2) * 102.0), Vector2(430, 96))
 		Art.button(self, r, false)
 		Art.person(self, G.npc_sheet(id), r.position + Vector2(42, 74), Vector2.DOWN, false, 0.0)
-		draw_string(f, r.position + Vector2(82, 27), G.NPCS[id].n, HORIZONTAL_ALIGNMENT_LEFT, 190, 18, Art.UI_INK)
+		Art.ds(self, f, r.position + Vector2(82, 27), G.NPCS[id].n, HORIZONTAL_ALIGNMENT_LEFT, 190, 18, Art.UI_INK)
 		var bd: int = int(G.BDAYS.get(id, 0))
-		if bd > 0: draw_string(f, r.position + Vector2(270, 26), "Birthday %s %d" % [G.SEASONS[(bd - 1) / G.SEASON_DAYS], (bd - 1) % G.SEASON_DAYS + 1], HORIZONTAL_ALIGNMENT_RIGHT, 146, 13, Art.UI_MUTED)
+		if bd > 0: Art.ds(self, f, r.position + Vector2(270, 26), "Birthday %s %d" % [G.SEASONS[(bd - 1) / G.SEASON_DAYS], (bd - 1) % G.SEASON_DAYS + 1], HORIZONTAL_ALIGNMENT_RIGHT, 146, 13, Art.UI_MUTED)
 		var h: int = G.hearts(id)
 		for k in 10:
 			var hc := r.position + Vector2(90 + k * 20, 42)
 			draw_circle(hc, 7, Color(0.15, 0.05, 0.05)); if k < h: draw_circle(hc, 6, Color("e0384a"))
 		var wh: String = npc_whereabouts(id) if npc_at(id) != "work" else String(AT_WORK.get(id, "in"))
-		draw_string(f, r.position + Vector2(82, 66), wh.substr(0, 1).to_upper() + wh.substr(1), HORIZONTAL_ALIGNMENT_LEFT, 334, 14, Art.UI_INK)
+		Art.ds(self, f, r.position + Vector2(82, 66), wh.substr(0, 1).to_upper() + wh.substr(1), HORIZONTAL_ALIGNMENT_LEFT, 334, 14, Art.UI_INK)
 		var tk: bool = G.s.talked.get(id, false)
 		var gf: bool = G.s.gifted.get(id, false)
-		draw_string(f, r.position + Vector2(82, 85), ("Talked today" if tk else "Not talked to today") + "   ·   " + ("Gift given" if gf else "No gift today"), HORIZONTAL_ALIGNMENT_LEFT, 334, 13, Art.UI_BRASS if tk and gf else Art.UI_MUTED)
+		Art.ds(self, f, r.position + Vector2(82, 85), ("Talked today" if tk else "Not talked to today") + "   ·   " + ("Gift given" if gf else "No gift today"), HORIZONTAL_ALIGNMENT_LEFT, 334, 13, Art.UI_BRASS if tk and gf else Art.UI_MUTED)
 
 func draw_calendar(o: Vector2, f: Font) -> void:
 	Art.panel(self, Rect2(o + Vector2(190, 90), Vector2(900, 540)), 0.97)
@@ -6983,7 +6857,7 @@ func draw_calendar(o: Vector2, f: Font) -> void:
 			var r := Rect2(o + Vector2(286 + float(d) * cw, 160 + se * ch), Vector2(cw - 4.0, ch - 16.0))
 			Art.button(self, r, dn == doy)
 			var col: Color = Art.UI_BRASS_INK if dn == doy else Art.UI_INK
-			draw_string(f, r.position + Vector2(5, 17), str(d + 1), HORIZONTAL_ALIGNMENT_LEFT, 40, 14, col)
+			Art.ds(self, f, r.position + Vector2(5, 17), str(d + 1), HORIZONTAL_ALIGNMENT_LEFT, 40, 14, col)
 			var line := ""
 			if dn % 7 == 0: line = "Fair"
 			if d + 1 == G.EV_DAY: line = String(G.EVENTS[se].short)
@@ -6992,7 +6866,7 @@ func draw_calendar(o: Vector2, f: Font) -> void:
 				if int(G.BDAYS[id]) == dn:
 					line = ("Dani" if id == "dani" else String(G.NPCS[id].n).split(" ")[0]) + "'s"
 					Art.person(self, "npc_dani" if id == "dani" else G.npc_sheet(id), r.position + Vector2(27, 70), Vector2.DOWN, false, 0.0, 1.5)
-			if line != "": draw_multiline_string(f, r.position + Vector2(4, 88), line, HORIZONTAL_ALIGNMENT_LEFT, cw - 10.0, 10, 2, col)
+			if line != "": Art.dms(self, f, r.position + Vector2(4, 88), line, HORIZONTAL_ALIGNMENT_LEFT, cw - 10.0, 10, 2, col)
 	hs(f, o, Vector2(190, 614), "Lantern Fair every seventh day   ·   a small day on day %d and a festival on day %d of each season   ·   birthdays marked" % [G.EV_DAY, G.FEST_DAY], 13, Art.UI_MUTED, HORIZONTAL_ALIGNMENT_CENTER, 900.0)
 
 func draw_summary(o: Vector2, f: Font) -> void:
@@ -7045,7 +6919,7 @@ func draw_map(o: Vector2, f: Font) -> void:
 	var lab := func(p: Vector2, s: String, c: Color):
 		var dp: Vector2 = mr.position + p * sc
 		draw_circle(dp, 5, Color(0, 0, 0, 0.7)); draw_circle(dp, 4, c)
-		var tw: float = f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 4.0
+		var tw: float = Art.tw(f, s, 12) + 4.0
 		var cands: Array = [Vector2(-tw * 0.5, -22), Vector2(-tw * 0.5, 6), Vector2(8, -8), Vector2(-tw - 8.0, -8), Vector2(-tw * 0.5, -36), Vector2(-tw * 0.5, 20)]
 		var pick: Rect2 = Rect2(dp + Vector2(cands[0]), Vector2(tw, 15))
 		for cv in cands:
@@ -7057,7 +6931,7 @@ func draw_map(o: Vector2, f: Font) -> void:
 		placed.append(pick)
 		pick.position.x = clampf(pick.position.x, mr.position.x + 2.0, mr.end.x - tw - 2.0)
 		draw_rect(pick, Color(0.04, 0.08, 0.07, 0.62))
-		draw_string(f, pick.position + Vector2(2, 12), s, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Art.UI_INK)
+		Art.ds(self, f, pick.position + Vector2(2, 12), s, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Art.UI_INK)
 	if map_sub == 1: vx_map_people(o, mr, sc, f, lab); return
 	lab.call(HOUSE_DOOR, "Home", Art.UI_BRASS)
 	lab.call(MINE_DOOR, "Mountain pass", Art.UI_INK)
@@ -7094,11 +6968,11 @@ func draw_map(o: Vector2, f: Font) -> void:
 		draw_arc(mr.position + gp * sc, pulse, 0, TAU, 16, Art.UI_BRASS, 3.0)
 	var pp: Vector2 = room_out if room != "" else P.pos
 	draw_circle(mr.position + pp * sc, 6, Color.WHITE); draw_circle(mr.position + pp * sc, 4, Color("e0384a"))
-	draw_string(f, Vector2(o.x + 40.0, mr.end.y + 32), "You (red)   Goal (brass ring)   Rune circles glow when awake   Dug-up secret (gold cross)   LT / RT: who's where", HORIZONTAL_ALIGNMENT_CENTER, 1200.0, 14, Art.UI_MUTED)
+	Art.ds(self, f, Vector2(o.x + 40.0, mr.end.y + 32), "You (red)   Goal (brass ring)   Rune circles glow when awake   Dug-up secret (gold cross)   LT / RT: who's where", HORIZONTAL_ALIGNMENT_CENTER, 1200.0, 14, Art.UI_MUTED)
 	var sline: String = "Secrets turned over: %d of %d." % [G.secrets_found(), G.secrets_total()]
 	if G.pet_active() < 0: sline += "  A companion would sniff the rest out for you."
 	elif scent >= 0: sline += "  %s keeps pulling toward %s." % [String(G.pets()[G.pet_active()].name), String(G.OSECRETS[scent].where)]
-	draw_string(f, Vector2(o.x + 40.0, mr.end.y + 52), sline, HORIZONTAL_ALIGNMENT_CENTER, 1200.0, 14, Art.UI_BRASS)
+	Art.ds(self, f, Vector2(o.x + 40.0, mr.end.y + 52), sline, HORIZONTAL_ALIGNMENT_CENTER, 1200.0, 14, Art.UI_BRASS)
 func look_menu() -> void:
 	if not G.s.has("look"): G.s["look"] = [0, 1, 0, 1]
 	var l: Array = G.s.look
@@ -7298,7 +7172,7 @@ func draw_npc_bubbles(f: Font) -> void:
 		var r := Rect2(np.x - w * 0.5, np.y - 72.0 - ts.y, w, ts.y + 8.0)
 		draw_rect(r.grow(2), Color(0.1, 0.07, 0.03, 0.85 * a)); draw_rect(r, Color(0.96, 0.92, 0.8, 0.95 * a))
 		draw_colored_polygon(PackedVector2Array([Vector2(np.x - 5, r.end.y), Vector2(np.x + 5, r.end.y), Vector2(np.x, r.end.y + 7)]), Color(0.96, 0.92, 0.8, 0.95 * a))
-		draw_multiline_string(f, r.position + Vector2(9, 4.0 + f.get_ascent(15)), String(b.s), HORIZONTAL_ALIGNMENT_CENTER, w - 18.0, 15, -1, Color(0.15, 0.1, 0.04, a))
+		Art.dms(self, f, r.position + Vector2(9, 4.0 + f.get_ascent(15)), String(b.s), HORIZONTAL_ALIGNMENT_CENTER, w - 18.0, 15, -1, Color(0.15, 0.1, 0.04, a))
 
 # a small activity cue (chatting dots, fishing line) over a villager
 func draw_npc_cue(id: String, np: Vector2, f: Font) -> void:
@@ -7326,8 +7200,8 @@ func label_fade(at: Vector2, near: float = 90.0, far: float = 170.0) -> float:
 
 func draw_fade_label(f: Font, at: Vector2, text: String, a: float, w: float = 200.0, sz: int = 14, col: Color = Color(1, 1, 1)) -> void:
 	if a <= 0.015 or text == "": return
-	draw_string(f, at + Vector2(1, 1), text, HORIZONTAL_ALIGNMENT_CENTER, w, sz, Color(0, 0, 0, a * 0.6))
-	draw_string(f, at, text, HORIZONTAL_ALIGNMENT_CENTER, w, sz, Color(col, a))
+	Art.ds(self, f, at + Vector2(1, 1), text, HORIZONTAL_ALIGNMENT_CENTER, w, sz, Color(0, 0, 0, a * 0.6))
+	Art.ds(self, f, at, text, HORIZONTAL_ALIGNMENT_CENTER, w, sz, Color(col, a))
 
 # wayfinding tags ("Lanternrest village", "To the Lost Temple", ...) are background/UI hints, not
 # physical objects, so they're queued here and flushed once at the very end of draw_world instead of
@@ -7535,7 +7409,7 @@ func draw_world(o: Vector2, f: Font) -> void:
 			draw_mine_mouth(vis)
 			draw_treeline(vis)
 		# farm: house, bin, field
-		draw_string(f, Vector2(500, 680), "Shipping bin", HORIZONTAL_ALIGNMENT_CENTER, 120, 13, Color(1, 1, 1, 0.85))      # the bin itself is in world_dig.gd
+		Art.ds(self, f, Vector2(500, 680), "Shipping bin", HORIZONTAL_ALIGNMENT_CENTER, 120, 13, Color(1, 1, 1, 0.85))      # the bin itself is in world_dig.gd
 		draw_field(f)
 		draw_pen()
 	_pm("farm range, mine mouth, field")
@@ -7563,7 +7437,7 @@ func draw_world(o: Vector2, f: Font) -> void:
 	draw_bowl()
 	if G.s.get("mail", []).size() > 0:
 		var bb := float(Time.get_ticks_msec()) / 300.0
-		draw_circle(Vector2(500, 584 + sin(bb) * 3.0), 10, Art.UI_BRASS); draw_string(f, Vector2(494, 590 + sin(bb) * 3.0), "!", HORIZONTAL_ALIGNMENT_CENTER, 12, 16, Art.UI_BRASS_INK)
+		draw_circle(Vector2(500, 584 + sin(bb) * 3.0), 10, Art.UI_BRASS); Art.ds(self, f, Vector2(494, 590 + sin(bb) * 3.0), "!", HORIZONTAL_ALIGNMENT_CENTER, 12, 16, Art.UI_BRASS_INK)
 	# scarecrows and sprinklers on the plots near the screen (an 800-plot farm is not walked every frame)
 	var pvis: Rect2 = vis.grow(60)
 	for pk2 in G.s.plots:
@@ -7596,7 +7470,7 @@ func draw_world(o: Vector2, f: Font) -> void:
 	if not on_farm:
 		Art.piece(self, "cl_well", WELL, 1.0)
 		for fp in FOUNTAINS: draw_fountain(fp)
-		draw_string(f, WELL + Vector2(-50, 53), "Well", HORIZONTAL_ALIGNMENT_CENTER, 100, 14, Color(1, 1, 1, 0.8))
+		Art.ds(self, f, WELL + Vector2(-50, 53), "Well", HORIZONTAL_ALIGNMENT_CENTER, 100, 14, Color(1, 1, 1, 0.8))
 		draw_pond(f)
 	# gate
 	draw_rect(Rect2(GATE.x - 46, GATE.y - 96, 92, 100), Color("0c0814") if G.s.ch1_done else Color("2a2a34"))
@@ -7674,7 +7548,7 @@ func draw_world(o: Vector2, f: Font) -> void:
 					continue
 				draw_circle(P.pos + Vector2(0, 2), 12, Color(0, 0, 0, 0.22))
 				Art.el_aura(self, P.pos + Vector2(0, 4), G.el_col(), 18.0)
-				if not (w_inv > 0.0 and int(w_inv * 14.0) % 2 == 0): draw_me(P.pos + Vector2(0, 8), tms)
+				if Save.calm() or not (w_inv > 0.0 and int(w_inv * 14.0) % 2 == 0): draw_me(P.pos + Vector2(0, 8), tms)
 				if w_block:
 					var sa: float = P.face.angle()
 					draw_arc(P.pos + Vector2(0, -8), 30, sa - 0.9, sa + 0.9, 12, Color("9fd8ff") if w_parry > 0.0 else Art.UI_BRASS, 6.0)
@@ -7715,7 +7589,7 @@ func draw_world(o: Vector2, f: Font) -> void:
 				var pp0: Dictionary = G.pets()[G.pet_active()]
 				draw_circle(pet_pos + Vector2(0, 2), 9, Color(0, 0, 0, 0.2))
 				Art.animal(self, String(pp0.sh), pet_pos + Vector2(0, 6), pet_face, pet_moving, float(Time.get_ticks_msec()), 1.5)
-				draw_string(f, pet_pos + Vector2(-40, -34), String(pp0.name), HORIZONTAL_ALIGNMENT_CENTER, 80, 11, Color(1, 1, 1, 0.8))
+				Art.ds(self, f, pet_pos + Vector2(-40, -34), String(pp0.name), HORIZONTAL_ALIGNMENT_CENTER, 80, 11, Color(1, 1, 1, 0.8))
 			"animal":
 				var an: Dictionary = apos[d.i]
 				var ah: Dictionary = G.s.herd[d.i]
@@ -7734,8 +7608,8 @@ func draw_world(o: Vector2, f: Font) -> void:
 				if ride:
 					Art.person(self, G.look_sheet(), P.pos + Vector2(0, -6), P.face, false, float(Time.get_ticks_msec()))
 					continue
-				if ah.ready: draw_circle(an.pos + Vector2(0, -44), 7, Color("ffe08a")); draw_string(f, an.pos + Vector2(-5, -39), "!", HORIZONTAL_ALIGNMENT_LEFT, 12, 13, Color("5a3a08"))
-				elif not ah.fed: draw_string(f, an.pos + Vector2(-20, -38), "hungry", HORIZONTAL_ALIGNMENT_CENTER, 40, 11, Color(1, 0.8, 0.6, 0.9))
+				if ah.ready: draw_circle(an.pos + Vector2(0, -44), 7, Color("ffe08a")); Art.ds(self, f, an.pos + Vector2(-5, -39), "!", HORIZONTAL_ALIGNMENT_LEFT, 12, 13, Color("5a3a08"))
+				elif not ah.fed: Art.ds(self, f, an.pos + Vector2(-20, -38), "hungry", HORIZONTAL_ALIGNMENT_CENTER, 40, 11, Color(1, 0.8, 0.6, 0.9))
 			"npc":
 				var n: Dictionary = G.NPCS[d.id]
 				var np: Vector2 = npc_pos(d.id)
@@ -8383,7 +8257,7 @@ func draw_pass(f: Font) -> void:
 		draw_polyline(PackedVector2Array([Vector2(ex - 16, ey - wv), Vector2(ex - 5, ey - 4), Vector2(ex, ey), Vector2(ex + 5, ey - 4), Vector2(ex + 16, ey - wv)]), Color("2a2622"), 2.5)
 	var ty0: float = camy - 360.0
 	Art.tag(self, Rect2(540, ty0 + 20.0, 200, 26))
-	draw_string(f, Vector2(540, ty0 + 39.0), "The Mountain Pass", HORIZONTAL_ALIGNMENT_CENTER, 200, 14, Art.UI_BRASS_INK)
+	Art.ds(self, f, Vector2(540, ty0 + 39.0), "The Mountain Pass", HORIZONTAL_ALIGNMENT_CENTER, 200, 14, Art.UI_BRASS_INK)
 
 const FOUNTAINS := [Vector2(700, 2860)]   # v0.57: the middle of Hall Green
 func draw_fountain(at: Vector2) -> void:
@@ -8401,7 +8275,7 @@ func draw_pond(f: Font) -> void:
 	Art.piece(self, "cl_tuft", c + Vector2(-112, 20), 1.1); Art.piece(self, "cl_tuftg", c + Vector2(-96, 66), 1.0)
 	Art.piece(self, "cl_tuft", c + Vector2(110, -10), 1.1); Art.piece(self, "cl_tuftg", c + Vector2(94, 60), 1.0)
 	Art.piece(self, "tf_canoe", c + Vector2(64, 74), 2.0)   # moored in the shallows, not beached on the grass
-	draw_string(f, c + Vector2(-100, -128), "Pond", HORIZONTAL_ALIGNMENT_CENTER, 200, 14, Color(1, 1, 1, 0.8))
+	Art.ds(self, f, c + Vector2(-100, -128), "Pond", HORIZONTAL_ALIGNMENT_CENTER, 200, 14, Color(1, 1, 1, 0.8))
 
 # ---- keep-clear (v0.54 placement audit): no tree trunk stands in the base of a building, prop, sign or stop ----
 # Trees come from half a dozen generators (the random ring, the clearing fringes, the groves, the forest
@@ -8649,7 +8523,7 @@ func draw_circle_site(i: int, f: Font) -> void:
 		var mr: float = lerp(14.0, 66.0, pr)
 		var mp: Vector2 = c + Vector2(cos(ma), sin(ma) * 0.6) * mr + Vector2(0, -pr * 34.0)
 		draw_circle(mp, 1.8 * (1.0 - pr) + 0.5, Color(col.lightened(0.3), (1.0 - pr) * (0.85 if done else 0.45)))
-	draw_string(f, c + Vector2(-100, 128), "%s circle" % G.EL_NAME[i % 4], HORIZONTAL_ALIGNMENT_CENTER, 200, 14, Color(col, 0.9))
+	Art.ds(self, f, c + Vector2(-100, 128), "%s circle" % G.EL_NAME[i % 4], HORIZONTAL_ALIGNMENT_CENTER, 200, 14, Color(col, 0.9))
 
 # each fire totem is y-sorted on its own base, so you walk behind the north ones and in front of the south ones
 func draw_circle_pillar(i: int, k: int) -> void:
@@ -8662,7 +8536,7 @@ func draw_circle_pillar(i: int, k: int) -> void:
 	draw_circle(pp + Vector2(0, -34), 7 if done else 4, Color(col, 0.9 if done else 0.45))
 
 func hs(f: Font, o: Vector2, p: Vector2, t: String, sz: int, col: Color, al: int = HORIZONTAL_ALIGNMENT_LEFT, w: float = -1.0) -> void:
-	draw_string(f, o + p, t, al, w, sz, col)
+	Art.ds(self, f, o + p, t, al, w, sz, col)
 
 
 # ---------------------------------------------------------------- HUD pieces
@@ -8675,7 +8549,7 @@ func draw_lightning(o: Vector2, tm: float) -> void:
 	if cyc != last_bolt and ph < 0.3: last_bolt = cyc; Sfx.play("boom", -8.0, 0.2)
 	if ph >= 0.45: return
 	var a: float = 1.0 - ph / 0.45
-	draw_rect(Rect2(o, Vector2(1280, 720)), Color(0.85, 0.9, 1.0, 0.45 * a))
+	draw_rect(Rect2(o, Vector2(1280, 720)), Color(0.85, 0.9, 1.0, (0.45 if not Save.calm() else 0.10) * a))
 	if ph < 0.3:
 		var r := RandomNumberGenerator.new(); r.seed = cyc * 7919 + 3
 		var p := Vector2(r.randf_range(200.0, 1080.0), 0.0)
@@ -8782,7 +8656,7 @@ func draw_hud(o: Vector2, f: Font) -> void:
 	if int(G.s.wx) == 2 and room == "" and not soak: draw_lightning(o, float(Time.get_ticks_msec()) / 1000.0)
 	var obj := objective()
 	if obj != "" and mode == "play":
-		var tw: float = minf(f.get_string_size(obj, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x, 760.0)
+		var tw: float = minf(Art.tw(f, obj, 15), 760.0)
 		var gx: float = 1270.0 - tw - 86.0
 		Art.panel(self, Rect2(o + Vector2(gx, 10), Vector2(tw + 86.0, 36)), 0.86, false)
 		Art.tag(self, Rect2(o + Vector2(gx + 8, 17), Vector2(56, 22)))
@@ -8795,7 +8669,7 @@ func draw_hud(o: Vector2, f: Font) -> void:
 		# the label sits clear of the button glyph, and steps down a size or two before it would run under it
 		var tl: String = String(target.label)
 		var tsz := 20
-		while tsz > 14 and f.get_string_size(tl, HORIZONTAL_ALIGNMENT_LEFT, -1, tsz).x > PILL.size.x - 60.0: tsz -= 2
+		while tsz > 14 and Art.tw(f, tl, tsz) > PILL.size.x - 60.0: tsz -= 2
 		hs(f, o, PILL.position + Vector2(44, 30), tl, tsz, Art.UI_BRASS_INK, HORIZONTAL_ALIGNMENT_CENTER, PILL.size.x - 52.0)
 		draw_circle(o + PILL.position + Vector2(26, 23), 13, Art.UI_BRASS_INK)
 		var gl: String = Inp.glyph("interact")
@@ -8806,12 +8680,12 @@ func draw_hud(o: Vector2, f: Font) -> void:
 		hs(f, o, Vector2(300, 666), "Move: stick / WASD     Place: Interact     Cancel: Attack", 18, Art.UI_INK, HORIZONTAL_ALIGNMENT_CENTER, 680.0)
 	if mode == "fish" and not fs.is_empty(): draw_fishing(o, f)
 	if toast_t > 0.0:
-		var tw2: float = minf(f.get_string_size(toast_s, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x + 40.0, 1000.0)
+		var tw2: float = minf(Art.tw(f, toast_s, 17) + 40.0, 1000.0)
 		var ta: float = clampf(toast_t * 4.0, 0.0, 1.0)
 		Art.panel(self, Rect2(o + Vector2(640.0 - tw2 * 0.5, 120), Vector2(tw2, 40)), 0.92 * ta, false)
 		hs(f, o, Vector2(640.0 - tw2 * 0.5, 146), toast_s, 17, Color(Art.UI_INK, ta), HORIZONTAL_ALIGNMENT_CENTER, tw2)
 	if mode == "cs" and bars > 0.5:
-		draw_string(f, o + Vector2(0, 704), "R / Start: skip", HORIZONTAL_ALIGNMENT_RIGHT, 1250, 13, Color(1, 1, 1, 0.5))
+		Art.ds(self, f, o + Vector2(0, 704), "R / Start: skip", HORIZONTAL_ALIGNMENT_RIGHT, 1250, 13, Color(1, 1, 1, 0.5))
 	if bars > 0.0:
 		draw_rect(Rect2(o, Vector2(1280, 80 * bars)), Color.BLACK)
 		draw_rect(Rect2(o + Vector2(0, 720 - 80 * bars), Vector2(1280, 80 * bars)), Color.BLACK)
@@ -8822,7 +8696,7 @@ func draw_hud(o: Vector2, f: Font) -> void:
 		var mpr: Rect2 = menu_panel()
 		Art.panel(self, Rect2(o + mpr.position, mpr.size), 0.97)
 		var mts: int = 20
-		while mts > 13 and f.get_string_size(menu_title, HORIZONTAL_ALIGNMENT_LEFT, -1, mts).x > mpr.size.x - 36.0: mts -= 1
+		while mts > 13 and Art.tw(f, menu_title, mts) > mpr.size.x - 36.0: mts -= 1
 		hs(f, o, Vector2(mpr.position.x, 170), menu_title, mts, Art.UI_BRASS, HORIZONTAL_ALIGNMENT_CENTER, mpr.size.x)
 		for i in menu_items.size():
 			var mp: float = menu_pitch()
@@ -8830,8 +8704,8 @@ func draw_hud(o: Vector2, f: Font) -> void:
 			var r := Rect2(o + mr.position, mr.size)
 			Art.button(self, r, i == menu_sel)
 			var lsz: int = 18 if mp >= 46.0 else (17 if mp >= 40.0 else 15)
-			while lsz > 12 and f.get_string_size(String(menu_items[i].label), HORIZONTAL_ALIGNMENT_LEFT, -1, lsz).x > mr.size.x - 16.0: lsz -= 1
-			draw_string(f, r.position + Vector2(0, mp * 0.58), menu_items[i].label, HORIZONTAL_ALIGNMENT_CENTER, mr.size.x, lsz, Art.UI_BRASS_INK if i == menu_sel else Art.UI_INK)
+			while lsz > 12 and Art.tw(f, String(menu_items[i].label), lsz) > mr.size.x - 16.0: lsz -= 1
+			Art.ds(self, f, r.position + Vector2(0, mp * 0.58), menu_items[i].label, HORIZONTAL_ALIGNMENT_CENTER, mr.size.x, lsz, Art.UI_BRASS_INK if i == menu_sel else Art.UI_INK)
 		if menu_cols() > 1:
 			hs(f, o, Vector2(mpr.position.x, mpr.end.y - 14.0), "Left and right move between the columns", 12, Art.UI_MUTED, HORIZONTAL_ALIGNMENT_CENTER, mpr.size.x)
 	if mode == "panel": draw_panel(o, f)
@@ -8854,7 +8728,7 @@ func draw_hud(o: Vector2, f: Font) -> void:
 				hs(f, o, Vector2(140, ry), String(ln).trim_prefix("# "), 34 if big else 20, Color(1.0, 0.9, 0.6, ea) if big else Color(1, 1, 1, ea), HORIZONTAL_ALIGNMENT_CENTER, 1000.0)
 			ry += 54.0 if big else 32.0
 	if flash_t > 0.0:
-		draw_rect(Rect2(o, Vector2(1280, 720)), Color(1, 1, 1, clampf(flash_t, 0.0, 1.0)))
+		draw_rect(Rect2(o, Vector2(1280, 720)), Color(1, 1, 1, clampf(flash_t, 0.0, 1.0) * (1.0 if not Save.calm() else 0.25)))
 	if fade > 0.0:
 		draw_rect(Rect2(o, Vector2(1280, 720)), Color(0, 0, 0, fade))
 
@@ -8864,11 +8738,11 @@ func draw_dialogue(o: Vector2, f: Font) -> void:
 	var who: String = dlg[dlg_i].who
 	if who != "":
 		Art.tag(self, Rect2(o + Vector2(120, by - 18), Vector2(300, 32)))
-		draw_string(f, o + Vector2(120, by + 6), who, HORIZONTAL_ALIGNMENT_CENTER, 300, 18, Art.UI_BRASS_INK)
+		Art.ds(self, f, o + Vector2(120, by + 6), who, HORIZONTAL_ALIGNMENT_CENTER, 300, 18, Art.UI_BRASS_INK)
 	var t := dlg_text().substr(0, int(dlg_c))
-	draw_multiline_string(f, o + Vector2(130, by + 46), t, HORIZONTAL_ALIGNMENT_LEFT, 1020, 20, 5, Art.UI_INK)
+	draw_multiline_string(f, o + Vector2(130, by + 46), t, HORIZONTAL_ALIGNMENT_LEFT, 1020, Art.para_sz(f, dlg_text(), HORIZONTAL_ALIGNMENT_LEFT, 1020, 20, 4), 5, Art.UI_INK)      # sized by the whole line, so it doesn't shrink as it types
 	if int(dlg_c) >= dlg_text().length():
-		draw_string(f, o + Vector2(960, by + 160), (Inp.glyph("interact") + "  next  >") if Inp.pad_last else "E / Enter / click  >", HORIZONTAL_ALIGNMENT_RIGHT, 200, 14, Color("f2b64a"))
+		Art.ds(self, f, o + Vector2(960, by + 160), (Inp.glyph("interact") + "  next  >") if Inp.pad_last else "E / Enter / click  >", HORIZONTAL_ALIGNMENT_RIGHT, 200, 14, Color("f2b64a"))
 
 func _ready_ui_stub() -> void:
 	mode = "play"
@@ -9069,13 +8943,13 @@ func draw_pen() -> void:
 		draw_fence_line(Vector2(br.x, tl.y), Vector2(br.x, br.y))
 		draw_fence_line(Vector2(tl.x, tl.y), Vector2(tl.x, tl.y + 72.0))
 		draw_fence_line(Vector2(tl.x, tl.y + 132.0), Vector2(tl.x, br.y))
-		draw_string(ThemeDB.fallback_font, pr.position + Vector2(0, -22), "Paddock %d" % (pi + 1), HORIZONTAL_ALIGNMENT_CENTER, pr.size.x, 13, Color(1, 1, 1, 0.85))
+		Art.ds(self, ThemeDB.fallback_font, pr.position + Vector2(0, -22), "Paddock %d" % (pi + 1), HORIZONTAL_ALIGNMENT_CENTER, pr.size.x, 13, Color(1, 1, 1, 0.85))
 
 # shared timing bar: framed panel, glowing target zone, needle marker and pips for progress
 func draw_timing(o: Vector2, f: Font, title: String, sub: String, col: Color, got: int, total: int) -> void:
 	var pw := Rect2(o + Vector2(400, 520), Vector2(480, 96))
 	Art.panel(self, pw, 0.92, false)
-	draw_string(f, pw.position + Vector2(0, 26), title, HORIZONTAL_ALIGNMENT_CENTER, pw.size.x, 18, Color("ffe9a8"))
+	Art.ds(self, f, pw.position + Vector2(0, 26), title, HORIZONTAL_ALIGNMENT_CENTER, pw.size.x, 18, Color("ffe9a8"))
 	var tr := Rect2(pw.position + Vector2(20, 40), Vector2(440, 24))
 	draw_rect(tr.grow(2), Color(0, 0, 0, 0.8))
 	draw_rect(tr, Color(0.10, 0.2, 0.24))
@@ -9096,7 +8970,7 @@ func draw_timing(o: Vector2, f: Font, title: String, sub: String, col: Color, go
 		var c := Vector2(px0 + i * 18.0, pw.position.y + 80)
 		draw_circle(c, 6, Color(0, 0, 0, 0.7))
 		draw_circle(c, 4.5, col if i < got else Color(0.25, 0.35, 0.38))
-	draw_string(f, pw.position + Vector2(0, 86), sub, HORIZONTAL_ALIGNMENT_RIGHT, pw.size.x - 18, 13, Color(1, 1, 1, 0.75))
+	Art.ds(self, f, pw.position + Vector2(0, 86), sub, HORIZONTAL_ALIGNMENT_RIGHT, pw.size.x - 18, 13, Color(1, 1, 1, 0.75))
 
 func draw_fishing(o: Vector2, f: Font) -> void:
 	if fs.get("fair", false):
@@ -9122,12 +8996,12 @@ func draw_fishing(o: Vector2, f: Font) -> void:
 	if fs.phase == "bite":
 		var bp := Rect2(bob + Vector2(-16, -52 + dip), Vector2(32, 34))
 		Art.panel(self, bp, 0.95, false)
-		draw_string(f, bp.position + Vector2(0, 28), "!", HORIZONTAL_ALIGNMENT_CENTER, 32, 30, Color("ff6a4a"))
+		Art.ds(self, f, bp.position + Vector2(0, 28), "!", HORIZONTAL_ALIGNMENT_CENTER, 32, 30, Color("ff6a4a"))
 	if fs.phase == "wait":
 		var wp := Rect2(o + Vector2(440, 580), Vector2(400, 34))
 		Art.panel(self, wp, 0.85, false)
 		var dots := ".".repeat(1 + int(tms / 400) % 3)
-		draw_string(f, wp.position + Vector2(0, 23), "Waiting for a bite" + dots, HORIZONTAL_ALIGNMENT_CENTER, wp.size.x, 15, Color(1, 1, 1, 0.85))
+		Art.ds(self, f, wp.position + Vector2(0, 23), "Waiting for a bite" + dots, HORIZONTAL_ALIGNMENT_CENTER, wp.size.x, 15, Color(1, 1, 1, 0.85))
 	if fs.phase == "reel":
 		var sea: bool = bool(fs.get("sea", false))
 		draw_timing(o, f, "REELING IN   %s" % ("sea fish" if sea else "pond fish"), "press Interact in the green", Color("5ac85a"), int(fs.got), int(fs.need))

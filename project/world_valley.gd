@@ -247,9 +247,9 @@ func vx_draw_world_doors(vr: Rect2) -> void:
 			for gy in 3:
 				draw_line(PASTURE_DOOR + Vector2(-22, -30.0 + gy * 11.0), PASTURE_DOOR + Vector2(22, -30.0 + gy * 11.0), Color("8a6a40"), 4.0)
 		Art.piece(self, "a11_sign", PASTURE_DOOR + Vector2(-70, 10), 0.9)
-		draw_string(f, PASTURE_DOOR + Vector2(-90, -58), "Thistledown Pasture", HORIZONTAL_ALIGNMENT_CENTER, 180, 13, Color("ffe08a"))
+		Art.ds(self, f, PASTURE_DOOR + Vector2(-90, -58), "Thistledown Pasture", HORIZONTAL_ALIGNMENT_CENTER, 180, 13, Color("ffe08a"))
 	if vr.has_point(SEEDHOUSE_DOOR):
-		draw_string(f, SEEDHOUSE_DOOR + Vector2(-80, -150), "The Old Seed House", HORIZONTAL_ALIGNMENT_CENTER, 160, 13, Color("ffe08a") if G.ledger_open() else Color("c8c0a8"))
+		Art.ds(self, f, SEEDHOUSE_DOOR + Vector2(-80, -150), "The Old Seed House", HORIZONTAL_ALIGNMENT_CENTER, 160, 13, Color("ffe08a") if G.ledger_open() else Color("c8c0a8"))
 
 # the seed house stands in the y-sort with trees and buildings, so you can walk behind its eaves
 func vx_world_ds(ds: Array, vis: Rect2) -> void:
@@ -1018,7 +1018,7 @@ func vx_draw_journal(o: Vector2, f: Font) -> void:
 		var sk: String = JOURNAL_SUBS[k]
 		var tr := Rect2(o + Vector2(214.0 + float(k) * 150.0, 106), Vector2(140, 32))
 		Art.button(self, tr, sk == journal_sub)
-		draw_string(f, tr.position + Vector2(0, 22), JOURNAL_SUB_N[sk], HORIZONTAL_ALIGNMENT_CENTER, 140, 15, Art.UI_BRASS_INK if sk == journal_sub else Art.UI_INK)
+		Art.ds(self, f, tr.position + Vector2(0, 22), JOURNAL_SUB_N[sk], HORIZONTAL_ALIGNMENT_CENTER, 140, 15, Art.UI_BRASS_INK if sk == journal_sub else Art.UI_INK)
 	hs(f, o, Vector2(674, 128), "LT / RT: next section", 14, Art.UI_MUTED, HORIZONTAL_ALIGNMENT_RIGHT, 392.0)
 	match journal_sub:
 		"stories": draw_journal_stories(o, f)
@@ -1042,18 +1042,18 @@ func draw_journal_stories(o: Vector2, f: Font) -> void:
 		var rr := Rect2(o + Vector2(214, 156.0 + float(l) * 52.0), Vector2(420, 46))
 		Art.button(self, rr, i == js_sel)
 		var ink: Color = Art.UI_BRASS_INK if i == js_sel else (Art.UI_MUTED if bool(e.get("dim", false)) else Art.UI_INK)
-		draw_string(f, rr.position + Vector2(14, 20), String(e.n), HORIZONTAL_ALIGNMENT_LEFT, 260, 15, ink)
+		Art.ds(self, f, rr.position + Vector2(14, 20), String(e.n), HORIZONTAL_ALIGNMENT_LEFT, 260, 15, ink)
 		var sub_ink: Color = Art.UI_BRASS_INK if i == js_sel else (Art.UI_BRASS if e.state == "Under way" else Art.UI_MUTED)
-		draw_string(f, rr.position + Vector2(14, 39), String(e.state), HORIZONTAL_ALIGNMENT_LEFT, 260, 14, sub_ink)
-		draw_string(f, rr.position + Vector2(260, 39), String(e.sys), HORIZONTAL_ALIGNMENT_RIGHT, 146, 14, Art.UI_BRASS_INK if i == js_sel else Art.UI_MUTED)
+		Art.ds(self, f, rr.position + Vector2(14, 39), String(e.state), HORIZONTAL_ALIGNMENT_LEFT, 260, 14, sub_ink)
+		Art.ds(self, f, rr.position + Vector2(260, 39), String(e.sys), HORIZONTAL_ALIGNMENT_RIGHT, 146, 14, Art.UI_BRASS_INK if i == js_sel else Art.UI_MUTED)
 	# the selected storyline, in full
 	var sel: Dictionary = rows[js_sel]
 	var dr := Rect2(o + Vector2(650, 156), Vector2(416, 360))
 	draw_rect(dr, Color(0, 0, 0, 0.18)); draw_rect(dr, Art.UI_LINE, false, 1.5)
-	draw_multiline_string(f, dr.position + Vector2(16, 32), String(sel.n), HORIZONTAL_ALIGNMENT_LEFT, dr.size.x - 32.0, 18, 2, Art.UI_BRASS)
+	Art.dms(self, f, dr.position + Vector2(16, 32), String(sel.n), HORIZONTAL_ALIGNMENT_LEFT, dr.size.x - 32.0, 18, 2, Art.UI_BRASS)
 	var sub: String = String(sel.state) + (("   ·   " + String(sel.sub)) if String(sel.sub) != "" else "")
-	draw_string(f, dr.position + Vector2(16, 64), sub, HORIZONTAL_ALIGNMENT_LEFT, dr.size.x - 32.0, 14, Art.UI_MUTED)
-	draw_multiline_string(f, dr.position + Vector2(16, 98), String(sel.t), HORIZONTAL_ALIGNMENT_LEFT, dr.size.x - 32.0, 15, 10, Art.UI_INK)
+	Art.ds(self, f, dr.position + Vector2(16, 64), sub, HORIZONTAL_ALIGNMENT_LEFT, dr.size.x - 32.0, 14, Art.UI_MUTED)
+	Art.dms(self, f, dr.position + Vector2(16, 98), String(sel.t), HORIZONTAL_ALIGNMENT_LEFT, dr.size.x - 32.0, 15, 10, Art.UI_INK)
 	var pages: int = maxi(1, (rows.size() + JS_PER - 1) / JS_PER)
 	hs(f, o, Vector2(214, 544), "Page %d of %d%s" % [p + 1, pages, "     Up / down to choose, left / right for a page" if pages > 1 else "     Up / down to choose"], 14, Art.UI_MUTED)
 
@@ -1073,7 +1073,7 @@ func draw_journal_valley(o: Vector2, f: Font) -> void:
 		draw_rect(Rect2(o + Vector2(524, py - 10), Vector2(70.0 * fr, 8)), Art.UI_BRASS if fr >= 1.0 else Art.UI_LINE)
 		py += 26.0
 	if G.flag_get("valley_record_done"):
-		draw_multiline_string(f, o + Vector2(214, py + 10), "Complete. Now: ribbons every season, the biggest catch of every fish, and the deepest floor of the Descent.", HORIZONTAL_ALIGNMENT_LEFT, 380, 14, 3, Art.UI_BRASS)
+		Art.dms(self, f, o + Vector2(214, py + 10), "Complete. Now: ribbons every season, the biggest catch of every fish, and the deepest floor of the Descent.", HORIZONTAL_ALIGNMENT_LEFT, 380, 14, 3, Art.UI_BRASS)
 	var lines: Array = []
 	if G.season() == 3: lines.append("Thistledown Show: back in spring.")
 	elif G.show_today(): lines.append("Thistledown Show: TODAY, at the pasture." if not G.show_entered() else "Thistledown Show: you've shown this season.")
@@ -1104,8 +1104,8 @@ func draw_journal_valley(o: Vector2, f: Font) -> void:
 	var y: float = 206.0
 	for ln in lines:
 		draw_circle(o + Vector2(636, y - 5), 3.5, Art.UI_BRASS)
-		draw_multiline_string(f, o + Vector2(648, y), String(ln), HORIZONTAL_ALIGNMENT_LEFT, 418.0, 14, 3, Art.UI_INK)
-		y += 18.0 * float(mini(3, 1 + int(f.get_string_size(String(ln), HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x / 418.0))) + 10.0
+		Art.dms(self, f, o + Vector2(648, y), String(ln), HORIZONTAL_ALIGNMENT_LEFT, 418.0, 14, 3, Art.UI_INK)
+		y += 18.0 * float(mini(3, 1 + int(Art.tw(f, String(ln), 14) / 418.0))) + 10.0
 
 func gather_line() -> String: return ""      # world_folk.gd
 

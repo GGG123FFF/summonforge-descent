@@ -503,7 +503,7 @@ func vx_draw_zone(f: Font) -> void:
 				var ph: Dictionary = G.pets()[G.pet_active()]
 				draw_circle(pet_pos + Vector2(0, 2), 9, Color(0, 0, 0, 0.2))
 				Art.animal(self, String(ph.sh), pet_pos + Vector2(0, 6), pet_face, pet_moving, tms, 1.5)
-				draw_string(f, pet_pos + Vector2(-40, -34), String(ph.name), HORIZONTAL_ALIGNMENT_CENTER, 80, 11, Color(1, 1, 1, 0.8))
+				Art.ds(self, f, pet_pos + Vector2(-40, -34), String(ph.name), HORIZONTAL_ALIGNMENT_CENTER, 80, 11, Color(1, 1, 1, 0.8))
 			"me":
 				draw_circle(P.pos + Vector2(0, 2), 12, Color(0, 0, 0, 0.22))
 				draw_me(P.pos + Vector2(0, 8), tms)

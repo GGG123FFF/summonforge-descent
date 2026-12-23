@@ -58,10 +58,10 @@ func _draw() -> void:
 	draw_circle(pos + Vector2(0, 10), 14, Color(0, 0, 0, 0.25)); draw_circle(pos, 15, Color("5aa0ff"))
 	draw_line(pos + face * 10, pos + face * 30, Color.WHITE, 4.0)
 	var f := ThemeDB.fallback_font
-	draw_string(f, Vector2(20, 30), "Foundation test. Walk: stick / WASD / hold LEFT CLICK or touch (walks toward pointer).  F3 / Start = art browser (%d sheets).  Esc / B = menu" % art_files.size(), HORIZONTAL_ALIGNMENT_LEFT, 1240, 16, Color.WHITE)
+	Art.ds(self, f, Vector2(20, 30), "Foundation test. Walk: stick / WASD / hold LEFT CLICK or touch (walks toward pointer).  F3 / Start = art browser (%d sheets).  Esc / B = menu" % art_files.size(), HORIZONTAL_ALIGNMENT_LEFT, 1240, 16, Color.WHITE)
 	if art_on:
 		draw_rect(Rect2(0, 0, 1280, 720), Color(0.08, 0.06, 0.05, 0.97))
-		draw_string(f, Vector2(20, 30), "Art browser  page %d   (left/right = page, F3/Start = back)" % (art_page + 1), HORIZONTAL_ALIGNMENT_LEFT, 1240, 18, Color("ffe08a"))
+		Art.ds(self, f, Vector2(20, 30), "Art browser  page %d   (left/right = page, F3/Start = back)" % (art_page + 1), HORIZONTAL_ALIGNMENT_LEFT, 1240, 18, Color("ffe08a"))
 		for i in PER:
 			var idx := art_page * PER + i
 			if idx >= art_files.size(): break
@@ -72,7 +72,7 @@ func _draw() -> void:
 			if t:
 				var sc: float = minf(224.0 / e.w, 160.0 / e.h)
 				draw_texture_rect(t, Rect2(cx + 6, cy + 6, e.w * sc, e.h * sc), false)
-			draw_string(f, Vector2(cx + 6, cy + 190), "%s  %dx%d" % [e.var if e.var != "" else e.source, e.w, e.h], HORIZONTAL_ALIGNMENT_LEFT, 226, 12, Color(1, 1, 1, 0.8))
+			Art.ds(self, f, Vector2(cx + 6, cy + 190), "%s  %dx%d" % [e.var if e.var != "" else e.source, e.w, e.h], HORIZONTAL_ALIGNMENT_LEFT, 226, 12, Color(1, 1, 1, 0.8))
 
 func run_selftest() -> void:
 	Save.data.gold = 42; Save.set_flag("t", true)
