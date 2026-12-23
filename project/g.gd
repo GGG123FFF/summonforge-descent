@@ -619,7 +619,7 @@ func pet_day(news: Array) -> void:
 			s.gold += take
 			news.append("%s left %dg on the doorstep. You decide not to ask." % [p.name, take])
 
-const VERSION := "1.9.0"
+const VERSION := "2.0.0"
 const VERSION_DATE := "23 Dec 2026"
 # mine easter eggs by floor (found in the hidden chambers); EGGS holds what they say and give
 const MINE_EGGS := {2: "duck", 3: "frog", 4: "bell", 5: "ghost", 8: "cat", 9: "bat", 11: "totem", 13: "rock", 17: "bard", 21: "jon", 25: "map", 33: "dev", 42: "answer"}
@@ -1274,6 +1274,15 @@ func cut_finish(job: String, score: int) -> String:
 	if job == "": stone_add(score * 5); return "%d out of 5. A clean block, and you square it up for building: %d stone." % [score, score * 5]
 	set_flag("cut_" + job)
 	return "%s! It's yours to put out on the farm: Build, or the farm editor, %d stone each." % [String(DECOR[job].n), int(DECOR[job].stone)]
+
+# the miners' hoist, foot of the mountain pass to the head of it (v2.0)
+const HOIST_ORE := 6
+const HOIST_STONE := 40
+func hoist_mend() -> String:
+	if int(s.ore) < HOIST_ORE or stone() < HOIST_STONE:
+		return "The miners' hoist. The rope's sound, but the wheel's rusted through and the footing's gone. It wants %d ore for a new wheel and %d stone. You have %d and %d." % [HOIST_ORE, HOIST_STONE, int(s.ore), stone()]
+	s.ore = int(s.ore) - HOIST_ORE; stone_take(HOIST_STONE); set_flag("pass_hoist")
+	return "You pack the footing, hang the wheel, and lean on it. The basket goes up past three waterfalls' worth of rock without so much as a creak. Foot to head, and no steps."
 
 const LINE_SILVER := 3
 const LINE_STONE := 30

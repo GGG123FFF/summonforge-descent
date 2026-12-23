@@ -2,7 +2,7 @@ extends "res://world_shed.gd"
 # ---------------------------------------------------------------- what you can hear (v1.7)
 # Three questions, each answered in one place: what are your feet on (ground_kind), what's going on round you (place_beds),
 # and what did that tool just hit (tool_sound). The sounds themselves are made by tools/bake_sfx.py and played by sfx.gd.
-const STONE_ROOMS := ["smith", "cellar", "camp", "vault", "carvers", "noon", "dome", "choir", "fallcave", "seacave", "healer", "pass"]
+const STONE_ROOMS := ["smith", "cellar", "camp", "vault", "carvers", "noon", "dome", "choir", "fallcave", "seacave", "healer"]
 const FIRE_ROOMS := ["smith", "elder", "house", "camp", "dome", "hm_tolly", "hm_marta", "hm_wren", "hm_fenn", "hm_bree", "hm_brann", "hm_wick", "hm_pip", "hm_odo"]
 const CAVE_ROOMS := ["cellar", "camp", "vault", "carvers", "noon", "choir", "fallcave", "seacave"]
 const ANIMAL_SAYS := {"hen": "hen", "duck": "duck", "sheep": "sheep", "goat": "sheep", "pig": "pig", "cow": "cow", "highland": "cow"}
@@ -27,6 +27,7 @@ func ground_kind() -> String:
 		"harbour": return "wood" if p.y < 440.0 else "sand"
 		"isle", "skerry": return "sand"
 		"ridge": return "snow"
+		"pass": return pass_floor(p)
 		"hollow", "quarry": return "stone"
 		"thorn": return "snow" if snow else "grass"
 		"glade", "orchard", "pasture": return "snow" if snow else "grass"
@@ -34,6 +35,9 @@ func ground_kind() -> String:
 	return "stone" if STONE_ROOMS.has(room) else "wood"
 
 func foot_sound() -> void: Sfx.play("step_" + ground_kind(), 0.0 if mounted < 0 else 3.0, 0.08)
+
+func pass_floor(_p: Vector2) -> String: return "stone"      # world_pass.gd
+func pass_water_db(_p: Vector2) -> float: return -20.0
 
 # ---- all round: every loop that ought to be going here, and how loud
 func place_beds() -> Dictionary:
@@ -60,7 +64,8 @@ func place_beds() -> Dictionary:
 	match room:
 		"waste": b["amb_desert"] = 5.0 if wx == 2 else 0.0
 		"ridge": b["amb_wind"] = 2.0
-		"pass", "quarry": b["amb_wind"] = -5.0
+		"pass": b["amb_wind"] = lerpf(-3.0, -12.0, clampf(P.pos.y / 1500.0, 0.0, 1.0)); b["amb_river"] = pass_water_db(P.pos)
+		"quarry": b["amb_wind"] = -5.0
 		"hollow": b["amb_cave"] = 0.0
 		"fen": b["amb_fen"] = 0.0
 		"harbour", "isle", "skerry": b["amb_quay"] = 0.0

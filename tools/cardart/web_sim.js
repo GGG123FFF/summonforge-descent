@@ -8,7 +8,7 @@ const run=new Function('document','window','localStorage','navigator','matchMedi
 ;return (async(n)=>{ REPLAY=true; const F=Object.keys(FACTIONS), W={}, C={}; let rounds=0, bad=0, dk=0;
  for (let g=0; g<n; g++){ const a=F[g%6], b=F[Math.floor(g/6)%6]; if (a===b) continue;
   const mk=(f)=>mkPlayer(f, shuffle([...(POOL[f]||[])]).slice(0,15));
-  G={p:[mk(a),mk(b)],turn:0,round:0,uidc:0,msg:'',attacked:false,busy:false,over:null,level:1,mode:'x',plays:{}}; G.p[0].hero=HERO_OPTS[a][Math.floor(Math.random()*HERO_OPTS[a].length)]; G.p[1].hero=HERO_OPTS[b][Math.floor(Math.random()*HERO_OPTS[b].length)];
+  G={p:[mk(a),mk(b)],turn:0,round:0,uidc:0,msg:'',attacked:false,busy:false,over:null,level:1,mode:'x',auto:true,plays:{}}; G.p[0].hero=HERO_OPTS[a][Math.floor(Math.random()*HERO_OPTS[a].length)]; G.p[1].hero=HERO_OPTS[b][Math.floor(Math.random()*HERO_OPTS[b].length)];
   const me=G, first=Math.floor(g/36)%2; G.p[1-first].second=true; draw(0,first===0?4:5); draw(1,first===1?4:5); let s=first;
   const decks=G.p.map(p=>new Set([...p.deck,...p.hand])), won=()=>G.p[1].life<=0||G.p[1].decked?(G.p[0].life<=0||G.p[0].decked?.5:1):(G.p[0].life<=0||G.p[0].decked?0:null);
   let t=0; for (; t<90 && won()===null; t++){ startTurn(s); await settle(); if (won()!==null) break;

@@ -57,7 +57,7 @@ func audit_points() -> Dictionary:
 	return pts
 
 func quarry_gate() -> Vector2:
-	return pass_side(7, 1.0, PASS_HW + 40.0)
+	return Vector2(1546, 1014) if G.quarry_open() else Vector2(1188, 1014)      # past the bridge, or at the broken end of it
 
 func vx_world_targets(list: Array, pp: Vector2) -> void:
 	if pp.distance_to(STALL_POS) < 150.0:
@@ -288,11 +288,6 @@ func vx_away(i: int) -> bool:
 	return G.grazing_today() and float(G.s.time) < 18.0
 
 # ---------------------------------------------------------------- the mountain pass: the quarry bridge
-func vx_pass_targets(list: Array) -> void:
-	var qg := quarry_gate()
-	if G.quarry_open(): list.append({"id": "vx:quarry", "pos": qg, "r": 90.0, "label": "Cross the bridge to the Old Quarry"})
-	else: list.append({"id": "vx:quarry", "pos": qg, "r": 90.0, "label": "A fallen bridge over a gully"})
-
 func vx_pass_interact(id: String) -> bool:
 	if id != "vx:quarry": return false
 	if not G.quarry_open():
@@ -304,11 +299,6 @@ func vx_pass_interact(id: String) -> bool:
 	enter_room("quarry")
 	return true
 
-func vx_pass_pieces(behind: Array, front: Array) -> void:
-	var qg := quarry_gate()
-	(behind if qg.y < P.pos.y else front).append(["cl_adit", qg + Vector2(-6, -6), 1.0])
-	(behind if qg.y + 30.0 < P.pos.y else front).append(["a11_sign" if G.quarry_open() else "cl_signw2", qg + Vector2(44, 24), 0.9])
-
 # ---------------------------------------------------------------- rooms: shared plumbing
 func vx_door_out(r: String) -> Vector2:
 	match r:
@@ -319,8 +309,7 @@ func vx_door_out(r: String) -> Vector2:
 
 func vx_leave() -> bool:
 	if room == "quarry":
-		room = "pass"; P.pos = quarry_gate() + Vector2(12, 52); P.face = Vector2.DOWN
-		if pass_blocked(P.pos): P.pos = PASS_PTS[7]
+		room = "pass"; P.pos = quarry_gate() + Vector2(-40, 52); P.face = Vector2.LEFT
 		return true
 	if room == "vault":
 		room = "quarry"; P.pos = QY_LAIR + Vector2(0, 70); P.face = Vector2.DOWN

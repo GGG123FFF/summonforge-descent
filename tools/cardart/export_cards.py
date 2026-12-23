@@ -10,6 +10,8 @@ os.makedirs(OUT, exist_ok=True)
 html = open(SF + 'pub/index.html').read()
 art = json.loads(re.search(r'^const ART = (.*?);?$', html, re.M).group(1).rstrip(';'))
 lines = html.split('\n')
+# art added after the main list (v88: Object.assign(ART, {...}))
+for m in re.finditer(r'^Object\.assign\(ART, (\{.*?\})\);\s*$', html, re.M): art.update(json.loads(m.group(1)))
 
 # effect specs, written by hand from the web build's card code (only what the starter decks use)
 FX = {
@@ -45,13 +47,15 @@ def field(b, k, kind='str'):
     if kind == 'int':
         m = re.search(r"\b" + k + r":(-?\d+)", b); return int(m.group(1)) if m else None
     if kind == 'list':
-        m = re.search(r"\b" + k + r":\[([^\]]*)\]", b); return re.findall(r"'(\w+)'", m.group(1)) if m else []
+        m = re.search(r"\b" + k + r":\[([^\]]*)\]", b); return re.findall(r"['\"](\w+)['\"]", m.group(1)) if m else []
 
 _st = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'strength.json')
 STRENGTH = json.load(open(_st)) if os.path.exists(_st) else {}
 RULES = [
  (r"^\(s\)=>\{ tribeBuff\(s,'dragon',u=>\{(.*)\},'[^']*'\); draw\(s,(\d+)\); \}$", lambda m: [['tribe_buff', 'dragon', 2, 1, 'ready'], ['draw', int(m[2])]]),
  (r"^\(s\)=>\{ eachUnit\(s,\(u,l\)=>\{ if \(has\(u,'undertow'\)\).*\}\); draw\(s,(\d+)\); \}$", lambda m: [['buff_kw', 'undertow', 1, 1, 'shield'], ['draw', int(m[1])]]),
+ (r"^\(s\)=>eachUnit\(1-s,\(u,l\)=>\{ if \(has\(u,[\"'](\w+)[\"']\)\) dealUnit\(1-s,l,(\d+)\); \}\)$", lambda m: [['dmg_enemies_kw', m[1], int(m[2])]]),
+ (r"^\(s\)=>\{ const p ?= ?G\.p\[s\]; if \(p\.maxEnergy<10\) p\.maxEnergy\+\+.*$", lambda m: [['max_energy']]),
  (r"^\(s\)=>heal\(s,(\d+)\)$", lambda m: [['heal_hero', int(m[1])]]),
  (r"^\(s,l\)=>buffOthers\(s,l,(\d+),(\d+)\)$", lambda m: [['buff_others', int(m[1]), int(m[2])]]),
  (r"^\(s,l\)=>freezeUnit\(1-s,l\)$", lambda m: [['freeze_across']]),
@@ -151,7 +155,9 @@ skipped = []
 pools = {f: [] for f in FACS}
 cards = {}; decks = {f: [] for f in FACS}
 _a = lines.index('const CARDS = {'); _b = next(i for i in range(_a, len(lines)) if lines[i].startswith('};'))
-for l in lines[_a:_b]:
+# later blocks (v88's Legendaries) sit in their own Object.assign(CARDS, {...}); two-banner signposts (f2) are web only
+_more = [l for l in lines[_b:] if re.match(r"\s*dq_\w+:\{n:", l)]
+for l in lines[_a:_b] + _more:
     m = re.match(r"\s*([A-Za-z0-9_]+):\{(.*)", l)
     if not m: continue
     k, b = m.groups()
@@ -190,10 +196,22 @@ for l in lines[_a:_b]:
     if rar: pools[f].append(k)
     elif not tok: decks[f].append(k)
 
+# v87's re-tune: stats and keywords laid over the top, in the order the page does it
+TUNED = {}          # a card in both of the page's lists takes only the second one, as Object.assign does
+def _tune(txt):
+    for m in re.finditer(r"(\w+):\{((?:kw:(?:\[[^\]]*\]|undefined),?)?(?:a:\d+,h:\d+)?)\}", txt):
+        k, b = m.groups()
+        if k not in cards or cards[k]['t'] != 'unit': continue
+        TUNED[k] = b
+_t0 = html.index('const TUNE = {'); _t1 = html.index('Object.assign(TUNE, {'); _tune(html[_t0:_t1]); _tune(html[_t1:html.index('\n', _t1)])
+for k, b in TUNED.items():
+    if 'kw:' in b: cards[k]['kw'] = field(b, 'kw', 'list')
+    if 'a:' in b: cards[k]['a'] = field(b, 'a', 'int'); cards[k]['h'] = field(b, 'h', 'int')
+
 # every effect a card relies on must be covered by a spec, or the Godot side would silently do nothing
 missing = [k for k, c in cards.items() if (('Arrive' in c['x'] or 'Fall' in c['x'] or c['t'] == 'spell') and not any(q in c for q in ('arrive', 'fall', 'cast')))]
 assert not missing, missing
-assert sum(len(v) for v in pools.values()) >= 438, 'cards have gone missing from the export'
+assert sum(len(v) for v in pools.values()) >= 454, 'cards have gone missing from the export'
 
 # art: the replaced sheets from new/, everything else from the extracted web art
 srcs = {os.path.basename(p).split('.')[0][3:]: p for p in glob.glob(SF + 'img/_a-*')}

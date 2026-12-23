@@ -9,6 +9,7 @@ extends Node
 const FACS := ["ember", "grove", "gloom", "dawn", "burrow"]
 const FAC_N := {"ember": "Ember", "grove": "Grove", "gloom": "Gloom", "dawn": "Dawn", "burrow": "Burrowkin"}
 const MAX_SPECIAL := 15
+const MAX_LEG := 4           # legendaries in one deck (web v87)
 const DECK_SIZE := 30
 const PACK_N := 3
 const PACK_COST := 180
@@ -23,13 +24,13 @@ const TAG_N := {"rush": "Rush", "guard": "Guard", "flying": "Flying", "reach": "
 	"dragon": "Dragonkin", "samurai": "Samurai", "beast": "Beast", "undead": "Undead"}
 const TAGS := ["rush", "guard", "flying", "reach", "armor", "shield", "drain", "renew", "kin", "undertow", "burn", "poison", "freeze", "draw", "heal", "damage", "removal", "team", "summon", "parts", "dragon", "samurai", "beast", "undead"]
 # what each effect op counts as
-const OP_TAG := {"hit": "damage", "siphon": "damage", "dmg_enemies": "damage", "dmg_enemies_across": "damage", "dmg_across": "damage", "dmg_toughest": "damage", "dmg_hero": "damage",
+const OP_TAG := {"hit": "damage", "siphon": "damage", "dmg_enemies": "damage", "dmg_enemies_kw": "damage", "dmg_enemies_across": "damage", "dmg_across": "damage", "dmg_toughest": "damage", "dmg_hero": "damage",
 	"freeze_across": "freeze", "freeze_enemies": "freeze", "ramp_draw": "draw", "heal_draw": "draw", "sac_draw": "draw", "draw": "draw", "salvage_draw": "parts", "salvage": "parts", "max_energy": "energy",
 	"heal_all": "heal", "heal_hero": "heal", "heal_units": "heal", "repair": "heal", "cure": "heal", "destroy": "removal", "destroy_across": "removal", "destroy_across_hp_le": "removal", "destroy_best_atk_le": "removal",
 	"bounce": "removal", "bounce_best": "removal", "bounce_enemies_atk_le": "removal", "atk_all": "team", "buff_others": "team", "buff_burrow_others": "team", "buff_kw": "team", "tribe_buff": "team", "kw_others": "team", "ready_others": "team",
 	"critters": "summon", "summon_adj": "summon", "summon_adj_one": "summon", "summon_here": "summon", "reborn": "summon"}
 
-# the fifty legendaries: one place in the valley each. A feat pays out the moment it's true, so nothing already done is lost.
+# the sixty-six legendaries: one place in the valley each. A feat pays out the moment it's true, so nothing already done is lost.
 #   stat key goal | flag key | floor n | mine n | heart who n | story id | beat who n | wins n | circles n | arena n | owned faction n
 const FEATS := {
 	"phoenix": ["beat", "brann", 5], "dragon": ["floor", "", 40], "c_shogun": ["heart", "pip", 4], "em_demon": ["floor", "", 10], "dh_archmage": ["story", "mirror", 1], "dh_vael": ["stat", "built", 5],
@@ -41,10 +42,17 @@ const FEATS := {
 	"my_blade": ["beat", "tolly", 5], "tb_frostqueen": ["flag", "ev_sunrise", 1], "lg_demon": ["stat", "kills", 150],
 	"dawn_priestess": ["heart", "ashe", 4], "dawn_champion": ["floor", "", 5], "dw_jinn": ["story", "skerry", 1], "dw_saint": ["story", "leg_dawn", 1], "fp_goldpal": ["beat", "ashe", 5], "fp_colossus": ["flag", "work_road", 1],
 	"fp_sunking": ["flag", "work_beacon", 1], "xx_harmony": ["beat", "odo", 5], "dw_queen": ["stat", "hooks", 6], "my_kraken": ["stat", "swaps", 10], "my_serpent": ["flag", "work_choir", 1], "lm_magister": ["stat", "donated", 10],
-	"an_lion": ["beat", "marta", 5], "bk_lilyknight": ["story", "lilies", 1], "my_hare": ["heart", "bree", 4], "my_knight": ["beat", "bree", 5]}
+	"an_lion": ["beat", "marta", 5], "bk_lilyknight": ["story", "lilies", 1], "my_hare": ["heart", "bree", 4], "my_knight": ["beat", "bree", 5],
+	# v2.0, from the web game's v88
+	"dq_honeyfrost": ["heart", "wren", 4], "dq_hootmother": ["story", "obs", 1], "dq_cinderpaw": ["flag", "pass_cache", 1], "dq_dusktail": ["heart", "wick", 4], "dq_rex": ["flag", "swimmer_seen", 1], "dq_boulderback": ["story", "quarry", 1],
+	"dq_thornhorn": ["story", "stray", 1], "dq_sunwing": ["flag", "noon_seen", 1],
+	"dq_rimebough": ["flag", "fallcave_seen", 1], "dq_highherd": ["flag", "goats_met", 1], "dq_mossback": ["story", "eighth", 1], "dq_wildroot": ["heart", "marta", 4], "dq_hollow": ["heart", "brann", 4], "dq_palefur": ["story", "spring", 1],
+	"dq_moonpetal": ["heart", "odo", 4], "dq_winterbow": ["flag", "ridge_line", 1]}
 const FEAT_T := {"built": "Commission all five farm buildings", "harvest": "Harvest 200 crops", "ending": "Finish the story", "ev_sledge": "Run the Sledge Race on Highland Ridge (Winter 4)", "thorn_book": "Find the four torn pages in Thornwood",
 	"ev_firefly": "Join Firefly Night in Sunken Hollow (Summer 4)", "festivals": "Join two festivals", "hollow_dry": "Drain the court in Sunken Hollow", "ev_sunrise": "See First Light on Highland Ridge (Spring 4)", "kills": "Defeat 150 foes",
-	"work_road": "Finish the Lamp Road", "work_beacon": "Light the High Beacon", "hooks": "Hang lamps on six old hooks", "swaps": "Make ten swaps at Lantern Quay's fish market", "work_choir": "Restore the Drowned Choir", "donated": "Donate ten things to the museum"}
+	"work_road": "Finish the Lamp Road", "work_beacon": "Light the High Beacon", "hooks": "Hang lamps on six old hooks", "swaps": "Make ten swaps at Lantern Quay's fish market", "work_choir": "Restore the Drowned Choir", "donated": "Donate ten things to the museum",
+	"pass_cache": "Open the tin on the goat ledge, on the mountain pass", "goats_met": "Meet all four goats on the mountain pass", "swimmer_seen": "Take a good look at the wall of the Old Quarry", "noon_seen": "Open the Hall of Noon in the Amber Waste",
+	"fallcave_seen": "Go behind the Long Fall on Highland Ridge", "ridge_line": "Mend the goods line on Highland Ridge"}
 
 var C := {}
 var DECKS := {}
@@ -265,7 +273,15 @@ func is_auto(f: String) -> bool: return not (G.s.get("cg", {}).get("decks", {}).
 func picks(f: String) -> Array:
 	var d = G.s.get("cg", {}).get("decks", {}).get(f, null)
 	if not d is Array: return []
-	return (d as Array).filter(func(id): return has(String(id)) and C.has(String(id)) and String(C[id].f) == f).slice(0, MAX_SPECIAL)
+	return cap_leg((d as Array).filter(func(id): return has(String(id)) and C.has(String(id)) and String(C[id].f) == f)).slice(0, MAX_SPECIAL)
+
+# the one place that holds a deck to its four legendaries: the first four stay
+func cap_leg(ids: Array) -> Array:
+	var n := [0]
+	return ids.filter(func(id):
+		if String(C[id].get("r", "")) != "legendary": return true
+		n[0] += 1
+		return n[0] <= MAX_LEG)
 
 # what goes to the table: your own picks, or fifteen of what you own
 func deck_for(f: String, rng: RandomNumberGenerator) -> Array:
@@ -274,7 +290,7 @@ func deck_for(f: String, rng: RandomNumberGenerator) -> Array:
 	for i in range(o.size() - 1, 0, -1):
 		var j := rng.randi_range(0, i)
 		var t = o[i]; o[i] = o[j]; o[j] = t
-	return o.slice(0, MAX_SPECIAL)
+	return cap_leg(o).slice(0, MAX_SPECIAL)
 
 func in_deck(f: String, id: String) -> bool:
 	return id in picks(f) if not is_auto(f) else (has(id) and owned(f).size() <= MAX_SPECIAL)
@@ -287,9 +303,10 @@ func toggle(f: String, id: String) -> String:
 	var d: Array = picks(f)
 	if is_auto(f):
 		# with fifteen or fewer they're all in already, so picking one takes it out; with more, you're starting your own list
-		d = owned(f) if owned(f).size() <= MAX_SPECIAL else []
+		d = cap_leg(owned(f)) if owned(f).size() <= MAX_SPECIAL else []
 	if id in d: d.erase(id); set_deck(f, d); return "%s is out." % C[id].n
 	if d.size() >= MAX_SPECIAL: return "That's fifteen already. Take one out first."
+	if String(C[id].r) == "legendary" and d.filter(func(x): return String(C[x].r) == "legendary").size() >= MAX_LEG: return "A deck holds up to %d legendaries. Take one out first." % MAX_LEG
 	d.append(id); set_deck(f, d)
 	return "%s is in.  %d of %d" % [C[id].n, d.size(), MAX_SPECIAL]
 
@@ -336,6 +353,7 @@ func build(f: String, kind: String) -> Array:
 		for id in o:
 			if out.size() >= MAX_SPECIAL: break
 			var b: int = clampi(int(C[id].c), 1, 7) - 1
+			if String(C[id].r) == "legendary" and out.filter(func(x): return String(C[x].r) == "legendary").size() >= MAX_LEG: continue
 			if id in out or (pass_n == 0 and int(used[b]) >= int(room[b])): continue
 			out.append(id); used[b] += 1
 	return out
@@ -380,7 +398,8 @@ const CHAMP_LIFE := [14, 15, 18, 11, 22, 18, 18, 25]
 var last_prizes: Array = []
 
 func champ_n() -> int: return int(G.s.get("cg", {}).get("camp", 0))
-func champ_life(i: int, hard: bool) -> int: return HARD_CARD_LIFE if hard else int(CHAMP_LIFE[i])
+# three less than the web's old list: they have a block to spend now, as you do
+func champ_life(i: int, hard: bool) -> int: return maxi(8, (HARD_CARD_LIFE if hard else int(CHAMP_LIFE[i])) - 3)
 func heroic(i: int) -> bool: return G.s.get("cg", {}).get("hc", []).any(func(x): return int(x) == i)
 
 # the first win over each one pays a pack and their own card; Heroic pays a tide pack once. Never gold

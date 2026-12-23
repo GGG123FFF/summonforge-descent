@@ -33,7 +33,7 @@ const HR_PINES := [[Vector2(110, 790), 1], [Vector2(206, 760), 0], [Vector2(420,
 	[Vector2(2110, 776), 0], [Vector2(2560, 780), 0], [Vector2(2640, 812), 1], [Vector2(2840, 776), 0], [Vector2(2960, 830), 0], [Vector2(3020, 920), 1], [Vector2(130, 330), 0], [Vector2(214, 356), 1], [Vector2(560, 322), 1],
 	[Vector2(690, 336), 0], [Vector2(1150, 316), 0], [Vector2(1340, 340), 1], [Vector2(1756, 330), 1], [Vector2(2180, 318), 0], [Vector2(2420, 330), 1], [Vector2(2580, 316), 0], [Vector2(2820, 322), 1], [Vector2(3010, 350), 0]]
 const HR_ROCKS := [Vector2(40, 480), Vector2(760, 392), Vector2(1240, 490), Vector2(1700, 502), Vector2(2240, 376), Vector2(2600, 380), Vector2(700, 1050), Vector2(1330, 1064), Vector2(1880, 1050), Vector2(2480, 1060), Vector2(2880, 1010)]
-const RIDGE_GATE := Vector2(1012, 372)       # the goat track, off the last bend of the pass
+const RIDGE_GATE := Vector2(1560, 400)       # the goat track, off the top of the pass, over the footbridge
 const LINE_DOOR := Vector2(4886, 2150)       # the goods line's lower end, on Fenn's hill
 
 const SH := Vector2(2112, 1408)
@@ -174,10 +174,6 @@ func audit_points() -> Dictionary:
 	pts["goods line"] = LINE_DOOR + Vector2(0, 44); pts["drowned stair"] = STAIR_DOOR + Vector2(0, 46)
 	return pts
 
-func vx_pass_targets(list: Array) -> void:
-	super(list)
-	list.append({"id": "wr:ridge", "pos": RIDGE_GATE + Vector2(-34, 28), "r": 62.0, "label": "Up the goat track to Highland Ridge" if G.ridge_open() else "A goat track, up into the wind"})
-
 func vx_pass_interact(id: String) -> bool:
 	if id != "wr:ridge": return super(id)
 	if not G.ridge_open():
@@ -187,28 +183,6 @@ func vx_pass_interact(id: String) -> bool:
 		say_lines(l); return true
 	reach_go("ridge", "pass")
 	return true
-
-const GOAT_TRACK := [Vector2(975, 408), Vector2(1036, 372), Vector2(1078, 318), Vector2(1140, 292), Vector2(1176, 240)]
-func vx_pass_clear(q: Vector2) -> bool:
-	for i in GOAT_TRACK.size() - 1: if q.distance_to(Geometry2D.get_closest_point_to_segment(q, GOAT_TRACK[i], GOAT_TRACK[i + 1])) < 58.0: return false
-	return super(q)
-
-func vx_draw_pass_ground() -> void:
-	super()
-	if cam.position.y > 820.0: return
-	for lay in [[34.0, Color("4a3e33")], [26.0, Color("a8957a")]]:
-		for i in GOAT_TRACK.size() - 1: draw_line(GOAT_TRACK[i], GOAT_TRACK[i + 1], lay[1], lay[0])
-		for q in GOAT_TRACK: draw_circle(q, float(lay[0]) * 0.5, lay[1])
-	for i in 70:      # snow, thicker the higher it goes
-		var k: float = hash_f(i, 61) * float(GOAT_TRACK.size() - 1)
-		if hash_f(i, 67) > k / 3.2: continue
-		var p: Vector2 = Vector2(GOAT_TRACK[int(k)]).lerp(GOAT_TRACK[int(k) + 1], k - floorf(k)) + Vector2(hash_f(i, 63) - 0.5, hash_f(i, 65) - 0.5) * 26.0
-		draw_rect(Rect2(p.round(), Vector2(4.0 + floorf(hash_f(i, 69) * 4.0) * 2.0, 4)), Color("e6eef8"))
-
-func vx_pass_pieces(behind: Array, front: Array) -> void:
-	super(behind, front)
-	(behind if RIDGE_GATE.y + 40.0 < P.pos.y else front).append(["a13_post", RIDGE_GATE + Vector2(66, 40), 1.0])
-	behind.append(["hr_pine1", RIDGE_GATE + Vector2(30, -66), 0.9]); behind.append(["hr_pine0", RIDGE_GATE + Vector2(196, -70), 0.9])
 
 # the way into the hollow is at the back of an ordinary room, so it joins that room's own list
 func room_target() -> Dictionary:
@@ -348,7 +322,7 @@ func vx_interact(id: String) -> bool:
 
 func ridge_interact(id: String) -> bool:
 	match id:
-		"hr:pass": reach_to("pass", RIDGE_GATE + Vector2(-60, 40), Vector2.DOWN, "down"); return true
+		"hr:pass": reach_to("pass", RIDGE_GATE + Vector2(-46, 0), Vector2.LEFT, "down"); return true
 		"hr:line":
 			if G.flag_get("ridge_line"): reach_to("", LINE_DOOR + Vector2(0, 44), Vector2.DOWN, "right"); return true
 			var m: String = G.line_mend()

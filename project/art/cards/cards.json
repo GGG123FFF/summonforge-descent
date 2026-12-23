@@ -25,7 +25,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 7
+"s": 6
 },
 "duelist": {
 "n": "Ashblade Duelist",
@@ -35,7 +35,7 @@
 "tg": "none",
 "x": "",
 "a": 3,
-"h": 3,
+"h": 2,
 "kw": [],
 "tribe": "",
 "art": {
@@ -50,7 +50,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 7
+"s": 4
 },
 "firebrand": {
 "n": "Firebrand",
@@ -97,7 +97,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 4
+"s": 5
 },
 "witch": {
 "n": "Pyre Knight",
@@ -169,7 +169,7 @@
 "spell": 1,
 "n": 1
 },
-"s": 5
+"s": 4
 },
 "drake": {
 "n": "Skyscorch Demon",
@@ -179,7 +179,7 @@
 "tg": "none",
 "x": "Arrive: Deal 1 damage to each enemy unit.",
 "a": 4,
-"h": 4,
+"h": 3,
 "kw": [
 "flying"
 ],
@@ -202,7 +202,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 6
+"s": 5
 },
 "inferno": {
 "n": "Inferno",
@@ -231,7 +231,7 @@
 "t": "unit",
 "tg": "none",
 "x": "",
-"a": 6,
+"a": 5,
 "h": 6,
 "kw": [
 "rush"
@@ -259,7 +259,7 @@
 "tg": "none",
 "x": "",
 "a": 1,
-"h": 3,
+"h": 4,
 "kw": [
 "guard"
 ],
@@ -287,7 +287,7 @@
 "tg": "none",
 "x": "",
 "a": 3,
-"h": 3,
+"h": 4,
 "kw": [],
 "tribe": "",
 "art": {
@@ -302,7 +302,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 5
+"s": 6
 },
 "archer": {
 "n": "Briar Huntress",
@@ -312,7 +312,7 @@
 "tg": "none",
 "x": "",
 "a": 2,
-"h": 3,
+"h": 4,
 "kw": [
 "reach"
 ],
@@ -329,7 +329,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 4
+"s": 5
 },
 "wildgrowth": {
 "n": "Wildgrowth",
@@ -348,7 +348,7 @@
 "spell": 1,
 "n": 1
 },
-"s": 5
+"s": 6
 },
 "rootwarden": {
 "n": "Rootwarden",
@@ -357,7 +357,7 @@
 "t": "unit",
 "tg": "none",
 "x": "",
-"a": 2,
+"a": 3,
 "h": 5,
 "kw": [
 "guard"
@@ -375,7 +375,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 4
+"s": 5
 },
 "overgrow": {
 "n": "Overgrow",
@@ -405,8 +405,8 @@
 "t": "unit",
 "tg": "none",
 "x": "",
-"a": 4,
-"h": 4,
+"a": 5,
+"h": 5,
 "kw": [],
 "tribe": "",
 "art": {
@@ -421,7 +421,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 5
+"s": 6
 },
 "packleader": {
 "n": "Warband Captain",
@@ -430,8 +430,8 @@
 "t": "unit",
 "tg": "none",
 "x": "Arrive: Summon a 2/2 Squire in each empty lane next to it.",
-"a": 4,
-"h": 4,
+"a": 5,
+"h": 5,
 "kw": [],
 "tribe": "",
 "arrive": [
@@ -452,7 +452,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 4
+"s": 6
 },
 "bloom": {
 "n": "Verdant Bloom",
@@ -482,8 +482,8 @@
 "t": "unit",
 "tg": "none",
 "x": "",
-"a": 7,
-"h": 7,
+"a": 8,
+"h": 8,
 "kw": [
 "guard",
 "reach"
@@ -533,7 +533,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 5
+"s": 4
 },
 "leech": {
 "n": "Gothic Assassin",
@@ -561,7 +561,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 5
+"s": 4
 },
 "moth": {
 "n": "Alebrije Moth",
@@ -589,7 +589,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 5
+"s": 4
 },
 "siphon": {
 "n": "Siphon",
@@ -620,7 +620,7 @@
 "tg": "none",
 "x": "Fall: Draw a card.",
 "a": 2,
-"h": 5,
+"h": 4,
 "kw": [],
 "tribe": "undead",
 "fall": [
@@ -642,7 +642,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 5
+"s": 4
 },
 "bat": {
 "n": "Vesper Matron",
@@ -652,7 +652,7 @@
 "tg": "none",
 "x": "",
 "a": 2,
-"h": 3,
+"h": 2,
 "kw": [
 "flying",
 "drain"
@@ -671,7 +671,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 5
+"s": 4
 },
 "rites": {
 "n": "Last Rites",
@@ -720,7 +720,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 6
+"s": 5
 },
 "snare": {
 "n": "Soul Snare",
@@ -749,7 +749,7 @@
 "tg": "none",
 "x": "Fall: Summon a 3/3 Risen Headsman in its lane.",
 "a": 5,
-"h": 6,
+"h": 5,
 "kw": [],
 "tribe": "undead",
 "fall": [
@@ -771,7 +771,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 6
+"s": 5
 },
 "blade": {
 "n": "Searing Blade",
@@ -789,7 +789,7 @@
 "item": 1,
 "n": 1
 },
-"s": 5
+"s": 4
 },
 "axe": {
 "n": "Warlord\u2019s Axe",
@@ -884,7 +884,7 @@
 "item": 1,
 "n": 1
 },
-"s": 6
+"s": 5
 },
 "hound2": {
 "n": "Twin Flame Hound",
@@ -910,7 +910,7 @@
 "n": 1,
 "paint": 1
 },
-"s": 6
+"s": 5
 },
 "phoenix": {
 "n": "Phoenix",
@@ -935,7 +935,7 @@
 "n": 1,
 "paint": 1
 },
-"s": 6
+"s": 8
 },
 "dragon": {
 "n": "Ancient Dragon",
@@ -961,7 +961,7 @@
 "n": 1,
 "paint": 1
 },
-"s": 7
+"s": 8
 },
 "griffin": {
 "n": "Griffin",
@@ -982,7 +982,7 @@
 "n": 1,
 "paint": 1
 },
-"s": 9
+"s": 7
 },
 "yeti": {
 "n": "Yeti Elder",
@@ -1005,7 +1005,7 @@
 "n": 1,
 "paint": 1
 },
-"s": 8
+"s": 7
 },
 "spiderq": {
 "n": "Spider Queen",
@@ -1029,7 +1029,7 @@
 "n": 1,
 "paint": 1
 },
-"s": 10
+"s": 5
 },
 "lich": {
 "n": "Lich",
@@ -1055,7 +1055,7 @@
 "n": 1,
 "paint": 1
 },
-"s": 6
+"s": 8
 },
 "pharaoh": {
 "n": "Mummy Pharaoh",
@@ -1076,7 +1076,7 @@
 "n": 1,
 "paint": 1
 },
-"s": 8
+"s": 9
 },
 "horror": {
 "n": "Tentacle Horror",
@@ -1128,7 +1128,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 5
+"s": 4
 },
 "wildfire": {
 "n": "Wildfire",
@@ -1153,7 +1153,7 @@
 "item": 1,
 "n": 1
 },
-"s": 3
+"s": 5
 },
 "mender": {
 "n": "Grove Mender",
@@ -1193,7 +1193,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 3
+"s": 5
 },
 "thunderward": {
 "n": "Thunder Warden",
@@ -1223,7 +1223,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 6
+"s": 5
 },
 "venomblade": {
 "n": "Little Calavera",
@@ -1252,7 +1252,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 4
+"s": 3
 },
 "miasma": {
 "n": "Miasma",
@@ -1273,7 +1273,7 @@
 "spell": 1,
 "n": 1
 },
-"s": 3
+"s": 1
 },
 "gorgon_ember": {
 "n": "Sunscale Gorgon",
@@ -1301,7 +1301,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 3
+"s": 5
 },
 "gorgon_grove": {
 "n": "Mossback Gorgon",
@@ -1334,7 +1334,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 4
+"s": 5
 },
 "gorgon_gloom": {
 "n": "Stonegaze Gorgon",
@@ -1367,7 +1367,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 3
+"s": 4
 },
 "c_peasant": {
 "n": "Smoke Peasant",
@@ -1379,7 +1379,7 @@
 "a": 2,
 "h": 1,
 "kw": [
-"rush"
+"drain"
 ],
 "r": "rare",
 "tribe": "samurai",
@@ -1395,7 +1395,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 4
+"s": 5
 },
 "c_ronin": {
 "n": "Wandering Ronin",
@@ -1427,7 +1427,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 7
+"s": 3
 },
 "c_flameadept": {
 "n": "Flame Adept",
@@ -1459,7 +1459,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 4
+"s": 7
 },
 "c_bloodwolf": {
 "n": "Bloodmoon Wolf",
@@ -1552,7 +1552,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 5
+"s": 6
 },
 "c_minotaur": {
 "n": "Forge Minotaur",
@@ -1580,7 +1580,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 3
+"s": 6
 },
 "c_shogun": {
 "n": "Ash Shogun",
@@ -1613,7 +1613,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 4
+"s": 7
 },
 "c_kitsune": {
 "n": "Nine-Tail Kitsune",
@@ -1647,7 +1647,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 6
+"s": 7
 },
 "c_hobbit": {
 "n": "Gold Prospector",
@@ -1680,7 +1680,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 5
+"s": 3
 },
 "c_shield": {
 "n": "Shieldbearer",
@@ -1710,7 +1710,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 3
+"s": 4
 },
 "c_oath": {
 "n": "Oathsworn Knight",
@@ -1739,7 +1739,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 6
+"s": 5
 },
 "c_archer": {
 "n": "Bamboo Archer",
@@ -1773,7 +1773,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 7
+"s": 5
 },
 "c_sage": {
 "n": "Wandering Sage",
@@ -1809,7 +1809,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 7
+"s": 4
 },
 "c_frostwolf": {
 "n": "Frost Wolf",
@@ -1841,7 +1841,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 4
+"s": 5
 },
 "c_mtengu": {
 "n": "Mountain Tengu",
@@ -1870,7 +1870,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 3
+"s": 5
 },
 "c_captain": {
 "n": "Knight-Captain",
@@ -1905,7 +1905,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 8
+"s": 5
 },
 "c_golem": {
 "n": "Mossheart Golem",
@@ -1926,7 +1926,7 @@
 "n": 1,
 "paint": 1
 },
-"s": 9
+"s": 10
 },
 "c_kunoichi": {
 "n": "Shadow Kunoichi",
@@ -1954,7 +1954,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 5
+"s": 4
 },
 "c_bonewar": {
 "n": "Bone Warrior",
@@ -1966,7 +1966,7 @@
 "a": 2,
 "h": 2,
 "kw": [
-"shield"
+"poison"
 ],
 "r": "rare",
 "tribe": "undead",
@@ -1982,7 +1982,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 5
+"s": 2
 },
 "c_gravearcher": {
 "n": "Grave Archer",
@@ -2016,7 +2016,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 2
+"s": 3
 },
 "c_bonespear": {
 "n": "Bone Spearman",
@@ -2044,7 +2044,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 4
+"s": 5
 },
 "c_monk": {
 "n": "Silent Monk",
@@ -2106,7 +2106,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 8
+"s": 9
 },
 "c_labyrinth": {
 "n": "Labyrinth Warden",
@@ -2135,7 +2135,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 8
+"s": 10
 },
 "c_witchqueen": {
 "n": "Minotaur Witch-Queen",
@@ -2179,7 +2179,7 @@
 "tg": "none",
 "x": "",
 "a": 1,
-"h": 3,
+"h": 2,
 "kw": [
 "renew"
 ],
@@ -2197,7 +2197,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 5
+"s": 4
 },
 "dawn_guard": {
 "n": "Lantern Guard",
@@ -2225,7 +2225,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 5
+"s": 4
 },
 "dawn_hound": {
 "n": "Temple Hound",
@@ -2254,7 +2254,7 @@
 "tg": "none",
 "x": "Arrive: Heal your hero 3.",
 "a": 1,
-"h": 3,
+"h": 2,
 "kw": [],
 "tribe": "",
 "arrive": [
@@ -2276,7 +2276,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 5
+"s": 3
 },
 "dawn_paladin": {
 "n": "Sun Paladin",
@@ -2286,7 +2286,7 @@
 "tg": "none",
 "x": "",
 "a": 3,
-"h": 3,
+"h": 2,
 "kw": [
 "shield"
 ],
@@ -2314,7 +2314,7 @@
 "tg": "none",
 "x": "",
 "a": 2,
-"h": 4,
+"h": 3,
 "kw": [
 "guard",
 "renew"
@@ -2333,7 +2333,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 4
+"s": 3
 },
 "dawn_warden": {
 "n": "Crown Warden",
@@ -2343,7 +2343,7 @@
 "tg": "none",
 "x": "Arrive: Fully heal your other units.",
 "a": 3,
-"h": 5,
+"h": 4,
 "kw": [],
 "tribe": "",
 "arrive": [
@@ -2374,7 +2374,7 @@
 "t": "unit",
 "tg": "none",
 "x": "",
-"a": 4,
+"a": 3,
 "h": 4,
 "kw": [
 "flying",
@@ -2413,7 +2413,7 @@
 "spell": 1,
 "n": 1
 },
-"s": 5
+"s": 4
 },
 "prayer": {
 "n": "Prayer of Mending",
@@ -2434,7 +2434,7 @@
 "spell": 1,
 "n": 1
 },
-"s": 4
+"s": 5
 },
 "sacredtext": {
 "n": "Sacred Text",
@@ -2492,7 +2492,7 @@
 "item": 1,
 "n": 1
 },
-"s": 4
+"s": 5
 },
 "dawn_capy": {
 "n": "Temple Capybara",
@@ -2512,7 +2512,7 @@
 "n": 1,
 "paint": 1
 },
-"s": 5
+"s": 4
 },
 "dawn_blade": {
 "n": "Dawnblade",
@@ -2521,10 +2521,9 @@
 "t": "unit",
 "tg": "none",
 "x": "",
-"a": 2,
+"a": 3,
 "h": 3,
 "kw": [
-"rush",
 "renew"
 ],
 "r": "rare",
@@ -2542,7 +2541,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 4
+"s": 6
 },
 "sanctuary": {
 "n": "Sanctuary",
@@ -2563,7 +2562,7 @@
 "spell": 1,
 "n": 1
 },
-"s": 4
+"s": 5
 },
 "dawn_templar": {
 "n": "Storm Templar",
@@ -2593,7 +2592,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 3
+"s": 5
 },
 "citadel": {
 "n": "Sky Citadel",
@@ -2615,7 +2614,7 @@
 "spell": 1,
 "n": 1
 },
-"s": 4
+"s": 5
 },
 "dawn_fox": {
 "n": "Lantern Fox",
@@ -2636,7 +2635,7 @@
 "n": 1,
 "paint": 1
 },
-"s": 4
+"s": 2
 },
 "sunlance": {
 "n": "Sunlance",
@@ -2656,7 +2655,7 @@
 "item": 1,
 "n": 1
 },
-"s": 8
+"s": 9
 },
 "dawn_oracle": {
 "n": "Jade Oracle",
@@ -2681,7 +2680,7 @@
 "n": 1,
 "paint": 1
 },
-"s": 3
+"s": 4
 },
 "dawn_priestess": {
 "n": "Moon Priestess",
@@ -2711,7 +2710,7 @@
 "n": 1,
 "paint": 1
 },
-"s": 8
+"s": 10
 },
 "dawn_champion": {
 "n": "Gilded Champion",
@@ -2803,7 +2802,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 3
+"s": 4
 },
 "dw_healer": {
 "n": "Celestial Witch",
@@ -2837,7 +2836,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 5
+"s": 4
 },
 "dw_slime": {
 "n": "Holy Water Slime",
@@ -2900,7 +2899,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 4
+"s": 5
 },
 "dw_abbess": {
 "n": "Shrine Guardian",
@@ -3003,7 +3002,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 5
+"s": 6
 },
 "em_redslime": {
 "n": "Living Cinder",
@@ -3062,7 +3061,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 3
+"s": 4
 },
 "em_shaman": {
 "n": "Orc Shaman",
@@ -3160,7 +3159,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 3
+"s": 6
 },
 "gr_woodcutter": {
 "n": "Timber Axeman",
@@ -3187,7 +3186,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 7
+"s": 5
 },
 "gr_satyr1": {
 "n": "Shepherd Girl",
@@ -3249,7 +3248,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 6
+"s": 5
 },
 "gr_satyr2": {
 "n": "River Fisherman",
@@ -3311,7 +3310,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 7
+"s": 4
 },
 "gl_robber": {
 "n": "Grave Robber",
@@ -3372,7 +3371,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 4
+"s": 6
 },
 "gl_converted": {
 "n": "Converted Vampire",
@@ -3400,7 +3399,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 5
+"s": 3
 },
 "gl_onre": {
 "n": "Onre",
@@ -3429,7 +3428,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 3
+"s": 2
 },
 "gl_vgirl": {
 "n": "Sand Viper",
@@ -3459,7 +3458,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 3
+"s": 5
 },
 "gl_countess": {
 "n": "Countess Vampire",
@@ -3493,7 +3492,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 8
+"s": 9
 },
 "gl_dragon": {
 "n": "Shadow Dragon",
@@ -3545,7 +3544,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 4
+"s": 3
 },
 "dw_sentinel": {
 "n": "Tempest Knight",
@@ -3611,7 +3610,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 6
+"s": 5
 },
 "dw_saint": {
 "n": "Saint Celestine",
@@ -3644,7 +3643,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 8
+"s": 10
 },
 "fg_dwarf": {
 "n": "Hold Guardsman",
@@ -3671,7 +3670,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 5
+"s": 4
 },
 "fg_steam": {
 "n": "Village Blacksmith",
@@ -3703,7 +3702,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 5
+"s": 6
 },
 "fg_infantry": {
 "n": "Cursed Crossbow Hunter",
@@ -3713,7 +3712,7 @@
 "tg": "none",
 "x": "Fall: Draw a card.",
 "a": 2,
-"h": 4,
+"h": 3,
 "kw": [
 "guard",
 "reach"
@@ -3748,7 +3747,7 @@
 "tg": "none",
 "x": "",
 "a": 4,
-"h": 6,
+"h": 5,
 "kw": [
 "armor",
 "guard"
@@ -3807,7 +3806,7 @@
 "spell": 1,
 "n": 1
 },
-"s": 4
+"s": 5
 },
 "assembly": {
 "n": "Assembly Line",
@@ -3860,7 +3859,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 5
+"s": 4
 },
 "steamplate": {
 "n": "Steam Plating",
@@ -3912,7 +3911,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 8
+"s": 7
 },
 "dh_mimic": {
 "n": "Mimic Chest",
@@ -3938,7 +3937,7 @@
 "n": 1,
 "paint": 1
 },
-"s": 9
+"s": 7
 },
 "dh_gunner": {
 "n": "Cutlass Raider",
@@ -3993,7 +3992,7 @@
 "spell": 1,
 "n": 1
 },
-"s": 6
+"s": 7
 },
 "repairs": {
 "n": "Field Repairs",
@@ -4053,7 +4052,7 @@
 "item": 1,
 "n": 1
 },
-"s": 6
+"s": 8
 },
 "dh_cat": {
 "n": "Hex-Cat Familiar",
@@ -4080,7 +4079,7 @@
 "n": 1,
 "paint": 1
 },
-"s": 5
+"s": 4
 },
 "dh_weaver": {
 "n": "Aether Weaver",
@@ -4159,7 +4158,7 @@
 "spell": 1,
 "n": 1
 },
-"s": 4
+"s": 5
 },
 "mindengine": {
 "n": "Mind Engine",
@@ -4200,7 +4199,7 @@
 "item": 1,
 "n": 1
 },
-"s": 5
+"s": 7
 },
 "dh_archmage": {
 "n": "The Deep Archmage",
@@ -4236,7 +4235,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 7
+"s": 6
 },
 "dh_vael": {
 "n": "Grand Artificer Vael",
@@ -4341,7 +4340,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 5
+"s": 4
 },
 "fp_berserker": {
 "n": "Oni Executioner",
@@ -4370,7 +4369,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 7
+"s": 6
 },
 "fp_gladiator": {
 "n": "Fireplume Knight",
@@ -4403,7 +4402,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 5
+"s": 4
 },
 "fp_warlord": {
 "n": "Ember Warlord",
@@ -4473,7 +4472,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 7
+"s": 5
 },
 "fp_eagle": {
 "n": "Ridge Eagle",
@@ -4483,9 +4482,9 @@
 "tg": "none",
 "x": "",
 "a": 2,
-"h": 3,
+"h": 4,
 "kw": [
-"flying"
+"reach"
 ],
 "r": "rare",
 "tribe": "",
@@ -4502,7 +4501,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 5
+"s": 4
 },
 "fp_ranger": {
 "n": "Wildfire Beast Hunter",
@@ -4537,7 +4536,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 4
+"s": 3
 },
 "fp_boar": {
 "n": "Tusked Boar",
@@ -4547,9 +4546,9 @@
 "tg": "none",
 "x": "",
 "a": 3,
-"h": 3,
+"h": 4,
 "kw": [
-"rush"
+"guard"
 ],
 "r": "rare",
 "tribe": "beast",
@@ -4566,7 +4565,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 4
+"s": 3
 },
 "fp_bear": {
 "n": "Ironhide Bear",
@@ -4595,7 +4594,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 7
+"s": 6
 },
 "fp_treant": {
 "n": "Earth Guardian Monk",
@@ -4666,7 +4665,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 4
+"s": 3
 },
 "fp_knight": {
 "n": "Arcane Grand Wizard",
@@ -4696,7 +4695,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 5
+"s": 4
 },
 "fp_unicorn": {
 "n": "Dawn Unicorn",
@@ -4766,7 +4765,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 7
+"s": 8
 },
 "fp_goldpal": {
 "n": "Vampire Slayer Duchess",
@@ -4840,7 +4839,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 7
+"s": 8
 },
 "fp_alchemist": {
 "n": "Traveling Merchant",
@@ -4877,7 +4876,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 6
+"s": 5
 },
 "fp_dwarf": {
 "n": "Steelclad Knight",
@@ -4960,7 +4959,7 @@
 "h": 2,
 "kw": [
 "flying",
-"shield"
+"drain"
 ],
 "r": "rare",
 "tribe": "undead",
@@ -4977,7 +4976,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 3
+"s": 2
 },
 "fp_nightblade": {
 "n": "Shadow Ninja Master",
@@ -5007,7 +5006,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 4
+"s": 5
 },
 "fp_warlock": {
 "n": "Bone Reaper",
@@ -5172,7 +5171,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 6
+"s": 4
 },
 "fp_executioner": {
 "n": "Infernal Dragon Tamer",
@@ -5205,7 +5204,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 4
+"s": 3
 },
 "fp_livingflame": {
 "n": "Living Flame",
@@ -5272,7 +5271,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 2
+"s": 6
 },
 "fp_shaman": {
 "n": "Oasis Sorcerer",
@@ -5305,7 +5304,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 4
+"s": 5
 },
 "fp_shambler": {
 "n": "Flower Gardener",
@@ -5369,7 +5368,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 5
+"s": 4
 },
 "fp_hunter": {
 "n": "Greenhood Ranger",
@@ -5437,7 +5436,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 7
+"s": 6
 },
 "fp_silverknight": {
 "n": "Crimson Vampire Hunter",
@@ -5467,7 +5466,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 4
+"s": 7
 },
 "fp_saffron": {
 "n": "Village Elder",
@@ -5536,7 +5535,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 4
+"s": 5
 },
 "fp_valkyrie": {
 "n": "Azure Valkyrie",
@@ -5566,7 +5565,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 6
+"s": 7
 },
 "fp_sunking": {
 "n": "Sun King Aldric",
@@ -5640,7 +5639,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 5
+"s": 6
 },
 "fp_smith": {
 "n": "Master Blacksmith",
@@ -5673,7 +5672,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 6
+"s": 8
 },
 "fp_steamsentinel": {
 "n": "Storm Breaker",
@@ -5768,7 +5767,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 4
+"s": 5
 },
 "fp_bonecaller": {
 "n": "Charro of the Beyond",
@@ -5936,7 +5935,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 4
+"s": 7
 },
 "dm_seer": {
 "n": "Ashwind Seer",
@@ -5962,7 +5961,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 4
+"s": 5
 },
 "dm_twinfang": {
 "n": "Twinfang Raider",
@@ -5990,7 +5989,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 3
+"s": 5
 },
 "dm_hellwing": {
 "n": "Hellwing Duelist",
@@ -6012,7 +6011,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 5
+"s": 4
 },
 "dm_pyrewitch": {
 "n": "Pyre Witch",
@@ -6096,7 +6095,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 8
+"s": 5
 },
 "kraken": {
 "n": "Deepwater Kraken",
@@ -6148,7 +6147,7 @@
 "n": 1,
 "paint": 1
 },
-"s": 8
+"s": 9
 },
 "xx_harmony": {
 "n": "Elder of Harmony",
@@ -6206,7 +6205,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 7
+"s": 6
 },
 "el_venom": {
 "n": "Venom Mistress",
@@ -6232,7 +6231,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 5
+"s": 4
 },
 "el_twinblade": {
 "n": "Shadow Twinblade",
@@ -6242,9 +6241,8 @@
 "tg": "none",
 "x": "",
 "a": 3,
-"h": 2,
+"h": 3,
 "kw": [
-"rush",
 "poison"
 ],
 "r": "rare",
@@ -6255,7 +6253,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 4
+"s": 2
 },
 "el_nightguard": {
 "n": "Nightguard Sentinel",
@@ -6278,7 +6276,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 5
+"s": 4
 },
 "tr_grave": {
 "n": "Grave Troll",
@@ -6337,7 +6335,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 6
+"s": 7
 },
 "fm_goblin": {
 "n": "Cave Goblin",
@@ -6363,7 +6361,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 3
+"s": 4
 },
 "dn_raptor": {
 "n": "Dune Raptor",
@@ -6372,7 +6370,7 @@
 "t": "unit",
 "tg": "none",
 "x": "",
-"a": 2,
+"a": 3,
 "h": 2,
 "kw": [
 "rush"
@@ -6391,7 +6389,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 4
+"s": 5
 },
 "an_fox": {
 "n": "Foxfire Knight",
@@ -6401,7 +6399,7 @@
 "tg": "none",
 "x": "",
 "a": 3,
-"h": 2,
+"h": 3,
 "kw": [
 "rush",
 "kin"
@@ -6449,7 +6447,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 4
+"s": 5
 },
 "fm_dragon": {
 "n": "Crimson Wyrm",
@@ -6478,7 +6476,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 7
+"s": 6
 },
 "an_rabbit": {
 "n": "Warren Scout",
@@ -6487,7 +6485,7 @@
 "t": "unit",
 "tg": "none",
 "x": "",
-"a": 1,
+"a": 2,
 "h": 2,
 "kw": [
 "kin"
@@ -6568,10 +6566,10 @@
 "t": "unit",
 "tg": "none",
 "x": "",
-"a": 2,
+"a": 3,
 "h": 4,
 "kw": [
-"flying"
+"reach"
 ],
 "r": "rare",
 "tribe": "",
@@ -6581,7 +6579,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 3
+"s": 4
 },
 "dn_ankylo": {
 "n": "Clubtail Ankylosaur",
@@ -6590,7 +6588,7 @@
 "t": "unit",
 "tg": "none",
 "x": "",
-"a": 3,
+"a": 4,
 "h": 6,
 "kw": [
 "guard"
@@ -6609,7 +6607,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 5
+"s": 6
 },
 "an_bear": {
 "n": "Bramble Bear",
@@ -6618,7 +6616,7 @@
 "t": "unit",
 "tg": "none",
 "x": "",
-"a": 3,
+"a": 4,
 "h": 5,
 "kw": [
 "kin"
@@ -6741,7 +6739,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 8
+"s": 6
 },
 "dn_ptero": {
 "n": "Skyclaw Rider",
@@ -6771,7 +6769,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 6
+"s": 5
 },
 "an_owl": {
 "n": "Owl Lorekeeper",
@@ -6868,7 +6866,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 6
+"s": 7
 },
 "an_raccoon": {
 "n": "Ringtail Cutpurse",
@@ -6928,7 +6926,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 4
+"s": 5
 },
 "dn_dilo": {
 "n": "Venomfrill Spitter",
@@ -7015,7 +7013,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 4
+"s": 6
 },
 "fm_golem": {
 "n": "Flesh Golem",
@@ -7179,7 +7177,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 4
+"s": 2
 },
 "fp_foxrogue": {
 "n": "Russet Duelist",
@@ -7209,7 +7207,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 4
+"s": 5
 },
 "stickyfingers": {
 "n": "Sticky Fingers",
@@ -7230,7 +7228,7 @@
 "spell": 1,
 "n": 1
 },
-"s": 3
+"s": 5
 },
 "fangtotem": {
 "n": "Fang Totem",
@@ -7250,7 +7248,7 @@
 "item": 1,
 "n": 1
 },
-"s": 7
+"s": 6
 },
 "hoard": {
 "n": "Hoard of the Burrow",
@@ -7276,7 +7274,7 @@
 "spell": 1,
 "n": 1
 },
-"s": 6
+"s": 4
 },
 "rt_gray": {
 "n": "Biscuit the Farm Dog",
@@ -7369,7 +7367,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 5
+"s": 4
 },
 "bk_tonguefrog": {
 "n": "Tonguelash Frog",
@@ -7403,7 +7401,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 5
+"s": 3
 },
 "bk_lilyknight": {
 "n": "Sir Lilywort",
@@ -7438,7 +7436,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 10
+"s": 8
 },
 "mu_warrior": {
 "n": "Capshroom Warrior",
@@ -7470,7 +7468,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 6
+"s": 5
 },
 "gl_moss": {
 "n": "Magmaheart Colossus",
@@ -7497,7 +7495,7 @@
 "n": 1,
 "paint": 1
 },
-"s": 7
+"s": 10
 },
 "cw_warrior": {
 "n": "Crimson Blademaiden",
@@ -7526,7 +7524,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 5
+"s": 7
 },
 "ap_amon": {
 "n": "Amon, the Gilded Fiend",
@@ -7559,7 +7557,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 7
+"s": 8
 },
 "ap_mantis": {
 "n": "Thicket Mantis",
@@ -7587,7 +7585,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 4
+"s": 3
 },
 "ap_moth": {
 "n": "Moonmoth Matriarch",
@@ -7614,7 +7612,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 8
+"s": 7
 },
 "fk_knight": {
 "n": "Errant Knight",
@@ -7649,7 +7647,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 5
+"s": 8
 },
 "griffinaegis": {
 "n": "Griffin Aegis",
@@ -7710,7 +7708,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 7
+"s": 6
 },
 "runeblade": {
 "n": "Runeblade",
@@ -7730,7 +7728,7 @@
 "item": 1,
 "n": 1
 },
-"s": 6
+"s": 7
 },
 "ap_lilith": {
 "n": "Lilith of the Blades",
@@ -7753,7 +7751,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 6
+"s": 5
 },
 "ap_behemoth": {
 "n": "Hollow Behemoth",
@@ -7776,7 +7774,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 8
+"s": 9
 },
 "bk_kitfox": {
 "n": "Thicket Kit",
@@ -7806,7 +7804,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 6
+"s": 5
 },
 "bk_bogcroaker": {
 "n": "Bog Croaker",
@@ -7835,7 +7833,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 5
+"s": 3
 },
 "bk_possum": {
 "n": "Snowpaw Husky",
@@ -7970,7 +7968,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 5
+"s": 4
 },
 "fy_glade": {
 "n": "Glade Sprite",
@@ -7980,9 +7978,9 @@
 "tg": "none",
 "x": "Arrive: Heal your hero 2.",
 "a": 1,
-"h": 2,
+"h": 3,
 "kw": [
-"flying"
+"reach"
 ],
 "r": "rare",
 "tribe": "",
@@ -8005,7 +8003,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 3
+"s": 2
 },
 "fn_faun": {
 "n": "Faun Wanderer",
@@ -8092,7 +8090,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 3
+"s": 2
 },
 "sk_seeker": {
 "n": "Void Seeker",
@@ -8102,9 +8100,8 @@
 "tg": "none",
 "x": "",
 "a": 2,
-"h": 1,
+"h": 2,
 "kw": [
-"rush",
 "drain"
 ],
 "r": "rare",
@@ -8154,7 +8151,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 4
+"s": 5
 },
 "dk_archdemon": {
 "n": "Duskborne Archdemon",
@@ -8194,7 +8191,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 9
+"s": 10
 },
 "ew_crimson": {
 "n": "Crimson Sorceress",
@@ -8226,7 +8223,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 4
+"s": 3
 },
 "hh_hound": {
 "n": "Hell Hound",
@@ -8256,7 +8253,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 4
+"s": 6
 },
 "dw_queen": {
 "n": "Moon Sultana",
@@ -8295,7 +8292,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 7
+"s": 9
 },
 "dw_prince": {
 "n": "Star Sentinel",
@@ -8330,7 +8327,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 5
+"s": 6
 },
 "dw_spearman": {
 "n": "Sun Pharaoh",
@@ -8449,7 +8446,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 7
+"s": 6
 },
 "dw_bard": {
 "n": "Hymnal Bard",
@@ -8483,7 +8480,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 4
+"s": 5
 },
 "dw_fairy": {
 "n": "Dawnlight Fairy",
@@ -8512,7 +8509,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 4
+"s": 5
 },
 "em_dragonknight": {
 "n": "Dragon Knight Vargas",
@@ -8542,7 +8539,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 7
+"s": 5
 },
 "em_redcape": {
 "n": "Redcape Duelist",
@@ -8577,7 +8574,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 6
+"s": 3
 },
 "em_devil": {
 "n": "Crimson Devil",
@@ -8606,7 +8603,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 4
+"s": 5
 },
 "gv_ranger": {
 "n": "Thornwood Ranger",
@@ -8641,7 +8638,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 5
+"s": 4
 },
 "gv_grizzly": {
 "n": "Old Grizzly",
@@ -8668,7 +8665,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 8
+"s": 7
 },
 "gv_puma": {
 "n": "Ridge Puma",
@@ -8680,7 +8677,7 @@
 "a": 2,
 "h": 5,
 "kw": [
-"rush"
+"renew"
 ],
 "r": "rare",
 "tribe": "",
@@ -8697,7 +8694,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 3
+"s": 1
 },
 "gv_troll": {
 "n": "Toxic Shaman",
@@ -8761,7 +8758,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 4
+"s": 3
 },
 "gl_panther": {
 "n": "Shadow Panther",
@@ -8791,7 +8788,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 3
+"s": 4
 },
 "gl_witch": {
 "n": "Gothic Warrior",
@@ -8824,7 +8821,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 5
+"s": 6
 },
 "gl_phantom": {
 "n": "Phantom Thief",
@@ -8859,7 +8856,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 5
+"s": 4
 },
 "gl_goldbones": {
 "n": "Gilded Bones",
@@ -8891,7 +8888,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 5
+"s": 6
 },
 "bw_lizard": {
 "n": "Marsh Lizardfolk",
@@ -8921,7 +8918,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 5
+"s": 4
 },
 "bw_dino": {
 "n": "Greenscale Squire",
@@ -8950,7 +8947,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 6
+"s": 5
 },
 "tb_netter": {
 "n": "Orchard Lad",
@@ -8982,7 +8979,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 4
+"s": 2
 },
 "tb_jelly": {
 "n": "Marsh Stinger",
@@ -9010,7 +9007,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 3
+"s": 4
 },
 "tb_deckhand": {
 "n": "Hearth Baker",
@@ -9043,7 +9040,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 5
+"s": 3
 },
 "tb_angler": {
 "n": "Trail Explorer",
@@ -9076,7 +9073,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 6
+"s": 5
 },
 "tb_eel": {
 "n": "Dune Nomad",
@@ -9167,7 +9164,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 6
+"s": 5
 },
 "tb_swordfish": {
 "n": "Dune Cheetah",
@@ -9196,7 +9193,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 4
+"s": 3
 },
 "tb_frostguard": {
 "n": "Moon Kitsune Archer",
@@ -9281,7 +9278,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 6
+"s": 7
 },
 "tb_riptide": {
 "n": "Vanishing Step",
@@ -9379,7 +9376,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 5
+"s": 4
 },
 "sg_apprentice": {
 "n": "Blade Apprentice",
@@ -9389,7 +9386,7 @@
 "tg": "none",
 "x": "",
 "a": 2,
-"h": 4,
+"h": 3,
 "kw": [],
 "tribe": "samurai",
 "art": {
@@ -9405,7 +9402,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 6
+"s": 5
 },
 "sg_scribe": {
 "n": "Temple Scribe",
@@ -9479,9 +9476,9 @@
 "tg": "none",
 "x": "",
 "a": 2,
-"h": 6,
+"h": 5,
 "kw": [
-"guard"
+"burn"
 ],
 "tribe": "samurai",
 "art": {
@@ -9525,7 +9522,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 5
+"s": 6
 },
 "sg_archer": {
 "n": "Temple Archer",
@@ -9535,7 +9532,7 @@
 "tg": "none",
 "x": "",
 "a": 4,
-"h": 5,
+"h": 4,
 "kw": [
 "reach"
 ],
@@ -9563,7 +9560,7 @@
 "tg": "none",
 "x": "",
 "a": 4,
-"h": 5,
+"h": 4,
 "kw": [],
 "tribe": "undead",
 "art": {
@@ -9579,7 +9576,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 5
+"s": 4
 },
 "sg_oni": {
 "n": "Blue Oni",
@@ -9607,7 +9604,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 6
+"s": 7
 },
 "tb_imp": {
 "n": "Fruit Gatherer",
@@ -9651,7 +9648,7 @@
 "a": 2,
 "h": 2,
 "kw": [
-"rush"
+"reach"
 ],
 "r": "rare",
 "tribe": "",
@@ -9701,7 +9698,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 5
+"s": 6
 },
 "tb_icefisher": {
 "n": "Guild Quartermaster",
@@ -9733,7 +9730,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 4
+"s": 5
 },
 "tb_netmaiden": {
 "n": "Cloud Hunter",
@@ -9763,7 +9760,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 4
+"s": 3
 },
 "tb_frostbeast": {
 "n": "Silver Wolf",
@@ -9888,7 +9885,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 7
+"s": 8
 },
 "ud_medusa": {
 "n": "Gorgon Wraith",
@@ -9950,7 +9947,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 5
+"s": 4
 },
 "ud_bat": {
 "n": "Tomb Bat",
@@ -10007,7 +10004,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 3
+"s": 4
 },
 "ud_zombie": {
 "n": "Drowned Zombie",
@@ -10067,7 +10064,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 5
+"s": 4
 },
 "ud_mage": {
 "n": "Hooded Lich",
@@ -10101,7 +10098,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 3
+"s": 4
 },
 "ud_knight": {
 "n": "Barrow Knight",
@@ -10129,7 +10126,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 5
+"s": 4
 },
 "ud_skel": {
 "n": "Bone Runner",
@@ -10139,9 +10136,8 @@
 "tg": "none",
 "x": "",
 "a": 1,
-"h": 1,
+"h": 2,
 "kw": [
-"rush",
 "drain"
 ],
 "r": "rare",
@@ -10158,7 +10154,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 3
+"s": 5
 },
 "tb_dragonrite": {
 "n": "Dragonkin Rite",
@@ -10210,7 +10206,7 @@
 "spell": 1,
 "n": 1
 },
-"s": 5
+"s": 6
 },
 "tb_callwild": {
 "n": "Call of the Wild",
@@ -10234,7 +10230,7 @@
 "spell": 1,
 "n": 1
 },
-"s": 6
+"s": 5
 },
 "tb_rallydead": {
 "n": "Rally the Dead",
@@ -10258,7 +10254,7 @@
 "spell": 1,
 "n": 1
 },
-"s": 6
+"s": 5
 },
 "my_kraken": {
 "n": "Abyssal Kraken Lord",
@@ -10332,7 +10328,7 @@
 "bust": 0,
 "px": 0
 },
-"s": 6
+"s": 5
 },
 "my_knight": {
 "n": "Sir Carrotblade",
@@ -10361,7 +10357,7 @@
 "bust": 0,
 "px": 0
 },
-"s": 9
+"s": 7
 },
 "my_reaper": {
 "n": "Grave Sovereign",
@@ -10440,7 +10436,7 @@
 "bust": 0,
 "px": 0
 },
-"s": 8
+"s": 10
 },
 "my_shogun": {
 "n": "Crimson Shogun Eternal",
@@ -10500,7 +10496,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 6
+"s": 7
 },
 "gm_ember": {
 "n": "Emberforged Golem",
@@ -10535,7 +10531,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 5
+"s": 7
 },
 "lm_magister": {
 "n": "Magister of the Golden Circuit",
@@ -10568,7 +10564,7 @@
 "bust": 0,
 "px": 0
 },
-"s": 6
+"s": 9
 },
 "my_dragon": {
 "n": "Cindermaw the Ember Wyrm",
@@ -10604,7 +10600,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 6
+"s": 7
 },
 "gv_oakwarden": {
 "n": "Ancient Oakwarden",
@@ -10639,7 +10635,7 @@
 "bust": 0,
 "px": 0
 },
-"s": 10
+"s": 9
 },
 "tb_blizzard": {
 "n": "Winter Gale",
@@ -10663,7 +10659,7 @@
 "spell": 1,
 "n": 1
 },
-"s": 3
+"s": 4
 },
 "tb_harpoon": {
 "n": "Kunai Bundle",
@@ -10841,7 +10837,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 5
+"s": 3
 },
 "tb_maelstrom": {
 "n": "Scatter the Ranks",
@@ -10862,7 +10858,7 @@
 "spell": 1,
 "n": 1
 },
-"s": 3
+"s": 5
 },
 "tb_icelord": {
 "n": "Storm Ronin",
@@ -10934,7 +10930,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 7
+"s": 9
 },
 "tb_ancient": {
 "n": "Dragon Emperor",
@@ -10969,7 +10965,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 3
+"s": 6
 },
 "lg_hellbeast": {
 "n": "Pit Scourge",
@@ -11034,7 +11030,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 3
+"s": 4
 },
 "lg_skull": {
 "n": "Blazing Skull",
@@ -11063,7 +11059,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 5
+"s": 3
 },
 "lg_eye": {
 "n": "Gazer Imp",
@@ -11097,7 +11093,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 5
+"s": 7
 },
 "lg_nightmare": {
 "n": "Nightmare Steed",
@@ -11159,7 +11155,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 8
+"s": 10
 },
 "lg_ghost": {
 "n": "Shrieking Wraith",
@@ -11192,7 +11188,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 3
+"s": 5
 },
 "lg_death": {
 "n": "Lantern Reaper",
@@ -11261,7 +11257,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 6
+"s": 7
 },
 "lg_mummy": {
 "n": "Tomb Mummy",
@@ -11290,7 +11286,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 5
+"s": 4
 },
 "lg_ogre": {
 "n": "Cudgel Ogre",
@@ -11322,7 +11318,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 7
+"s": 6
 },
 "lg_werewolf": {
 "n": "Greymane Werewolf",
@@ -11332,9 +11328,8 @@
 "tg": "none",
 "x": "",
 "a": 4,
-"h": 3,
+"h": 4,
 "kw": [
-"rush",
 "renew"
 ],
 "r": "rare",
@@ -11351,7 +11346,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 4
+"s": 3
 },
 "lg_treant": {
 "n": "Snapvine",
@@ -11415,7 +11410,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 5
+"s": 2
 },
 "lg_toad": {
 "n": "Mutant Toad",
@@ -11450,7 +11445,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 7
+"s": 6
 },
 "lg_heroine": {
 "n": "Dawnbridge Duelist",
@@ -11549,7 +11544,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 6
+"s": 4
 },
 "hf_blade": {
 "n": "Highforest Swordmaiden",
@@ -11636,7 +11631,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 6
+"s": 5
 },
 "hf_bee": {
 "n": "Hive Stinger",
@@ -11699,7 +11694,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 3
+"s": 2
 },
 "ea_axe": {
 "n": "Crimson Axemaiden",
@@ -11762,7 +11757,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 7
+"s": 6
 },
 "oc_gold": {
 "n": "Gilded Crab",
@@ -11796,7 +11791,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 7
+"s": 6
 },
 "oc_purple": {
 "n": "Venomclaw Crab",
@@ -11824,7 +11819,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 4
+"s": 6
 },
 "uw_brute": {
 "n": "Samurai Warlord",
@@ -11836,7 +11831,7 @@
 "a": 4,
 "h": 5,
 "kw": [
-"guard"
+"burn"
 ],
 "r": "rare",
 "tribe": "samurai",
@@ -11853,7 +11848,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 5
+"s": 6
 },
 "uw_spear": {
 "n": "Doom Vanguard",
@@ -11882,7 +11877,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 8
+"s": 7
 },
 "uw_archer": {
 "n": "Emberscale Berserker",
@@ -11915,7 +11910,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 7
+"s": 6
 },
 "uw_siren": {
 "n": "Hornscale Huntress",
@@ -11980,7 +11975,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 4
+"s": 3
 },
 "uw_fish": {
 "n": "Barrow Collie",
@@ -12013,7 +12008,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 5
+"s": 6
 },
 "gv_ranger2": {
 "n": "Emerald Ranger",
@@ -12077,7 +12072,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 3
+"s": 4
 },
 "gv_vine": {
 "n": "Vineblade Dancer",
@@ -12087,9 +12082,8 @@
 "tg": "none",
 "x": "",
 "a": 2,
-"h": 3,
+"h": 4,
 "kw": [
-"rush",
 "poison"
 ],
 "r": "rare",
@@ -12107,7 +12101,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 3
+"s": 2
 },
 "gv_fairyq": {
 "n": "Fairy Queen",
@@ -12142,7 +12136,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 8
+"s": 7
 },
 "gv_oracle": {
 "n": "Nature Oracle",
@@ -12204,7 +12198,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 5
+"s": 4
 },
 "gv_druid": {
 "n": "Antler Druid",
@@ -12239,7 +12233,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 6
+"s": 4
 },
 "gv_moonleaf": {
 "n": "Moonleaf Assassin",
@@ -12249,9 +12243,8 @@
 "tg": "none",
 "x": "",
 "a": 2,
-"h": 2,
+"h": 3,
 "kw": [
-"rush",
 "poison"
 ],
 "r": "rare",
@@ -12298,7 +12291,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 7
+"s": 6
 },
 "gv_blossom": {
 "n": "Blossom Priestess",
@@ -12332,7 +12325,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 3
+"s": 1
 },
 "gv_butterfly": {
 "n": "Butterfly Witch",
@@ -12344,7 +12337,7 @@
 "a": 1,
 "h": 2,
 "kw": [
-"flying"
+"reach"
 ],
 "r": "rare",
 "tribe": "",
@@ -12367,7 +12360,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 3
+"s": 5
 },
 "gv_nature": {
 "n": "Nature Priestess",
@@ -12400,7 +12393,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 3
+"s": 5
 },
 "gv_titan": {
 "n": "Elder Tusker",
@@ -12429,7 +12422,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 8
+"s": 7
 },
 "bw_mushroom": {
 "n": "Mushroom Alchemist",
@@ -12464,7 +12457,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 6
+"s": 5
 },
 "bw_wolf": {
 "n": "Spirit Wolf Shaman",
@@ -12500,7 +12493,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 8
+"s": 5
 },
 "bw_scorpion": {
 "n": "Scorpion Assassin",
@@ -12529,7 +12522,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 3
+"s": 5
 },
 "bw_cobra": {
 "n": "Cobra Guardian",
@@ -12617,7 +12610,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 3
+"s": 2
 },
 "bw_tomb": {
 "n": "Tomb Guardian",
@@ -12647,7 +12640,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 3
+"s": 2
 },
 "gl_necroking": {
 "n": "Necromancer King",
@@ -12713,7 +12706,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 3
+"s": 5
 },
 "gl_shadowsorc": {
 "n": "Shadow Sorceress",
@@ -12748,7 +12741,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 5
+"s": 6
 },
 "gl_raven": {
 "n": "Raven Priestess",
@@ -12783,7 +12776,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 5
+"s": 4
 },
 "gl_executioner": {
 "n": "Black Coffin Executioner",
@@ -12816,7 +12809,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 4
+"s": 5
 },
 "gl_vamphuntress": {
 "n": "Moonlight Huntress",
@@ -12828,8 +12821,8 @@
 "a": 3,
 "h": 2,
 "kw": [
-"rush",
-"reach"
+"reach",
+"drain"
 ],
 "r": "rare",
 "tribe": "",
@@ -12856,9 +12849,8 @@
 "tg": "none",
 "x": "",
 "a": 2,
-"h": 2,
+"h": 3,
 "kw": [
-"rush",
 "poison"
 ],
 "r": "rare",
@@ -12888,7 +12880,7 @@
 "a": 3,
 "h": 3,
 "kw": [
-"armor"
+"drain"
 ],
 "r": "rare",
 "tribe": "undead",
@@ -12905,7 +12897,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 4
+"s": 6
 },
 "gl_darkqueen": {
 "n": "Gothic Dark Queen",
@@ -12949,10 +12941,10 @@
 "t": "unit",
 "tg": "none",
 "x": "",
-"a": 5,
+"a": 4,
 "h": 3,
 "kw": [
-"rush"
+"drain"
 ],
 "r": "rare",
 "tribe": "undead",
@@ -12969,7 +12961,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 4
+"s": 5
 },
 "dw_holyknight": {
 "n": "Knight of Dawn",
@@ -13101,7 +13093,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 6
+"s": 7
 },
 "dw_seraph": {
 "n": "Wingborn Seraph",
@@ -13130,7 +13122,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 5
+"s": 3
 },
 "dw_moonsam": {
 "n": "Moonlight Samurai",
@@ -13139,11 +13131,10 @@
 "t": "unit",
 "tg": "none",
 "x": "",
-"a": 2,
-"h": 4,
+"a": 3,
+"h": 2,
 "kw": [
-"rush",
-"guard"
+"rush"
 ],
 "r": "rare",
 "tribe": "samurai",
@@ -13160,7 +13151,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 5
+"s": 4
 },
 "em_battlemage": {
 "n": "Fire Battlemage",
@@ -13193,7 +13184,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 4
+"s": 5
 },
 "em_magequeen": {
 "n": "Crimson Magic Queen",
@@ -13226,7 +13217,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 3
+"s": 5
 },
 "em_oni": {
 "n": "Oni Hunter",
@@ -13255,7 +13246,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 5
+"s": 7
 },
 "em_shrine": {
 "n": "Shrine Flame Maiden",
@@ -13284,7 +13275,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 4
+"s": 5
 },
 "ir_shogun": {
 "n": "Imperial Shogun",
@@ -13379,7 +13370,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 3
+"s": 5
 },
 "tb_yokai": {
 "n": "Spirit Yokai Priestess",
@@ -13412,7 +13403,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 4
+"s": 5
 },
 "w_seraph": {
 "n": "Seraphim Vanguard",
@@ -13471,7 +13462,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 4
+"s": 2
 },
 "w_dawnarcher": {
 "n": "Dawn Archer",
@@ -13506,7 +13497,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 3
+"s": 2
 },
 "w_choir": {
 "n": "Choir Priest",
@@ -13574,7 +13565,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 6
+"s": 7
 },
 "w_templar": {
 "n": "Solar Templar",
@@ -13634,7 +13625,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 7
+"s": 6
 },
 "w_dragonpaladin": {
 "n": "Dragon Paladin",
@@ -13663,7 +13654,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 7
+"s": 6
 },
 "w_dragonpriest": {
 "n": "Dragon Priestess",
@@ -13696,7 +13687,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 5
+"s": 4
 },
 "w_valkyrie": {
 "n": "Nova Valkyrie",
@@ -13759,7 +13750,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 3
+"s": 2
 },
 "w_astral": {
 "n": "Astral Blade Dancer",
@@ -13771,7 +13762,7 @@
 "a": 3,
 "h": 2,
 "kw": [
-"rush"
+"shield"
 ],
 "r": "rare",
 "tribe": "",
@@ -13788,7 +13779,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 2
+"s": 5
 },
 "w_skylancer": {
 "n": "Sky Lancer",
@@ -13817,7 +13808,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 4
+"s": 5
 },
 "w_herald": {
 "n": "Storm Herald",
@@ -13850,7 +13841,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 5
+"s": 6
 },
 "w_infernowitch": {
 "n": "Inferno Witch",
@@ -13883,7 +13874,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 4
+"s": 3
 },
 "w_hellknight": {
 "n": "Hell Knight",
@@ -13912,7 +13903,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 5
+"s": 6
 },
 "w_flamesorc": {
 "n": "Flame Sorcerer",
@@ -13945,7 +13936,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 6
+"s": 3
 },
 "w_dragonqueen": {
 "n": "Dragon Queen",
@@ -14010,7 +14001,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 3
+"s": 2
 },
 "w_pyra": {
 "n": "Pyra the Ember Witch",
@@ -14043,7 +14034,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 6
+"s": 5
 },
 "w_imp": {
 "n": "Shadow Imp",
@@ -14070,7 +14061,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 5
+"s": 4
 },
 "w_abyssexec": {
 "n": "Abyssal Executioner",
@@ -14103,7 +14094,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 5
+"s": 4
 },
 "w_demonemp": {
 "n": "Demon Emperor",
@@ -14136,7 +14127,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 5
+"s": 6
 },
 "w_succubus": {
 "n": "Succubus Queen",
@@ -14170,7 +14161,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 2
+"s": 5
 },
 "w_bloodpriest": {
 "n": "Blood Priest",
@@ -14205,7 +14196,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 4
+"s": 5
 },
 "w_abyssassassin": {
 "n": "Abyssal Assassin",
@@ -14214,10 +14205,10 @@
 "t": "unit",
 "tg": "none",
 "x": "",
-"a": 3,
+"a": 2,
 "h": 2,
 "kw": [
-"rush"
+"poison"
 ],
 "r": "rare",
 "tribe": "",
@@ -14234,7 +14225,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 5
+"s": 4
 },
 "w_bonechamp": {
 "n": "Bone Champion",
@@ -14298,7 +14289,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 4
+"s": 7
 },
 "w_vexara": {
 "n": "Vexara the Sorceress",
@@ -14333,7 +14324,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 6
+"s": 9
 },
 "w_kael": {
 "n": "Kael the Shadow Rogue",
@@ -14345,7 +14336,6 @@
 "a": 3,
 "h": 1,
 "kw": [
-"rush",
 "poison"
 ],
 "r": "rare",
@@ -14363,7 +14353,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 5
+"s": 4
 },
 "w_gothknight": {
 "n": "Gothic Knight",
@@ -14393,7 +14383,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 4
+"s": 5
 },
 "w_gothwitch": {
 "n": "Gothic Witch",
@@ -14545,7 +14535,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 6
+"s": 5
 },
 "w_dragonguard": {
 "n": "Dragon Guardian",
@@ -14557,7 +14547,6 @@
 "a": 3,
 "h": 5,
 "kw": [
-"guard",
 "burn"
 ],
 "r": "rare",
@@ -14610,7 +14599,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 6
+"s": 4
 },
 "w_lyrien": {
 "n": "Lyrien the Moon Elf",
@@ -14645,7 +14634,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 5
+"s": 4
 },
 "w_tiger": {
 "n": "Tiger Samurai",
@@ -14655,9 +14644,8 @@
 "tg": "none",
 "x": "",
 "a": 3,
-"h": 4,
+"h": 5,
 "kw": [
-"rush",
 "guard"
 ],
 "r": "rare",
@@ -14675,7 +14663,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 4
+"s": 2
 },
 "w_deer": {
 "n": "Deer Druid",
@@ -14743,7 +14731,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 4
+"s": 2
 },
 "w_wolfranger": {
 "n": "Wolf Ranger",
@@ -14779,7 +14767,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 7
+"s": 5
 },
 "w_bear": {
 "n": "Bear Berserker",
@@ -14808,7 +14796,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 7
+"s": 6
 },
 "w_fox": {
 "n": "Fox Shadowblade",
@@ -14838,7 +14826,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 3
+"s": 4
 },
 "w_cat": {
 "n": "Cat Assassin",
@@ -14902,7 +14890,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 3
+"s": 4
 },
 "w_fenr": {
 "n": "Fenr the Wolf Ranger",
@@ -14932,7 +14920,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 6
+"s": 5
 },
 "w_gruk": {
 "n": "Gruk the Iron Tusk",
@@ -15024,7 +15012,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 5
+"s": 4
 },
 "w_crystalguard": {
 "n": "Crystal Guardian",
@@ -15120,7 +15108,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 4
+"s": 7
 },
 "w_tidepriest": {
 "n": "Tide Priestess",
@@ -15163,9 +15151,8 @@
 "tg": "none",
 "x": "",
 "a": 3,
-"h": 2,
+"h": 3,
 "kw": [
-"rush",
 "reach"
 ],
 "r": "rare",
@@ -15183,7 +15170,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 5
+"s": 6
 },
 "w_pearl": {
 "n": "Pearl Sentinel",
@@ -15212,7 +15199,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 5
+"s": 3
 },
 "w_abyssdance": {
 "n": "Abyss Dancer",
@@ -15221,10 +15208,10 @@
 "t": "unit",
 "tg": "none",
 "x": "",
-"a": 4,
-"h": 2,
+"a": 3,
+"h": 4,
 "kw": [
-"rush"
+"guard"
 ],
 "r": "rare",
 "tribe": "",
@@ -15270,7 +15257,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 6
+"s": 9
 },
 "w_oceanvan": {
 "n": "Ocean Vanguard",
@@ -15324,7 +15311,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 4
+"s": 7
 },
 "w_stormdragon": {
 "n": "Storm Dragon Warden",
@@ -15353,7 +15340,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 7
+"s": 5
 },
 "w_stormwarden": {
 "n": "Storm Warden",
@@ -15382,7 +15369,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 7
+"s": 6
 },
 "w_lightdance": {
 "n": "Lightning Dancer",
@@ -15411,7 +15398,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 6
+"s": 4
 },
 "w_tempestsorc": {
 "n": "Tempest Sorcerer",
@@ -15444,7 +15431,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 6
+"s": 7
 },
 "w_snowleo": {
 "n": "Snow Leopard Huntress",
@@ -15454,9 +15441,8 @@
 "tg": "none",
 "x": "",
 "a": 3,
-"h": 2,
+"h": 3,
 "kw": [
-"rush",
 "shield"
 ],
 "r": "rare",
@@ -15474,7 +15460,7 @@
 "bust": 0,
 "px": 1
 },
-"s": 5
+"s": 3
 },
 "critter": {
 "n": "Burrow Critter",
@@ -15644,6 +15630,523 @@
 "bust": 0,
 "px": 1
 }
+},
+"dq_honeyfrost": {
+"n": "Old Honeyfrost",
+"f": "burrow",
+"c": 6,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Freeze the unit across from it.",
+"a": 5,
+"h": 7,
+"kw": [
+"guard"
+],
+"r": "legendary",
+"tribe": "beast",
+"arrive": [
+[
+"freeze_across"
+]
+],
+"art": {
+"sheet": 1,
+"dead": 5,
+"ar": 1.0238,
+"iw": 197.674,
+"ih": 109.524,
+"il": -41.86,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+},
+"s": 5
+},
+"dq_hootmother": {
+"n": "Hootmother Bruin",
+"f": "burrow",
+"c": 5,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Draw a card.",
+"a": 3,
+"h": 5,
+"kw": [
+"kin"
+],
+"r": "legendary",
+"tribe": "beast",
+"arrive": [
+[
+"draw",
+1
+]
+],
+"art": {
+"sheet": 1,
+"dead": 5,
+"ar": 1.119,
+"iw": 134.043,
+"ih": 128.571,
+"il": -4.255,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+},
+"s": 5
+},
+"dq_cinderpaw": {
+"n": "Lanternpaw Elder",
+"f": "burrow",
+"c": 5,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Deal 3 damage to the unit across from it.",
+"a": 4,
+"h": 5,
+"kw": [],
+"r": "legendary",
+"tribe": "beast",
+"arrive": [
+[
+"dmg_across",
+3
+]
+],
+"art": {
+"sheet": 1,
+"dead": 5,
+"ar": 0.8281,
+"iw": 152.83,
+"ih": 107.812,
+"il": -16.981,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+},
+"s": 4
+},
+"dq_dusktail": {
+"n": "Dusktail of Nine Lights",
+"f": "burrow",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 3,
+"h": 3,
+"kw": [
+"rush",
+"kin"
+],
+"r": "legendary",
+"tribe": "beast",
+"art": {
+"sheet": 1,
+"dead": 5,
+"ar": 1.1905,
+"iw": 160.0,
+"ih": 219.048,
+"il": -4.0,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+},
+"s": 7
+},
+"dq_rex": {
+"n": "Old King Rex",
+"f": "burrow",
+"c": 7,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Your other units get +1 power.",
+"a": 6,
+"h": 6,
+"kw": [
+"rush"
+],
+"r": "legendary",
+"tribe": "beast",
+"arrive": [
+[
+"buff_others",
+1,
+0
+]
+],
+"art": {
+"sheet": 1,
+"dead": 5,
+"ar": 1.7391,
+"iw": 147.5,
+"ih": 134.783,
+"il": 0.0,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+},
+"s": 6
+},
+"dq_boulderback": {
+"n": "Boulderback",
+"f": "burrow",
+"c": 6,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 4,
+"h": 8,
+"kw": [
+"guard",
+"armor"
+],
+"r": "legendary",
+"tribe": "beast",
+"art": {
+"sheet": 1,
+"dead": 5,
+"ar": 1.4884,
+"iw": 182.812,
+"ih": 265.116,
+"il": -39.062,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+},
+"s": 5
+},
+"dq_thornhorn": {
+"n": "Thornhorn Champion",
+"f": "burrow",
+"c": 5,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Your other units get +0/+1.",
+"a": 4,
+"h": 4,
+"kw": [
+"kin"
+],
+"r": "legendary",
+"tribe": "beast",
+"arrive": [
+[
+"buff_others",
+0,
+1
+]
+],
+"art": {
+"sheet": 1,
+"dead": 5,
+"ar": 1.234,
+"iw": 146.552,
+"ih": 117.021,
+"il": -3.448,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+},
+"s": 6
+},
+"dq_sunwing": {
+"n": "Sunwing Matriarch",
+"f": "burrow",
+"c": 5,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 3,
+"h": 3,
+"kw": [
+"flying",
+"kin"
+],
+"r": "legendary",
+"tribe": "beast",
+"art": {
+"sheet": 1,
+"dead": 5,
+"ar": 1.3659,
+"iw": 151.786,
+"ih": 134.146,
+"il": -10.714,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+},
+"s": 4
+},
+"dq_rimebough": {
+"n": "Rimebough Ancient",
+"f": "grove",
+"c": 6,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Freeze the unit across from it.",
+"a": 5,
+"h": 7,
+"kw": [
+"guard"
+],
+"r": "legendary",
+"tribe": "",
+"arrive": [
+[
+"freeze_across"
+]
+],
+"art": {
+"sheet": 1,
+"dead": 5,
+"ar": 1.0426,
+"iw": 140.816,
+"ih": 131.915,
+"il": -8.163,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+},
+"s": 7
+},
+"dq_highherd": {
+"n": "Elder of the High Herd",
+"f": "grove",
+"c": 6,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Your other units get +1/+1.",
+"a": 5,
+"h": 6,
+"kw": [],
+"r": "legendary",
+"tribe": "",
+"arrive": [
+[
+"buff_others",
+1,
+1
+]
+],
+"art": {
+"sheet": 1,
+"dead": 5,
+"ar": 1.1569,
+"iw": 162.712,
+"ih": 192.157,
+"il": -10.169,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+},
+"s": 6
+},
+"dq_mossback": {
+"n": "Mossback Colossus",
+"f": "grove",
+"c": 7,
+"t": "unit",
+"tg": "none",
+"x": "",
+"a": 7,
+"h": 8,
+"kw": [
+"guard",
+"renew"
+],
+"r": "legendary",
+"tribe": "",
+"art": {
+"sheet": 1,
+"dead": 5,
+"ar": 1.0,
+"iw": 145.652,
+"ih": 126.087,
+"il": -4.348,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+},
+"s": 7
+},
+"dq_wildroot": {
+"n": "Wildroot Chieftain",
+"f": "grove",
+"c": 5,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Gain 1 max energy.",
+"a": 4,
+"h": 5,
+"kw": [],
+"r": "legendary",
+"tribe": "",
+"arrive": [
+[
+"max_energy"
+]
+],
+"art": {
+"sheet": 1,
+"dead": 5,
+"ar": 0.9423,
+"iw": 157.143,
+"ih": 119.231,
+"il": -8.163,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+},
+"s": 5
+},
+"dq_hollow": {
+"n": "Bramblemane Ravager",
+"f": "grove",
+"c": 6,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Deal 3 damage to the unit across from it.",
+"a": 6,
+"h": 5,
+"kw": [],
+"r": "legendary",
+"tribe": "",
+"arrive": [
+[
+"dmg_across",
+3
+]
+],
+"art": {
+"sheet": 1,
+"dead": 5,
+"ar": 1.1915,
+"iw": 160.714,
+"ih": 157.447,
+"il": -42.857,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+},
+"s": 5
+},
+"dq_palefur": {
+"n": "Palefur Guardian",
+"f": "grove",
+"c": 5,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Heal your hero 4.",
+"a": 4,
+"h": 5,
+"kw": [
+"renew"
+],
+"r": "legendary",
+"tribe": "",
+"arrive": [
+[
+"heal_hero",
+4
+]
+],
+"art": {
+"sheet": 1,
+"dead": 5,
+"ar": 1.2143,
+"iw": 139.216,
+"ih": 197.619,
+"il": 0.0,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+},
+"s": 6
+},
+"dq_moonpetal": {
+"n": "Moonpetal Dancer",
+"f": "grove",
+"c": 4,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Draw a card.",
+"a": 3,
+"h": 4,
+"kw": [
+"reach"
+],
+"r": "legendary",
+"tribe": "",
+"arrive": [
+[
+"draw",
+1
+]
+],
+"art": {
+"sheet": 1,
+"dead": 5,
+"ar": 0.8,
+"iw": 225.0,
+"ih": 147.273,
+"il": -40.909,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+},
+"s": 2
+},
+"dq_winterbow": {
+"n": "Winterbow Centaur",
+"f": "grove",
+"c": 5,
+"t": "unit",
+"tg": "none",
+"x": "Arrive: Deal 3 damage to each enemy unit with Flying.",
+"a": 4,
+"h": 5,
+"kw": [
+"reach"
+],
+"r": "legendary",
+"tribe": "",
+"arrive": [
+[
+"dmg_enemies_kw",
+"flying",
+3
+]
+],
+"art": {
+"sheet": 1,
+"dead": 5,
+"ar": 1.0192,
+"iw": 141.509,
+"ih": 121.154,
+"il": -13.208,
+"spell": 0,
+"n": 5,
+"bust": 0,
+"px": 1
+},
+"s": 5
 }
 },
 "decks": {
@@ -15920,7 +16423,15 @@
 "w_owl",
 "w_coralhunt",
 "w_abyssdance",
-"w_snowleo"
+"w_snowleo",
+"dq_rimebough",
+"dq_highherd",
+"dq_mossback",
+"dq_wildroot",
+"dq_hollow",
+"dq_palefur",
+"dq_moonpetal",
+"dq_winterbow"
 ],
 "gloom": [
 "lich",
@@ -16188,7 +16699,15 @@
 "w_rabbit",
 "w_fenr",
 "w_gruk",
-"w_nib"
+"w_nib",
+"dq_honeyfrost",
+"dq_hootmother",
+"dq_cinderpaw",
+"dq_dusktail",
+"dq_rex",
+"dq_boulderback",
+"dq_thornhorn",
+"dq_sunwing"
 ]
 },
 "powers": {
@@ -16441,6 +16960,9 @@
 "set_grave",
 "set_pit",
 "set_vanish",
+"set_floor",
+"set_roots",
+"set_hush",
 "set_seal"
 ]
 }

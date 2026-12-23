@@ -26,7 +26,8 @@ Read this first. Find things with `grep -n 'func name' project/*.gd`, then read 
 | world_shed.gd | v1.6: inside the old boathouse ("boathouse"), "Under the Sheet", Tolly's boat on the river, Sefa in the dome. Extends world_waste | 150 |
 | world_ear.gd | v1.7: what you can hear: `ground_kind` (footsteps), `place_beds` (the loops for where you are), `tool_sound` (what a tool hit). Extends world_shed | 130 |
 | world_edit.gd | v1.8: the farm editor (overrides core's `ed_*`): tabs, strokes and undo, areas, copy. Extends world_ear | 330 |
-| world.gd | test layer ONLY: extends world_edit (then world_ear, world_shed, world_waste, world_dig, world_works, world_reach, world_end, world_quay, world_folk, world_cove, world_wood, world_valley, world_land, world_core). `_setup_shot()` presets (--shot=name) and `run_tests()` (--selftest, ~2100 checks in one function; use unique local names). The scene attaches this file. | 2232 |
+| world_pass.gd | v2.0: the Mountain Pass (`MP_*`): four terraces, the hoist, goats, the goat ledge, spyglass, plunge pool. Extends world_edit | 380 |
+| world.gd | test layer ONLY: extends world_pass (then world_edit, world_ear, world_shed, world_waste, world_dig, world_works, world_reach, world_end, world_quay, world_folk, world_cove, world_wood, world_valley, world_land, world_core). `_setup_shot()` presets (--shot=name) and `run_tests()` (--selftest, ~2100 checks in one function; use unique local names). The scene attaches this file. | 2232 |
 | g.gd | autoload G: save state `G.s`, all data tables (crops, fish, dishes, pets, villagers, heart events, achievements), economy rules | 2761 |
 | combat.gd | combat scene (Descent floors, bosses) + its own --selftest | 2442 |
 | cardlib.gd | v1.2, autoload "Cl": card data, what you own (G.s.cg), where each card comes from (`_home` lists per villager, `FEATS` for the 50 legendaries, `hint`), packs, guardian/vow cards, tags, strength, decks (`deck_for`, `toggle`, `build` quick decks, `readout`, `advice`). | 330 |
@@ -307,3 +308,15 @@ Not ported yet (export skips them): Terrain (tr_*) and Set traps (set_*), the Va
 - Words: never write "LB" or "X" in a line. `Inp.pname("attack")` is the pad button's name, `Inp.say("Press {attack}")` fills it in, `Inp.glyph(a)` is the short one for the device in use.
 - A held trigger only counts once: `_input` swallows the repeats.
 - Shots: `binds`, `bindwait`, `bindmsg` (this one saves a change: delete user://binds_v4.json after), `layout`.
+
+## v2.0: the Mountain Pass, and the card table up to web v88
+- Pass: room "pass", 1600 x 1760, not in ZONES but it draws and blocks the same way. Ground: `python3 -I tools/bake_pass.py <glacial Layers> project/art` -> pass_ground.png, `_a` (autumn), `_w` (winter), pass.png (`mp_*`). `L1/L2/L3/STEPS/BECK/POOL` there = `MP_*` in world_pass.gd. What other code needs is in core: `PASS_IN`, `PASS_MINE`, `PASS_CAMP`, `PASS_GUILD`.
+- Everything about the pass is in world_pass.gd; `vx_pass_interact` still carries the quarry bridge (world_valley) and the goat track (world_reach). `test_pass` walks to everything, times farm to mine (under 13 s) and checks nothing stands in a wall, the water or a doorway.
+- Flags: `pass_hoist` (`G.hoist_mend`), `goat_0..3`, `goats_met`, `pass_ledge`, `pass_cache`; `s.goat_day`, `s.glass_n`.
+- Card table: the block is `step_phase` (`step_options`, `step_pick` for the villager, `step_sel`/`step_done` for you, `BLOCKS` a game). `steps_on` is off in the older tests. `sure_win(s)` asks whether a blow lands whatever they block. The Rift: `rift_dmg`, from `RIFT_FROM`, off on the road and against champions.
+- `Cl.cap_leg` is the one place that holds a deck to `MAX_LEG` legendaries.
+- export_cards.py now reads the page's later blocks: `Object.assign(ART`, `TUNE` (its second list REPLACES a card's entry in the first) and the `dq_` cards. New pictures go in /tmp/claude-0/sf/new/<id>.png first. Check with `node tools/cardart/web_sim.js 72 <index.html>`, dumping its CARDS, against cards.json: every number should match.
+- Not ported, because Descent has never had what they need: second banners (so Sigils, Forge and the six signposts), Set cards, Terrain, the Valley, duels.
+- `--simskip=<prefix>` leaves a batch of cards out of `--cardsim`.
+- Shots: `in_pass-X_Y[_a|_w|_n]`; cards `block`, `blocked`, `new`.
+

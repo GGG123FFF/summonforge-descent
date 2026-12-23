@@ -1,4 +1,4 @@
-extends "res://world_edit.gd"
+extends "res://world_pass.gd"
 # The overworld's test layer. world_core.gd holds the game itself (data, logic, drawing, HUD); this file
 # extends it with the screenshot presets (--shot=<name>) and the self-test (--selftest).
 # The scene attaches THIS script, so the game runs through here - core calls run_tests()/_setup_shot()
@@ -215,7 +215,7 @@ func _setup_shot() -> void:
 		"fgate":
 			P.pos = FARM_GATE + Vector2(0, -40)
 		"pass":
-			enter_pass(); P.pos = PASS_PTS[10]; cam.position = cam_for(P.pos)
+			enter_pass(); P.pos = Vector2(800, 1100); cam.position = cam_for(P.pos)
 		"camp":
 			G.s.camp = 2; G.s.mine_best = 12; G.s.ore = 20; G.s.bars = 3
 			enter_pass(); enter_camp(); P.pos = Vector2(640, 540)
@@ -491,13 +491,13 @@ func _setup_shot() -> void:
 			G.s.ch1_done = true; G.s.guild_done = 4
 			enter_pass(); enter_guild(); P.pos = Vector2(640, 540)
 		"guildout":
-			G.s.ch1_done = true; enter_pass(); P.pos = pass_sp.guild + Vector2(0, 80); cam.position = cam_for(P.pos)
+			G.s.ch1_done = true; enter_pass(); P.pos = PASS_GUILD + Vector2(0, 50); cam.position = cam_for(P.pos)
 		"camp0":
 			enter_pass(); enter_camp(); P.pos = Vector2(640, 540)
 		"passcamp":
-			enter_pass(); P.pos = PASS_PTS[14] + Vector2(10, 30); cam.position = cam_for(P.pos)
+			enter_pass(); P.pos = PASS_CAMP + Vector2(20, 50); cam.position = cam_for(P.pos)
 		"passtop":
-			enter_pass(); P.pos = PASS_PTS[18] + Vector2(0, 40); cam.position = cam_for(P.pos)
+			enter_pass(); P.pos = PASS_MINE + Vector2(0, 70); cam.position = cam_for(P.pos)
 		"edge":
 			P.pos = Vector2(3432, 3780)
 		"temple":
@@ -963,7 +963,7 @@ func run_measure() -> void:
 		for gy2 in range(0, int(PASS_H / MG)):
 			if not room_blocked(Vector2((float(gx2) + 0.5) * MG, (float(gy2) + 0.5) * MG)): pc += 1
 	var plen := 0.0
-	for pi2 in PASS_PTS.size() - 1: plen += Vector2(PASS_PTS[pi2]).distance_to(PASS_PTS[pi2 + 1])
+	plen = pass_walk(PASS_IN, PASS_MINE + Vector2(0, 30))
 	print("MEASURE room|pass (scrolling)|walkable %d tiles|1280x%d px|trail %d px = %.1f s" % [pc / 4, int(PASS_H), int(plen), plen / SPEED])
 	room = ""
 
@@ -1796,11 +1796,7 @@ func run_tests() -> void:
 	check("three contracts promote to Copper rank", G.guild_rank() == 1 and G.stat("contracts") == 3)
 	check("guild mission completes at three contracts", G.mission_done(G.mission_by("m_guild1")))
 	pass_init()
-	var gdoor: Vector2 = pass_sp.guild + Vector2(0, 46)
-	var gmin := 1e9
-	for pi in PASS_PTS.size() - 1:
-		gmin = minf(gmin, gdoor.distance_to(Geometry2D.get_closest_point_to_segment(gdoor, PASS_PTS[pi], PASS_PTS[pi + 1])))
-	check("guild door can be reached from the pass", gmin < 80.0)
+	check("guild door can be reached from the pass", not pass_blocked(PASS_GUILD + Vector2(0, 46)))
 	G.s.friend["marta"] = 60; G.s.friend["wick"] = 60; G.s.friend["tolly"] = 60; G.s.friend["brann"] = 60; G.s.friend["ashe"] = 60
 	for cid in G.C2_DISH:
 		G.inv_add("crops", "dish_" + String(G.C2_DISH[cid]))
@@ -1910,7 +1906,7 @@ func run_tests() -> void:
 	var sfx_ok := true
 	var said := {}
 	var rxs := RegEx.new(); rxs.compile("(?:Sfx\\.play|Sfx\\.soon|snd)\\(\"([a-z_0-9]*[a-z0-9])\"")
-	for gf in ["world_core", "world_valley", "world_land", "world_wood", "world_cove", "world_folk", "world_quay", "world_end", "world_reach", "world_works", "world_dig", "world_waste", "world_shed", "world_ear", "combat", "cards", "cardbook", "cardroad", "hub", "g"]:
+	for gf in ["world_core", "world_valley", "world_land", "world_wood", "world_cove", "world_folk", "world_quay", "world_end", "world_reach", "world_works", "world_dig", "world_waste", "world_shed", "world_ear", "world_edit", "world_pass", "combat", "cards", "cardbook", "cardroad", "hub", "g"]:
 		for mm in rxs.search_all(FileAccess.get_file_as_string("res://%s.gd" % gf)): said[mm.get_string(1)] = gf
 	for sn in ["step_grass", "step_dirt", "step_stone", "step_wood", "step_sand", "step_snow", "step_wet", "edge_1", "edge_2", "edge_3", "edge_4", "amb_day", "amb_night", "amb_river", "amb_wind", "amb_desert", "amb_cave", "amb_fire", "amb_fen", "amb_quay", "amb_lava", "amb_rain_in", "rain", "storm"] + TOOL_SAYS.values() + ANIMAL_SAYS.values(): said[sn] = "world_ear"
 	for sn in said: if not Sfx.has(String(sn)): sfx_ok = false; print("   no sound called ", sn, " (", said[sn], ")")
@@ -2407,12 +2403,12 @@ func run_tests() -> void:
 	check("the cliff trail leads to the pass", find_target().id == "pass")
 	interact(find_target())
 	check("the pass is its own screen", room == "pass" and not blocked(P.pos) and find_target().id == "r:out")
-	check("the pass walls are solid", blocked(Vector2(100, 400)) and blocked(Vector2(1200, 200)) and not blocked(PASS_PTS[3]) and cam_for(PASS_PTS[0]).y > 1400.0)
-	P.pos = PASS_PTS[PASS_PTS.size() - 1] + Vector2(0, 20)
+	check("the pass walls are solid", blocked(Vector2(300, 540)) and blocked(Vector2(1200, 200)) and not blocked(Vector2(560, 540)) and cam_for(PASS_IN).y == PASS_H - 360.0)
+	P.pos = PASS_MINE + Vector2(0, 30)
 	check("the mine door is at the head of the pass", find_target().id == "mine")
 	# the miner's camp
 	pass_init()
-	P.pos = pass_sp.camp + Vector2(90, 0)
+	P.pos = PASS_CAMP + Vector2(0, 40)
 	check("the camp door is on the pass", find_target().id == "camp")
 	enter_camp()
 	check("the camp is a room with an exit", room == "camp" and find_target().id == "r:out")
@@ -2427,7 +2423,7 @@ func run_tests() -> void:
 	leave_room()
 	check("leaving the camp returns to the pass", room == "pass" and find_target().id == "camp")
 	mode = "play"; G.s.camp = 0; G.s.gold = 100; G.s.ore = 0
-	P.pos = PASS_PTS[0]
+	P.pos = PASS_IN
 	interact(find_target())
 	check("climbing back down returns to the farm", room == "" and area_of(P.pos) == "farm" and P.pos.distance_to(MINE_DOOR) < 120.0)
 	# temple gate and village life
@@ -2968,7 +2964,7 @@ func run_tests() -> void:
 	test_dig()
 	test_waste()
 	test_shed()
-	test_ear(); test_comfort(); test_editor(); test_binds()
+	test_ear(); test_comfort(); test_editor(); test_binds(); test_pass()
 	test_cast()
 	test_works()
 	test_cards()
@@ -4032,7 +4028,7 @@ func door_check(r: Array) -> Dictionary:
 	var stand: Vector2 = r[2]
 	if String(r[5]) != "":
 		room = String(r[5])
-		if room == "pass": room_out = MINE_DOOR + Vector2(0, 50); P.pos = PASS_PTS[0] + Vector2(0, -16)
+		if room == "pass": room_out = MINE_DOOR + Vector2(0, 50); P.pos = PASS_IN + Vector2(0, -20)
 		else: room_out = door_out(room); P.pos = Vector2(640, 560)
 		vx_scene_enter(room)
 		if stand == Vector2.ZERO:
@@ -4580,7 +4576,7 @@ func run_fuzz() -> void:
 			"play":
 				if room == "": P.pos = pts[rng.randi() % pts.size()] + Vector2(rng.randf_range(-30, 30), rng.randf_range(-20, 20))
 				else:
-					var zs: Vector2 = {"thorn": TH, "cove": CV, "ridge": HR, "hollow": SH, "quarry": OG, "waste": AW, "pass": Vector2(1280, PASS_H)}.get(room, Vector2(1280, 720))
+					var zs: Vector2 = {"thorn": TH, "cove": CV, "ridge": HR, "hollow": SH, "quarry": OG, "waste": AW, "pass": Vector2(PASS_W, PASS_H)}.get(room, Vector2(1280, 720))
 					for q in 30:
 						var p := Vector2(rng.randf_range(60, zs.x - 60), rng.randf_range(100, zs.y - 40))
 						if not blocked(p): P.pos = p; break
@@ -4710,8 +4706,8 @@ func test_quay() -> void:
 	G.stat_add("guardians")
 	var mg: Array = G.MISSIONS.filter(func(m): return String(m.id) == "m_guard")
 	check("audit: beating a mine guardian counts for The First Guardian", not mg.is_empty() and G.mission_done(mg[0]))
-	room = "pass"; pass_sp = {}; P.pos = PASS_PTS[4]
-	check("audit: the pass looks after itself however you got there", pass_target(P.pos) != null and pass_sp.has("ore"))
+	room = "pass"; pgoats = []; G.s.erase("pv"); P.pos = PASS_IN
+	check("audit: the pass looks after itself however you got there", String(pass_target(P.pos).get("id", "")) == "r:out" and G.s.has("pv"))
 	var keyed := {}
 	for m in G.MISSIONS: if String(m.kind) == "stat": keyed[String(m.key)] = true
 	for a in G.ACHIEVEMENTS: if String(a.kind) == "stat": keyed[String(a.key)] = true
@@ -5365,6 +5361,69 @@ func test_binds() -> void:
 	if kept == null: DirAccess.remove_absolute(Inp.BIND_FILE)
 	else: var kf := FileAccess.open(Inp.BIND_FILE, FileAccess.WRITE); kf.store_string(kept); kf.close(); Inp._load()
 	Inp.rb = krb; Inp.pad_last = kpl; Inp.b_shut = false; Inp.b_wait = false
+
+# steps on foot between two spots on the pass, in px (-1 if you can't get there)
+func pass_walk(from: Vector2, to: Vector2) -> float:
+	var q: Array = [Vector2i.ZERO]; var d := {Vector2i.ZERO: 0}; var i := 0
+	while i < q.size():
+		var c: Vector2i = q[i]; i += 1
+		if (from + Vector2(c) * 16.0).distance_to(to) < 18.0: return float(d[c]) * 16.0
+		for s in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var n: Vector2i = c + s
+			if not d.has(n) and not pass_blocked(from + Vector2(n) * 16.0): d[n] = int(d[c]) + 1; q.append(n)
+	return -1.0
+
+func test_pass() -> void:
+	var keep: Dictionary = G.s.duplicate(true); var kr: String = room; var kp: Vector2 = P.pos
+	G.fresh(); G.s.intro = true; G.s.ch1_done = true; G.s.day = 3; G.s.time = 12.0; room = "pass"; room_via = {}; mode = "play"; tut = -1; pgoats = []; pass_init()
+	var far: Array = []
+	for e in [["mine", PASS_MINE + Vector2(0, 30)], ["guild", PASS_GUILD + Vector2(0, 46)], ["camp", PASS_CAMP + Vector2(0, 40)], ["shrine", MP_SHRINE + Vector2(0, 30)], ["glass", MP_GLASS + Vector2(0, 26)], ["hoist foot", MP_HOIST + Vector2(0, 14)], ["hoist top", MP_HOIST_TOP + Vector2(0, 8)],
+		["ore 0", MP_ORE[0] + Vector2(0, 34)], ["ore 1", MP_ORE[1] + Vector2(0, 34)], ["ore 2", MP_ORE[2] + Vector2(0, 34)], ["ridge", RIDGE_GATE + Vector2(-46, 0)], ["ladder", Vector2(MP_LADDER, 484)], ["pool", Vector2(1070, 1450)]]:
+		if pass_walk(PASS_IN, e[1]) < 0.0: far.append(e[0])
+	check("pass: everything's in reach on foot (%s)" % ", ".join(far), far.is_empty())
+	var w0: float = pass_walk(PASS_IN, PASS_MINE + Vector2(0, 30)); print("BALANCE pass, farm to mine: %d px, %.1f s" % [int(w0), w0 / SPEED])
+	check("pass: farm to mine in under 13 seconds", w0 > 0.0 and w0 / SPEED < 13.0)
+	check("pass: the bridge is the only way to the quarry", pass_walk(PASS_IN, Vector2(1520, 1066)) < 0.0); G.set_flag("quarry_bridge"); G.set_flag("quarry_open")
+	check("pass: and once it's up you can cross", G.quarry_open() and pass_walk(PASS_IN, Vector2(1520, 1066)) > 0.0)
+	check("pass: the goat ledge isn't on the way to anywhere", pass_walk(PASS_IN, MP_CACHE + Vector2(-30, 20)) < 0.0)
+	var clash: Array = []      # nothing planted on a path, a door, the water or something else
+	var put: Array = []
+	for t in MP_TREES: put.append(["tree", t[0]])
+	for t in MP_ROCKS: put.append(["rock", t])
+	for t in MP_ORE: put.append(["ore", t])
+	for t in MP_LAMPS: put.append(["lamp", t])
+	for i in put.size():
+		var p: Vector2 = put[i][1]
+		for d in [["mine", PASS_MINE], ["camp", PASS_CAMP], ["guild", PASS_GUILD], ["hoist", MP_HOIST], ["hoist top", MP_HOIST_TOP], ["shrine", MP_SHRINE], ["glass", MP_GLASS], ["post", MP_POST], ["in", PASS_IN]]: if p.distance_to(d[1]) < (40.0 if put[i][0] == "lamp" else 62.0): clash.append("%s %s on the %s" % [put[i][0], p, d[0]])
+		for l in [MP_L1, MP_L2, MP_L3]: if p.y > og_lip(l, p.x) + 2.0 and p.y < og_lip(l, p.x) + MP_FACE + 6.0: clash.append("%s %s in a wall" % [put[i][0], p])
+		if absf(p.x - MP_BECK) < 70.0 and p.y < 1400.0 or ((p - MP_POOL) / (MP_POOL_R + Vector2(26, 20))).length() < 1.0: clash.append("%s %s in the water" % [put[i][0], p])
+		for j in range(i + 1, put.size()): if p.distance_to(put[j][1]) < 30.0: clash.append("%s %s on a %s" % [put[i][0], p, put[j][0]])
+	check("pass: nothing stands in a wall, the water or a doorway (%s)" % "; ".join(clash.slice(0, 5)), clash.is_empty())
+	# the hoist
+	G.s.ore = 0; hoist_use(); mode = "play"; dlg = []; var no: bool = not G.flag_get("pass_hoist")
+	G.s.ore = 9; G.stone_add(50); var s0: int = G.stone(); hoist_use(); mode = "play"; dlg = []
+	check("pass: the hoist costs ore and stone, once", no and G.flag_get("pass_hoist") and int(G.s.ore) == 9 - G.HOIST_ORE and G.stone() == s0 - G.HOIST_STONE)
+	P.pos = MP_HOIST + Vector2(0, 14); hoist_use();
+	var up: bool = P.pos.distance_to(MP_HOIST_TOP) < 40.0 and not pass_blocked(P.pos); hoist_use();
+	check("pass: up in it, and down again", up and P.pos.distance_to(MP_HOIST) < 40.0 and not pass_blocked(P.pos) and mode == "play")
+	# the goats and the ledge
+	P.pos = Vector2(MP_LADDER, 484); interact(find_target()); var shy: bool = mode == "dlg"; mode = "play"; dlg = []
+	G.s.en = 20.0
+	for i in 4: goat_pet(i); mode = "play"; dlg = []
+	check("pass: four goats, a name each, and a rest for making the rounds", goats_met() == 4 and is_equal_approx(float(G.s.en), 35.0)); goat_pet(0); check("pass: once a day", is_equal_approx(float(G.s.en), 35.0))
+	P.pos = Vector2(MP_LADDER, 484); interact(find_target());
+	check("pass: Midnight shows you the ladder", shy and mode == "play" and mp_level(P.pos.y, P.pos.x) == 1 and not pass_blocked(P.pos))
+	P.pos = MP_CACHE + Vector2(-30, 20); var gd: int = G.crops_of("geode"); interact(find_target()); mode = "play"; dlg = []; interact({"id": "pcache"}); mode = "play"; dlg = []
+	check("pass: the tin gives what it has, once", G.crops_of("geode") == gd + 2)
+	P.pos = Vector2(MP_LADDER, 660); interact(find_target());
+	check("pass: and you can get back up", mp_level(P.pos.y, P.pos.x) == 0 and not pass_blocked(P.pos))
+	# water, words, weather
+	P.pos = Vector2(1070, 1450); P.face = Vector2.RIGHT; check("pass: you can fish the pool, and the line lands in it", String(find_target().get("id", "")) == "pfish" and cast_water(cast_spot(P.pos, P.face)))
+	G.s.fish = G.s.get("fish", {}); var said := {}; for d in 12: G.s.day = 1 + d * 4; said[String(glass_lines()[0].text)] = true
+	check("pass: the spyglass has more than one thing to show you", said.size() >= 5)
+	var pics := true; for s in ["", "_a", "_w"]: if not FileAccess.file_exists("res://art/pass_ground%s.png" % s): pics = false
+	check("pass: a picture for every season", pics)
+	G.s = keep; room = kr; P.pos = kp; mode = "play"; dlg = []; glide = []
 
 func test_editor() -> void:
 	var keep: Dictionary = G.s.duplicate(true); var kp: Vector2 = P.pos

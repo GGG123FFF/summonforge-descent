@@ -31,9 +31,13 @@ const TGATE_F := Vector2(2758, 800)             # farm side of the temple gate
 const TGATE_T := Vector2(2968, 800)             # temple side
 const FARM_GATE := Vector2(1180, 1790)   # stand here on the farm side to walk to the village
 const VIL_GATE := Vector2(1180, 1997)    # and here on the village side to walk back
-const PASS_H := 1840.0
-const PASS_PTS := [Vector2(560, 1790), Vector2(560, 1690), Vector2(760, 1620), Vector2(980, 1560), Vector2(1000, 1450), Vector2(780, 1380), Vector2(540, 1320), Vector2(430, 1210), Vector2(580, 1130), Vector2(840, 1080), Vector2(990, 980), Vector2(900, 880), Vector2(640, 820), Vector2(420, 750), Vector2(380, 640), Vector2(560, 560), Vector2(800, 500), Vector2(950, 400), Vector2(840, 330), Vector2(770, 266)]
-const PASS_HW := 44.0
+# the mountain pass (v2.0) lives in world_pass.gd; these are the places other code needs to know
+const PASS_W := 1600.0
+const PASS_H := 1760.0
+const PASS_IN := Vector2(640, 1704)
+const PASS_MINE := Vector2(800, 312)
+const PASS_CAMP := Vector2(150, 650)
+const PASS_GUILD := Vector2(250, 1050)
 const GATE := Vector2(1280, 4220)
 # v0.55 (Phase 8): the Cinder Stair is one straight road from the town wall down to the Gate Court; below
 # CIN_END the ravine drops away into a lava lake you look at but never walk on
@@ -2895,101 +2899,12 @@ func room_pieces(r: String) -> Array:
 			a.append(["fu_arm_br", 520, 440, 2.0, true]); a.append(["fu_chair_b", 810, 440, 2.0, false]); a.append(["fu_antler", 640, 236, 2.0, false]); a.append(["fu_pl_palm", 990, 400, 2.0, false])
 	return a
 
-func pass_blocked(p: Vector2) -> bool:
-	for i in PASS_PTS.size() - 1:
-		var a: Vector2 = PASS_PTS[i]
-		var b: Vector2 = PASS_PTS[i + 1]
-		var cp: Vector2 = Geometry2D.get_closest_point_to_segment(p, a, b)
-		if p.distance_to(cp) <= PASS_HW: return false
-	return true
-
-var pgoats: Array = []
-var pass_sp := {}
-
-func pass_side(i: int, side: float, dist: float) -> Vector2:
-	var a: Vector2 = PASS_PTS[i]
-	var d: Vector2 = (PASS_PTS[i + 1] - a).normalized().orthogonal()
-	return a + d * side * dist
-
-func pass_init() -> void:
-	pass_sp = {
-		"ore": [pass_side(4, 1.0, PASS_HW + 26.0), pass_side(9, -1.0, PASS_HW + 26.0), pass_side(15, 1.0, PASS_HW + 26.0)],
-		"shrine": pass_side(11, -1.0, PASS_HW + 34.0),
-		"look": pass_side(17, 1.0, PASS_HW + 34.0),
-		"camp": PASS_PTS[14] + Vector2(-130.0, 40.0),
-		"guild": PASS_PTS[9] + Vector2(-57.0, -86.0),
-	}
-	var keys := ["fr_goat_blonde", "fr_billy_brown", "fr_goat_brown", "fr_goat_black"]
-	pgoats = []
-	for gi in 4:
-		var idx: int = [2, 6, 12, 16][gi]
-		var home: Vector2 = PASS_PTS[idx].lerp(PASS_PTS[idx + 1], 0.5)
-		pgoats.append({"pos": home, "home": home, "dir": Vector2.RIGHT, "t": 1.0 + float(gi), "mv": false, "k": keys[gi]})
-	if not G.s.has("pv"): G.s.pv = [-1, -1, -1]
-
-func pass_tick(dt: float) -> void:
-	for g in pgoats:
-		g.t -= dt
-		if g.t <= 0.0:
-			g.mv = not g.mv
-			g.t = rng.randf_range(0.8, 2.2) if g.mv else rng.randf_range(1.5, 4.0)
-			g.dir = Vector2.from_angle(rng.randf() * TAU)
-		if g.mv:
-			var np: Vector2 = g.pos + g.dir * 38.0 * dt
-			if not pass_blocked(np) and np.distance_to(g.home) < 120.0 and np.distance_to(P.pos) > 40.0: g.pos = np
-			else: g.dir = -g.dir
-
-func pass_target(pp: Vector2) -> Dictionary:
-	var best := {}
-	var bd := 1e9
-	var list: Array = []
-	if pass_sp.is_empty() or not pass_sp.has("ore"): pass_init()
-	for oi in 3:
-		list.append({"id": "pore:%d" % oi, "pos": pass_sp.ore[oi], "r": 70.0, "label": "Mine the ore vein" if int(G.s.pv[oi]) != int(G.s.day) else "Ore vein (picked clean today)"})
-	list.append({"id": "pshrine", "pos": pass_sp.shrine, "r": 80.0, "label": "Rest at the wayside shrine"})
-	list.append({"id": "camp", "pos": pass_sp.camp + Vector2(90, 0), "r": 90.0, "label": "Enter the Miner's Camp"})
-	list.append({"id": "guild", "pos": pass_sp.guild + Vector2(0, 46), "r": 90.0, "label": "Enter the Adventurers' Guild"})
-	list.append({"id": "plook", "pos": pass_sp.look, "r": 80.0, "label": "Read the lookout board"})
-	for gi in pgoats.size(): list.append({"id": "pgoat:%d" % gi, "pos": pgoats[gi].pos, "r": 54.0, "label": "Pet the mountain goat"})
-	list.append({"id": "mine", "pos": PASS_PTS[PASS_PTS.size() - 1], "r": 90.0, "label": "Enter the Old Mine"})
-	vx_pass_targets(list)
-	list.append({"id": "r:out", "pos": PASS_PTS[0], "r": 64.0, "label": "Climb back down to the farm"})
-	for t in list:
-		var d: float = pp.distance_to(t.pos)
-		if d <= t.r and d < bd: bd = d; best = t
-	return best
-
-func pass_interact(id: String) -> bool:
-	if vx_pass_interact(id): return true
-	if id.begins_with("pore:"):
-		var oi: int = int(id.substr(5))
-		if int(G.s.pv[oi]) == int(G.s.day): toast("Nothing left in this vein today.", 1.6)
-		elif not G.spend(3.0): toast("Too tired to swing a pick.", 1.6)
-		else:
-			var n: int = 1 + (1 if rng.randf() < 0.4 + 0.05 * float(G.skill("mine")) else 0) + int(G.pstat("ore"))
-			G.s.ore += n; G.s.pv[oi] = int(G.s.day); G.xp_add("mine", 4)
-			toast("You chip out %d ore." % n, 1.8)
-		return true
-	if id == "pshrine":
-		if int(G.s.get("shrine", -1)) == int(G.s.day): toast("The shrine is quiet. You have already rested here today.", 2.2)
-		else:
-			G.s.shrine = int(G.s.day); G.s.en = float(G.max_en())
-			toast("You kneel at the shrine. Your strength returns.", 2.6)
-		return true
-	if id == "camp":
-		enter_camp(); return true
-	if id == "guild":
-		if not bool(G.s.get("ch1_done", false)): toast("The guild door is barred. \"Come back when you have proved yourself,\" says a note.", 2.6)
-		else: enter_guild()
-		return true
-	if id == "plook":
-		say_lines([{"who": "", "text": "Lookout board: Hearthfield lies below, small as a quilt. Lanternrest's lamps are lit beyond the trees."},
-			{"who": "", "text": "Someone has scratched into the post: 'The mine breathes at night. Do not answer it.'"}])
-		return true
-	if id.begins_with("pgoat:"):
-		toast(["The goat butts your hand and bleats.", "It chews your sleeve, thoughtfully.", "A proud little goat. It lets you scratch its horns."][rng.randi() % 3], 2.0)
-		return true
-	return false
+func pass_blocked(_p: Vector2) -> bool: return false      # world_pass.gd
+func pass_init() -> void: pass
+func pass_tick(_dt: float) -> void: pass
+func pass_target(_pp: Vector2) -> Dictionary: return {}
+func pass_interact(_id: String) -> bool: return false
+func draw_pass(_f: Font) -> void: pass
 
 func enter_pass() -> void:
 	travel(enter_pass_now, "up")
@@ -2998,9 +2913,9 @@ func enter_pass_now() -> void:
 	if mounted >= 0: mounted = -1
 	flying = false
 	room_out = MINE_DOOR + Vector2(0, 50); room = "pass"
-	P.pos = PASS_PTS[0] + Vector2(0, -16); P.face = Vector2.UP
+	P.pos = PASS_IN + Vector2(0, -20); P.face = Vector2.UP
 	pass_init()
-	toast("You climb the cliff trail up into the mountain pass.", 2.2)
+	toast("The mountain pass. You can hear the water from here.", 2.2)
 	autosave()
 
 func cross_gate(down: bool) -> void:
@@ -3122,8 +3037,8 @@ func leave_room_now() -> void:
 	match room:
 		"cellar": room = "house"; P.pos = Vector2(440, 540); P.face = Vector2.DOWN
 		"isle": room = "harbour"; P.pos = Vector2(612, 346); P.face = Vector2.DOWN      # off the ferry onto the pier, not over by Odo
-		"guild": room = "pass"; P.pos = pass_sp.guild + Vector2(0, 70); P.face = Vector2.DOWN
-		"camp": room = "pass"; P.pos = PASS_PTS[14] + Vector2(-10, 30); P.face = Vector2.DOWN
+		"guild": room = "pass"; P.pos = PASS_GUILD + Vector2(0, 46); P.face = Vector2.DOWN
+		"camp": room = "pass"; P.pos = PASS_CAMP + Vector2(0, 40); P.face = Vector2.DOWN
 		_:
 			var r := room
 			room = ""; P.pos = door_out(r); P.face = door_face(r)
@@ -3377,9 +3292,6 @@ func lx_village_edges(vis: Rect2, ds: Array) -> void: draw_forest(Rect2(VIL_W - 
 func vx_world_targets(_list: Array, _pp: Vector2) -> void: pass
 func vx_world_interact(_id: String) -> bool: return false
 func vx_draw_world_doors(_vr: Rect2) -> void: pass
-func vx_pass_targets(_list: Array) -> void: pass
-func vx_draw_pass_ground() -> void: pass
-func vx_pass_clear(_q: Vector2) -> bool: return true      # may a tree or a boulder stand here
 func vx_pass_interact(_id: String) -> bool: return false
 func vx_draw_journal(_o: Vector2, _f: Font) -> void: pass
 func vx_draw_panel(_o: Vector2, _f: Font) -> void: pass
@@ -3399,7 +3311,6 @@ func vx_glide(_dt: float) -> void: mode = "play"      # carried along a line: th
 func vx_scene_enter(_r: String) -> void: pass
 func vx_draw_trough() -> void: pass
 func vx_world_ds(_ds: Array, _vis: Rect2) -> void: pass
-func vx_pass_pieces(_behind: Array, _front: Array) -> void: pass
 
 # a villager's storyline: offer, conversation or hand-over, then the result as a toast
 func story_talk(id: String) -> void:
@@ -5998,7 +5909,7 @@ func _process_all(delta: float) -> void:
 	queue_redraw()
 
 func cam_for(focus: Vector2) -> Vector2:
-	if room == "pass": return Vector2(640, clampf(focus.y, 360.0, PASS_H - 360.0))
+	if room == "pass": return Vector2(clampf(focus.x, 640.0, PASS_W - 640.0), clampf(focus.y, 360.0, PASS_H - 360.0))
 	if ZONES.has(room): return vx_cam(focus)
 	if room != "": return Vector2(640, 360)
 	var xmax: float = W - 640.0
@@ -8113,151 +8024,6 @@ func draw_cairn(p: Vector2, sc: float) -> void:
 		draw_rect(Rect2(p.x + ox - rw, yy - rh, rw * 2.0, rh), Color(0.44, 0.42, 0.40).lerp(Color(0.60, 0.58, 0.54), k))
 		draw_rect(Rect2(p.x + ox - rw, yy - rh, rw * 2.0, 2.0 * sc), Color(0.72, 0.70, 0.66))
 		yy -= rh + 1.0 * sc
-
-func draw_pass(f: Font) -> void:
-	var tm := float(Time.get_ticks_msec())
-	for i in 18:
-		if cam.position.y > 760.0: break
-		draw_rect(Rect2(0, i * 20, 1280, 21), Color("7fa6c8").lerp(Color("e4edf0"), float(i) / 17.0))
-	var cols := [Color("b4c6d8"), Color("93a8c0"), Color("74869e")]
-	for L in (3 if cam.position.y < 760.0 else 0):
-		var pts := PackedVector2Array()
-		pts.append(Vector2(0, 330))
-		var xs := 0.0
-		while xs <= 1320.0:
-			var n: float = hash_f(int(xs / 70.0) + L * 17, L + 3)
-			var pk: float = 190.0 + float(L) * 34.0 - (40.0 + 95.0 * n) * (0.7 + 0.3 * sin(xs * 0.006 + float(L)))
-			pts.append(Vector2(xs, pk)); xs += 55.0
-		pts.append(Vector2(1320, 330))
-		draw_colored_polygon(pts, cols[L])
-		for k in range(1, pts.size() - 1):
-			var v: Vector2 = pts[k]
-			if L < 2 and v.y < 120.0 + float(L) * 40.0:
-				draw_colored_polygon(PackedVector2Array([v + Vector2(-20, 26), v + Vector2(-6, 11), v, v + Vector2(7, 13), v + Vector2(21, 28), v + Vector2(6, 21)]), Color(0.97, 0.98, 1.0, 0.95))
-	# rock face: banded stone like the mine cliff, ragged along the top, running down the whole climb
-	var camy: float = cam.position.y
-	var vy0: float = camy - 380.0
-	var vy1: float = camy + 380.0
-	for gx in 40:
-		var top: float = 232.0 + 26.0 * sin(float(gx) * 0.5) + hash_f(gx, 4) * 14.0
-		var top32: int = int(round(top / 32.0))
-		var row := 0
-		var gy: int = top32
-		while float(gy * 32) < PASS_H and float(gy * 32) < vy1:
-			if float(gy * 32 + 32) > vy0:
-				var rr: int = 0 if row == 0 else (1 + (row + gx) % 2)
-				# the variant was picked by a regular (gx + row/3) % 4 pattern and tinted flat, so the
-				# whole mountainside read as one repeated tile in a grid. Pick by hash and drift it.
-				var hvv: float = hash_f(gx * 7 + 3, gy * 11 + 5)
-				var dk: float = vnoise(float(gx) / 5.0 + 11.0, float(gy) / 5.0 + 3.0) * 0.7 + vnoise(float(gx) / 1.7, float(gy) / 1.7) * 0.3
-				var tint: Color = ROCK_LO.lerp(ROCK_HI, dk)
-				_tile_tint("cfM%d_%d" % [rr, int(hvv * 977.0) % 4], Vector2(float(gx) * 32.0, float(gy) * 32.0), tint)
-				# occasional damp seams and lichen so the face is not uniform
-				if hvv > 0.93: draw_rect(Rect2(float(gx) * 32.0, float(gy) * 32.0, 32, 32), Color(0.38, 0.46, 0.30, 0.16))
-				elif hvv < 0.05: draw_rect(Rect2(float(gx) * 32.0, float(gy) * 32.0, 32, 32), Color(0.20, 0.22, 0.28, 0.18))
-			gy += 1; row += 1
-	for p in [Vector2(90, 330), Vector2(210, 290), Vector2(1160, 300), Vector2(1220, 360)]:
-		Art.piece(self, "a11_pine", p, 0.9)
-	# the trail
-	for i in PASS_PTS.size() - 1:
-		if absf(PASS_PTS[i].y - camy) > 700.0 and absf(PASS_PTS[i + 1].y - camy) > 700.0: continue
-		draw_line(PASS_PTS[i], PASS_PTS[i + 1], Color("4a3e33"), PASS_HW * 2.0 + 10.0)
-	for p in PASS_PTS: if absf(p.y - camy) < 700.0: draw_circle(p, PASS_HW + 5.0, Color("4a3e33"))
-	for i in PASS_PTS.size() - 1:
-		if absf(PASS_PTS[i].y - camy) > 700.0 and absf(PASS_PTS[i + 1].y - camy) > 700.0: continue
-		draw_line(PASS_PTS[i], PASS_PTS[i + 1], Color("b49a74"), PASS_HW * 2.0)
-	for p in PASS_PTS: if absf(p.y - camy) < 700.0: draw_circle(p, PASS_HW, Color("b49a74"))
-	var ns: int = PASS_PTS.size() - 1
-	# gravel spilling off the edges, so the trail is worn into the rock rather than stamped on it
-	for i in 420:
-		var ei: int = i % ns
-		var side: float = 1.0 if i % 2 == 0 else -1.0
-		var ta: Vector2 = PASS_PTS[ei]
-		var tb: Vector2 = PASS_PTS[ei + 1]
-		var tp: Vector2 = ta.lerp(tb, hash_f(i, 13))
-		if absf(tp.y - camy) > 400.0: continue
-		var nrm: Vector2 = (tb - ta).normalized().orthogonal() * side
-		var sp2: Vector2 = tp + nrm * (PASS_HW + 1.0 + hash_f(i, 17) * 15.0)
-		var sr2: float = 1.5 + hash_f(i, 21) * 3.0
-		draw_circle(sp2 + Vector2(0, 1), sr2, Color(0.26, 0.22, 0.18, 0.5))
-		draw_circle(sp2, sr2, Color(0.70, 0.63, 0.49, 0.75))
-	for i in 260:
-		var si: int = i % ns
-		var q: Vector2 = PASS_PTS[si].lerp(PASS_PTS[si + 1], hash_f(i, 3)) + Vector2(hash_f(i, 8) - 0.5, hash_f(i, 9) - 0.5) * 80.0
-		if absf(q.y - camy) < 380.0 and not pass_blocked(q): draw_rect(Rect2(q, Vector2(3, 2)), Color("8a7450"))
-	vx_draw_pass_ground()
-	# things standing on the rock, y-sorted around the player
-	var behind: Array = []
-	var front: Array = []
-	for i in ns - 1:
-		var a: Vector2 = PASS_PTS[i]
-		if absf(a.y - camy) > 460.0: continue
-		var dir: Vector2 = (PASS_PTS[i + 1] - a).normalized().orthogonal()
-		# flat stones edge the whole trail; a cairn marks every fifth bend, sides alternating
-		behind.append(["a13_stoneA", a - dir * (PASS_HW + 8.0), 0.8])
-		if i % 3 == 1: behind.append(["a13_stoneB", a + dir * (PASS_HW + 7.0), 0.9])
-		if i % 5 == 2: behind.append(["cairn", a + dir * (PASS_HW + 10.0) * (1.0 if (i / 5) % 2 == 0 else -1.0), 1.0])
-	# one signpost, at the bottom of the climb where it is actually useful
-	if ns > 1: behind.append(["a13_post", PASS_PTS[0] + Vector2(PASS_HW + 26.0, -6.0), 1.0])
-	for gx in range(0, 13):
-		for gy in range(int(maxf(vy0, 330.0) / 96.0), int(minf(vy1, PASS_H - 60.0) / 96.0) + 1):
-			var hv: float = hash_f(gx * 3 + 1, gy * 5 + 2)
-			if hv > 0.34: continue
-			var q := Vector2(float(gx) * 100.0 + 40.0 + hash_f(gy, gx) * 50.0, float(gy) * 96.0 + hash_f(gx, gy) * 60.0)
-			var ok := true
-			for k in ns:
-				if q.distance_to(Geometry2D.get_closest_point_to_segment(q, PASS_PTS[k], PASS_PTS[k + 1])) < PASS_HW + 44.0: ok = false; break
-			if q.distance_to(pass_sp.guild) < 120.0 or q.distance_to(pass_sp.camp) < 100.0 or not vx_pass_clear(q): ok = false
-			if not ok: continue
-			var nm: String = "a11_pine" if hv < 0.17 else ("a11_boulder" if hv < 0.26 else ("a11_fern2" if hv < 0.31 else "a11_fern"))
-			(behind if q.y < P.pos.y else front).append([nm, q, 0.9 if nm == "a11_pine" else 1.0])
-	for oi in 3:
-		var op: Vector2 = pass_sp.ore[oi]
-		(behind if op.y < P.pos.y else front).append(["cl_gold" if int(G.s.pv[oi]) != int(G.s.day) else "cl_rock", op, 2.2, "ore", oi])
-	(behind if pass_sp.shrine.y < P.pos.y else front).append(["a11_shrine", pass_sp.shrine, 1.8])
-	(behind if pass_sp.look.y < P.pos.y else front).append(["a13_board", pass_sp.look, 2.2])
-	(behind if pass_sp.camp.y < P.pos.y else front).append(["cl_adit", pass_sp.camp + Vector2(0, 10), 1.3])
-	(behind if pass_sp.guild.y < P.pos.y else front).append(["cl_hall", pass_sp.guild + Vector2(0, 30), 0.5])
-	for gg in pgoats:
-		(behind if gg.pos.y < P.pos.y else front).append(["goat", gg.pos, 1.0, gg])
-	var door: Texture2D = Art.mtn_cliff()
-	var DP: Vector2 = PASS_PTS[PASS_PTS.size() - 1]
-	var DP2: Vector2 = PASS_PTS[PASS_PTS.size() - 2]
-	Art.piece(self, "cl_adit", DP + Vector2(0, 10), 1.9)
-	for k in 6:
-		var rp: Vector2 = DP.lerp(DP2, float(k) / 7.0) + Vector2(0, 6)
-		draw_line(rp + Vector2(-16, 0), rp + Vector2(16, 0), Color("6b4a2a"), 3.0)
-	vx_pass_pieces(behind, front)
-	var drawer := func(arr: Array):
-		arr.sort_custom(func(a, b): return a[1].y < b[1].y)
-		for e in arr:
-			if absf(e[1].y - camy) > 460.0: continue
-			if e[0] == "goat":
-				Art.animal(self, e[3].k, e[1], e[3].dir, e[3].mv, tm, 2.0)
-			elif e[0] == "cairn":
-				draw_cairn(e[1], float(e[2]))
-			else:
-				Art.piece(self, e[0], e[1], float(e[2]))
-				if e.size() > 3 and e[3] == "ore":
-					var live: bool = int(G.s.pv[int(e[4])]) != int(G.s.day)
-					if live:
-						var tw: float = 0.5 + 0.5 * sin(tm * 0.005 + float(e[4]))
-						for sp in [Vector2(-10, -22), Vector2(8, -30), Vector2(14, -14)]:
-							draw_rect(Rect2(e[1] + sp, Vector2(4, 4)), Color("9ad8ff").lerp(Color.WHITE, tw))
-	drawer.call(behind)
-	var tms := tm
-	draw_circle(P.pos + Vector2(0, 2), 12, Color(0, 0, 0, 0.25))
-	draw_me(P.pos + Vector2(0, 8), tms)
-	drawer.call(front)
-	# an eagle rides the thermals over the ridge
-	var ex: float = 640.0 + 420.0 * sin(tm * 0.0004)
-	var ey: float = 120.0 + 30.0 * sin(tm * 0.0009)
-	if absf(ey - camy) < 380.0:
-		var wv: float = 6.0 * sin(tm * 0.004)
-		draw_polyline(PackedVector2Array([Vector2(ex - 16, ey - wv), Vector2(ex - 5, ey - 4), Vector2(ex, ey), Vector2(ex + 5, ey - 4), Vector2(ex + 16, ey - wv)]), Color("2a2622"), 2.5)
-	var ty0: float = camy - 360.0
-	Art.tag(self, Rect2(540, ty0 + 20.0, 200, 26))
-	Art.ds(self, f, Vector2(540, ty0 + 39.0), "The Mountain Pass", HORIZONTAL_ALIGNMENT_CENTER, 200, 14, Art.UI_BRASS_INK)
 
 const FOUNTAINS := [Vector2(700, 2860)]   # v0.57: the middle of Hall Green
 func draw_fountain(at: Vector2) -> void:
