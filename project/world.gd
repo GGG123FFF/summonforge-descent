@@ -2351,6 +2351,12 @@ func run_tests() -> void:
 	# collision + layout
 	check("farmhouse is solid, field is walkable", blocked(Vector2(370, 500)) and not blocked(PL + Vector2(100, 100)))
 	check("mountain blocks, mine door reachable", blocked(Vector2(1280, 200)) and not blocked(MINE_DOOR + Vector2(0, 40)))
+	# v2.1: the farm's end of the pass is a way up, not a mine
+	check("foot of the pass: a picture for every season", Art.tex("foothill.png") != null and Art.tex("foothill_a.png") != null and Art.tex("foothill_w.png") != null)
+	check("foot of the pass: snow has its own road edges", ["ngT0", "ngB1", "ngL2", "ngR0", "ngcTL", "ngdBR", "ncfL0", "ncfM0_0", "ncfR0"].all(func(k): return Art.atlas.has(k)))
+	var ftr: bool = true
+	for fy in range(330, 780, 20): if blocked(Vector2(1280.0 if fy < 420 else 1312.0, fy)): ftr = false
+	check("foot of the pass: nothing stands in the road up", ftr and is_dirt(cell_of(Vector2(1280, 340))) and is_dirt(cell_of(Vector2(1312, 520))) and not Rect2(Vector2(G.CART_STOPS["pass"].pos) - Vector2(62, 0), Vector2(124, 30)).intersects(Rect2(1296, 300, 32, 500)))
 	check("village paths are walkable (road to gate)", blocked(Vector2(1180, 1869)) and not blocked(VIL_GATE + Vector2(0, 20)) and not blocked(Vector2(1280, 3580)) and not blocked(GATE + Vector2(0, -60)))
 	check("no tree blocks the way to the circles", not blocked(CIRCLES[0] + Vector2(0, 100)) and not blocked(CIRCLES[3]))
 	# interaction targets

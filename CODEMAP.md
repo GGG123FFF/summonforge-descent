@@ -320,3 +320,10 @@ Not ported yet (export skips them): Terrain (tr_*) and Set traps (set_*), the Va
 - `--simskip=<prefix>` leaves a batch of cards out of `--cardsim`.
 - Shots: `in_pass-X_Y[_a|_w|_n]`; cards `block`, `blocked`, `new`.
 
+
+## v2.1: the foot of the pass, as the farm sees it
+- `python3 -I tools/bake_foothill.py project/art` bakes foothill.png, `_a`, `_w` (800 x 330, laid at `FOOT_AT`), and also snow_edges.png (`n` + each road-edge piece: `ngT0`..) and snow_cliff.png (`ncfM0_*`..), writing those names into the atlas. No outside art needed.
+- `draw_foothill` (into the ground chunks) and `draw_foothill_live` (the falls) in world_core.gd replaced `draw_mine_mouth`. `FOOT_PINES`, `FOOT_LAMPS`; the lamps glow from `draw_lamp_glows`. Nothing there needs a solid: it all stands above y 320.
+- The lawn's own tiles start at y 320, so `draw_range` must run down to 320 and `draw_foothill` lays the last row of road.
+- `turf_tint(tx, ty)` is the lawn's colour; `dirt_edges` takes it so road edges match the grass round them. In winter `dirt_edges` uses the `n` pieces, everywhere.
+- The pass's cart stop is at (1424, 392), beside the road. Run tools/bake_map.sh after changes here.

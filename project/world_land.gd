@@ -165,8 +165,9 @@ const FARM_LANES := [
 	[Vector2(1180, 1504), Vector2(1500, 1510), Vector2(1880, 1500), Vector2(2200, 1508), Vector2(2380, 1504)],
 	# and a cart track up the east side from the temple lane to the south field lane
 	[Vector2(2100, 812), Vector2(2140, 1100), Vector2(2120, 1500)],
-	# from the paddock lane north to the mine pad
-	[Vector2(1300, 800), Vector2(1312, 660), Vector2(1296, 470)],
+	# from the paddock lane north to the foot of the pass, and across to the cart stop
+	[Vector2(1300, 800), Vector2(1312, 660), Vector2(1312, 440), Vector2(1296, 400)],
+	[Vector2(1290, 432), Vector2(1424, 440)],
 	# the greenhouse's own step down to the lane
 	[Vector2(1540, 640), Vector2(1528, 772)],
 	# down to the duck pond's bank

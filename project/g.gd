@@ -619,7 +619,7 @@ func pet_day(news: Array) -> void:
 			s.gold += take
 			news.append("%s left %dg on the doorstep. You decide not to ask." % [p.name, take])
 
-const VERSION := "2.0.0"
+const VERSION := "2.1.0"
 const VERSION_DATE := "23 Dec 2026"
 # mine easter eggs by floor (found in the hidden chambers); EGGS holds what they say and give
 const MINE_EGGS := {2: "duck", 3: "frog", 4: "bell", 5: "ghost", 8: "cat", 9: "bat", 11: "totem", 13: "rock", 17: "bard", 21: "jon", 25: "map", 33: "dev", 42: "answer"}
@@ -3150,7 +3150,7 @@ func c2_all() -> bool:
 const CART_STOPS := {
 	"farm": {"n": "Hearthfield farm", "pos": Vector2(470, 925)},
 	"village": {"n": "Lanternrest plaza", "pos": Vector2(940, 2560)},
-	"pass": {"n": "Mountain pass", "pos": Vector2(1336, 466)},
+	"pass": {"n": "Mountain pass", "pos": Vector2(1424, 392)},
 	"temple": {"n": "Temple gate", "pos": Vector2(1760, 900)},
 	"landing": {"n": "Delvers' Landing", "pos": Vector2(1690, 3724)},
 	"quay": {"n": "Lantern Quay", "pos": Vector2(4700, 4170)}}
