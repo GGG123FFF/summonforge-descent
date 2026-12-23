@@ -264,26 +264,15 @@ func cave_interact(id: String) -> bool:
 
 func vx_draw_back() -> void:
 	if room != "seacave": super(); return
-	draw_rect(Rect2(0, 0, 1280, 720), Color("060a10"))
-	var tm: Texture2D = Art.tex("cl_mine.png")
-	var fr := Rect2(256, 268, 768, 352)
-	for ty in range(4, 21):
-		for tx in range(4, 36):
-			var cp := Vector2(float(tx) * 32.0, float(ty) * 32.0)
-			var a: int = int(hash_f(tx, ty) * 977.0)
-			var b: int = int(hash_f(ty, tx) * 977.0)
-			if fr.has_point(cp + Vector2(16, 16)):
-				draw_texture_rect_region(tm, Rect2(cp, Vector2(32, 32)), Rect2(352 + 32 * (a % 2), 1056 + 32 * (b % 2), 32, 32), Color(0.62, 0.80, 0.90))
-			else:
-				var dd: float = maxf(maxf(fr.position.x - cp.x - 16.0, cp.x - fr.end.x + 16.0), maxf(fr.position.y - cp.y - 16.0, cp.y - fr.end.y + 16.0))
-				draw_texture_rect_region(tm, Rect2(cp, Vector2(32, 32)), Rect2(224 + 32 * (a % 4), 32 + 32 * (b % 3), 32, 32), Color(0.55, 0.72, 0.84).darkened(clampf(dd / 130.0, 0.0, 0.92)))
-	draw_pool(SC_POOL, SC_POOL_R, false, true)
+	cave_back()
 	var t: float = float(Time.get_ticks_msec()) / 1000.0
-	# the pool lights the roof
-	for i in 3: draw_circle(SC_POOL, 210.0 - float(i) * 55.0, Color(0.30, 0.86, 0.92, 0.045 + 0.012 * sin(t * 1.3 + float(i))))
+	# the pool, alive: rings from the drips, and light moving on it
+	for i in 2:
+		var rk: float = fposmod(t * 0.35 + float(i) * 0.5, 1.0); var rc: Vector2 = SC_POOL + [Vector2(-46, -6), Vector2(38, 10)][i]
+		draw_polyline(_ellipse(rc, Vector2(34, 12) * rk), Color(0.80, 1.0, 0.98, 0.55 * (1.0 - rk)), 2.0)
 	for i in 12:
 		var q := SC_POOL + Vector2(sin(t * 0.4 + float(i) * 1.9) * 104.0, cos(t * 0.33 + float(i) * 2.7) * 34.0)
-		draw_circle(q, 1.8, Color(0.7, 1.0, 0.95, 0.35 + 0.3 * sin(t * 2.0 + float(i))))
+		draw_rect(Rect2((q / 2.0).floor() * 2.0, Vector2(2, 2)), Color(0.7, 1.0, 0.95, 0.35 + 0.3 * sin(t * 2.0 + float(i))))
 	# the scratched picture: a tower, its light, and the boats
 	var ink := Color(0.86, 0.92, 0.90, 0.62)
 	var w: Vector2 = SC_WALL + Vector2(-64, -92)
@@ -312,15 +301,49 @@ func journal_book_cells() -> Array:
 	return out
 
 # ---------------------------------------------------------------- drawing
-# the water's edge along the screen, kept off the cliff and the headlands so the rock stands in the sea
-func cove_shore(x0: float, x1: float, off: float) -> PackedVector2Array:
-	var pts := PackedVector2Array()
-	var x := x0
-	while x <= x1:
-		var y: float = maxf(cove_sea(x) + off, CV_FOOT - 4.0)
+# the sea (v2.8): a tile of open water, then what's between it and the sand, in columns 4 wide hung from the tide line.
+# sea_ys[i] says how far down column i each distance from the shore is reached, so the shallows keep their width round
+# the point and along the headlands. It's worked out again only when the tide has moved 4 px.
+const SEA_COL := 4.0
+const SEA_D := [0.0, 4.0, 8.0, 14.0, 24.0, 40.0, 62.0, 92.0, 128.0, 232.0]
+var sea_ys: Array = []          # one PackedFloat32Array a column
+var sea_key := -9999
+func sea_lay() -> void:
+	var k: int = roundi(cove_sea(400.0) / 4.0)
+	if k == sea_key and not sea_ys.is_empty(): return
+	sea_key = k; sea_ys.clear()
+	var n: int = int(CV.x / SEA_COL) + 1; var top := PackedFloat32Array()
+	for i in n:
+		var x: float = float(i) * SEA_COL; var y: float = maxf(cove_sea(x), CV_FOOT - 4.0)
 		for r in CV_HEADS: if x > r.position.x + 4.0 and x < r.end.x - 4.0: y = maxf(y, r.end.y - 6.0)
-		pts.append(Vector2(x, y)); x += 14.0
-	return pts
+		top.append(floorf(y / 2.0) * 2.0)
+	for i in n:
+		var col := PackedFloat32Array([top[i]])
+		for q in range(1, SEA_D.size()):
+			var d: float = SEA_D[q]; var rad: int = int(d / SEA_COL); var st: int = maxi(1, rad / 6); var y: float = top[i] + d
+			for j in range(-(rad / st) * st, rad + 1, st):
+				if i + j >= 0 and i + j < n: y = maxf(y, top[i + j] + sqrt(maxf(0.0, d * d - float(j * j) * 16.0)))
+			col.append(maxf(roundf(y / 2.0) * 2.0, col[q - 1]))
+		sea_ys.append(col)
+
+func draw_cove_sea(o: Vector2, tms: float) -> void:
+	var deep: Texture2D = Art.tex("sea_deep.png"); var rim: Texture2D = Art.tex("sea_edge.png")
+	if deep == null or rim == null: return
+	sea_lay()
+	var bot: float = minf(o.y + 740.0, CV.y + 40.0); var drift: float = floorf(tms / 260.0); var last: int = SEA_D.size() - 1
+	for i in range(maxi(0, int((o.x - 16.0) / SEA_COL)), mini(sea_ys.size(), int((o.x + 1300.0) / SEA_COL) + 1)):
+		var x: float = float(i) * SEA_COL; var c: PackedFloat32Array = sea_ys[i]
+		if c[0] > bot: continue
+		var u: float = fposmod(x / 2.0, 256.0); var du: float = fposmod(x / 2.0 + drift, 256.0)
+		var ty: float = maxf(c[7], floorf((o.y - 20.0) / 2.0) * 2.0)
+		while ty < bot:                                  # open water, in pieces that never cross the tile's end
+			var v0: float = fposmod(ty / 2.0, 256.0); var h: float = minf(bot - ty, (256.0 - v0) * 2.0)
+			draw_texture_rect_region(deep, Rect2(x, ty, SEA_COL, h), Rect2(du, v0, 2, h / 2.0)); ty += h
+		var sw: float = roundf(sin(tms / 900.0 + x * 0.012) * 2.0) * 2.0
+		if c[last] - c[0] <= 236.0: draw_texture_rect_region(rim, Rect2(x, c[0] + sw, SEA_COL, 232), Rect2(u, 0, 2, 116)); continue
+		for q in last:
+			var h2: float = c[q + 1] - c[q]
+			if h2 > 0.0 and c[q] < bot and c[q + 1] > o.y - 20.0: draw_texture_rect_region(rim, Rect2(x, c[q] + sw, SEA_COL, h2), Rect2(u, SEA_D[q] / 2.0 + (116.0 if q > 1 and h2 > (SEA_D[q + 1] - SEA_D[q]) * 1.6 else 0.0), 2, (SEA_D[q + 1] - SEA_D[q]) / 2.0))
 
 func vx_draw_zone(f: Font) -> void:
 	if room != "cove": super(f); return
@@ -330,33 +353,7 @@ func vx_draw_zone(f: Font) -> void:
 	draw_texture_rect(Art.tex("cove_ground.png"), Rect2(Vector2.ZERO, CV), false, Color(0.90, 0.95, 1.02) if winter else Color.WHITE)
 	Art.piece(self, "cv_cave", CV_CAVE, 1.3)
 	draw_wild_room()
-	# the sea: glassy at the edge, so the sand shows through, then deeper
-	var x0: float = o.x - 28.0
-	var x1: float = o.x + 1310.0
-	for lay in [[0.0, Color(0.16, 0.42, 0.48, 0.60)], [46.0, Color(0.13, 0.34, 0.42, 0.62)], [120.0, Color(0.11, 0.28, 0.36, 0.80)]]:
-		var sh := cove_shore(x0, x1, float(lay[0]))
-		if sh[0].y > o.y + 760.0 and sh[sh.size() / 2].y > o.y + 760.0 and sh[sh.size() - 1].y > o.y + 760.0: continue
-		var pts := sh.duplicate()
-		pts.append(Vector2(sh[sh.size() - 1].x, CV.y + 40.0)); pts.append(Vector2(x0, CV.y + 40.0))
-		draw_colored_polygon(pts, lay[1])
-		if float(lay[0]) == 0.0 and water_tex != null:
-			var uv := PackedVector2Array()
-			var cols := PackedColorArray()
-			for v in pts: uv.append(v / 96.0 + Vector2(tms / 60000.0, tms / 90000.0)); cols.append(Color(0.75, 0.95, 1.0, 0.55))
-			draw_polygon(pts, cols, uv, water_tex)
-	var edge := cove_shore(x0, x1, 0.0)
-	var f1 := PackedVector2Array()
-	var f2 := PackedVector2Array()
-	for v in edge:
-		var sw: float = sin(tms / 900.0 + v.x * 0.02) * 4.0
-		f1.append(v + Vector2(0, 2.0 + sw)); f2.append(v + Vector2(0, 16.0 - sw * 0.6))
-	# foam runs along the shore, not up the sides of the headlands
-	var a0 := 0
-	for i in range(1, edge.size() + 1):
-		if i < edge.size() and absf(edge[i].y - edge[i - 1].y) < 40.0: continue
-		if i - a0 >= 2:
-			draw_polyline(f1.slice(a0, i), Color(0.95, 0.98, 1.0, 0.78), 3.0); draw_polyline(f2.slice(a0, i), Color(0.88, 0.96, 1.0, 0.34), 2.0)
-		a0 = i
+	draw_cove_sea(o, tms)
 	# light in the pools while they're bare
 	for q in CV_POOLS:
 		var c: Vector2 = q[0]

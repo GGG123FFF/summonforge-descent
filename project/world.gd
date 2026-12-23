@@ -4250,6 +4250,16 @@ func test_land() -> void:
 	# v2.6: the ravine as one baked picture
 	var cgt: Texture2D = Art.tex("cinder_ground.png")
 	check("Cinder Stair: its picture covers the whole ravine, to the bottom of the world", cgt != null and Rect2(CINDER_AT, cgt.get_size() * 2.0).encloses(Rect2(CIN_X0 - 90.0, CINDER_Y0, CIN_X1 - CIN_X0 + 180.0, H - CINDER_Y0)))
+	# v2.8: the cave rooms as pictures, and the sea at the cove laid by its distance from the shore
+	for cn in CAVES + ["vault_b"]:
+		var ct: Texture2D = Art.tex("cave_%s.png" % cn)
+		check("cave picture %s is there, half the room's size" % cn, ct != null and ct.get_size() == Vector2(640, 360))
+	check("the cove's sea has its tile and its shore", Art.tex("sea_deep.png") != null and Art.tex("sea_edge.png") != null)
+	sea_lay()
+	var sea_ok: bool = float(sea_ys.size()) * SEA_COL >= CV.x
+	for sc in sea_ys:
+		for si in range(1, sc.size()): if sc[si] < sc[si - 1]: sea_ok = false
+	check("the sea covers the whole cove and only ever gets deeper going out", sea_ok)
 	check("Cinder Stair: the dais's runes sit round the gate", Art.tex("cinder_runes.png") != null and Rect2(CINDER_RUNES_AT, Art.tex("cinder_runes.png").get_size() * 2.0).has_point(GATE + Vector2(0, -30)))
 	var pic: Image = cgt.get_image()
 	var rock_l: float = 0.0; var road_l: float = 0.0

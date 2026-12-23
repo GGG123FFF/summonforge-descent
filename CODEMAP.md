@@ -377,3 +377,9 @@ Not ported yet (export skips them): Terrain (tr_*) and Set traps (set_*), the Va
 - Balance: `combat.tscn -- --fights` prints seconds and half hearts lost for a practice fighter, old rules against new, by floor and totem. The tests keep the shape of it.
 - Shots: `--fl=N --foes`, and on a guardian floor `--mv=K` for its K-th move.
 - The desktop-layout warning card is gone (Jon confirmed X on the Deck). Options' Controller check stays.
+
+## v2.8: the caves, the sea and the ground you fight on
+- **Cave rooms**: `CAVES` and `cave_back()` in world_core.gd draw `art/cave_<room>.png` (640x360, at two to one) for the camp, sea cave, waterfall cave, choir, carvers' room and vault (`vault_b` until its floor is mended). Baked by `tools/bake_caves.py`; things you use are still drawn over the picture by the room's own code.
+- **The cove's sea**: `draw_cove_sea()` in world_cove.gd. `sea_lay()` works out, a column at a time, how far down each distance in `SEA_D` from the shore is reached, and only again when the tide has moved. Pictures `sea_deep.png`, `sea_edge.png` from `tools/bake_sea.py`.
+- **The Old Mine and the outer lands**: `draw_ground2(look)` in combat.gd lays `art/lands.png`, a row for each of `LOOKS` (mine1, mine2 from floor 10, mine3 from floor 20, then the five lands in `G.LANDS` order), from `tools/bake_lands.py`. `land_look()` picks the row, -1 for the Descent, the arena and the practice yard. Rock now fills the screen where there was black. A wall's face is two cells high, so `mine_fog()` shows the top of it with its foot. Nothing about what is solid changed.
+- `--mineshot=N` takes a floor number. `cl_mine.png` stays: its rocks and ore are atlas pieces and three bake tools read it.

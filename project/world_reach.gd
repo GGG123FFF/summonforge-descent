@@ -430,37 +430,22 @@ func vow_stone() -> void:
 	say_lines([{"who": "", "text": "A stone the height of your chest, with the top worn into the shape of two hands."}])
 
 # ---------------------------------------------------------------- drawing
-func cave_floor(tint: Color, wall: Color) -> void:
-	draw_rect(Rect2(0, 0, 1280, 720), Color("060a10"))
-	var tm: Texture2D = Art.tex("cl_mine.png")
-	var fr := Rect2(256, 268, 768, 352)
-	for ty in range(4, 21):
-		for tx in range(4, 36):
-			var cp := Vector2(float(tx) * 32.0, float(ty) * 32.0)
-			var a: int = int(hash_f(tx, ty) * 977.0)
-			var b: int = int(hash_f(ty, tx) * 977.0)
-			if fr.has_point(cp + Vector2(16, 16)): draw_texture_rect_region(tm, Rect2(cp, Vector2(32, 32)), Rect2(352 + 32 * (a % 2), 1056 + 32 * (b % 2), 32, 32), tint)
-			else:
-				var dd: float = maxf(maxf(fr.position.x - cp.x - 16.0, cp.x - fr.end.x + 16.0), maxf(fr.position.y - cp.y - 16.0, cp.y - fr.end.y + 16.0))
-				draw_texture_rect_region(tm, Rect2(cp, Vector2(32, 32)), Rect2(224 + 32 * (a % 4), 32 + 32 * (b % 3), 32, 32), wall.darkened(clampf(dd / 130.0, 0.0, 0.92)))
-
 func vx_draw_back() -> void:
 	var t: float = float(Time.get_ticks_msec()) / 1000.0
 	if room == "fallcave":
-		cave_floor(Color(0.66, 0.78, 0.98), Color(0.58, 0.68, 0.90))
+		cave_back()
 		# daylight through the water, over the way out
 		for i in 4: draw_colored_polygon(PackedVector2Array([Vector2(600 - i * 16, 620), Vector2(680 + i * 16, 620), Vector2(720 + i * 40, 440 - i * 10), Vector2(560 - i * 40, 440 - i * 10)]), Color(0.70, 0.90, 1.0, 0.05 + 0.012 * sin(t * 2.0 + float(i))))
 		draw_seam(Vector2(900, 386), "hrc", "hr_vein", Color(0.86, 0.93, 1.0))
 		var f: Font = ThemeDB.fallback_font
-		for e in [["A. BRANNOCK", Vector2(560, 250), 12], ["T.B.", Vector2(700, 236), 13], ["ODO, AGE 9", Vector2(660, 262), 11], ["ALDRIC WAS HERE", Vector2(560, 288), 16]]: Art.ds(self, f, e[1], e[0], HORIZONTAL_ALIGNMENT_LEFT, -1, e[2], Color(0.90, 0.94, 1.0, 0.45))
+		for e in [["A. BRANNOCK", Vector2(560, 250), 12], ["T.B.", Vector2(700, 236), 13], ["ODO, AGE 9", Vector2(660, 262), 11], ["ALDRIC WAS HERE", Vector2(560, 288), 16]]: Art.ds(self, f, e[1], e[0], HORIZONTAL_ALIGNMENT_LEFT, -1, e[2] + 2, Color(0.92, 0.96, 1.0, 0.85))
 		return
 	if room == "choir":
-		cave_floor(Color(0.62, 0.86, 0.82), Color(0.50, 0.70, 0.70))
-		for i in 3: draw_circle(CH_VOW + Vector2(0, -20), 220.0 - float(i) * 60.0, Color(0.96, 0.82, 0.50, 0.035 + 0.01 * sin(t * 1.1 + float(i))))
+		cave_back()
 		# the stair
 		for i in 5:
 			var w: float = 82.0 - float(i) * 6.0
-			draw_rect(Rect2(CH_STAIR + Vector2(-w * 0.5, -float(i) * 13.0 - 6.0), Vector2(w, 13)), Color("8c9a96").darkened(float(i) * 0.15)); draw_rect(Rect2(CH_STAIR + Vector2(-w * 0.5, -float(i) * 13.0 - 6.0), Vector2(w, 3)), Color("bcc8be").darkened(float(i) * 0.15))
+			draw_rect(Rect2(CH_STAIR + Vector2(-w * 0.5, -float(i) * 13.0 - 6.0), Vector2(w, 13)), Color("5c7a70").darkened(float(i) * 0.15)); draw_rect(Rect2(CH_STAIR + Vector2(-w * 0.5, -float(i) * 13.0 - 6.0), Vector2(w, 3)), Color("9ab8a4").darkened(float(i) * 0.15))
 		# the picture: four with lamps, one without
 		var w0: Vector2 = CH_WALL + Vector2(-70, -64)
 		draw_rect(Rect2(w0 + Vector2(-8, -14), Vector2(158, 72)), Color(0.80, 0.78, 0.66, 0.20))

@@ -100,7 +100,7 @@ func _ready() -> void:
 		if ar.begins_with("--mineshot="):
 			var v := ar.substr(11)
 			G.fresh(); G.s.elems = [true, true, false, false]; G.s.elem_sel = 1; G.s.flags = {}
-			G.start_fight("mine", 3 if v != "deep" else 12); _reset()
+			G.start_fight("mine", int(v) if v.is_valid_int() else (3 if v != "deep" else 12)); _reset()
 			shot_mode = true
 			enemies.clear()
 			if v == "layout":
@@ -846,7 +846,10 @@ func draw_themes() -> void:
 		var gr: Rect2 = groom[i]
 		if not Rect2(cam_o, Vector2(1280, 720)).intersects(gr): continue
 		var col: Color = THEME_KINDS[th.k].col
-		draw_rect(gr.grow(6.0), Color(col, 0.09 + 0.02 * sin(tms * 1.5 + float(i))))
+		var gc := gr.get_center(); var gn := maxf(gr.size.x, gr.size.y) * 0.5      # a pool of its colour, stepped and round, so no square shows on the floor
+		draw_set_transform_matrix(Art.base_xf * Transform2D(0.0, Vector2(gr.size.x / maxf(gr.size.x, gr.size.y), gr.size.y / maxf(gr.size.x, gr.size.y)), 0.0, gc))
+		for q in 5: draw_circle(Vector2.ZERO, gn * (1.0 - 0.17 * float(q)), Color(col, 0.026 + 0.005 * sin(tms * 1.5 + float(i))))
+		draw_set_transform_matrix(Art.base_xf)
 		for k in 5:
 			var mp := gr.position + Vector2(fposmod(float(k) * 97.0 + float(i) * 53.0 + tms * 6.0, gr.size.x), fposmod(float(k) * 61.0 + float(i) * 29.0 - tms * 4.0, gr.size.y))
 			draw_circle(mp, 2.0, Color(col, 0.45 + 0.3 * sin(tms * 2.0 + float(k))))
@@ -1062,7 +1065,8 @@ func mine_fog() -> void:
 	for ty in range(wy0, mini(GH, wy0 + 26)):
 		for tx in range(wx0, mini(GW, wx0 + 44)):
 			var wr := Rect2(ARENA.position + Vector2(tx, ty) * GT, Vector2(GT, GT))
-			if seen[ty * GW + tx] == 0:
+			# (a wall's face is two cells high: once its foot is seen, so is the top of it)
+			if seen[ty * GW + tx] == 0 and not (fmode == "mine" and ty + 2 < GH and seen[(ty + 1) * GW + tx] != 0 and tile_wall(tx, ty) and tile_wall(tx, ty + 1) and not tile_wall(tx, ty + 2)):
 				draw_rect(wr, Color("030308"))
 			else:
 				var d: float = Vector2(tx - pt.x, ty - pt.y).length()
@@ -2129,33 +2133,28 @@ func _draw() -> void:
 	if fmode == "mine": ground = Color("5a5248")
 	elif fmode == "descent": ground = G.realm(ffloor).ground
 	elif fmode == "land": ground = G.LANDS[ffloor].ground
-	draw_rect(ARENA, ground)
+	var look: int = land_look()
+	if look < 0: draw_rect(ARENA, ground)
 	var hall: bool = fmode == "descent" and not gen_on
+	if look >= 0: draw_ground2(look)
 	if hall: draw_guardian_room()
-	if USE_ART and not hall and not gen_on:
+	if USE_ART and not hall and not gen_on and look < 0:
 		var cx := int(ARENA.position.x + 32.0 * floorf(maxf(0.0, cam_o.x - ARENA.position.x) / 32.0))
 		while cx < minf(ARENA.end.x, cam_o.x + 1320.0):
 			var cy := int(ARENA.position.y + 32.0 * floorf(maxf(0.0, cam_o.y - ARENA.position.y) / 32.0))
 			while cy < minf(ARENA.end.y, cam_o.y + 760.0):
 				var sz := Vector2(mini(32, int(ARENA.end.x) - cx), mini(32, int(ARENA.end.y) - cy))
 				var nm := "e2_g%d" % (((cx / 32) * 7 + (cy / 32) * 13) % 4 if (cx / 32 + cy / 32) % 5 == 0 else 0)
-				if fmode == "mine": nm = "f5_t2"
-				elif fmode == "descent": nm = G.realm(ffloor).tile
-				elif fmode == "land": nm = G.LANDS[ffloor].tile
+				if fmode == "descent": nm = G.realm(ffloor).tile
 				Art.piece_tl(self, nm, Vector2(cx, cy), sz)
 				cy += 32
 			cx += 32
 		if fmode == "descent": draw_rect(ARENA, G.realm(ffloor).wash)
-		elif fmode == "land": draw_rect(ARENA, G.LANDS[ffloor].wash)
-		elif fmode == "mine": draw_rect(Rect2(cam_o, Vector2(1280, 720)).intersection(ARENA), Color(0.1, 0.1, 0.15, 0.3))
-	if gen_on:
+	if gen_on and look < 0:
 		var key := dg_key()
 		var top: Color = DG_TOP.get(key, Color("1d1612"))
 		var t0: Texture2D = Art.tex("dgt0.png")
 		var t1: Texture2D = Art.tex("dgt1.png")
-		var tmine: Texture2D = Art.tex("cl_mine.png") if fmode == "mine" else null
-		var mine_dy: int = 640 if ffloor >= 20 else (320 if ffloor >= 10 else 0)
-		var mine_tint: Color = Color(1.0, 0.88, 0.75) if ffloor >= 20 else (Color(0.86, 0.8, 1.0) if ffloor >= 10 else Color.WHITE)
 		var wx0: int = maxi(0, int((cam_o.x - ARENA.position.x) / GT) - 1)
 		var wy0: int = maxi(0, int((cam_o.y - ARENA.position.y) / GT) - 1)
 		for ty in range(wy0, mini(GH, wy0 + 26)):
@@ -2163,16 +2162,8 @@ func _draw() -> void:
 				var wr := Rect2(ARENA.position + Vector2(tx, ty) * GT, Vector2(GT, GT))
 				var wall := tile_wall(tx, ty)
 				if wall and not dg_face(tx, ty):
-					draw_rect(wr, Color("070810") if tmine != null else top); continue
+					draw_rect(wr, top); continue
 				var h := _dh(tx, ty)
-				if tmine != null:
-					var msrc: Rect2
-					if wall: msrc = Rect2(224 + 32 * (int(h * 977.0) % 4), 32 + mine_dy + 32 * (int(_dh(ty, tx) * 977.0) % 3), 32, 32)
-					else: msrc = Rect2(352 + 32 * (int(h * 977.0) % 2), 1056 + 32 * (int(_dh(ty * 3, tx) * 977.0) % 2), 32, 32)
-					draw_texture_rect_region(tmine, wr, msrc, mine_tint if not wall else Color.WHITE)
-					if not wall and tile_wall(tx, ty - 1): draw_rect(Rect2(wr.position, Vector2(GT, 12)), Color(0, 0, 0, 0.4))
-					if wall and not tile_wall(tx, ty + 1): draw_rect(Rect2(wr.position.x, wr.end.y - 4, GT, 4), Color(0, 0, 0, 0.45))
-					continue
 				var sx := 0
 				var tex: Texture2D = t0
 				if key == "st":
@@ -2197,15 +2188,16 @@ func _draw() -> void:
 				else: draw_rect(wr, top if wall else ground)
 				if not wall and tile_wall(tx, ty - 1): draw_rect(Rect2(wr.position, Vector2(GT, 10)), Color(0, 0, 0, 0.28))
 				if wall and not tile_wall(tx, ty + 1): draw_rect(Rect2(wr.position.x, wr.end.y - 3, GT, 3), Color(0, 0, 0, 0.35))
-	for pl in plateaus:
-		draw_rect(pl, Color(1, 1, 1, 0.16)); draw_rect(Rect2(pl.position.x, pl.end.y - 10, pl.size.x, 10), Color(0, 0, 0, 0.4))
-		draw_rect(pl, Color(1, 1, 0.8, 0.5), false, 2.0)
-	for l in ledges:
-		draw_rect(l, Color(0.26, 0.28, 0.32)); draw_rect(Rect2(l.position, Vector2(l.size.x, 14)), Color(0.62, 0.66, 0.72))
-		var sx: float = l.position.x
-		while sx < l.end.x:
-			draw_line(Vector2(sx, l.position.y + 14), Vector2(sx + 6, l.end.y), Color(0, 0, 0, 0.35), 2.0); sx += 22.0
-		draw_rect(l, Color(0.1, 0.1, 0.14), false, 3.0)
+	if look < 0:
+		for pl in plateaus:
+			draw_rect(pl, Color(1, 1, 1, 0.16)); draw_rect(Rect2(pl.position.x, pl.end.y - 10, pl.size.x, 10), Color(0, 0, 0, 0.4))
+			draw_rect(pl, Color(1, 1, 0.8, 0.5), false, 2.0)
+		for l in ledges:
+			draw_rect(l, Color(0.26, 0.28, 0.32)); draw_rect(Rect2(l.position, Vector2(l.size.x, 14)), Color(0.62, 0.66, 0.72))
+			var sx: float = l.position.x
+			while sx < l.end.x:
+				draw_line(Vector2(sx, l.position.y + 14), Vector2(sx + 6, l.end.y), Color(0, 0, 0, 0.35), 2.0); sx += 22.0
+			draw_rect(l, Color(0.1, 0.1, 0.14), false, 3.0)
 	var x := ARENA.position.x if fmode == "" else ARENA.end.x      # the practice yard's chalk grid
 	while x < ARENA.end.x:
 		draw_line(Vector2(x, ARENA.position.y), Vector2(x, ARENA.end.y), Color(0, 0, 0, 0.06))
@@ -2214,7 +2206,7 @@ func _draw() -> void:
 	while y < ARENA.end.y:
 		draw_line(Vector2(ARENA.position.x, y), Vector2(ARENA.end.x, y), Color(0, 0, 0, 0.06))
 		y += 40
-	if not cave() and not hall: draw_rect(ARENA, Color("2a1c10"), false, 6.0)
+	if not cave() and not hall and look < 0: draw_rect(ARENA, Color("2a1c10"), false, 6.0)
 	for r in rocks:
 		if r.hp > 0.0:
 			draw_circle(r.pos + Vector2(0, 14), 24, Color(0, 0, 0, 0.25))
@@ -2577,6 +2569,82 @@ func dg_tile(key: String, tx: int, ty: int, wall: bool) -> Array:
 		return ["dgt1.png", int(m.W[int(r * 977.0) % m.W.size()]) + ((tx & 1) * 32 if m.b else 0)]
 	var a: Array = m.RF if (m.RF.size() > 0 and h < 0.03) else (m.F if h > 0.90 else (m.F as Array).slice(0, 2))      # the quiet ones mostly: this is a floor to fight on
 	return ["dgt1.png", int(a[int(h * 977.0) % a.size()])]
+
+# the ground of the Old Mine and the outer lands (v2.8): lands.png from tools/bake_lands.py, a row for each of LOOKS
+const LOOKS := ["mine1", "mine2", "mine3", "frost", "dunes", "fen", "peaks", "quarry"]
+func land_look() -> int:
+	if fmode == "land": return 3 + clampi(ffloor, 0, 4)
+	if fmode == "mine": return 2 if ffloor >= 20 else (1 if ffloor >= 10 else 0)
+	return -1
+
+# a cell is rock: outside the grid all of it is, and a room with no grid is open right to its edges
+func lg_wall(tx: int, ty: int) -> bool:
+	if gen_on: return tile_wall(tx, ty)
+	return tx < 0 or ty < 0 or float(tx) * GT >= ARENA.size.x - 16.0 or float(ty) * GT >= ARENA.size.y - 24.0
+
+# what each cell needs drawn, worked out when the grid changes (a cracked wall coming down) and not every frame. Four cells
+# past the edge all round. Rock: 1, +2 the foot of a face, +4 its top, +8 beside open floor. Floor: 2 shaded from above,
+# 4 rock to the left, 8 right, 16 below, 32 and 64 the two lower corners.
+var lg_bits := PackedByteArray()
+var lg_key := []
+func lg_lay() -> void:
+	var k := [hash(grid) if gen_on else 0, gen_on, GW, GH, ARENA.size]
+	if k == lg_key: return
+	lg_key = k; lg_bits.resize((GW + 8) * (GH + 8)); var n := 0
+	for ty in range(-4, GH + 4):
+		for tx in range(-4, GW + 4):
+			var l: bool = lg_wall(tx - 1, ty); var r: bool = lg_wall(tx + 1, ty); var u: bool = lg_wall(tx, ty - 1); var d: bool = lg_wall(tx, ty + 1); var b := 0
+			if lg_wall(tx, ty):
+				b = 1
+				if not d: b |= 2
+				elif not lg_wall(tx, ty + 2): b |= 4
+				if b > 1 or not (l and r and u) or not lg_wall(tx - 1, ty + 1) or not lg_wall(tx + 1, ty + 1): b |= 8
+			else: b = (2 if u else 0) | (4 if l else 0) | (8 if r else 0) | (16 if d else 0) | (32 if not d and not l and lg_wall(tx - 1, ty + 1) else 0) | (64 if not d and not r and lg_wall(tx + 1, ty + 1) else 0)
+			lg_bits[n] = b; n += 1
+
+func draw_ground2(look: int) -> void:
+	var t: Texture2D = Art.tex("lands.png"); var o := ARENA.position; var v: float = float(look) * 128.0
+	var x0 := int(floor((cam_o.x - o.x) / GT)) - 1; var y0 := int(floor((cam_o.y - o.y) / GT)) - 1; var deepc := Color(0.62, 0.62, 0.68) if fmode == "land" else Color(0.42, 0.42, 0.46)
+	lg_lay()
+	var w := GW + 8; var mine: bool = fmode == "mine" and seen.size() == GW * GH
+	for ty in range(y0, y0 + 26):
+		for tx in range(x0, x0 + 43):
+			var b: int = 1
+			if tx >= -4 and ty >= -4 and tx < GW + 4 and ty < GH + 4: b = lg_bits[(ty + 4) * w + tx + 4]
+			if mine:      # only dark past the edge of the mine, or where nobody's been
+				if tx < 0 or ty < 0 or tx >= GW or ty >= GH: continue
+				if seen[ty * GW + tx] == 0 and b & 7 != 5: continue
+			var wr := Rect2(o + Vector2(tx, ty) * GT, Vector2(GT, GT)); var sx: float = (tx & 7) * 16.0; var sy: float = (ty & 7) * 16.0
+			if b & 1:
+				if b & 2: draw_texture_rect_region(t, wr, Rect2(256.0 + sx, v + 12.0, 16, 16)); continue
+				draw_texture_rect_region(t, wr, Rect2(128.0 + sx, v + sy, 16, 16), Color.WHITE if b & 8 else deepc)
+				if b & 4: draw_texture_rect_region(t, Rect2(wr.position + Vector2(0, 8), Vector2(GT, 24)), Rect2(256.0 + sx, v, 16, 12))
+				continue
+			draw_texture_rect_region(t, wr, Rect2(sx, v + sy, 16, 16))
+			if b == 0: continue
+			var h: float = float(int(_dh(tx, ty) * 977.0) % 4) * 16.0
+			if b & 2: draw_rect(Rect2(wr.position, Vector2(GT, 6)), Color(0, 0, 0, 0.42)); draw_rect(Rect2(wr.position + Vector2(0, 6), Vector2(GT, 6)), Color(0, 0, 0, 0.20))
+			if b & 4: draw_texture_rect_region(t, wr, Rect2(384.0 + h, v, 16, 16))
+			if b & 8: draw_texture_rect_region(t, wr, Rect2(448.0 + h, v, 16, 16))
+			if b & 16: draw_texture_rect_region(t, wr, Rect2(384.0 + h, v + 16.0, 16, 16))
+			if b & 32: draw_texture_rect_region(t, wr, Rect2(480, v + 16.0, 16, 16))
+			if b & 64: draw_texture_rect_region(t, wr, Rect2(496, v + 16.0, 16, 16))
+	# high ground: its own step of rock all round it, lit along the lip
+	for pl in plateaus:
+		draw_rect(pl, Color(1.0, 1.0, 0.95, 0.10))
+		if pl.end.y > ARENA.end.y - 8.0: pass      # it runs on into the rock
+		else: land_face(t, Rect2(pl.position.x, pl.end.y - 24.0, pl.size.x, 24.0), v)
+		if pl.end.y <= ARENA.end.y - 8.0: draw_rect(Rect2(pl.position.x, pl.end.y, pl.size.x, 6), Color(0, 0, 0, 0.35))
+		for e in [pl.position.x, pl.end.x - 4.0]:
+			if e > o.x + 8.0 and e < ARENA.end.x - 8.0: draw_rect(Rect2(e, pl.position.y, 4, pl.size.y - 24.0), Color(0, 0, 0, 0.45)); draw_rect(Rect2(e - 2.0, pl.position.y, 2, pl.size.y - 24.0), Color(1, 1, 1, 0.35))
+	for g in ledges: land_face(t, g, v); draw_rect(Rect2(g.position.x, g.end.y, g.size.x, 8), Color(0, 0, 0, 0.35)); draw_rect(Rect2(g.position.x, g.end.y - 2.0, g.size.x, 2), Color(0, 0, 0, 0.5))
+
+# a strip of wall face to fit a rect, from its top down
+func land_face(t: Texture2D, r: Rect2, v: float) -> void:
+	var x := r.position.x; var hh: float = minf(56.0, r.size.y)
+	while x < r.end.x:
+		var u: float = fposmod(x - ARENA.position.x, 256.0); var w: float = minf(256.0 - u, r.end.x - x)
+		draw_texture_rect_region(t, Rect2(x, r.position.y, w, hh), Rect2(256.0 + u * 0.5, v, w * 0.5, hh * 0.5)); x += w
 
 func draw_guardian_room() -> void:
 	var key := dg_key(); var o := ARENA.position
@@ -3402,6 +3470,16 @@ func run_tests() -> void:
 	G.start_fight("land", 3); _reset()
 	P.pos = Vector2(300, 318)
 	check("ledges are solid", any_ledge(P.pos, 0.0) and push_out(P.pos, 14.0) != P.pos)
+	# v2.8: each land and each depth of the mine has its own ground
+	var lt: Texture2D = Art.tex("lands.png")
+	check("lands.png holds a row for every look", lt != null and lt.get_size() == Vector2(512, 128 * LOOKS.size()))
+	var fm0 := fmode; var ff0 := ffloor; var seen_l := {}
+	for q in [["mine", 1], ["mine", 10], ["mine", 20], ["land", 0], ["land", 1], ["land", 2], ["land", 3], ["land", 4]]: fmode = q[0]; ffloor = q[1]; seen_l[land_look()] = LOOKS[land_look()]
+	var lands_ok := true
+	for li in G.LANDS.size(): fmode = "land"; ffloor = li; if LOOKS[land_look()] != String(G.LANDS[li].id): lands_ok = false
+	fmode = "descent"; var dl: int = land_look(); fmode = fm0; ffloor = ff0
+	lg_key = []; lg_lay(); check("the ground is worked out once for a grid", lg_bits.size() == (GW + 8) * (GH + 8) and lg_key.size() == 5)
+	check("three mine depths and five lands, each its own look, the Descent keeps its own", seen_l.size() == 8 and lands_ok and dl == -1)
 	G.start_fight("mine", 3); _reset()
 	rocks[0].hp = 1.0; hit_rock(rocks[0], 1.0)
 	check("breaking a rock gives ore", ore_got >= 1)

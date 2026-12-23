@@ -710,17 +710,7 @@ func vault_trial() -> void:
 
 func draw_vault_back() -> void:
 	var tms := float(Time.get_ticks_msec()) / 1000.0
-	draw_rect(Rect2(0, 0, 1280, 720), Color("0a0908"))
-	for ty in 15:
-		for tx in 24:
-			var at := Vector2(256 + tx * 32, 140 + ty * 32)
-			var dk: float = vnoise(float(tx) / 4.0 + 7.0, float(ty) / 4.0 + 19.0) * 0.7 + vnoise(float(tx) / 1.5, float(ty) / 1.5) * 0.3
-			var lo := Color(0.30, 0.28, 0.30) if ty < 5 else Color(0.40, 0.37, 0.36)
-			var hi := Color(0.50, 0.46, 0.46) if ty < 5 else Color(0.70, 0.64, 0.60)
-			if ty >= 5 and not G.vault_has("floor"): hi = hi.lerp(Color(0.52, 0.44, 0.34), 0.5)   # earth and grit before the floor's relaid
-			_tile_tint("ci_sbrick" if hash_f(tx, ty * 7) < 0.6 else "ci_sbrick2", at, lo.lerp(hi, dk))
-	# the back wall's foot and a line of shadow under it
-	draw_rect(Rect2(256, 296, 768, 6), Color(0.10, 0.09, 0.09))
+	cave_back("vault" if G.vault_has("floor") else "vault_b")
 	for cx in [300.0, 980.0]: Art.piece(self, "dp_pa00", Vector2(cx, 300), 2.0)
 	# the strongroom door, shut until it's rehung
 	Art.piece(self, "dp_pa15" if G.vault_has("door") else "dp_pa10", VT_DOOR, 2.0)
@@ -728,8 +718,6 @@ func draw_vault_back() -> void:
 	# lamplight: the roof work brings the hanging lamps back
 	var lamps: Array = [Vector2(470, 250), Vector2(810, 250)] if G.vault_has("roof") else [Vector2(640, 520)]
 	for lp in lamps:
-		var fl: float = 0.85 + 0.15 * sin(tms * 7.0 + lp.x)
-		for gr in 4: draw_circle(lp, 150.0 - float(gr) * 32.0, Color(1.0, 0.72, 0.36, 0.035 * fl))
 		if G.vault_has("roof"): Art.piece(self, "dp_pa56", lp + Vector2(0, 30), 1.1)
 	if not G.vault_has("roof"):
 		# daylight through the broken roof

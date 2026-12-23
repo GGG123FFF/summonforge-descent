@@ -4287,34 +4287,18 @@ func camp_cart() -> void:
 			go_fight("mine", int(a.substr(1)))
 		return false)
 
+# the cave rooms (v2.8): each is one baked picture, walls, floor and light together (tools/bake_caves.py)
+const CAVES := ["camp", "seacave", "fallcave", "choir", "carvers", "vault"]
+func cave_back(nm: String = room) -> void:
+	var t: Texture2D = Art.tex("cave_%s.png" % nm)
+	if t != null: draw_texture_rect(t, Rect2(0, 0, 1280, 720), false)
+
 func draw_camp_back() -> void:
-	draw_rect(Rect2(0, 0, 1280, 720), Color("07080c"))
-	var tm: Texture2D = Art.tex("cl_mine.png")
-	var FR := Rect2(256, 268, 768, 352)
-	if tm != null:
-		for ty in range(5, 21):
-			for tx in range(4, 36):
-				var cp := Vector2(float(tx) * 32.0, float(ty) * 32.0)
-				var inside: bool = FR.has_point(cp + Vector2(16, 16))
-				var h := hash_f(tx, ty)
-				if inside:
-					draw_texture_rect_region(tm, Rect2(cp, Vector2(32, 32)), Rect2(352 + 32 * (int(h * 977.0) % 2), 1056 + 32 * (int(hash_f(ty, tx) * 977.0) % 2), 32, 32), Color(0.95, 0.88, 0.82))
-				else:
-					var dd: float = maxf(maxf(FR.position.x - cp.x - 16.0, cp.x - FR.end.x + 16.0), maxf(FR.position.y - cp.y - 16.0, cp.y - FR.end.y + 16.0))
-					var dk: float = clampf(dd / 130.0, 0.0, 0.92)
-					draw_texture_rect_region(tm, Rect2(cp, Vector2(32, 32)), Rect2(224 + 32 * (int(h * 977.0) % 4), 32 + 32 * (int(hash_f(ty, tx) * 977.0) % 3), 32, 32), Color(1.0 - dk, 1.0 - dk, 1.0 - dk * 0.9))
-	# rug and warm lamp pools
-	draw_rect(Rect2(440, 430, 400, 150), Color("6e2f1d")); draw_rect(Rect2(440, 430, 400, 150), Color("c88a3c"), false, 4.0)
-	draw_rect(Rect2(460, 446, 360, 118), Color("84402a")); draw_rect(Rect2(460, 446, 360, 118), Color("c88a3c", 0.6), false, 2.0)
+	cave_back()
 	# rails to the cart
-	for k in 14: draw_rect(Rect2(780.0 + float(k) * 17.0, 560, 6, 34), Color("5a3c20"))
-	draw_line(Vector2(770, 568), Vector2(1020, 568), Color("8a9098"), 3.0); draw_line(Vector2(770, 586), Vector2(1020, 586), Color("8a9098"), 3.0)
-	var tms := float(Time.get_ticks_msec()) / 1000.0
-	for lp in [Vector2(330, 320), Vector2(950, 320), Vector2(640, 330)]:
-		var fl: float = 0.10 + 0.02 * sin(tms * 7.0 + lp.x)
-		draw_circle(lp, 150.0, Color(1.0, 0.72, 0.3, fl * 0.5)); draw_circle(lp, 70.0, Color(1.0, 0.8, 0.4, fl))
-	if int(G.s.get("camp", 0)) < 1:
-		draw_rect(FR, Color(0, 0, 0, 0.28))
+	for k in 13: draw_rect(Rect2(776.0 + float(k) * 18.0, 562, 7, 32), Color("1c100c")); draw_rect(Rect2(776.0 + float(k) * 18.0, 562, 6, 30), Color("5a3820")); draw_rect(Rect2(776.0 + float(k) * 18.0, 562, 6, 2), Color("8a5c34"))
+	for y in [568.0, 584.0]: draw_rect(Rect2(768, y, 246, 4), Color("2a2c34")); draw_rect(Rect2(768, y, 246, 2), Color("a0a8b4"))
+	if int(G.s.get("camp", 0)) < 1: draw_rect(Rect2(0, 0, 1280, 720), Color(0, 0, 0, 0.35))      # not claimed yet: the lamps are low
 
 # Interiors were flat: one repeated floor tile, no shadows, no sense of where the light came from,
 # and the room floating on pure black. These three give a room a lit middle and dark corners.
@@ -4394,7 +4378,7 @@ func draw_room(f: Font) -> void:
 		vx_draw_zone(f); return
 	draw_rect(Rect2(0, 0, 1280, 720), Color("15110e"))
 	var rd: Dictionary = ROOMS[room]
-	var baked: bool = FileAccess.file_exists("res://art/in_%s.png" % room)
+	var baked: bool = CAVES.has(room) or FileAccess.file_exists("res://art/in_%s.png" % room)
 	if room == "camp": draw_camp_back()
 	elif room == "fen": draw_fen_back()
 	elif room == "orchard": draw_orchard_back()

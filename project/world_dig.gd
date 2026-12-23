@@ -502,12 +502,9 @@ func draw_garrick(tms: float) -> void:
 func vx_draw_back() -> void:
 	if room != "carvers": super(); return
 	var t: float = float(Time.get_ticks_msec()) / 1000.0
-	cave_floor(Color(1.0, 0.90, 0.76), Color(0.92, 0.82, 0.70))
-	for i in 3: draw_circle(Vector2(640, 420), 260.0 - float(i) * 70.0, Color(1.0, 0.82, 0.50, 0.035 + 0.008 * sin(t * 1.3 + float(i))))
-	draw_rect(Rect2(600, 596, 80, 26), Color(1.0, 0.95, 0.80, 0.24))                                    # daylight on the step
+	cave_back()
 	# the plan, in red chalk
 	var c: Vector2 = CV_ROOM_WALL + Vector2(0, -36)
-	draw_rect(Rect2(c + Vector2(-88, -36), Vector2(176, 80)), Color(0.94, 0.88, 0.74, 0.30))
 	draw_arc(c, 1.0, 0, TAU, 4, Color(0.74, 0.26, 0.20, 0.8), 2.0)
 	for i in 40: if i % 2 == 0: draw_line(c + Vector2(cos(float(i) / 40.0 * TAU) * 58.0, sin(float(i) / 40.0 * TAU) * 24.0), c + Vector2(cos(float(i + 1) / 40.0 * TAU) * 58.0, sin(float(i + 1) / 40.0 * TAU) * 24.0), Color(0.74, 0.26, 0.20, 0.7), 1.5)
 	for i in 8:
