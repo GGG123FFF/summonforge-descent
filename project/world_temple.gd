@@ -83,9 +83,9 @@ func tm_d(p: Vector2) -> float:
 	return minf(best, (((p - Vector2(7446, 1555)) / Vector2(440, 180)).length() - 1.0) * 180.0)
 
 func lx_blocked(p: Vector2) -> bool:
-	if p.x >= TMAP.position.x - 200.0: return p.x < TMAP.position.x + 24.0 or tm_d(p) > -14.0
+	if p.x >= TMAP.position.x - 200.0 and p.y < BAND_Y0: return p.x < TMAP.position.x + 24.0 or tm_d(p) > -14.0
 	return super(p)
-func in_water(p: Vector2) -> bool: return TM_POOL.has_point(p) if p.x > TMAP.position.x - 200.0 else super(p)
+func in_water(p: Vector2) -> bool: return TM_POOL.has_point(p) if p.x > TMAP.position.x - 200.0 and p.y < BAND_Y0 else super(p)
 func cast_water(p: Vector2) -> bool: return TM_POOL.grow(-6).has_point(p) if room == "" and p.x > TMAP.position.x - 200.0 else super(p)
 
 # the temple road goes on into the trees at the farm's east edge

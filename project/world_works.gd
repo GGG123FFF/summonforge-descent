@@ -9,12 +9,12 @@ extends "res://world_reach.gd"
 
 const WORKS_BOARD := Vector2(1126, 2782)
 const LONG_TABLE := Vector2(1424, 2806)
-const NAME_STONE := Vector2(1040, 3790)
+const NAME_STONE := Vector2(6480, 3790)
 const ROAD_LAMPS := [Vector2(1100, 1640), Vector2(1262, 1700), Vector2(1100, 1770), Vector2(1096, 2016), Vector2(1264, 2040), Vector2(1122, 2140), Vector2(1122, 2262)]
 const ROAD_BEDS := [Vector2(1052, 1702), Vector2(1276, 1772), Vector2(1080, 2074), Vector2(1258, 2196)]
 # [room, where, whose it was]
 const HOOKS := [["", Vector2(330, 660), "By the farmhouse. Aldric's, so he could find the door."], ["", Vector2(1880, 2150), "On North Lane. For whoever was walking the baby."], ["", Vector2(3640, 2420), "At the ford, so you'd see the stones."],
-	["", Vector2(4560, 2210), "On Fenn's hill. The observatory asked them to put it out. They didn't."], ["", Vector2(4210, 4180), "Lantern Quay. The spare."], ["", Vector2(1370, 3690), "Delvers' Landing. For the ones coming up."],
+	["", Vector2(4560, 2210), "On Fenn's hill. The observatory asked them to put it out. They didn't."], ["", Vector2(4210, 4180), "Lantern Quay. The spare."], ["", Vector2(6810, 3690), "Delvers' Landing. For the ones coming up."],
 	["thorn", Vector2(620, 900), "Thornwood, by the oak. The woodcutter's."], ["cove", Vector2(250, 330), "Tidal Cove, above the tide. T.B."], ["ridge", Vector2(500, 520), "Outside the bothy."], ["ridge", Vector2(2760, 480), "By the goods line, for late baskets."],
 	["hollow", Vector2(1130, 1120), "Sunken Hollow, on the south isle. Somebody used to come down here to be quiet."], ["hollow", Vector2(1760, 900), "Sunken Hollow, by the jetty."]]
 const SKERRY_BELL := Vector2(760, 380)

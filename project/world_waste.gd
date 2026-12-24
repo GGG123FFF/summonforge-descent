@@ -44,7 +44,7 @@ const DM_BENCH := Vector2(800, 408)
 const NN_CHEST := Vector2(420, 384)
 const NN_SEAM := Vector2(910, 430)
 const SALT_DOOR := Vector2(4968, 2640)      # the end of the trees, east of Brookside
-const GLASS_DOOR := Vector2(1560, 3990)     # Delvers' Landing
+const GLASS_DOOR := Vector2(7000, 3990)     # Delvers' Landing
 
 var heat_t := 0.0
 var heat_said := -1

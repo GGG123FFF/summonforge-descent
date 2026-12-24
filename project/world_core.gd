@@ -12,8 +12,9 @@ const WX := 8512.0
 const FARM_X1 := 4480.0        # and the farm runs on to here: the river meadow, the river, and the East Bank beyond it
 const H := 4780.0
 const CINDER_Y0 := 3610.0                       # below the town wall: the Cinder Stair, a burnt ravine down to the Descent gate
-const CIN_X0 := 720.0
-const CIN_X1 := 1840.0
+const CMAP := Rect2(6016, 3584, 1408, 1196)      # v3.1: and it is a map of its own, as far east of the town as the temple is of the farm
+const CIN_X0 := 720.0 + 5440.0
+const CIN_X1 := 1840.0 + 5440.0
 const PL := Vector2(640, 540)
 const PS := 48.0
 const PCOLS := 12
@@ -44,7 +45,10 @@ const PASS_IN := Vector2(640, 1704)
 const PASS_MINE := Vector2(800, 312)
 const PASS_CAMP := Vector2(150, 650)
 const PASS_GUILD := Vector2(250, 1050)
-const GATE := Vector2(1280, 4220)
+const GATE := Vector2(6720, 4220)
+const CGATE_V := Vector2(1280, 4372)     # the town's Cinder Gate, and the top of the stair on the other side of it
+const CGATE_C := Vector2(6720, 3656)
+const LOW_Y1 := 4400.0                   # v3.1: Lower Town runs from the old town wall (3576) down to its own wall here
 # v0.55 (Phase 8): the Cinder Stair is one straight road from the town wall down to the Gate Court; below
 # CIN_END the ravine drops away into a lava lake you look at but never walk on
 const CIN_END := 4300.0
@@ -56,7 +60,8 @@ const POND := Vector2(2150, 2720)     # v0.57: Pond Green, below the Healer
 const WELL := Vector2(1240, 2500)     # v0.57: the middle of the Square
 const SQUARE := Rect2(990, 2350, 500, 320)
 # the five Garden Lane gardens, across the lane from their cottages, backing onto the town wall
-const VIL_GARDENS := [Rect2(324, 3240, 192, 128), Rect2(784, 3240, 192, 128), Rect2(1624, 3240, 192, 128), Rect2(2084, 3240, 192, 128), Rect2(2544, 3240, 192, 128)]
+const VIL_GARDENS := [Rect2(324, 3240, 192, 128), Rect2(784, 3240, 192, 128), Rect2(1624, 3240, 192, 128), Rect2(2084, 3240, 192, 128), Rect2(2544, 3240, 192, 128),
+	Rect2(1560, 4080, 192, 128), Rect2(1880, 4080, 192, 128), Rect2(2200, 4080, 192, 128)]      # v3.1: and three allotments in Lower Town
 const PILL := Rect2(440, 556, 400, 46)
 const HOTBAR_Y := 646.0
 # non-solid props: piece, bottom-centre, scale, label
@@ -79,6 +84,17 @@ const PROPS := [
 	{"p": "cl_lamp", "at": Vector2(2400, 2460), "s": 0.6, "n": ""},
 	{"p": "cl_lamp", "at": Vector2(2900, 2460), "s": 0.6, "n": ""},
 	{"p": "cl_lamp", "at": Vector2(620, 3190), "s": 0.6, "n": ""},
+	{"p": "cl_lamp", "at": Vector2(1200, 3740), "s": 0.6, "n": ""},
+	{"p": "cl_lamp", "at": Vector2(1360, 3740), "s": 0.6, "n": ""},
+	{"p": "cl_lamp", "at": Vector2(1200, 4080), "s": 0.6, "n": ""},
+	{"p": "cl_lamp", "at": Vector2(1360, 4080), "s": 0.6, "n": ""},
+	{"p": "cl_lamp", "at": Vector2(1200, 4260), "s": 0.6, "n": ""},
+	{"p": "cl_lamp", "at": Vector2(1360, 4260), "s": 0.6, "n": ""},
+	{"p": "cl_lamp", "at": Vector2(540, 3986), "s": 0.6, "n": ""},
+	{"p": "cl_lamp", "at": Vector2(1040, 3986), "s": 0.6, "n": ""},
+	{"p": "cl_lamp", "at": Vector2(1800, 3986), "s": 0.6, "n": ""},
+	{"p": "cl_lamp", "at": Vector2(2240, 3986), "s": 0.6, "n": ""},
+	{"p": "cl_lamp", "at": Vector2(2700, 3986), "s": 0.6, "n": ""},
 	{"p": "cl_lamp", "at": Vector2(1100, 3190), "s": 0.6, "n": ""},
 	{"p": "cl_lamp", "at": Vector2(1500, 3190), "s": 0.6, "n": ""},
 	{"p": "cl_lamp", "at": Vector2(1960, 3190), "s": 0.6, "n": ""},
@@ -121,6 +137,9 @@ const BUILD := [
 	{"p": "cl_hs8", "at": Vector2(420, 3110), "s": 0.5, "n": "", "dx": -16}, {"p": "cl_hs5", "at": Vector2(880, 3110), "s": 0.45, "n": "", "dx": -36},
 	{"p": "cl_hs7", "at": Vector2(1720, 3110), "s": 0.5, "n": "", "dx": 31}, {"p": "cl_hs6", "at": Vector2(2180, 3110), "s": 0.5, "n": "", "dx": -48},
 	{"p": "cl_hs9", "at": Vector2(2640, 3110), "s": 0.55, "n": "", "dx": -10},
+	# v3.1: Lower Town, through the old wall: the older end, all timber and thatch, along the north side of Low Street
+	{"p": "a9_cotb", "at": Vector2(420, 3884), "s": 1.2, "n": ""}, {"p": "a10_teal", "at": Vector2(660, 3884), "s": 1.2, "n": ""}, {"p": "a10_church", "at": Vector2(960, 3880), "s": 0.95, "n": "Bell House"},
+	{"p": "a9_kit", "at": Vector2(1640, 3884), "s": 1.45, "n": "The Last Lamp"}, {"p": "a10_atel", "at": Vector2(2020, 3880), "s": 1.2, "n": "Tailor"}, {"p": "a9_cotg", "at": Vector2(2420, 3884), "s": 1.2, "n": ""},
 ]
 
 
@@ -857,9 +876,10 @@ func _build_solids() -> void:
 		Rect2(FARM_X1, 300, W - FARM_X1, BAND_Y0 - 300.0),   # the wood east of the farm
 		Rect2(544, 384, 224, 96), Rect2(864, 384, 224, 96),   # farm terrace cliff face (ramp gap between)
 		# town wall along the south, open at the Cinder Stair road and (v0.55) at the Harbour Road out of Brookside
-		Rect2(0, 3576, 1206, 34), Rect2(1354, 3576, HB_OPEN.x - 1354, 34), Rect2(HB_OPEN.y, 3576, W - HB_OPEN.y, 34),
-		Rect2(0, CINDER_Y0, CIN_X0, H - CINDER_Y0), Rect2(CIN_X1, CINDER_Y0, HB_X0 - CIN_X1, H - CINDER_Y0),   # the ravine walls
-		Rect2(0, CIN_END, HB_X0, H - CIN_END),   # the lip of the lava lake below the Gate Court
+		Rect2(0, 3576, 1206, 34), Rect2(1354, 3576, 1476, 34), Rect2(2970, 3576, HB_OPEN.x - 2970.0, 34),      # (and v3.1: at the end of Garden Lane) Rect2(HB_OPEN.y, 3576, W - HB_OPEN.y, 34),
+		Rect2(CMAP.position.x, CINDER_Y0, CIN_X0 - CMAP.position.x, H - CINDER_Y0), Rect2(CIN_X1, CINDER_Y0, CMAP.end.x - CIN_X1, H - CINDER_Y0),   # the ravine walls
+		Rect2(CMAP.position.x, CIN_END, CMAP.size.x, H - CIN_END), Rect2(CMAP.position.x, 3560, CMAP.size.x, 60),   # the lip of the lava lake below the Gate Court, and the gate shut behind you
+		Rect2(0, LOW_Y1, HB_X0, H - LOW_Y1), Rect2(3192, 3610, HB_X0 - 3192.0, 278), Rect2(3192, 3968, HB_X0 - 3192.0, 440),   # below Lower Town, and the wood on its east side either side of the lane to the river
 		Rect2(0, BAND_Y0, W, BAND_Y1 - BAND_Y0),   # forest wall: farm and village are separate areas, joined by two gates
 	]
 	for pi in int(G.s.get("ranch", 0)) + 1:
@@ -871,7 +891,7 @@ func _build_solids() -> void:
 		if bld_up(b): solids.append(bld_rect(b, bat(b)))
 	solids.append_array(lx_solids())
 	rebuild_fences()
-	rounds = [[WELL + Vector2(0, -36), 30.0], [FOUNTAINS[0], 46.0], [POND, 110.0], [GATE + Vector2(-70, 0), 20.0], [GATE + Vector2(70, 0), 20.0]]
+	rounds = [[WELL + Vector2(0, -36), 30.0], [FOUNTAINS[0], 46.0], [FOUNTAINS[1], 46.0], [POND, 110.0], [GATE + Vector2(-70, 0), 20.0], [GATE + Vector2(70, 0), 20.0]]
 	# trees: ring the wilds and edges, deterministic
 	trees.clear()
 	for i in 140:
@@ -1023,7 +1043,7 @@ func npc_short(id: String) -> String:
 	return w[1] if id in ["ashe", "pip"] else w[0]
 
 const PLACE := {"plaza": "at the plaza", "board": "by the notice board", "wellS": "by the well", "wellW": "by the well", "wellE": "by the well", "pond": "at Pond Green",
-	"hg": "on Hall Green", "elA": "on the west street", "bank": "on the river bank", "bridge": "at the bridge", "gdn": "on Garden Lane", "meadow": "over the river in Brookside",
+	"hg": "on Hall Green", "inn": "in the Last Lamp", "elA": "on the west street", "bank": "on the river bank", "bridge": "at the bridge", "gdn": "on Garden Lane", "meadow": "over the river in Brookside",
 	"qmid": "along the quay", "qend": "by the boat at Lantern Quay", "shack": "at the shack", "h_tolly": "at the shack"}
 
 func npc_whereabouts(id: String) -> String:
@@ -1054,30 +1074,32 @@ const NODES := {"gate": Vector2(1180, 2065), "plaza": Vector2(1180, 2350), "door
 	"h_fenn": Vector2(471, 2098), "h_marta": Vector2(1890, 2098), "h_bree": Vector2(2424, 2098), "h_wren": Vector2(404, 3148), "h_brann": Vector2(844, 3148), "h_odo": Vector2(1751, 3148),
 	"h_wick": Vector2(2132, 3148), "h_pip": Vector2(2630, 3148), "h_tolly": Vector2(2560, 2876), "door_f": Vector2(880, 2754), "gdn": Vector2(640, 3172),
 	"bank": Vector2(3340, 2660), "bridge": Vector2(3402, 2515), "lane": Vector2(3856, 2608), "meadow": Vector2(4061, 2700), "hr": Vector2(3776, 3360), "hr1": Vector2(3634, 3476), "hr2": Vector2(3582, 3700), "hr3": Vector2(3618, 3880), "hr4": Vector2(3680, 4060),
+	"og": Vector2(1280, 3690), "low": Vector2(1280, 3936), "lowS": Vector2(1280, 4340), "lowW": Vector2(400, 3936), "innx": Vector2(1640, 3936), "lowE": Vector2(2900, 3936), "lbr": Vector2(3496, 3928), "fgr": Vector2(760, 3936), "inn": Vector2(1640, 3902),
 	"hr5": Vector2(3790, 4270), "door_o": Vector2(3952, 4392), "qpier": Vector2(3952, 4290), "qmid": Vector2(4400, 4276), "qjet": Vector2(4656, 4290), "qend": Vector2(4656, 4380)}
 # the spine (gate - plaza - square - south), Trade Row, the Square, the west street to Hall Green, the east high street
 # past the Healer to the bridge, North Lane, Garden Lane, and the path round Pond Green. Each of these is a drawn road
 const EDGES := [["gate", "nC"], ["nC", "plaza"], ["plaza", "door_m"], ["plaza", "door_s"], ["plaza", "board"], ["board", "wellW"],
 	["wellW", "wellS"], ["wellS", "wellE"], ["wellE", "eA"], ["eA", "door_h"], ["door_h", "sk"], ["sk", "eB"], ["sk", "skb"], ["skb", "shack"], ["eA", "pond"],
 	["wellW", "elA"], ["elA", "hg"], ["hg", "door_e"], ["door_e", "wW"], ["wW", "nW"], ["wW", "gW"], ["wellS", "sC"], ["sC", "south"],
-	["sC", "gW"], ["sC", "gE"], ["nC", "nW"], ["nC", "nE"], ["eB", "gE"]]
+	["sC", "gW"], ["sC", "gE"], ["nC", "nW"], ["nC", "nE"], ["eB", "gE"],
+	["south", "og"], ["og", "low"], ["low", "lowS"], ["low", "fgr"], ["fgr", "lowW"], ["low", "innx"], ["innx", "lowE"], ["gE", "lowE"]]
 # ways they walk that aren't roads of their own (along a lane to a front door, over the bridge)
-const WALKS := [["nW", "h_fenn"], ["h_fenn", "nC"], ["nC", "h_marta"], ["h_marta", "h_bree"], ["h_bree", "nE"], ["gW", "h_wren"], ["h_wren", "gdn"], ["gdn", "h_brann"], ["h_brann", "sC"],
+const WALKS := [["innx", "inn"], ["lowE", "lbr"], ["lbr", "hr3"], ["nW", "h_fenn"], ["h_fenn", "nC"], ["nC", "h_marta"], ["h_marta", "h_bree"], ["h_bree", "nE"], ["gW", "h_wren"], ["h_wren", "gdn"], ["gdn", "h_brann"], ["h_brann", "sC"],
 	["sC", "h_odo"], ["h_odo", "h_wick"], ["h_wick", "h_pip"], ["h_pip", "gE"], ["shack", "h_tolly"], ["hg", "door_f"], ["elA", "door_f"], ["eB", "bridge"], ["bridge", "lane"], ["lane", "meadow"],
 	["eB", "bank"], ["lane", "hr"], ["hr", "hr1"], ["hr1", "hr2"], ["hr2", "hr3"], ["hr3", "hr4"], ["hr4", "hr5"], ["hr5", "qpier"], ["qpier", "door_o"], ["qpier", "qmid"], ["qmid", "qjet"], ["qjet", "qend"]]
 # where each of them works: at the end of the walk there, they're indoors. Bree, Wren and Pip work out past the gate
 const WORK := {"marta": "door_m", "brann": "door_s", "wick": "door_h", "ashe": "door_e", "fenn": "door_f", "bree": "gate", "wren": "gate", "pip": "gate", "odo": "door_o"}
 const ROUTINE := {
 	"marta": [[6.5, "door_m"], [11.0, "plaza"], [13.5, "door_m"], [17.0, "wellW"], [19.0, "board"], [20.5, "h_marta"]],
-	"brann": [[6.6, "door_s"], [12.0, "board"], [14.0, "door_s"], [17.0, "wellE"], [19.2, "pond"], [20.6, "h_brann"]],
+	"brann": [[6.6, "door_s"], [12.0, "board"], [14.0, "door_s"], [17.0, "wellE"], [18.6, "inn"], [20.6, "h_brann"]],
 	"wick": [[6.8, "door_h"], [10.0, "wellS"], [11.4, "hg"], [13.0, "door_h"], [15.5, "gdn"], [17.0, "plaza"], [20.4, "h_wick"]],
-	"tolly": [[6.3, "shack"], [9.5, "pond"], [12.5, "bank"], [15.0, "wellE"], [18.0, "pond"], [20.8, "h_tolly"]],   # v0.58: mornings at his shack
+	"tolly": [[6.3, "shack"], [9.5, "pond"], [12.5, "bank"], [15.0, "wellE"], [17.6, "inn"], [20.8, "h_tolly"]],   # v0.58: mornings at his shack
 	"ashe": [[6.5, "door_e"], [8.0, "plaza"], [13.0, "wellW"], [16.0, "board"], [18.5, "wellS"], [20.5, "door_e"]],
 	"fenn": [[6.9, "door_f"], [10.5, "hg"], [11.7, "door_f"], [14.2, "elA"], [15.4, "door_f"], [17.5, "wellE"], [19.2, "elA"], [20.4, "h_fenn"]],
 	"bree": [[6.4, "gate"], [12.4, "plaza"], [14.0, "gate"], [17.4, "pond"], [19.3, "wellS"], [20.5, "h_bree"]],
 	"wren": [[6.7, "gate"], [9.6, "gdn"], [11.6, "gate"], [16.4, "wellW"], [18.5, "hg"], [20.3, "h_wren"]],
-	"odo": [[6.2, "door_o"], [7.8, "qmid"], [10.0, "door_o"], [13.6, "qend"], [15.2, "door_o"], [17.0, "pond"], [19.3, "wellS"], [20.5, "h_odo"]],
-	"pip": [[6.6, "gate"], [14.4, "board"], [15.8, "gate"], [18.0, "board"], [19.3, "plaza"], [20.7, "h_pip"]],
+	"odo": [[6.2, "door_o"], [7.8, "qmid"], [10.0, "door_o"], [13.6, "qend"], [15.2, "door_o"], [17.2, "inn"], [20.5, "h_odo"]],
+	"pip": [[6.6, "gate"], [14.4, "board"], [15.8, "gate"], [18.0, "board"], [19.0, "inn"], [20.7, "h_pip"]],
 }
 var npcs := {}
 
@@ -1436,6 +1458,8 @@ func find_target() -> Dictionary:
 	list.append({"id": "area:tb", "pos": TGATE_T, "r": 90.0, "label": "Back along the road to the farm"})
 	list.append({"id": "area:v", "pos": FARM_GATE, "r": 90.0, "label": "Walk down to Lanternrest village"})
 	list.append({"id": "area:f", "pos": VIL_GATE, "r": 90.0, "label": "Walk up to Hearthfield farm"})
+	list.append({"id": "area:c", "pos": CGATE_V, "r": 84.0, "label": "Through the Cinder Gate, down to the Descent"})
+	list.append({"id": "area:cb", "pos": CGATE_C, "r": 80.0, "label": "Back up to the town"})
 	list.append({"id": "gate", "pos": GATE, "r": 90.0, "label": "Descent gate" if G.s.ch1_done else "A sealed gate"})
 	var osc: int = G.opet_scent()
 	if osc >= 0 and pp.distance_to(OSPOTS[osc]) < 300.0:
@@ -1610,6 +1634,8 @@ func interact(t: Dictionary) -> void:
 		enter_pass()
 	elif id == "area:t" or id == "area:tb":
 		cross_temple(id == "area:t")
+	elif id == "area:c" or id == "area:cb":
+		travel(cross_cinder.bind(id == "area:c"), "down" if id == "area:c" else "up")
 	elif id == "area:v" or id == "area:f":
 		cross_gate(id == "area:v")
 	elif id == "mine" and not G.hostile_open():
@@ -2293,7 +2319,7 @@ func wild_kill(m: Dictionary) -> void:
 
 
 # every room has its own tune; the pack tracks (n_*) suit the newer places, the supplied MIDI renders the original ones
-const ROOM_MUSIC := {"hart": ["n_peaceful", "n_mystical"], "harthall": ["n_quiet"], "hm_tolly": ["n_aquatic"], "hm_odo": ["n_aquatic"], "hm_wren": ["n_peaceful"], "hm_fenn": ["n_quiet"], "hm_bree": ["n_goodtime"],
+const ROOM_MUSIC := {"inn": ["22"], "hart": ["n_peaceful", "n_mystical"], "harthall": ["n_quiet"], "hm_tolly": ["n_aquatic"], "hm_odo": ["n_aquatic"], "hm_wren": ["n_peaceful"], "hm_fenn": ["n_quiet"], "hm_bree": ["n_goodtime"],
 	"hm_marta": ["22"], "hm_brann": ["22"], "hm_wick": ["18"], "hm_pip": ["n_adventure"],
 	"house": ["22"], "market": ["22"], "smith": ["22"], "healer": ["18"], "elder": ["28"], "pass": ["10"], "camp": ["10"],
 	"glade": ["n_peaceful", "n_sunny"], "barn": ["n_goodtime"], "stable": ["n_goodtime"], "guild": ["n_adventure"], "cellar": ["n_quiet"],
@@ -2811,7 +2837,7 @@ const ROOMS := {
 	"quarry": {"n": "The Old Quarry", "fl": "ci_stone"},
 	"seedhouse": {"n": "the Old Seed House", "fl": "ci_parq"},
 	"vault": {"n": "the guild vault", "fl": "ci_sbrick"},
-	"observatory": {"n": "Fenn's observatory", "fl": "ci_parq"},
+	"observatory": {"n": "Fenn's observatory", "fl": "ci_parq"}, "inn": {"n": "The Last Lamp", "fl": "ci_plank"},
 	# v0.60: the friends' homes (world_wood.gd) and Thornwood
 	"hm_tolly": {"n": "Tolly's shack", "fl": "ci_plank", "home": "tolly"}, "hm_wren": {"n": "Wren's cottage", "fl": "ci_plank", "home": "wren"},
 	"hm_fenn": {"n": "Fenn's cottage", "fl": "ci_parq", "home": "fenn"}, "hm_bree": {"n": "Bree's cottage", "fl": "ci_plank", "home": "bree"},
@@ -2941,26 +2967,32 @@ func cross_gate_now(down: bool) -> void:
 	toast("Lanternrest village" if down else "Hearthfield farm", 2.0)
 	autosave()
 
+func cross_cinder(down: bool) -> void:
+	P.pos = CGATE_C + Vector2(0, 26) if down else CGATE_V + Vector2(0, -26)
+	P.face = Vector2.DOWN if down else Vector2.UP
+	toast("The Cinder Stair" if down else "Lower Town", 2.0)
+	autosave()
+
 # between the ravine's walls, where the lava keeps the snow off (v2.6)
 func hot_ground(p: Vector2) -> bool: return p.y >= CINDER_Y0 + 30.0 and p.x > CIN_X0 and p.x < CIN_X1
 
 func in_cinder(p: Vector2) -> bool:
-	return p.y >= CINDER_Y0
+	return p.y >= CINDER_Y0 - 30.0 and p.x >= CMAP.position.x - 100.0
 
 # the winding stair road: town gate -> down the ravine -> the Descent gate
-const CINDER_ROAD := [Vector2(1280, 3610), Vector2(1280, 4220)]
+const CINDER_ROAD := [Vector2(6720, 3610), Vector2(6720, 4220)]
 # the branch west from Delvers' Landing to the Hollow Fen, and the three cobbled landings on the way down
-const CINDER_FEN := [Vector2(1240, 3724), Vector2(1080, 3748), Vector2(946, 3750)]
+const CINDER_FEN := [Vector2(6680, 3724), Vector2(6520, 3748), Vector2(6386, 3750)]
 # v0.59: a paved apron from the road to the front of the lift
-const CINDER_LIFT := [Vector2(1300, 3800), Vector2(1400, 3884), Vector2(1500, 3890)]
-const CINDER_LANDINGS := [[Vector2(1280, 3716), 118.0], [Vector2(1280, 3970), 84.0], [Vector2(1280, 4152), 150.0]]
+const CINDER_LIFT := [Vector2(6740, 3800), Vector2(6840, 3884), Vector2(6940, 3890)]
+const CINDER_LANDINGS := [[Vector2(6720, 3716), 118.0], [Vector2(6720, 3970), 84.0], [Vector2(6720, 4152), 150.0]]
 # v0.59: matched pairs only, so the eye runs down the road to the gate: skull signs at the stair head (landing_ds),
 # the four braziers, and two winged guardians at the gate itself
 const CINDER_PROPS := [
-	{"p": "tf_statue", "at": Vector2(1168, 4240), "s": 2.0, "n": ""}, {"p": "tf_statue", "at": Vector2(1392, 4240), "s": 2.0, "n": ""},
+	{"p": "tf_statue", "at": Vector2(6608, 4240), "s": 2.0, "n": ""}, {"p": "tf_statue", "at": Vector2(6832, 4240), "s": 2.0, "n": ""},
 ]
 # two element braziers on the middle landing, two flanking the court (kept 180px+ from the gate's prompt)
-const BRAZIERS := [Vector2(1150, 3980), Vector2(1410, 3980), Vector2(1100, 4160), Vector2(1460, 4160)]
+const BRAZIERS := [Vector2(6590, 3980), Vector2(6850, 3980), Vector2(6540, 4160), Vector2(6900, 4160)]
 
 func cinder_road_d(p: Vector2) -> float:
 	var best := 1e9
@@ -2975,7 +3007,7 @@ func cinder_road_d(p: Vector2) -> float:
 	return best
 
 func area_of(p: Vector2) -> String:
-	if p.y >= BAND_Y0: return "village"
+	if p.y >= BAND_Y0: return "cinder" if p.x >= CMAP.position.x - 100.0 else "village"
 	return "temple" if p.x >= TMAP.position.x - 200.0 else "farm"
 
 func cross_temple(into: bool) -> void:
@@ -3213,8 +3245,8 @@ const GLADE_BANK := Vector2(690, 330)
 # You will never find these by walking over them: your companion smells one out per day.
 const OSPOTS := [
 	Vector2(940, 330), Vector2(1550, 560), Vector2(3048, 700) + TO, Vector2(3600, 2190),
-	Vector2(3158, 1160) + TO, Vector2(900, 3900), Vector2(1540, 4010), Vector2(300, 3480),
-	Vector2(2900, 2860), Vector2(3872, 4410), Vector2(4172, 4430), Vector2(1180, 4270)]   # v0.55: the harbour's two on Lantern Quay, the gate's at the new gate
+	Vector2(3158, 1160) + TO, Vector2(6340, 3900), Vector2(6980, 4010), Vector2(300, 3480),
+	Vector2(2900, 2860), Vector2(3872, 4410), Vector2(4172, 4430), Vector2(6620, 4270)]   # v0.55: the harbour's two on Lantern Quay, the gate's at the new gate
 
 
 func glade_herb_pos(i: int) -> Vector2:
@@ -4032,7 +4064,7 @@ func audit_reach() -> Dictionary:
 	var seen := PackedByteArray(); seen.resize(cols * rows)
 	var q: Array = []
 	# the farm, the village and the temple are joined by gate transitions, so each is flooded from its own side of the gate
-	for st in [Vector2(1000, 760), VIL_GATE + Vector2(0, 20), TGATE_T + Vector2(30, 0)]:
+	for st in [Vector2(1000, 760), VIL_GATE + Vector2(0, 20), TGATE_T + Vector2(30, 0), CGATE_C + Vector2(0, 26)]:
 		var sc := Vector2i(int(st.x / step), int(st.y / step))
 		seen[sc.y * cols + sc.x] = 1; q.append(sc)
 	var qi := 0
@@ -4321,7 +4353,7 @@ const WINS := {
 	"hm_fenn": [[376, 80, 24, 30], [920, 80, 24, 30]], "hm_bree": [[376, 84, 28, 28], [916, 84, 28, 28]],
 	"hm_marta": [[376, 84, 28, 28], [900, 84, 28, 28]], "hm_brann": [[400, 90, 24, 24], [910, 90, 24, 24]],
 	"hm_odo": [[352, 82, 26, 28], [560, 82, 26, 28]], "hm_wick": [[340, 82, 24, 28], [954, 82, 24, 28]],
-	"hm_pip": [[380, 84, 26, 26], [880, 84, 26, 26]]}
+	"hm_pip": [[380, 84, 26, 26], [880, 84, 26, 26]], "inn": [[640, 86, 26, 26], [896, 86, 26, 26]]}
 
 # an indoor room is one picture (v1.7). The glass goes dark at night, and white along the bottom when there's snow out
 func draw_inside(nm: String) -> void:
@@ -4982,10 +5014,10 @@ func mount_mult() -> float:
 	return float(G.ANIMALS[G.s.herd[mounted].k].get("ride", 1.0))
 
 const FEST_POS := Vector2(1400, 2560)   # v0.57: the east half of the Square
-const RUINS_POS := Vector2(900, 4180)    # cut into the ravine's west wall, off the Gate Court (240px+ from the gate)
+const RUINS_POS := Vector2(6340, 4180)    # cut into the ravine's west wall, off the Gate Court (240px+ from the gate)
 const GLADE_DOOR := Vector2(230, 900)
 const ORCHARD_DOOR := Vector2(240, 1140)
-const FEN_DOOR := Vector2(900, 3750)
+const FEN_DOOR := Vector2(6340, 3750)
 const BARN_PEN := Rect2(330, 430, 640, 130)
 
 func pen_rect(pn: int) -> Rect2:
@@ -5686,7 +5718,7 @@ func chunk_tick() -> void:
 	season_art()
 	_chunk_frame += 1
 	chunk_use = false
-	if not chunk_on or room != "" or cam == null or Art.audit_on or area_of(P.pos) == "temple": return      # (the temple is one baked picture)
+	if not chunk_on or room != "" or cam == null or Art.audit_on or area_of(P.pos) in ["temple", "cinder"]: return      # (each of those is one baked picture)
 	var fs: float = get_viewport().get_final_transform().get_scale().x if get_viewport() != null else 1.0
 	chunk_scale = clampf(snappedf(fs, 0.25), 1.0, 2.0)
 	var sig := ground_sig()
@@ -5759,7 +5791,6 @@ func draw_chunk(n: CanvasItem, r: Rect2) -> void:
 	draw_terrain(vis)
 	lx_ground(vis)
 	draw_cliffs(vis)
-	if vis.end.y > CINDER_Y0: lx_cinder(vis)
 	draw_gardens(vis)
 	draw_door_stones(vis)
 	var ar: String = area_of(P.pos)
@@ -5922,6 +5953,7 @@ func cam_for(focus: Vector2) -> Vector2:
 	if room == "pass": return Vector2(clampf(focus.x, 640.0, PASS_W - 640.0), clampf(focus.y, 360.0, PASS_H - 360.0))
 	if ZONES.has(room): return vx_cam(focus)
 	if room != "": return Vector2(640, 360)
+	if focus.x > TMAP.position.x - 200.0 and focus.y >= BAND_Y0: return Vector2(clampf(focus.x, CMAP.position.x + 640.0, CMAP.end.x - 640.0), clampf(focus.y, CMAP.position.y + 360.0, H - 360.0))
 	if focus.x > TMAP.position.x - 200.0: return Vector2(clampf(focus.x, TMAP.position.x + 640.0, TMAP.end.x - 640.0), clampf(focus.y, 360.0, TMAP.end.y - 360.0))
 	var xmax: float = W - 640.0
 	return Vector2(clampf(focus.x, 640.0, xmax), clampf(focus.y, 360.0, H - 360.0))
@@ -5943,7 +5975,7 @@ func play_tick(dt: float) -> void:
 			step_t = 0.28
 			foot_sound()
 			if room == "": fx_burst(P.pos + Vector2(0, 2), Color(0.7, 0.62, 0.5), 2, 18.0, 12.0)
-	if room == "" and P.pos.y >= CINDER_Y0 + 60.0 and not G.flag_get("cinder_seen"): G.s.flags["cinder_seen"] = true
+	if room == "" and in_cinder(P.pos) and not G.flag_get("cinder_seen"): G.s.flags["cinder_seen"] = true
 
 	tut_tick()
 	mission_scan(dt)
@@ -5987,7 +6019,7 @@ func play_tick(dt: float) -> void:
 	# (the temple gate teleport has its own toast in cross_temple, so skip it here)
 	if room == "":
 		var ar2: String = area_of(P.pos)
-		if ar2 != last_area and last_area != "" and ar2 != "temple" and last_area != "temple":
+		if ar2 != last_area and ar2 in ["farm", "village"] and last_area in ["farm", "village"]:
 			toast("Lanternrest village" if ar2 == "village" else "Hearthfield farm", 2.0)
 		last_area = ar2
 	# dani wander
@@ -6831,7 +6863,7 @@ func draw_summary(o: Vector2, f: Font) -> void:
 const LQ_LABEL := Vector2(4400, 4270)
 var map_sub := 0      # 0 places, 1 people (LT / RT)
 func map_at() -> Vector2: return room_out if room != "" else P.pos      # where the map says you are
-func map_pt(p: Vector2) -> Vector2: return TGATE_F + Vector2(176, 0) if p.x > W else p      # the temple is off the picture: anything there is shown at the end of its road
+func map_pt(p: Vector2) -> Vector2: return p if p.x <= W else (Vector2(1280.0 + (p.x - GATE.x) * 0.35, 4590.0 + (p.y - GATE.y) * 0.2) if p.y >= BAND_Y0 else TGATE_F + Vector2(176, 0))      # the temple and the Cinder Stair are off the picture: anything there is shown at the end of its road
 func draw_map(o: Vector2, f: Font) -> void:
 	# fit the whole valley plus its two legend lines inside the 720px screen: at the old fixed 0.2
 	# the map ran 30px off the bottom and the legend was never visible at all
@@ -7188,7 +7220,7 @@ func draw_ground_detail(vis: Rect2) -> void:
 	for gx in range(x0, x0 + 32):
 		for gy in range(y0, y0 + 20):
 			var p := Vector2(float(gx) * 48.0 + hash_f(gx, gy) * 46.0, float(gy) * 48.0 + hash_f(gy, gx + 7) * 46.0)
-			if p.y < 338.0 or p.y >= CINDER_Y0 or not vis.has_point(p) or Rect2(536, 366, 560, 120).has_point(p) or (p.x > FARM_X1 and p.y < BAND_Y0): continue      # nothing grows on the terrace wall
+			if p.y < 338.0 or (p.y >= CINDER_Y0 and (p.x > 3160.0 or p.y > LOW_Y1 + 130.0)) or not vis.has_point(p) or Rect2(536, 366, 560, 120).has_point(p) or (p.x > FARM_X1 and p.y < BAND_Y0): continue      # nothing grows on the terrace wall
 			if on_cliff_face(p): continue
 			var cell := Vector2i(int(p.x / 32.0), int(p.y / 32.0))
 			if is_dirt(cell) or G.s.plots.has(G.plot_key(Vector2i(int((p.x - PL.x) / PS), int((p.y - PL.y) / PS)))): continue
@@ -7264,7 +7296,7 @@ func draw_terrain(vis: Rect2) -> void:
 			if dirt:
 				nm = "sd%d" % (int(hv2 * 10.0) % 4)
 				tint = Color(1.05, 0.86, 0.76) if road_cells.has(cell) else Color(0.98, 0.8, 0.68)
-			if cp.y < 300 or cp.y >= CINDER_Y0: continue
+			if cp.y < 300 or (cp.y >= CINDER_Y0 and (cp.x > 3232.0 or cp.y > LOW_Y1 + 176.0)): continue
 			if tint == Color.WHITE: Art.piece_tl(cv, nm, Vector2(tx * 32.0, ty * 32.0), Vector2(32, 32))
 			else: _tile_tint(nm, Vector2(tx * 32.0, ty * 32.0), tint)
 			# winter lies snow over the turf rather than merely cooling it: tinting a green tile
@@ -7313,7 +7345,9 @@ func draw_world(o: Vector2, f: Font) -> void:
 	var vis := Rect2(o - Vector2(80, 80), Vector2(1440, 880))
 	view_o = o
 	var in_t: bool = area_of(P.pos) == "temple"
+	var in_c: bool = area_of(P.pos) == "cinder"
 	if in_t: draw_temple_floor(vis)
+	elif in_c: draw_rect(vis, Color("08060c"))
 	elif chunk_use:
 		draw_rect(Rect2(0, 0, W, H), [Color("5b8a3c"), Color("5f9a38"), Color("8a7c3a"), Color("c6d4dc")][G.season()])
 		draw_chunks(vis)
@@ -7322,12 +7356,12 @@ func draw_world(o: Vector2, f: Font) -> void:
 	lx_ground(vis)
 	_pm("river + lanes (lx_ground)")
 	if gs(): draw_cliffs(vis)
-	if vis.end.y > CINDER_Y0: lx_cinder(vis)
+	if in_c: lx_cinder(vis)
 	_pm("cliffs + cinder floor")
 	if gs():
 		draw_gardens(vis)
 		draw_door_stones(vis)
-	if gs() and not in_t: draw_ground_detail(vis)
+	if gs() and not in_t and not in_c: draw_ground_detail(vis)
 	for pt in G.s.decor:
 		if G.LAY.has(pt.k) and G.LAY[pt.k].has("tile") and vis.has_point(Vector2(pt.x, pt.y)):
 			Art.piece_tl(self, G.LAY[pt.k].tile, Vector2(floor(float(pt.x) / 32.0) * 32.0, floor(float(pt.y) / 32.0) * 32.0), Vector2(32, 32))
@@ -7378,7 +7412,8 @@ func draw_world(o: Vector2, f: Font) -> void:
 		draw_circle(Vector2(500, 584 + sin(bb) * 3.0), 10, Art.UI_BRASS); Art.ds(self, f, Vector2(494, 590 + sin(bb) * 3.0), "!", HORIZONTAL_ALIGNMENT_CENTER, 12, 16, Art.UI_BRASS_INK)
 	# scarecrows and sprinklers on the plots near the screen (an 800-plot farm is not walked every frame)
 	var pvis: Rect2 = vis.grow(60)
-	for pk2 in G.s.plots:
+	for pk2 in plots_near(Rect2(cam.position - Vector2(700, 420), Vector2(1400, 840))):
+		if not G.s.plots.has(pk2): continue
 		var pxy: Vector2 = PL + Vector2(pk_xy(pk2)) * PS
 		if not pvis.has_point(pxy): continue
 		var pd: Dictionary = G.s.plots[pk2]
@@ -7405,7 +7440,7 @@ func draw_world(o: Vector2, f: Font) -> void:
 		ds.append({"y": CIRCLES[i].y - 400.0, "k": "circle", "i": i})   # the shrine floor lies under everything
 		for pk in pil_n(i): ds.append({"y": pillar_pos(CIRCLES[i], pk, pil_n(i)).y + 16.0, "k": "cpil", "i": i, "pk": pk})
 	# village buildings: nothing of Lanternrest is drawn while you are still up on the farm
-	if side_of(P.pos.y) == 1:
+	if side_of(P.pos.y) == 1 and not in_c:
 		Art.piece(self, "cl_well", WELL, 1.0)
 		for fp in FOUNTAINS: draw_fountain(fp)
 		Art.ds(self, f, WELL + Vector2(-50, 53), "Well", HORIZONTAL_ALIGNMENT_CENTER, 100, 14, Color(1, 1, 1, 0.8))
@@ -7427,7 +7462,7 @@ func draw_world(o: Vector2, f: Font) -> void:
 	for pr in PROPS:
 		if migd and MIG_PROPS.has(pr.p) and area_of(pr.at) == "farm": continue
 		ds.append({"y": pr.at.y, "k": "bld", "b": pr})
-	if in_cinder(P.pos) or P.pos.y > 3047.0:
+	if in_c:
 		for pr in CINDER_PROPS: ds.append({"y": pr.at.y, "k": "bld", "b": pr})
 	for t in trees:
 		if vis.has_point(t): ds.append({"y": t.y, "k": "tree", "p": t})
@@ -7850,6 +7885,14 @@ func draw_gateway(base_y: float, farm_side: bool, ds: Array) -> void:
 		if dusk: draw_circle(Vector2(gx + sx * (GATE_HALF + 30.0), base_y - 58.0), 26.0, Color(1.0, 0.8, 0.4, 0.12))
 	if not farm_side: ds.append({"y": base_y + 60.0, "k": "ftree", "nm": "tf_sign2", "p": Vector2(gx + 124.0, base_y + 60.0), "sc": 2.0, "mod": Color.WHITE})
 
+# the top of the Cinder Stair: the town's gate, from the other side
+func cinder_top(vis: Rect2, ds: Array) -> void:
+	if vis.position.y > 3700.0: return
+	for x in range(int(CMAP.position.x), int(CMAP.end.x), 64):
+		if x + 64 > GATE.x - 72.0 and x < GATE.x + 72.0: continue
+		for r in 2: Art.piece_tl(cv, "sw_h", Vector2(x, 3584.0 + 22.0 * float(r)), Vector2(64, 24), Color(0.62, 0.56, 0.62))
+	for sx in [-1.0, 1.0]: ds.append({"y": 3634.0, "k": "ftree", "nm": "sw_pil", "p": Vector2(GATE.x + sx * 76.0, 3634.0), "sc": 2.0, "mod": Color(0.72, 0.66, 0.70)})
+
 func draw_area_edges(vis: Rect2, f: Font, ds: Array) -> void:
 	# the farm and the village each see only their own side of the forest wall
 	if area_of(P.pos) == "farm":
@@ -7860,6 +7903,8 @@ func draw_area_edges(vis: Rect2, f: Font, ds: Array) -> void:
 		queue_tag(Rect2(FARM_GATE.x + 60.0, BAND_Y0 - 64.0, 190, 22), Vector2(FARM_GATE.x + 60.0, BAND_Y0 - 48.0), "Lanternrest village")
 	elif area_of(P.pos) == "temple":
 		draw_temple_wall(vis, f, true, ds); return
+	elif area_of(P.pos) == "cinder":
+		cinder_top(vis, ds); return
 	else:
 		draw_forest(Rect2(0, BAND_Y0 - 590.0, W, BAND_Y1 - BAND_Y0 + 590.0), vis, false, true, ds)
 		draw_gateway(BAND_Y1 - 6.0, false, ds)
@@ -7869,17 +7914,26 @@ func draw_area_edges(vis: Rect2, f: Font, ds: Array) -> void:
 			var dusk2: bool = float(G.s.time) >= 18.0 or float(G.s.time) < 6.5
 			ds.append({"y": 3626.0, "k": "ftree", "nm": "tf_lamp" if dusk2 else "tf_lampo", "p": Vector2(1280.0 + sx * 106.0, 3626.0), "sc": 2.0, "mod": Color.WHITE})
 		ds.append({"y": 3580.0, "k": "ftree", "nm": "tf_sign1", "p": Vector2(1420.0, 3580.0), "sc": 2.0, "mod": Color.WHITE})
-		queue_tag(Rect2(1300, 3470, 200, 24), Vector2(1300, 3487), "Cinder Stair road", 200)
+		queue_tag(Rect2(1300, 3470, 200, 24), Vector2(1300, 3487), "Lower Town", 200)
+		# and Lower Town's own gate, at the head of the Cinder Stair
+		for sx in [-1.0, 1.0]:
+			ds.append({"y": LOW_Y1 + 42.0, "k": "ftree", "nm": "sw_pil", "p": Vector2(1280.0 + sx * 76.0, LOW_Y1 + 42.0), "sc": 2.0, "mod": Color.WHITE})
+			ds.append({"y": LOW_Y1 + 2.0, "k": "ftree", "nm": "tf_statue", "p": Vector2(1280.0 + sx * 130.0, LOW_Y1 + 2.0), "sc": 2.0, "mod": Color.WHITE})
+			ds.append({"y": 3618.0, "k": "ftree", "nm": "sw_pil", "p": Vector2(2900.0 + sx * 74.0, 3618.0), "sc": 2.0, "mod": Color.WHITE})
+		queue_tag(Rect2(1180, 4230, 200, 24), Vector2(1180, 4247), "Cinder Gate", 200)
 		queue_tag(Rect2(VIL_GATE.x + 60.0, BAND_Y1 + 18.0, 190, 22), Vector2(VIL_GATE.x + 60.0, BAND_Y1 + 34.0), "Hearthfield farm")
 	# the world's edges: forest left, right and south
 	draw_forest(Rect2(0, 300, 60, H - 300.0), vis, false, false, ds)
 	draw_forest(Rect2(W - 60.0, 300, 60, BAND_Y0 - 300.0), vis, false, false, ds)
 	if area_of(P.pos) == "village": lx_village_edges(vis, ds)
 	else: draw_forest(Rect2(VIL_W - 60.0, BAND_Y0 + 520.0, W - VIL_W + 60.0, H - BAND_Y0 - 520.0), vis, false, false, ds)      # (the farm's own hedge and wall run the whole way along)
-	draw_forest(Rect2(0, CINDER_Y0, CIN_X0 - 90.0, H - CINDER_Y0), vis, false, false, ds)
-	draw_forest(Rect2(CIN_X1 + 90.0, CINDER_Y0, W - CIN_X1 - 90.0, H - CINDER_Y0), vis, false, false, ds)
+	draw_forest(Rect2(0, LOW_Y1 + 96.0, 3150, H - LOW_Y1 - 96.0), vis, false, false, ds)
+	draw_forest(Rect2(3150, CINDER_Y0, W - 3150.0, H - CINDER_Y0), vis, false, false, ds)
 	if vis.end.y > 3480.0:
-		draw_stone_wall_gap(3600.0, vis.position.x - 64.0, minf(vis.end.x + 64.0, 3352.0), 1280.0, 72.0)
+		# the old town wall, with the high street and Garden Lane through it, and Lower Town's
+		draw_stone_wall_gap(3600.0, vis.position.x - 64.0, minf(vis.end.x + 64.0, 2400.0), 1280.0, 72.0)
+		draw_stone_wall_gap(3600.0, maxf(vis.position.x - 64.0, 2400.0), minf(vis.end.x + 64.0, 3352.0), 2900.0, 68.0)
+		draw_stone_wall_gap(LOW_Y1 + 28.0, vis.position.x - 64.0, minf(vis.end.x + 64.0, 3170.0), 1280.0, 72.0)
 		lx_harbour(vis, ds)
 
 # the turf's colour here. Two octaves: broad meadow patches, and a finer wear pattern over the top
@@ -7946,7 +8000,7 @@ func draw_cairn(p: Vector2, sc: float) -> void:
 		draw_rect(Rect2(p.x + ox - rw, yy - rh, rw * 2.0, 2.0 * sc), Color(0.72, 0.70, 0.66))
 		yy -= rh + 1.0 * sc
 
-const FOUNTAINS := [Vector2(700, 2860)]   # v0.57: the middle of Hall Green
+const FOUNTAINS := [Vector2(700, 2860), Vector2(760, 4210)]   # v0.57: the middle of Hall Green; v3.1: and of Founders' Green
 func draw_fountain(at: Vector2) -> void:
 	var fr := int(float(Time.get_ticks_msec()) / 160.0) % 4
 	Art.piece(self, "tf_fnt%d" % fr, at + Vector2(0, 40), 2.0)
@@ -8066,11 +8120,24 @@ func draw_soil(rr: Rect2, wet: bool, fert: String) -> void:
 	if fert != "" and FERT_TINT.has(fert):
 		draw_rect(inner, FERT_TINT[fert], false, 2.0)
 
+# the plots near the screen: an 800-plot farm is only gone through when you've moved, dug one up, or half a second's passed
+var fld_near: Array = []
+var fld_key := Vector3i(-1, -1, -1)
+var fld_at := 0
+func plots_near(vis: Rect2) -> Array:
+	var k := Vector3i(int(vis.position.x / 64.0), int(vis.position.y / 64.0), G.s.plots.size())
+	if k == fld_key and frames - fld_at < 30 and frames >= fld_at: return fld_near
+	fld_key = k; fld_at = frames; fld_near.clear()
+	var g: Rect2 = vis.grow(112.0)
+	for q in G.s.plots: if g.has_point(PL + Vector2(pk_xy(q)) * PS): fld_near.append(q)
+	return fld_near
+
 func draw_field(f: Font) -> void:
 	var vis := Rect2(cam.position - Vector2(700, 420), Vector2(1400, 840))
 	# Track which plots are part of a drawn giant crop to avoid double-drawing
 	var drawn_giant: Array = []
-	for k in G.s.plots:
+	for k in plots_near(vis):
+		if not G.s.plots.has(k): continue
 		var c := pk_xy(k)
 		var rr := Rect2(PL + Vector2(c) * PS, Vector2(PS, PS))
 		if not vis.intersects(rr): continue
@@ -8288,6 +8355,8 @@ func objective_pos() -> Vector2:
 		var pa: String = area_of(P.pos)
 		var ga: String = area_of(g)
 		if pa == "temple": return TGATE_T
+		if pa == "cinder": return CGATE_C
+		if ga == "cinder" and pa == "village": return CGATE_V
 		if ga == "temple": return TGATE_F if pa == "farm" else VIL_GATE
 		return FARM_GATE if pa == "farm" else VIL_GATE
 	return g
@@ -8622,6 +8691,7 @@ func _tile_tint(nm: String, at: Vector2, tint: Color) -> void:
 func draw_pen() -> void:
 	for pi in int(G.s.get("ranch", 0)) + 1:
 		var pr: Rect2 = PENS[pi]
+		if not pr.grow(80.0).intersects(Rect2(cam.position - Vector2(640, 360), Vector2(1280, 720))): continue
 		var tl := pr.position; var br := pr.end
 		draw_fence_line(Vector2(tl.x, tl.y), Vector2(br.x, tl.y))
 		draw_fence_line(Vector2(tl.x, br.y), Vector2(br.x, br.y))

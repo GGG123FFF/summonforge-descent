@@ -36,6 +36,8 @@ const EAST_POND_R := Vector2(150, 78)
 const UP := [[Vector2(3372, 372), 26.0], [Vector2(3376, 500), 54.0], [Vector2(3350, 640), 38.0], [Vector2(3352, 800), 34.0], [Vector2(3392, 980), 38.0], [Vector2(3436, 1160), 48.0],
 	[Vector2(3410, 1330), 38.0], [Vector2(3366, 1504), 35.0], [Vector2(3358, 1660), 38.0], [Vector2(3384, 1780), 32.0], [Vector2(3384, 1846), 30.0]]
 const UP_BOX := Rect2(3240, 340, 300, 1520)
+const LBRIDGE := Rect2(3418, 3904, 156, 48)     # v3.1: Low Street over to the Harbour Road
+const LOWER_WAY := Rect2(3170, 3894, 460, 68)
 const FBRIDGE := Rect2(3276, 776, 152, 48)      # on the temple road
 const FFORD := [Vector2(3338, 1506), Vector2(3366, 1498), Vector2(3394, 1507)]      # and stepping stones on the south lane
 const HAY := Vector2(4110, 1330)                # the East Bank's meadow
@@ -99,6 +101,7 @@ func build_fringe() -> void:
 		[Vector2(76, 380), Vector2(76, 1250), Vector2(-1, 0)],
 		[Vector2(FARM_X1 - 24.0, 340), Vector2(FARM_X1 - 24.0, BAND_Y0 - 50.0), Vector2(1, 0)],
 		[Vector2(76, 2011), Vector2(76, 3530), Vector2(-1, 0)],
+		[Vector2(76, 3660), Vector2(76, 4370), Vector2(-1, 0)], [Vector2(3164, 3660), Vector2(3164, 3860), Vector2(1, 0)], [Vector2(3164, 4150), Vector2(3164, 4370), Vector2(1, 0)],
 	]
 	for ri in runs.size():
 		var a: Vector2 = runs[ri][0]
@@ -164,7 +167,7 @@ func on_ford(p: Vector2) -> bool:
 		if p.distance_to(s) < FORD_R: return true
 	return false
 
-func on_bridge(p: Vector2, g: float = 0.0) -> bool: return BRIDGE.grow(g).has_point(p) or FBRIDGE.grow(g).has_point(p)
+func on_bridge(p: Vector2, g: float = 0.0) -> bool: return BRIDGE.grow(g).has_point(p) or FBRIDGE.grow(g).has_point(p) or LBRIDGE.grow(g).has_point(p)
 
 func duck_d(p: Vector2) -> float:
 	var e: Vector2 = (p - DUCK_POND) / DUCK_POND_R
@@ -201,6 +204,10 @@ const FARM_LANES := [
 	[Vector2(1660, 786), Vector2(1690, 900), Vector2(1712, 1060), Vector2(1736, 1128)],
 ]
 const VILLAGE_LANES := [
+	# v3.1: Low Street on to the river and the Harbour Road, and the walk round Founders' Green
+	[Vector2(2900, 3936), Vector2(3200, 3932), Vector2(3418, 3928)], [Vector2(3574, 3928), Vector2(3626, 3928)],
+	[Vector2(760, 3936), Vector2(760, 4080)], [Vector2(640, 4100), Vector2(880, 4100), Vector2(940, 4210), Vector2(880, 4310), Vector2(640, 4310), Vector2(580, 4210), Vector2(640, 4100)], [Vector2(940, 4210), Vector2(1280, 4210)],
+	[Vector2(1476, 4024), Vector2(1476, 4270), Vector2(2470, 4270), Vector2(2470, 3950)], [Vector2(1476, 3950), Vector2(1476, 4060)],
 	# east high street on over the bridge into Brookside
 	[Vector2(2900, 2500), Vector2(3105, 2520), Vector2(3326, 2515)],
 	# Garden Lane's east end down to the ford
@@ -244,7 +251,7 @@ func lx_roads() -> void:
 	lane_line(HARBOUR_ROAD, 44.0); lane_line([Vector2(3800, 4270), Vector2(3700, 4290)], 34.0); lane_line([Vector2(5200, 4290), Vector2(5330, 4330), Vector2(5330, 4380)], 30.0)
 	# the village's high street is paved: gate to the square, round the well and on south to the town gate
 	paved.clear()
-	var main := [["gate", "nC"], ["nC", "plaza"], ["plaza", "board"], ["board", "wellW"], ["wellW", "wellS"], ["wellS", "wellE"], ["wellS", "south"], ["sC", "south"]]
+	var main := [["gate", "nC"], ["nC", "plaza"], ["plaza", "board"], ["board", "wellW"], ["wellW", "wellS"], ["wellS", "wellE"], ["wellS", "south"], ["sC", "south"], ["south", "og"], ["og", "low"], ["low", "lowS"]]
 	for e in main:
 		var a: Vector2 = NODES[e[0]]
 		var b: Vector2 = NODES[e[1]]
@@ -261,6 +268,8 @@ func lx_roads() -> void:
 			for dy in range(-5, 6):
 				var cell := Vector2i(int(floor(c0.x / 32.0)) + dx, int(floor(c0.y / 32.0)) + dy)
 				if c0.distance_to(Vector2(float(cell.x) * 32.0 + 16.0, float(cell.y) * 32.0 + 16.0)) <= float(pl[1]): paved[cell] = true
+	for gy in range(int(LOW_Y1 / 32.0) - 3, int(LOW_Y1 / 32.0) + 10):      # and out through the Cinder Gate
+		for gx in range(39, 41): paved[Vector2i(gx, gy)] = true
 	# v0.57: the Square is paved edge to edge
 	for sx in range(int(SQUARE.position.x / 32.0), int(SQUARE.end.x / 32.0)):
 		for sy in range(int(SQUARE.position.y / 32.0), int(SQUARE.end.y / 32.0)):
@@ -272,7 +281,7 @@ func lx_roads() -> void:
 	build_fringe()
 
 func lx_main_edge(e: Array) -> bool:
-	return String(e[0]) in ["gate", "nC", "plaza", "board", "wellW", "wellS", "wellE", "south", "sC"] and String(e[1]) in ["nC", "plaza", "board", "wellW", "wellS", "wellE", "south", "door_m", "door_s"]
+	return String(e[0]) in ["gate", "nC", "plaza", "board", "wellW", "wellS", "wellE", "south", "sC", "og", "low"] and String(e[1]) in ["nC", "plaza", "board", "wellW", "wellS", "wellE", "south", "door_m", "door_s", "og", "low", "lowS"]
 
 # ---------------------------------------------------------------- Brookside
 const FBARN := Vector2(3660, 1130)             # the field barn, over the river
@@ -336,6 +345,9 @@ const GROVES := [
 	[Vector2(4850, 2880), "a11_oak", 1.1], [Vector2(4737, 2904), "cl_pineT", 0.95], [Vector2(4921, 3047), "cl_pineM", 0.9],
 	[Vector2(4399, 3422), "cl_pineS", 0.95], [Vector2(4875, 3458), "cl_oak1", 0.95], [Vector2(4522, 2833), "cl_oak2", 0.9],
 	[Vector2(4215, 2011), "cl_pineU", 0.9], [Vector2(4276, 2083), "cl_pineT", 0.85], [Vector2(4253, 2261), "a11_pine", 0.9],
+	# v3.1 Lower Town's trees
+	[Vector2(200, 3800), "a11_oak", 1.05], [Vector2(250, 4180), "cl_oak1", 1.0], [Vector2(360, 4330), "a11_oak", 1.1], [Vector2(440, 4120), "a11_birch", 1.0], [Vector2(1080, 4330), "cl_oak3", 1.0], [Vector2(1110, 4060), "a11_birch", 0.95], [Vector2(180, 4040), "cl_pineT", 1.0],
+	[Vector2(2200, 3780), "a11_birch", 1.0], [Vector2(2700, 3820), "a11_oak", 1.1], [Vector2(3060, 3780), "cl_oak1", 1.0], [Vector2(3080, 4130), "cl_pineT", 1.0], [Vector2(2920, 4330), "a11_oak", 1.1], [Vector2(2720, 4080), "cl_apple", 1.0], [Vector2(2820, 4120), "cl_pear", 1.0], [Vector2(2740, 4350), "cl_cherry", 1.0], [Vector2(1440, 3780), "cl_oak3", 0.9],
 	# the village's east bank: a pair of willows-by-the-water
 	[Vector2(3292, 2261), "a11_birch", 0.95], [Vector2(3288, 3065), "a11_birch", 0.9],
 	# the square's shade tree, where the second fountain used to crowd the well
@@ -383,7 +395,7 @@ func lx_rounds() -> Array:
 
 func lx_blocked(p: Vector2) -> bool:
 	if in_water(p): return true
-	if p.y >= 3576.0 and p.x >= HB_X0: return not harbour_walk(p)
+	if p.y >= 3576.0 and p.x >= HB_X0 and p.x < W: return not harbour_walk(p)
 	if in_cinder(p) and p.y < CIN_END:
 		if p.x < cin_x0(p.y) - 6.0 or p.x > cin_x1(p.y) + 6.0: return true
 		for lp in lava_pools():
@@ -600,6 +612,7 @@ func draw_river_run(vis: Rect2, up: bool) -> void:
 	if up: draw_falls(vis, tm, UP[0][0], 3266.0, 312.0, 462.0)
 	else: draw_falls(vis, tm, RIVER[0][0], 3278.0, FALLS_TOP, FALLS_FOOT)
 	draw_bridge(vis, FBRIDGE if up else BRIDGE)
+	if not up: draw_bridge(vis, LBRIDGE)
 	var stones: Array = FFORD if up else FORD
 	# the ford: flat stones, with the current breaking round them
 	for s in stones:
@@ -781,6 +794,11 @@ const TEMPLE_DECO := [
 	[Vector2(7298, 600), "a11_fern2", 1.0], [Vector2(7554, 1284), "a11_fern", 1.1],
 ]
 const VILLAGE_DECO := [
+	# v3.1 Lower Town: benches and beds on Founders' Green, the hen house and tools by the allotments, barrels outside the inn
+	[Vector2(600, 4250), "cl_bench", 0.9], [Vector2(920, 4260), "cl_bench", 0.9], [Vector2(680, 4070), "a12_bed0", 1.0], [Vector2(840, 4070), "a12_bed1", 1.0], [Vector2(560, 4070), "a12_bed3", 1.0], [Vector2(980, 4070), "a12_bed3", 1.0],
+	[Vector2(1770, 3892), "cr_barrels", 1.0], [Vector2(1512, 3896), "cl_bench", 0.9], [Vector2(2620, 4170), "a9_hen", 1.1], [Vector2(2560, 4190), "pk_sacks", 1.0], [Vector2(1810, 4200), "g_d_scare", 1.5], [Vector2(2130, 4200), "pk_pots", 0.9],
+	[Vector2(2150, 3896), "a12_bed1", 1.0], [Vector2(1900, 3896), "a12_bed0", 1.0], [Vector2(300, 3890), "pk_pots", 0.8], [Vector2(2540, 3892), "cl_log", 1.4], [Vector2(2800, 4300), "cl_bench", 0.9],
+	[Vector2(3380, 3890), "a13_reedL", 0.9], [Vector2(3600, 4010), "a13_reedS", 0.9],
 	# v0.58: Tolly's shack: the hut, his drying net, crates and barrels, a bench and a bed of flowers on the picnic lawn
 	[SHACK, "cl_hut", 0.85], [SHACK + Vector2(110, -6), "na_fishnet", 1.6], [SHACK + Vector2(-96, 4), "pk_sacks", 1.2], [SHACK + Vector2(-118, 16), "pk_pots", 0.8],
 	[SHACK + Vector2(-150, 92), "cl_bench", 0.9], [SHACK + Vector2(-40, 120), "a12_bed1", 1.0], [SHACK + Vector2(140, 130), "a12_bed3", 1.0], [SHACK + Vector2(220, 60), "cl_bench", 0.9],
@@ -789,7 +807,7 @@ const VILLAGE_DECO := [
 	[Vector2(960, 2700), "a12_bed1", 1.0], [Vector2(1520, 2700), "a12_bed0", 1.0], [Vector2(960, 2330), "a12_bed3", 1.0], [Vector2(1520, 2330), "a12_bed1", 1.0],
 	[Vector2(1622, 2772), "cl_bench", 0.9], [Vector2(1841, 2772), "cl_bench", 0.9],
 	[Vector2(760, 3530), "a12_bed0", 1.0], [Vector2(880, 3533), "a12_bed1", 1.0], [Vector2(1040, 3530), "a12_bed3", 1.0],
-	[Vector2(1784, 3530), "a12_bed1", 1.0], [Vector2(2124, 3533), "a12_bed0", 1.0], [Vector2(2426, 3530), "a12_bed3", 1.0], [Vector2(2954, 3533), "a12_bed1", 1.0],
+	[Vector2(1784, 3530), "a12_bed1", 1.0], [Vector2(2124, 3533), "a12_bed0", 1.0], [Vector2(2426, 3530), "a12_bed3", 1.0], [Vector2(3080, 3533), "a12_bed1", 1.0],
 	[Vector2(1160, 3476), "cl_bench", 0.9], [Vector2(1595, 3476), "cl_bench", 0.9],
 	[Vector2(3282, 2669), "cl_bench", 0.9], [Vector2(3124, 2493), "cl_lamp", 0.6], [Vector2(3322, 2422), "tf_sign2", 2.0],
 	[Vector2(488, 2808), "a12_bed1", 1.0], [Vector2(484, 3222), "a12_bed0", 1.0], [Vector2(330, 3297), "cl_hedgeH", 1.0],
@@ -816,13 +834,13 @@ func lx_ds(ds: Array, vis: Rect2) -> void:
 	var ar: String = area_of(P.pos)
 	for g in GROVES:
 		var gp: Vector2 = g[0]
-		if (gp.y >= BAND_Y0) != (ar == "village") or ar == "temple": continue
+		if (gp.y >= BAND_Y0) != (ar == "village") or ar in ["temple", "cinder"]: continue
 		if not vis.grow(200).has_point(gp): continue
 		var sh: float = 0.92 + 0.08 * hash_f(int(gp.x), int(gp.y))
 		ds.append({"y": gp.y, "k": "ftree", "nm": String(g[1]), "p": gp, "sc": float(g[2]), "mod": Color(sh, sh, sh)})
 	for fr in fringe:
 		var fp: Vector2 = fr[0]
-		if (fp.y >= BAND_Y0) != (ar == "village") or ar == "temple" or not vis.grow(160).has_point(fp): continue
+		if (fp.y >= BAND_Y0) != (ar == "village") or ar in ["temple", "cinder"] or not vis.grow(160).has_point(fp): continue
 		var shf: float = 0.86 + 0.1 * hash_f(int(fp.x), int(fp.y) + 3)
 		ds.append({"y": fp.y, "k": "ftree", "nm": String(fr[1]), "p": fp, "sc": float(fr[2]), "mod": Color(shf, shf, shf)})
 	if ar == "farm":
@@ -834,11 +852,13 @@ func lx_ds(ds: Array, vis: Rect2) -> void:
 		_deco(ds, vis, TEMPLE_TREES)
 		_deco(ds, vis, TEMPLE_DECO)
 		return
-	if ar != "village": return
-	_deco(ds, vis, VILLAGE_DECO)
-	if in_cinder(P.pos) or P.pos.y > 3404.0:
+	if ar == "cinder":
 		_deco(ds, vis, CINDER_DECO)
 		landing_ds(ds, vis)
+		return
+	if ar != "village": return
+	_deco(ds, vis, VILLAGE_DECO)
+	if vis.grow(60).intersects(LBRIDGE): ds.append({"y": LBRIDGE.end.y + 2.0, "k": "lx", "w": "parapet3"})
 	if not BROOKSIDE.grow(200).intersects(vis): return
 	_deco(ds, vis, BROOK_DECO)
 	# the bridge's south parapet sits in front of whoever's crossing
@@ -856,6 +876,7 @@ func lx_draw_ds(d: Dictionary, _f: Font) -> void:
 	match String(d.get("w", "")):
 		"parapet":
 			low_rail(BRIDGE.end.y + 2.0)
+		"parapet3": low_rail(LBRIDGE.end.y + 2.0, LBRIDGE)
 		"parapet2": low_rail(FBRIDGE.end.y + 2.0, FBRIDGE)
 
 # ---------------------------------------------------------------- the village's edges, now Brookside's
@@ -867,18 +888,19 @@ func lx_village_edges(vis: Rect2, ds: Array) -> void:
 # The ravine walls wander instead of running ruler-straight, the floor mixes ash, basalt and scorch,
 # the lava runs in proper channels into crusted pools, and the place has a story: a burnt-out camp
 # by the fen mouth, dead trees, and the skull of something that died here long before the gate.
-const MARSH := [[Vector2(796, 3716), Vector2(44, 22)], [Vector2(824, 3820), Vector2(34, 17)]]
+const MARSH := [[Vector2(6236, 3716), Vector2(44, 22)], [Vector2(6264, 3820), Vector2(34, 17)]]
 const CINDER_DECO := [
 	# v0.59: Delvers' Landing is one tidy camp west of the road (tent, a seat by the fire, the stash), the lift
 	# east of it, and nothing on the road itself
-	[Vector2(1010, 3686), "a11_tent", 1.2, Color(0.96, 0.9, 0.84)],
+	[Vector2(6450, 3686), "a11_tent", 1.2, Color(0.96, 0.9, 0.84)],
 	# three things only below the Landing, kept to the walls: a dead tree, a rockfall, and the skull of something
 	# that died here long before the gate
-	[Vector2(960, 3960), "a11_web", 1.3, Color(0.42, 0.37, 0.42)], [Vector2(1650, 3990), "cl_bigrock", 1.3, Color(0.40, 0.35, 0.40)],
-	[Vector2(1020, 4280), "dp_pa51", 2.0, Color(0.80, 0.76, 0.76)],
-	[Vector2(770, 3740), "a13_reedL", 0.9, Color(0.72, 0.7, 0.5)], [Vector2(850, 3700), "a13_reedS", 0.9, Color(0.72, 0.7, 0.5)], [Vector2(860, 3840), "a13_reedS", 0.9, Color(0.72, 0.7, 0.5)],
+	[Vector2(6400, 3960), "a11_web", 1.3, Color(0.42, 0.37, 0.42)], [Vector2(7090, 3990), "cl_bigrock", 1.3, Color(0.40, 0.35, 0.40)],
+	[Vector2(6460, 4280), "dp_pa51", 2.0, Color(0.80, 0.76, 0.76)],
+	[Vector2(6210, 3740), "a13_reedL", 0.9, Color(0.72, 0.7, 0.5)], [Vector2(6290, 3700), "a13_reedS", 0.9, Color(0.72, 0.7, 0.5)], [Vector2(6300, 3840), "a13_reedS", 0.9, Color(0.72, 0.7, 0.5)],
 ]
 
+const CIN_DX := 5440.0      # lava.json and the bake tools still measure from where the ravine used to be
 func cin_x0(y: float) -> float:
 	return CIN_X0 + 14.0 + 74.0 * _vn(y / 210.0, 7)
 
@@ -896,13 +918,13 @@ func lava_solid() -> Array:
 	var out: Array = []
 	for st in lava_data().streams:
 		for q in st.solid:
-			if float(q[1]) < CIN_END: out.append([Vector2(float(q[0]), float(q[1])), 13.0])
+			if float(q[1]) < CIN_END: out.append([Vector2(float(q[0]) + CIN_DX, float(q[1])), 13.0])
 	return out
 
 func lava_pools() -> Array:
 	var out: Array = []
 	for st in lava_data().streams:
-		if not (st.pool as Array).is_empty(): out.append([Vector2(float(st.pool[0]), float(st.pool[1])), Vector2(float(st.pool[2]), float(st.pool[3]))])
+		if not (st.pool as Array).is_empty(): out.append([Vector2(float(st.pool[0]) + CIN_DX, float(st.pool[1])), Vector2(float(st.pool[2]), float(st.pool[3]))])
 	return out
 
 func draw_lava(vis: Rect2) -> void:
@@ -919,11 +941,11 @@ func draw_lava(vis: Rect2) -> void:
 	if tx == null: return
 	for st in d.streams:
 		var w: float = float(st.w); var h: float = float(st.h)
-		var r := Rect2(float(st.at[0]), float(st.at[1]), w * 2.0, h * 2.0)
+		var r := Rect2(float(st.at[0]) + CIN_DX, float(st.at[1]), w * 2.0, h * 2.0)
 		if vis.intersects(r): cv.draw_texture_rect_region(tx, r, Rect2(float(fr) * w, float(st.y), w, h))
 
 func lx_cinder(vis: Rect2) -> void:
-	var r: Rect2 = Rect2(0, CINDER_Y0, W, H - CINDER_Y0).intersection(vis.grow(40))
+	var r: Rect2 = CMAP.intersection(vis.grow(40))
 	if r.size.y <= 0.0: return
 	var tms := float(Time.get_ticks_msec())
 	if gs(): cinder_floor(r)
@@ -961,16 +983,16 @@ func lx_cinder(vis: Rect2) -> void:
 
 # ---------------------------------------------------------------- Phase 8 (v0.55): Delvers' Landing, the Gate Court's lip, the Harbour Road and Lantern Quay
 # Delvers' Landing, under the town wall: a working camp to get ready at before the Descent
-const LANDING_FIRE := Vector2(1106, 3700)
-const DEPTH_BOARD := Vector2(1430, 3676)
-const CAMP_STASH := Vector2(1176, 3682)
+const LANDING_FIRE := Vector2(6546, 3700)
+const DEPTH_BOARD := Vector2(6870, 3676)
+const CAMP_STASH := Vector2(6616, 3682)
 # v0.59: the lift. LIFT is the bottom-centre of its stone shaft
-const LIFT := Vector2(1500, 3862)
-const WARN_SIGNS := [Vector2(1186, 3856), Vector2(1374, 3856)]
+const LIFT := Vector2(6940, 3862)
+const WARN_SIGNS := [Vector2(6626, 3856), Vector2(6814, 3856)]
 
 # the ravine: walls, floor, road, steps and dais are one baked picture (v2.6, tools/bake_cinder.py), drawn into the ground chunks
-const CINDER_AT := Vector2(576, 3584)
-const CINDER_RUNES_AT := Vector2(1186, 4120)
+const CINDER_AT := Vector2(6016, 3584)
+const CINDER_RUNES_AT := Vector2(6626, 4120)
 func cinder_floor(r: Rect2) -> void:
 	var t: Texture2D = Art.tex("cinder_ground.png")
 	if t == null: return
@@ -979,7 +1001,7 @@ func cinder_floor(r: Rect2) -> void:
 	var a := ((v.position - CINDER_AT) / 2.0).floor(); var b := ((v.end - CINDER_AT) / 2.0).ceil()      # whole pixels, so they stay square
 	cv.draw_texture_rect_region(t, Rect2(CINDER_AT + a * 2.0, (b - a) * 2.0), Rect2(a, b - a))
 
-func in_ravine(p: Vector2) -> bool: return p.y >= CINDER_AT.y and p.x >= CINDER_AT.x and p.x < 1984.0
+func in_ravine(p: Vector2) -> bool: return p.y >= CINDER_AT.y and p.x >= CINDER_AT.x and p.x < CMAP.end.x
 
 # ---- the Harbour Road: out of Brookside through a gap in the wall, down the river's east bank to the sea
 # v0.63: Lantern Quay at full size: a green, a paved quay with a stone wall, a beach under it, two piers and a
@@ -1025,6 +1047,7 @@ func sea_y(x: float) -> float:
 
 func harbour_walk(p: Vector2) -> bool:
 	if quay_wall_blocks(p): return false
+	if LOWER_WAY.has_point(p): return true
 	if harbour_road_d(p) < 44.0: return true
 	if PIER.has_point(p) or JETTY.has_point(p): return true
 	if on_shore(p) and p.y < sea_y(p.x) - 10.0: return true
@@ -1034,6 +1057,8 @@ func harbour_walk(p: Vector2) -> bool:
 # cached per 16px cell: this runs for every forest tile and tree on screen, every frame
 var _hole_cache := {}
 func forest_hole(p: Vector2) -> bool:
+	if p.x < 3150.0 and p.y > LOW_Y1: return p.y < LOW_Y1 + 150.0 + 14.0 * sin(p.x * 0.03) or (absf(p.x - 1280.0) < 74.0 and p.y < LOW_Y1 + 330.0)      # a strip of grass outside Lower Town's wall, and the way down through the trees
+	if Rect2(3130, 3836, 500, 280).has_point(p): return true      # Low Street, over to the river
 	if p.x < HB_X0 - 40.0 or p.y < 3516.0: return false
 	var key := Vector2i(int(p.x) >> 4, int(p.y) >> 4)
 	var hc = _hole_cache.get(key)
@@ -1048,7 +1073,7 @@ func forest_hole(p: Vector2) -> bool:
 
 # the forest's floor stops further back than its trees do, so the join is always under the front row of trunks
 func forest_floor_hole(p: Vector2) -> bool:
-	return in_ravine(p) or forest_hole(p) or (p.x > 3640.0 and forest_hole(p + Vector2(0, 80)))
+	return in_ravine(p) or (p.x > 3150.0 and p.x < 3640.0 and p.y > 4424.0) or forest_hole(p) or (p.x > 3640.0 and forest_hole(p + Vector2(0, 80)))
 
 # the still ground: the valley's own turf and earth, so the road reads as the same road, then the paving, the sand
 # and the quay wall between them

@@ -362,5 +362,14 @@ def hm_pip():                                            # nothing in here match
     for a, b, k, c, d in ((X0, 200, 'stripe', (142, 176, 170), (164, 194, 184)), (200, 300, 'sprig', (240, 218, 166), (190, 96, 84)), (408, X1, 'star', (106, 116, 150), (240, 214, 140))):
         t = R('t', a); t.paper(k, c, d); s.im.paste(t.im.crop((a, Y0, b, WB)), (a, Y0)); s.box(b - 1, Y0, b, WB - 1, (110, 80, 56))
     s.beam(Y0, 7, PINE); s.window(380, 84, 26, 26, PINE, (206, 122, 72)); s.window(880, 84, 26, 26, PINE, (104, 150, 110)); s.foot((120, 86, 58)); s.save((98, 70, 50), ((130, 116, 98), (178, 96, 74), (110, 150, 140)))
+@room
+def inn():                                               # the Last Lamp: tarred beams, a big hearth, bottles, and a lamp over the fire
+    s = R('inn', 41); s.boards((138, 92, 60), 9, .86, 1.08); s.plaster((214, 188, 142)); s.dado((104, 66, 46), 118); s.beam(Y0, 9, DOAK); s.chimney(760, (132, 118, 110), 66)
+    for x in (134, 300, 506): s.post(x, DOAK, 9)
+    s.window(640, 86, 26, 26, DOAK, (170, 70, 56)); s.window(896, 86, 26, 26, DOAK, (170, 70, 56))
+    for y in (92, 106):                                    # bottles behind the bar
+        s.box(180, y + 9, 286, y + 11, (70, 46, 36)); s.box(180, y + 9, 286, y + 9, (150, 104, 68))
+        for i, u in enumerate(range(183, 284, 7)): c = ((96, 140, 92), (176, 112, 58), (120, 74, 60), (110, 136, 150), (190, 158, 84))[(i * 3 + y) % 5]; s.box(u, y + 2, u + 3, y + 8, mul(c, .8)); s.box(u, y + 2, u, y + 8, mul(c, 1.3)); s.box(u + 1, y - 1, u + 2, y + 1, mul(c, .7))
+    s.lamp(330, 94); s.lamp(990, 94); s.foot((66, 42, 34), 5); s.save((74, 50, 40), ((118, 104, 92), (120, 60, 46), (214, 160, 80)))
 for n, f in rooms.items():
     if not ONLY or n in ONLY: f()
