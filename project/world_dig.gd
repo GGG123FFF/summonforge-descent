@@ -543,7 +543,10 @@ func cast_water(p: Vector2) -> bool:
 		"ridge": return ((p - HR_TARN) / HR_TARN_R).length() < 0.94
 		"hollow": return not hollow_land(p, 10.0) and p.y > 224.0 and p.x > 70.0 and p.x < SH.x - 80.0 and p.y < SH.y - 80.0
 		"quarry": return ((p - OG_POOL) / OG_POOL_R).length() < 0.94
+		"hart": return hart_water(p)
 	return false
+
+func hart_water(_p: Vector2) -> bool: return false      # world_hart.gd
 
 func cast_open(q: Vector2) -> bool:
 	for d in [Vector2.ZERO, Vector2(11, 0), Vector2(-11, 0), Vector2(0, 9), Vector2(0, -9)]: if not cast_water(q + d): return false

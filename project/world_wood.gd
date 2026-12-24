@@ -93,7 +93,7 @@ const TH_AREAS := [[Vector2(760, 800), Vector2(330, 210)], [Vector2(1340, 900), 
 const TH_WAYS := [[Vector2(1200, 900), Vector2(1500, 910)], [Vector2(1000, 850), Vector2(1240, 900)], [Vector2(760, 640), Vector2(760, 300)],
 	[Vector2(400, 730), Vector2(520, 780)], [Vector2(40, 706), Vector2(200, 712)], [Vector2(290, 780), Vector2(330, 920)], [Vector2(600, 960), Vector2(560, 1010)],
 	[Vector2(400, 1180), Vector2(450, 1380)], [Vector2(560, 1440), Vector2(760, 1480)], [Vector2(760, 1480), Vector2(980, 1440)], [Vector2(760, 1480), Vector2(760, 1640)],
-	[Vector2(1230, 1360), Vector2(1330, 960)], [Vector2(1260, 640), Vector2(1310, 860)], [Vector2(1330, 560), Vector2(1500, 520)]]
+	[Vector2(1230, 1360), Vector2(1330, 960)], [Vector2(1260, 640), Vector2(1310, 860)], [Vector2(1330, 560), Vector2(1500, 520)], [Vector2(870, 200), Vector2(890, 20)]]
 const TH_HW := 42.0
 const THORN_DOOR := Vector2(112, 1476)       # the farm's south-west corner
 const THORN_SOUTH := Vector2(104, 2146)      # the west end of North Lane
@@ -429,7 +429,7 @@ func draw_thorn_ground(n: CanvasItem) -> void:
 const TH_PATHS := [[Vector2(1536, 910), Vector2(1240, 900), Vector2(1000, 860), Vector2(850, 850), Vector2(690, 850), Vector2(520, 780), Vector2(400, 730), Vector2(290, 716), Vector2(0, 706)],
 	[Vector2(690, 850), Vector2(610, 960), Vector2(580, 1080), Vector2(540, 1160), Vector2(410, 1190), Vector2(450, 1390), Vector2(560, 1440), Vector2(760, 1480), Vector2(980, 1440), Vector2(1230, 1360), Vector2(1330, 960), Vector2(1330, 900)],
 	[Vector2(760, 1480), Vector2(760, 1664)], [Vector2(1320, 900), Vector2(1300, 760), Vector2(1250, 640), Vector2(1330, 550), Vector2(1536, 520)],
-	[Vector2(850, 850), Vector2(900, 700), Vector2(860, 590), Vector2(770, 540), Vector2(760, 220)]]
+	[Vector2(850, 850), Vector2(900, 700), Vector2(860, 590), Vector2(770, 540), Vector2(760, 220)], [Vector2(760, 230), Vector2(850, 200), Vector2(885, 120), Vector2(890, 0)]]
 func th_lay_paths() -> void:
 	for ln in TH_PATHS:
 		for i in ln.size() - 1:
@@ -490,12 +490,14 @@ func vx_draw_zone(f: Font) -> void:
 	for sx in [-1.0, 1.0]: add.call("a11_shrine", TH_CHEST + Vector2(sx * 110.0, 30.0), 1.5)
 	for i in TH_PAGES.size():
 		if not G.flag_get("thorn_p%d" % i): ds.append({"y": Vector2(TH_PAGES[i]).y, "k": "page", "p": TH_PAGES[i]})
+	fauna_ds(ds)
 	if pet_follows(): ds.append({"y": pet_pos.y, "k": "pet"})
 	ds.append({"y": P.pos.y + 8.0, "k": "me"})
 	ds.sort_custom(func(a, b): return a.y < b.y)
 	for e in ds:
 		match String(e.k):
 			"p": Art.piece(self, e.nm, e.p, e.sc, e.mod)
+			"f": e.f.call()
 			"page":
 				var bob: float = 2.0 * sin(tms / 500.0)
 				draw_circle(e.p + Vector2(0, 2), 15.0, Color(1.0, 0.95, 0.7, 0.22 + 0.08 * sin(tms / 400.0)))

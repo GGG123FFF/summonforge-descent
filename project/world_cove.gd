@@ -379,11 +379,13 @@ func vx_draw_zone(f: Font) -> void:
 		var away: float = clampf(1.0 - P.pos.distance_to(h) / 150.0, 0.0, 1.0)
 		var cp: Vector2 = h + Vector2(run + signf(h.x - P.pos.x) * away * 90.0, 0)
 		if away < 0.92: add.call("f_i_crab", cp + Vector2(0, absf(sin(tms / 90.0)) * -2.0 * (0.3 + away)), 0.62)
+	fauna_ds(ds)
 	if pet_follows(): ds.append({"y": pet_pos.y, "k": "pet"})
 	ds.append({"y": P.pos.y + 8.0, "k": "me"})
 	ds.sort_custom(func(a, b): return a.y < b.y)
 	for e in ds:
 		match String(e.k):
+			"f": e.f.call()
 			"p":
 				# anything standing in the sea is drawn down to the waterline, with foam where it breaks
 				var wet: float = e.p.y - cove_sea(e.p.x)

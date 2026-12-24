@@ -270,6 +270,29 @@ const STORIES := {
 			{"t": "Go to the standing stones in Brookside after dark (7pm or later).", "do": "count", "key": "eighth_night", "goal": 1}],
 		"reward": {"friend": {"wren": 30, "brann": 10}, "flag": "eighth_done",
 			"text": "Garrick cuts a wheel with eight spokes by your peg in the lodge: the masons' mark. Every quarry face gives you one more stone. And the ring's warm at night now."}},
+	# v2.9: the Hartwood. A temple with one wall left off on purpose, and who it was left off for
+	"hart": {"n": "The Side They Left Open", "who": "bree", "sys": "The Hartwood", "hearts": 2, "day": 4, "need": "hart_seen",
+		"blurb": "You've been up the drovers' road! Did you see them? Did they see you? ...They always see you first. That's all right, that's how it starts.",
+		"stages": [
+			{"t": "Ask Bree about the deer.", "do": "talk", "npc": "bree",
+				"lines": [["Bree", "There's a temple up there with a wall missing. Everybody says it fell down. It didn't. I've looked. There's no stones."],
+					["Bree", "I think they built it like that. I think somebody said, 'where's the door?', and somebody else said, 'it's for the deer, they won't use a door.'"],
+					["Bree", "My mam used to say there's a white one. You can't look for him. You have to get good at the ordinary ones first. Here, have a notebook, I've got nine."],
+					["Bree", "Go slow. Stand in the long grass. If they look at you, be a tree."]]},
+			{"t": "Take 5 notes on wild animals. Creep up, stand in long grass, and watch them while they're busy.", "do": "count", "key": "notes", "live": "notes_n", "goal": 5},
+			{"t": "Show Bree your notes.", "do": "talk", "npc": "bree",
+				"lines": [["Bree", "'Goes in backwards.' He does! He does do that! I thought it was just me who'd seen that!"],
+					["", "She reads all of it, twice, with her finger under the words."],
+					["Bree", "Right. You're good enough. These were my mam's. They're soft underneath, look, you can feel every twig. Don't thank me, I'll cry on them and they'll shrink."],
+					["Bree", "He comes to the steps when the light's going, or when it's coming. Walk behind him. Don't run. If you scare him he'll come back round, he's not proud."]], "flag": "soft_boots"},
+			{"t": "Go to the ruined temple in the Hartwood at dusk (5pm to 9pm) or dawn (5am to 8am), and follow the white hart without frightening him.", "do": "flag", "flag": "hart_followed"},
+			{"t": "Go down through the ivy, under the temple.", "do": "visit", "room": "harthall"},
+			{"t": "Tell Bree what's under there.", "do": "talk", "npc": "bree",
+				"lines": [["", "You tell her about the hall. The straw, trodden flat. The warm place in the middle of it."],
+					["Bree", "They're still using it."], ["Bree", "All this time. Everybody thought it was a ruin. It's not a ruin, it's just that nobody's asked the people who live there."],
+					["Bree", "I'm going to go home and hug a cow."]]}],
+		"reward": {"friend": {"bree": 30, "wren": 10}, "flag": "hart_done",
+			"text": "The basin in the hart's hall is yours to drink from, once a day. The nine niches are for the nine kinds you've watched all the way through."}},
 	# v1.6: Marta's sister went east with the salt eleven years ago, over the price of a sack of flour
 	"price": {"n": "A Price Agreed", "who": "marta", "sys": "The Saltmarket", "hearts": 3, "day": 10, "need": "waste_seen",
 		"blurb": "You've been out on the Salt Road. You've sand in your cuffs. Did you... no. Never mind. Did you see anybody?",
@@ -315,7 +338,7 @@ const STORIES := {
 		"reward": {"friend": {"tolly": 30, "odo": 10}, "flag": "tom_done",
 			"text": "The boathouse is open, and Tolly says to use it. There's always a tin of bait on the bench: a bite comes quicker for the day. And he's told you where to look: a slightly wider catch zone, for good."}},
 }
-const ORDER := ["seed", "stray", "quarry", "mirror", "leg_dawn", "leg_lion", "leg_queen", "leg_frost", "vault", "spring", "obs", "seat", "skerry", "rota", "lilies", "names", "eighth", "price", "sheet"]
+const ORDER := ["seed", "stray", "quarry", "mirror", "leg_dawn", "leg_lion", "leg_queen", "leg_frost", "vault", "spring", "obs", "seat", "skerry", "rota", "lilies", "names", "eighth", "price", "sheet", "hart"]
 
 # ---------------------------------------------------------------- state
 func st() -> Dictionary:

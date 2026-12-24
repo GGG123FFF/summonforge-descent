@@ -2,9 +2,9 @@ extends "res://world_shed.gd"
 # ---------------------------------------------------------------- what you can hear (v1.7)
 # Three questions, each answered in one place: what are your feet on (ground_kind), what's going on round you (place_beds),
 # and what did that tool just hit (tool_sound). The sounds themselves are made by tools/bake_sfx.py and played by sfx.gd.
-const STONE_ROOMS := ["smith", "cellar", "camp", "vault", "carvers", "noon", "dome", "choir", "tmhall", "fallcave", "seacave", "healer"]
+const STONE_ROOMS := ["smith", "cellar", "camp", "vault", "carvers", "noon", "dome", "choir", "tmhall", "fallcave", "seacave", "healer", "harthall"]
 const FIRE_ROOMS := ["smith", "elder", "house", "camp", "dome", "hm_tolly", "hm_marta", "hm_wren", "hm_fenn", "hm_bree", "hm_brann", "hm_wick", "hm_pip", "hm_odo"]
-const CAVE_ROOMS := ["cellar", "camp", "vault", "carvers", "noon", "choir", "tmhall", "fallcave", "seacave"]
+const CAVE_ROOMS := ["cellar", "camp", "vault", "carvers", "noon", "choir", "tmhall", "fallcave", "seacave", "harthall"]
 const ANIMAL_SAYS := {"hen": "hen", "duck": "duck", "sheep": "sheep", "goat": "sheep", "pig": "pig", "cow": "cow", "highland": "cow"}
 var ear_t := 0.0
 var call_t := 6.0
@@ -30,6 +30,7 @@ func ground_kind() -> String:
 		"pass": return pass_floor(p)
 		"hollow", "quarry": return "stone"
 		"thorn": return "snow" if snow else "grass"
+		"hart": return hart_floor(p)
 		"glade", "orchard", "pasture": return "snow" if snow else "grass"
 		"fen": return "wet" if fen_deep(p + Vector2(0, 16)) or fen_deep(p - Vector2(0, 16)) else "grass"
 	return "stone" if STONE_ROOMS.has(room) else "wood"
@@ -37,6 +38,8 @@ func ground_kind() -> String:
 func foot_sound() -> void: Sfx.play("step_" + ground_kind(), 0.0 if mounted < 0 else 3.0, 0.08)
 
 func pass_floor(_p: Vector2) -> String: return "stone"      # world_pass.gd
+func hart_floor(_p: Vector2) -> String: return "grass"      # world_hart.gd
+func hart_water_db(_p: Vector2) -> float: return -20.0
 func pass_water_db(_p: Vector2) -> float: return -20.0
 
 # ---- all round: every loop that ought to be going here, and how loud
@@ -66,6 +69,7 @@ func place_beds() -> Dictionary:
 		"ridge": b["amb_wind"] = 2.0
 		"pass": b["amb_wind"] = lerpf(-3.0, -12.0, clampf(P.pos.y / 1500.0, 0.0, 1.0)); b["amb_river"] = pass_water_db(P.pos)
 		"quarry": b["amb_wind"] = -5.0
+		"hart": live.call(0.0); b["amb_river"] = hart_water_db(P.pos)
 		"hollow": b["amb_cave"] = 0.0
 		"fen": b["amb_fen"] = 0.0
 		"harbour", "isle", "skerry": b["amb_quay"] = 0.0

@@ -399,6 +399,8 @@ const DECOR := {"fern": {"n": "Green tuft", "cost": 15, "p": "cl_tuft", "sc": 0.
 	# blown at Sefa's bench in the Amber Waste (v1.6), and the rug she gives you when she and Marta are speaking again
 	"gl_sun": {"n": "Sunglass lamp", "stone": 25, "p": "wa_lampsun", "sc": 0.9, "need": "blown_gl_sun"}, "gl_sea": {"n": "Oasis lamp", "stone": 25, "p": "wa_lampsea", "sc": 0.9, "need": "blown_gl_sea"},
 	"gl_chime": {"n": "Glass chimes", "stone": 30, "p": "wa_chime", "sc": 0.9, "need": "blown_gl_chime"}, "gl_rug": {"n": "Saltmarket rug", "stone": 15, "p": "wa_rug", "sc": 0.9, "need": "price_done"},
+	# for the farm, from the Hartwood (v2.9): a table that brings them to you (world_wild.gd fa_tables), and the hart off the avenue
+	"feeder": {"n": "Feeding table", "stone": 20, "p": "ht_table", "sc": 1.0, "need": "soft_boots"}, "st_hart": {"n": "Stone hart", "stone": 40, "p": "ht_hart", "sc": 1.0, "need": "hart_done"},
 	# cut at the banker bench in the Old Quarry: once you've made one you can have as many as you've stone for
 	"st_hare": {"n": "Stone hare", "stone": 25, "p": "og_hare", "sc": 0.8, "need": "cut_st_hare"}, "st_owl": {"n": "Stone owl", "stone": 25, "p": "og_owl", "sc": 0.8, "need": "cut_st_owl"},
 	"st_dial": {"n": "Sundial", "stone": 35, "p": "og_dial", "sc": 0.9, "need": "cut_st_dial"}, "st_needle": {"n": "Lamp needle", "stone": 50, "p": "og_needle", "sc": 0.9, "need": "cut_st_needle"}, "pear": {"n": "Pear tree", "cost": 150, "p": "cl_pear", "sc": 0.9}, "rockb": {"n": "Big rock", "cost": 40, "p": "cl_rockb", "sc": 0.9}, "rockb2": {"n": "Mossy rock", "cost": 40, "p": "cl_rockb2", "sc": 0.9}}
@@ -687,7 +689,7 @@ func pet_day(news: Array) -> void:
 			s.gold += take
 			news.append("%s left %dg on the doorstep. You decide not to ask." % [p.name, take])
 
-const VERSION := "2.8.0"
+const VERSION := "2.9.0"
 const VERSION_DATE := "23 Dec 2026"
 # mine easter eggs by floor (found in the hidden chambers); EGGS holds what they say and give
 const MINE_EGGS := {2: "duck", 3: "frog", 4: "bell", 5: "ghost", 8: "cat", 9: "bat", 11: "totem", 13: "rock", 17: "bard", 21: "jon", 25: "map", 33: "dev", 42: "answer"}
@@ -1069,6 +1071,7 @@ func place_mail() -> void:
 	if not s.has("mail"): return
 	for m in [[3, "cards_told", "marta", "I've a box of Summonforge packs in, if you play. Three cards in each, and never one you've got already. Beat any of us across a table and you win one of ours. They all go in your card book: it's in your pause menu."],
 		[4, "thorn_seen", "wren", "If you've an hour, walk out through the stone arch at the bottom corner of your farm. That's Thornwood. I lost some pages of my notebook in there, and I'd be glad of them."],
+		[6, "hart_seen", "bree", "Go up the mountain pass and turn LEFT at the bottom, where there's a post. That's the old drovers' road. It goes to the Hartwood. There are deer!! Walk slowly. If you hold your breath you can hear them chewing."],
 		[8, "cove_seen", "odo", "There are steps down to a beach past the lighthouse, at the east end of the quay. Go at low water, %s, or you'll only see the half of it." % LOW_TEXT]]:
 		if int(s.day) < int(m[0]) or flag_get("mail_" + String(m[1])): continue
 		set_flag("mail_" + String(m[1]))
@@ -1206,6 +1209,7 @@ func hollow_open() -> bool: return bool(s.ch1_done) and bool(s.elems[1])
 const OWN_FISH := {"ridge": {"vendace": 34.0, "char": 18.0, "trout": 16.0, "salmon": 4.0, "skyfin": 1.6},
 	"hollow": {"mudloach": 30.0, "eel": 16.0, "tench": 14.0, "glasseel": 20.0, "moonbream": 15.0, "lampeye": 1.6},
 	"quarry": {"chalkdace": 34.0, "stoneperch": 20.0, "perch": 14.0, "tench": 10.0, "oldswimmer": 1.4},
+	"hart": {"trout": 30.0, "tench": 22.0, "perch": 20.0, "pike": 7.0, "eel": 8.0},
 	"waste": {"pupfish": 34.0, "mirrorback": 20.0, "carp": 14.0, "tench": 10.0, "sunscale": 1.4}}
 const NIGHT_FISH := ["glasseel", "moonbream", "lampeye"]
 func is_dark() -> bool: return fposmod(float(s.time), 24.0) >= 19.0 or fposmod(float(s.time), 24.0) < 5.0
@@ -2468,6 +2472,8 @@ const ACHIEVEMENTS := [
 	{"id": "a_ci", "n": "Circle Keeper", "d": "Wake all four elemental circles.", "kind": "circles", "goal": 4},
 	{"id": "a_bo", "n": "Guardian Breaker", "d": "Defeat 4 guardians.", "kind": "bosses", "goal": 4},
 	{"id": "a_ri", "n": "Above the Snow", "d": "Set foot on Highland Ridge.", "kind": "flag", "key": "ridge_seen", "goal": 1},
+	{"id": "a_hw", "n": "Be a Tree", "d": "Follow the white hart home.", "kind": "flag", "key": "hart_followed", "goal": 1},
+	{"id": "a_fg", "n": "Nearly Everything", "d": "Fill Bree's field guide.", "kind": "flag", "key": "guide_full", "goal": 1},
 	{"id": "a_ho", "n": "Under the Fen", "d": "Drain the court in Sunken Hollow.", "kind": "flag", "key": "hollow_dry", "goal": 1},
 	{"id": "a_wk", "n": "Put Right", "d": "Finish all four valley works.", "kind": "flag", "key": "works_all", "goal": 1},
 	{"id": "a_hk", "n": "All the Way Home", "d": "Hang a lamp on all twelve old hooks.", "kind": "stat", "key": "hooks", "goal": 12},
@@ -2797,9 +2803,14 @@ const WILDS := {
 	"ridge": {"n": "Highland Ridge", "nodes": 8, "items": ["snowbell", "cloudberry", "frostmoss", "skyfeather"]},
 	"hollow": {"n": "Sunken Hollow", "nodes": 8, "items": ["moonlily", "lanterncap", "watercress", "votive"]},
 	"waste": {"n": "The Amber Waste", "nodes": 8, "items": ["date", "aloe", "pricklypear", "sandrose"]},
+	"hart": {"n": "The Hartwood", "nodes": 8, "items": ["mushroom", "berry", "hazelnut", "leek", "spiceberry", "holly", "dandelion"]},
 	"thorn": {"n": "Thornwood", "nodes": 6, "items": ["leek", "spiceberry", "mushroom", "hazelnut", "holly", "berry"]}}
 
 const SECRETS := {
+	"hart": [
+		{"id": "ht_whistle", "n": "a drover's whistle", "item": "old_relic", "text": "A tin whistle, trodden flat in the middle. Four hundred sheep went past here twice a year. You blow it anyway, and something a long way off says *baa*."},
+		{"id": "ht_shoe", "n": "a small brass bell", "item": "amber_shard", "text": "A bell for a very small animal, with the clapper taken out on purpose. Somebody had a tame hare and didn't want the fox to know."},
+		{"id": "ht_mason", "n": "the mason's lunch", "item": "clay_idol", "text": "A crust like a brick, a cheese you don't look at twice, and a little clay deer with its ears still sharp. He'd been practising."}],
 	"waste": [
 		{"id": "aw_cup", "n": "a tea glass", "item": "glass_orb", "text": "A little tea glass, not a chip on it, wrapped in a sock and buried on purpose. Somebody was going to be back for it by teatime."},
 		{"id": "aw_bell", "n": "a camel bell", "item": "ancient_coin", "text": "A brass bell, and the coin's been folded over to make the clapper. It still works. Something a long way off answers it, and you stop ringing."},
@@ -5164,3 +5175,76 @@ func wx_ahead() -> int:
 	var w: int = roll_weather()
 	s.day = today
 	return w
+
+# ---------------------------------------------------------------- wild things (v2.9): the field guide
+# Every animal has three things worth writing down, and each is something it really does (world_wild.gd). You take a note by
+# watching one while it's doing it. Nobody pays you for them. "st" keys are what the creature's up to when you look.
+const NOTE_ORDER := ["doe", "buck", "hare", "fox", "snowfox", "crow", "frog", "gull", "turtle", "hart"]
+const NOTES := {
+	"doe": {"n": "Fallow doe", "where": "The Hartwood, Thornwood, and Brookside meadow early and late", "st": {
+		"eat": ["grazing", "She takes a bite, looks up, chews, looks down. She never does two bites without the looking up. I tried it with a sandwich. It's exhausting."],
+		"sleep": ["lying up", "They lie with their backs to each other so there's a pair of eyes on every side. Nobody told them who faces where."],
+		"alert": ["she's seen you", "She knew I was there before I knew I was there. Both ears at me, and then one ear, and then, very slowly, she decided I'd do."]}},
+	"buck": {"n": "Fallow buck", "where": "The Hartwood, and Thornwood at dusk", "st": {
+		"eat": ["grazing", "All that on his head and he still has to get it under the brambles for the good bits. He's thought about it. He goes in backwards."],
+		"sleep": ["lying up", "Asleep with his chin on the ground and his antlers propping him up like a deckchair."],
+		"call": ["calling", "It isn't a roar. It's more like somebody moving a wardrobe. The does carried on eating. He did it again, louder."]}},
+	"hare": {"n": "Brown hare", "where": "The farm's edges, the Hartwood warren, Thistledown", "st": {
+		"eat": ["nibbling", "Flat to the ground with its ears down, going along the row like it's reading."],
+		"call": ["sitting up", "Straight up on its back legs with its paws folded, like somebody waiting to be served."],
+		"freeze": ["gone to ground", "The fox went one way and the hare went the other and then just stopped. I was looking right at it and I lost it twice."]}},
+	"fox": {"n": "Red fox", "where": "The Hartwood and the farm's edges, dusk to dawn", "st": {
+		"walk": ["on his rounds", "He puts his back feet exactly where his front feet were. One line of prints. You'd think he'd only got two legs."],
+		"sleep": ["curled up", "Nose under the tail, both ears awake."],
+		"stalk": ["after a hare", "Belly down, one foot at a time, for the whole length of the glade. He missed. He sat down straight away and washed, so nobody'd think he'd been trying."]}},
+	"snowfox": {"n": "White fox", "where": "Highland Ridge, and the Hartwood in winter", "st": {
+		"walk": ["trotting", "You don't see her. You see her shadow, and then you work backwards."],
+		"idle": ["listening", "Head on one side, listening to something under the snow. I listened as well. I got a cold ear."],
+		"sleep": ["curled up", "I walked round that snowdrift for a week before it yawned."]}},
+	"crow": {"n": "Carrion crow", "where": "The fields, the village and the Hartwood, by day", "st": {
+		"eat": ["picking about", "Turned over every leaf along the wall, one at a time, and put none of them back."],
+		"idle": ["keeping watch", "There's always one who isn't eating. They take turns. I've never seen them discuss it."],
+		"call": ["saying something", "Three caws, and a pause, and somebody in the next wood did three back. I did three. There was a long silence."]}},
+	"frog": {"n": "Common frog", "where": "By any pond, spring to autumn", "st": {
+		"idle": ["sitting", "Sat on a wet stone being a wet stone."],
+		"walk": ["hopping", "It gathers itself up for ages and then goes about a foot. Then it looks astonished."],
+		"call": ["singing", "The whole throat goes out like a bagpipe. It's not a big frog. It's a big noise with a frog holding on to it."]}},
+	"gull": {"n": "Herring gull", "where": "Tidal Cove and Lantern Quay, by day", "st": {
+		"walk": ["patrolling", "Up the beach and down the beach with its hands behind its back."],
+		"eat": ["got something", "Got a crab. Dropped the crab. Was very surprised, all over again, to find a crab."],
+		"call": ["wings out", "It opens both wings and tells everybody. There's nothing to tell. That's what it was telling them."]}},
+	"turtle": {"n": "Pond turtle", "where": "The Hartwood mere and the fen, warm days", "st": {
+		"walk": ["on its way", "It was on its way to the water when I got there, and it was on its way to the water when I left."],
+		"idle": ["in the sun", "Neck right out, eyes shut, one back leg stuck straight out behind. I've never been that comfortable."],
+		"sleep": ["shut", "It went in and closed up. I waited. I could hear it waiting as well."]}},
+	"hart": {"n": "The white hart", "where": "The ruined temple, at the two ends of the day", "st": {
+		"look": ["looking back", "He stops, and he looks to see if you're coming. I don't think it's a thing deer do. I didn't write anything else down that night."]}}}
+
+func notes() -> Dictionary:
+	if not s.has("notes"): s["notes"] = {}
+	return s.notes
+
+func note_has(k: String, st: String) -> bool: return (notes().get(k, []) as Array).has(st)
+func note_wanted(k: String, st: String) -> bool: return NOTES.has(k) and NOTES[k].st.has(st) and not note_has(k, st)
+func note_done(k: String) -> bool: return (notes().get(k, []) as Array).size() >= (NOTES[k].st as Dictionary).size()
+func notes_n() -> int:
+	var n := 0
+	for k in notes(): n += (notes()[k] as Array).size()
+	return n
+func notes_total() -> int:
+	var n := 0
+	for k in NOTES: n += (NOTES[k].st as Dictionary).size()
+	return n
+func kinds_done() -> int:                   # the nine with a niche in the hall; the hart hasn't one
+	var n := 0
+	for k in NOTE_ORDER: if k != "hart" and note_done(k): n += 1
+	return n
+
+func note_add(k: String, st: String) -> bool:
+	if not note_wanted(k, st): return false
+	if not notes().has(k): notes()[k] = []
+	(notes()[k] as Array).append(st); stat_add("notes")
+	return true
+
+# how far off they notice you, against how far they would if you were anybody else
+func soft_foot() -> float: return (0.80 if flag_get("soft_boots") else 1.0) * (0.75 if int(s.get("hall_day", -1)) == int(s.day) else 1.0)

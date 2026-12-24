@@ -129,6 +129,21 @@ if go('choir'):
         m = (R >= a) & (R < b) & r.floor; th = np.arctan2((yy - 190) * 1.5, xx - 320); u = (th / math.tau * n) % 1.0; k = np.floor(th / math.tau * n).astype(int) % 97; v = t + (TN[k + a * 9] - .5) + (r.f1 - .5) * .9 + np.where(b - R < 2, -.9, 0) + np.where(R - a < 1.6, .9, 0); v = np.where((n > 1) & (u * R * math.tau / n < 1.1), .3, v); r.ink(v - r.sh(), m)
     moss = r.floor & ((noise(12, 61) + np.clip(1 + r.edge / 46.0, 0, 1) * .34) > .88) | r.wall & (noise(7, 62) > .80) & (yy > 122); r.im[moss] = hx('0e1e18 182e24 264430 3a5c3c 54784a 78985c a4bc80')[np.clip(np.floor(1.3 + r.f1 * 2.6 + r.g * 1.5 + BAY * .6), 0, 6).astype(int)][moss]
     r.stones(34, 14, keep=lambda x, y: R[y, x] < 84); r.way(); r.save('choir')
+# ---- the hart's hall, under the ruined temple (v2.9): nine niches, a basin under the broken roof, and straw where the deer lie up in winter
+if go('hart'):
+    r = Room(hx('0a0f0e 141d1b 22302b 384a40 5a6e58 8a9a78 c4cca0'), hx('14140c 2e2c18 504c2a 787442 a49e60 d0c88c f8f2c8'), 909, [(320, 214, 150, 1.0), (320, 120, 210, .42)], .15)
+    r.columns(); r.blocks(20, 9, 2.6, r.wall, k=.9)
+    for i in range(9):
+        cx = 152 + i * 42; a = (np.hypot((xx - cx) / 13.0, (yy - 104) / 13.0) < 1) & (yy < 104) | (np.abs(xx - cx) < 13) & (yy >= 104) & (yy < 129); o = (np.hypot((xx - cx) / 17.0, (yy - 104) / 17.0) < 1) & (yy < 104) | (np.abs(xx - cx) < 17) & (yy >= 104) & (yy < 133)
+        rim = o & ~a; an = np.arctan2(yy - 104, xx - cx); r.ink(4.0 - np.where((np.floor(an * 4) != np.floor(roll(an, 0, 1) * 4)) & (yy < 104), 2.6, 0) - np.where((yy == 116) | (yy == 129), 2.2, 0) + np.where(yy == 130, 1.2, 0) + (r.f1 - .5), rim); r.ink(.8 + np.clip((yy - 96) / 33.0, 0, 1) * 1.2 + (r.f1 - .5) * .6, a, .8); r.im[a & (roll(rim, 3, 0) | roll(rim, 0, 3))] *= .5
+    r.blocks(1000, 5, 3.4, r.wall & (yy > 140)); r.flags(22, 14, 2.6, asp=1.25, warp=2.0, jit=.5); R = np.hypot(xx - 320, (yy - 214) * 1.5)
+    for a, b, n, t in ((62, 82, 20, 3.4), (85, 88, 1, 4.6)):
+        m = (R >= a) & (R < b) & r.floor; th = np.arctan2((yy - 214) * 1.5, xx - 320); u = (th / math.tau * n) % 1.0; k = np.floor(th / math.tau * n).astype(int) % 97; v = t + (TN[k + a * 9] - .5) + (r.f1 - .5) * .9 + np.where(b - R < 2, -.9, 0) + np.where(R - a < 1.6, .9, 0); r.ink(np.where((n > 1) & (u * R * math.tau / n < 1.1), .3, v) - r.sh(), m)
+    ST = hx('2a1c0c 4a3416 745426 a07a38 c8a254 e6c880 fbeab8')
+    for cx, cy, rx, ry in ((196, 250, 44, 20), (446, 244, 46, 22), (440, 176, 28, 11)):      # flattened straw
+        q = np.hypot((xx - cx) / rx, (yy - cy) / ry) + (noise(5, 63) - .5) * .5; m = (q < 1) & r.floor; t = 1.8 + q * 2.2 + (noise(2, 64) - .5) * 2.2 + (((xx * 2 + yy * 3) % 11 < 2) * 1.2) - (((xx * 3 - yy * 2) % 13 < 2) * 1.1); r.im[roll(m, 2, 0) & ~m & r.floor] *= .6; r.im[m] = ST[np.clip(np.floor(t + r.g * .8 + BAY * .6), 0, 6).astype(int)][m]
+    moss = r.floor & ((noise(12, 61) + np.clip(1 + r.edge / 46.0, 0, 1) * .30) > .92) | r.wall & (noise(7, 62) > .80) & (yy > 126); r.im[moss] = hx('0e1e18 182e24 264430 3a5c3c 54784a 78985c a4bc80')[np.clip(np.floor(1.3 + r.f1 * 2.6 + r.g * 1.5 + BAY * .6), 0, 6).astype(int)][moss]
+    r.stones(26, 14, keep=lambda x, y: R[y, x] < 96); r.way(); r.pool(320, 214, 46, 22, hx('0c2430 123c4a 1c5c68 308a8e 5cb8b0 a4e4d4 ecfff6')); r.save('hart')
 # ---- the carvers' room: a face of honey-coloured stone, cut in courses, with the dust still on the floor
 if go('carvers'):
     r = Room(hx('100b0a 221815 3a2a22 584234 7c6048 a48664 d4b88c'), hx('1a0f0a 38231a 5e4028 8a6440 b88e5c dcb882 fce6b8'), 404, [(320, 190, 190, .85), (260, 120, 70, .45), (320, 310, 70, .8)])

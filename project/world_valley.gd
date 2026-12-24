@@ -900,6 +900,7 @@ func journal_story_rows() -> Array:
 	return out
 
 # the books, each starting on a fresh page; blank "pad" cells fill out a book's last page
+func vx_books(_books: Array) -> void: pass      # world_wild.gd adds the field guide
 func journal_book_cells() -> Array:
 	var books: Array = []
 	var ledger: Array = []
@@ -965,6 +966,7 @@ func journal_book_cells() -> Array:
 			herb.append({"n": G.item_name(it), "c": -1, "icon": ic, "dim": not got,
 				"lines": ["%s page." % String(st.n), "Pressed in Wren's herbarium." if got else "Not pressed yet. Bring one to Wren.", "Finishing the page: %s." % String(st.d)]})
 	books.append({"head": "Wren's herbarium  (%d/%d)" % [G.herb_count(), G.herb_total()], "cells": herb})
+	vx_books(books)
 	var out: Array = []
 	for b in books:
 		for c2 in b.cells:

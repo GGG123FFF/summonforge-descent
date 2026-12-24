@@ -397,6 +397,18 @@ func animal(ci: CanvasItem, key: String, feet: Vector2, face: Vector2, moving: b
 	var sz := Vector2(fw, fw) * sc
 	ci.draw_texture_rect_region(t, Rect2(feet + Vector2(-sz.x * 0.5, -sz.y + 3.0 * sc), sz), Rect2(fr * fw, (blk * 4 + d) * fw, fw, fw), tint)
 
+# a wild animal (tools/bake_wild.py): six blocks of four rows, one for each of these. `st` is one of them; `spd` is ms a frame
+const WL_ST := ["walk", "idle", "eat", "sleep", "run", "call"]
+const WL_MS := [170.0, 520.0, 420.0, 900.0, 90.0, 260.0]
+func wild(ci: CanvasItem, key: String, feet: Vector2, face: Vector2, st: String, t_ms: float, sc: float = 2.0, tint: Color = Color.WHITE) -> void:
+	if an_info.is_empty(): an_info = _json("res://art/an.json")
+	var t := tex("an/%s.png" % key)
+	if t == null or not an_info.has(key): return
+	var b: int = maxi(0, WL_ST.find(st)); var fw: int = int(an_info[key].fw); var n: int = maxi(1, int(an_info[key].na[b]))
+	var d: int = (2 if face.x > 0 else 3) if absf(face.x) >= absf(face.y) * 0.8 else (0 if face.y >= 0 else 1)
+	var sz := Vector2(fw, fw) * sc
+	ci.draw_texture_rect_region(t, Rect2((feet + Vector2(-sz.x * 0.5, -sz.y)).round(), sz), Rect2(int(t_ms / float(WL_MS[b])) % n * fw, (b * 4 + d) * fw, fw, fw), tint)
+
 # ---- UI skin: the web build's brass-on-teal identity (panel #0b1a1c, raised #122a2d, line #2a4a4d, brass #d8b05a, ink #f0e7d3)
 const UI_PANEL := Color("0b1a1c")
 const UI_HI := Color("122a2d")

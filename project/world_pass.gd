@@ -27,11 +27,11 @@ const MP_HOIST_TOP := Vector2(1090, 446)
 const MP_LADDER := 1490.0
 const MP_CACHE := Vector2(1540, 690)
 const MP_POST := Vector2(710, 1630)
-const MP_TREES := [[Vector2(60, 1400), 0], [Vector2(120, 1470), 1], [Vector2(330, 1376), 1], [Vector2(420, 1420), 0], [Vector2(50, 1560), 1], [Vector2(170, 1610), 0], [Vector2(330, 1560), 0], [Vector2(420, 1650), 1], [Vector2(790, 1390), 0], [Vector2(880, 1370), 1],
+const MP_TREES := [[Vector2(60, 1400), 0], [Vector2(150, 1420), 1], [Vector2(330, 1376), 1], [Vector2(420, 1420), 0], [Vector2(50, 1590), 1], [Vector2(170, 1610), 0], [Vector2(330, 1560), 0], [Vector2(420, 1650), 1], [Vector2(790, 1390), 0], [Vector2(880, 1370), 1],
 	[Vector2(960, 1590), 0], [Vector2(1080, 1640), 1], [Vector2(1220, 1600), 0], [Vector2(1340, 1670), 1], [Vector2(1470, 1660), 0], [Vector2(1550, 1380), 0], [Vector2(1580, 1450), 1],
 	[Vector2(50, 1010), 0], [Vector2(420, 1000), 1], [Vector2(700, 996), 0], [Vector2(860, 976), 1], [Vector2(1160, 1000), 0], [Vector2(1420, 984), 1], [Vector2(1500, 1150), 0], [Vector2(900, 1160), 1],
 	[Vector2(330, 660), 0], [Vector2(400, 790), 1], [Vector2(480, 808), 0], [Vector2(930, 680), 1], [Vector2(1390, 690), 0], [Vector2(50, 350), 1], [Vector2(330, 350), 0], [Vector2(410, 336), 1], [Vector2(640, 340), 0], [Vector2(1160, 344), 1], [Vector2(1420, 340), 0], [Vector2(1500, 330), 1]]
-const MP_ROCKS := [Vector2(60, 780), Vector2(250, 1500), Vector2(850, 1650), Vector2(1140, 1530), Vector2(790, 1150), Vector2(1130, 1150), Vector2(470, 640), Vector2(900, 480), Vector2(300, 460), Vector2(1370, 470), Vector2(1430, 1610)]
+const MP_ROCKS := [Vector2(60, 780), Vector2(280, 1600), Vector2(850, 1650), Vector2(1140, 1530), Vector2(790, 1150), Vector2(1130, 1150), Vector2(470, 640), Vector2(900, 480), Vector2(300, 460), Vector2(1370, 470), Vector2(1430, 1610)]
 const MP_LAMPS := [Vector2(700, 1500), Vector2(480, 1320), Vector2(670, 1130), Vector2(380, 1070), Vector2(1104, 950), Vector2(890, 780), Vector2(250, 666), Vector2(660, 460), Vector2(720, 330), Vector2(1200, 1040)]
 const GOATS := [["Biscuit", "fr_goat_blonde", Vector2(400, 1500)], ["The Dean", "fr_billy_brown", Vector2(900, 1090)], ["Marmalade", "fr_goat_brown", Vector2(350, 740)], ["Midnight", "fr_goat_black", Vector2(1450, 420)]]
 var pgoats: Array = []
@@ -178,7 +178,7 @@ func pass_interact(id: String) -> bool:
 			if not bool(G.s.get("ch1_done", false)): toast("The guild door is barred. \"Come back when you have proved yourself,\" says a note.", 2.6)
 			else: enter_guild()
 		"plook": say_lines(glass_lines())
-		"ppost": say_lines([{"who": "The fingerpost", "text": "UP THE STEPS: ADVENTURERS' GUILD. OLD QUARRY%s. UP AGAIN: MINERS' CAMP. TOP: OLD MINE%s." % ["" if G.quarry_open() else " (BRIDGE OUT)", ", HIGHLAND RIDGE" if G.ridge_open() else ""]},
+		"ppost": say_lines([{"who": "The fingerpost", "text": "WEST: DROVERS' ROAD, THE HARTWOOD. UP THE STEPS: ADVENTURERS' GUILD. OLD QUARRY%s. UP AGAIN: MINERS' CAMP. TOP: OLD MINE%s." % ["" if G.quarry_open() else " (BRIDGE OUT)", ", HIGHLAND RIDGE" if G.ridge_open() else ""]},
 			{"who": "", "text": "The bottom arm just says GOATS, and it points in every direction, because somebody's left the nail loose."}])
 		"phoist": hoist_use()
 		"pfish": P.face = (reach_water(P.pos) - P.pos).normalized(); start_fish(false)
@@ -274,7 +274,7 @@ func draw_pass(f: Font) -> void:
 	for i in MP_ROCKS.size(): add.call("hr_rock" if mp_level(MP_ROCKS[i].y, MP_ROCKS[i].x) == 0 or se == 3 else "cl_boulder", MP_ROCKS[i], 0.9 + 0.2 * hash_f(i, 3))
 	add.call("cl_adit", PASS_MINE + Vector2(0, -8), 1.7, Color(0.92, 0.94, 1.02)); add.call("cl_adit", PASS_CAMP, 1.2)
 	add.call("cl_hall", PASS_GUILD, 0.5); add.call("mp_banner", PASS_GUILD + Vector2(-124, 6), 1.0); add.call("mp_banner", PASS_GUILD + Vector2(126, 6), 1.0)
-	add.call("a11_shrine", MP_SHRINE, 1.8); add.call("mp_glass", MP_GLASS, 0.9); add.call("a13_post", MP_POST, 1.0); add.call("a13_post", Vector2(1510, 366), 0.9); add.call("a13_post", Vector2(1420, 1040), 0.9)
+	add.call("a11_shrine", MP_SHRINE, 1.8); add.call("mp_glass", MP_GLASS, 0.9); add.call("a13_post", MP_POST, 1.0); add.call("a13_post", Vector2(1510, 366), 0.9); add.call("a13_post", Vector2(96, 1452), 0.9); add.call("a13_post", Vector2(1420, 1040), 0.9)
 	add.call("dp_cm_cartA", Vector2(866, 356), 1.0); add.call("cr_chest", MP_CACHE, 1.1)
 	for i in 3: if vr.has_point(MP_ORE[i]): ds.append({"y": MP_ORE[i].y, "k": "f", "f": func():
 		var live: bool = int(G.s.pv[i]) != int(G.s.day)

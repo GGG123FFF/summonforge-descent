@@ -2287,7 +2287,7 @@ func wild_kill(m: Dictionary) -> void:
 
 
 # every room has its own tune; the pack tracks (n_*) suit the newer places, the supplied MIDI renders the original ones
-const ROOM_MUSIC := {"hm_tolly": ["n_aquatic"], "hm_odo": ["n_aquatic"], "hm_wren": ["n_peaceful"], "hm_fenn": ["n_quiet"], "hm_bree": ["n_goodtime"],
+const ROOM_MUSIC := {"hart": ["n_peaceful", "n_mystical"], "harthall": ["n_quiet"], "hm_tolly": ["n_aquatic"], "hm_odo": ["n_aquatic"], "hm_wren": ["n_peaceful"], "hm_fenn": ["n_quiet"], "hm_bree": ["n_goodtime"],
 	"hm_marta": ["22"], "hm_brann": ["22"], "hm_wick": ["18"], "hm_pip": ["n_adventure"],
 	"house": ["22"], "market": ["22"], "smith": ["22"], "healer": ["18"], "elder": ["28"], "pass": ["10"], "camp": ["10"],
 	"glade": ["n_peaceful", "n_sunny"], "barn": ["n_goodtime"], "stable": ["n_goodtime"], "guild": ["n_adventure"], "cellar": ["n_quiet"],
@@ -2629,7 +2629,7 @@ func decor_count() -> int:
 		if not G.LAY.has(d.k): n += 1
 	return n
 
-const SOLID_DECOR := {"pine": 18.0, "pine2": 14.0, "apple": 18.0, "cherry": 18.0, "pear": 18.0, "boulder": 20.0, "rock2": 20.0, "rockb": 16.0, "rockb2": 16.0, "stump": 12.0, "st_hare": 16.0, "st_owl": 16.0, "st_dial": 15.0, "st_needle": 18.0}
+const SOLID_DECOR := {"feeder": 14.0, "st_hart": 22.0, "pine": 18.0, "pine2": 14.0, "apple": 18.0, "cherry": 18.0, "pear": 18.0, "boulder": 20.0, "rock2": 20.0, "rockb": 16.0, "rockb2": 16.0, "stump": 12.0, "st_hare": 16.0, "st_owl": 16.0, "st_dial": 15.0, "st_needle": 18.0}
 var deco_rounds: Array = []
 
 func rebuild_fences() -> void:
@@ -2814,7 +2814,7 @@ const ROOMS := {
 	"hm_pip": {"n": "Pip's cottage", "fl": "ci_parq", "home": "pip"},
 	"thorn": {"n": "Thornwood", "fl": "ci_plank"},
 	"ridge": {"n": "Highland Ridge", "fl": "ci_stone"}, "hollow": {"n": "Sunken Hollow", "fl": "ci_stone"}, "fallcave": {"n": "The cave behind the fall", "fl": "ci_stone"}, "choir": {"n": "The Drowned Choir", "fl": "ci_stone"},
-	"tmhall": {"n": "Hall of Totems", "fl": "ci_stone"},
+	"tmhall": {"n": "Hall of Totems", "fl": "ci_stone"}, "hart": {"n": "The Hartwood", "fl": "ci_stone"}, "harthall": {"n": "The hart's hall", "fl": "ci_stone"},
 	"cove": {"n": "Tidal Cove", "fl": "ci_plank"}, "seacave": {"n": "The sea cave", "fl": "ci_stone"}, "skerry": {"n": "The Skerry", "fl": "ci_plank"}, "carvers": {"n": "The carvers' room", "fl": "ci_stone"},
 	"waste": {"n": "The Amber Waste", "fl": "ci_stone"}, "dome": {"n": "The Great Dome", "fl": "ci_stone"}, "noon": {"n": "The Hall of Noon", "fl": "ci_stone"}, "boathouse": {"n": "The old boathouse", "fl": "ci_plank"},
 }
@@ -3058,8 +3058,8 @@ func leave_room_now() -> void:
 # ---- doors (v0.60): the one table of where each place lets you out, and which way you face when it does
 # which way the screen wipes going in; anything not here is a plain door and fades
 # rooms bigger than a screen, with their own coordinates and camera (world_wood.gd, world_cove.gd)
-const ZONES := ["thorn", "cove", "ridge", "hollow", "quarry", "waste"]
-const ROOM_WIPE := {"tmhall": "up", "ridge": "up", "hollow": "up", "fallcave": "up", "choir": "up", "cove": "right", "seacave": "up", "glade": "left", "orchard": "left", "fen": "left", "pasture": "up", "harbour": "down", "quarry": "right", "carvers": "up", "waste": "right", "dome": "up", "noon": "up", "boathouse": "up", "vault": "up", "pass": "up", "thorn": "left"}
+const ZONES := ["thorn", "cove", "ridge", "hollow", "quarry", "waste", "hart"]
+const ROOM_WIPE := {"hart": "up", "harthall": "up", "tmhall": "up", "ridge": "up", "hollow": "up", "fallcave": "up", "choir": "up", "cove": "right", "seacave": "up", "glade": "left", "orchard": "left", "fen": "left", "pasture": "up", "harbour": "down", "quarry": "right", "carvers": "up", "waste": "right", "dome": "up", "noon": "up", "boathouse": "up", "vault": "up", "pass": "up", "thorn": "left"}
 
 func door_out(r: String) -> Vector2:
 	match r:
@@ -3278,6 +3278,7 @@ func vx_door_out(_r: String) -> Vector2: return P.pos
 func vx_draw_back() -> void: pass
 func vx_cam(focus: Vector2) -> Vector2: return focus
 func vx_draw_zone(_f: Font) -> void: pass
+func fauna_ds(_ds: Array) -> void: pass      # world_wild.gd: the animals, for a place that sorts its own drawing
 func vx_node_sc(_it: String) -> float: return 1.6
 func cast_spot(_from: Vector2, _face: Vector2) -> Vector2: return Vector2.INF      # world_dig.gd: where a line can land
 func vx_node_ok(_i: int) -> bool: return true      # is this gather spot out of the water
@@ -3341,6 +3342,7 @@ func story_talk(id: String) -> void:
 # Node and secret positions inside the two new rooms. Laid out by hand so nothing lands on the
 # way out or on top of anything else.
 const WILD_NODES := {
+	"hart": [Vector2(560, 1700), Vector2(1080, 1290), Vector2(1560, 1390), Vector2(1960, 1560), Vector2(2390, 1340), Vector2(2200, 960), Vector2(300, 1030), Vector2(2280, 400)],
 	"fen": [Vector2(380, 330), Vector2(560, 470), Vector2(820, 300), Vector2(930, 470), Vector2(430, 560), Vector2(760, 560)],
 	"orchard": [Vector2(300, 352), Vector2(470, 256), Vector2(620, 462), Vector2(890, 352), Vector2(386, 576), Vector2(884, 576)],
 	"pasture": [Vector2(330, 300), Vector2(520, 250), Vector2(300, 560), Vector2(560, 590), Vector2(980, 300)],
@@ -3350,6 +3352,7 @@ const WILD_NODES := {
 	"waste": [Vector2(330, 1210), Vector2(1210, 1090), Vector2(1900, 1190), Vector2(1500, 330), Vector2(2560, 470), Vector2(1050, 1340), Vector2(2180, 1260), Vector2(640, 420)],
 	"cove": [Vector2(240, 430), Vector2(520, 390), Vector2(790, 450), Vector2(1000, 370), Vector2(110, 500), Vector2(560, 780), Vector2(1110, 730), Vector2(1470, 660)]}
 const WILD_SECRETS := {
+	"hart": [Vector2(2210, 1270), Vector2(1660, 1700), Vector2(1100, 1130)],
 	"fen": [Vector2(320, 470), Vector2(1000, 330), Vector2(640, 250)],
 	"orchard": [Vector2(978, 468), Vector2(300, 262), Vector2(466, 506)],
 	"pasture": [Vector2(420, 430), Vector2(1000, 560)],
@@ -4378,7 +4381,7 @@ func draw_room(f: Font) -> void:
 		vx_draw_zone(f); return
 	draw_rect(Rect2(0, 0, 1280, 720), Color("15110e"))
 	var rd: Dictionary = ROOMS[room]
-	var baked: bool = CAVES.has(room) or FileAccess.file_exists("res://art/in_%s.png" % room)
+	var baked: bool = (CAVES.has(room) or room == "harthall") or FileAccess.file_exists("res://art/in_%s.png" % room)
 	if room == "camp": draw_camp_back()
 	elif room == "fen": draw_fen_back()
 	elif room == "orchard": draw_orchard_back()
@@ -6691,12 +6694,14 @@ func pg_draw(o: Vector2, f: Font, cells: Array, sel: int, at: Vector2, head: Str
 	var gw: float = PG_COLS * (PG_CW + PG_GAP) - PG_GAP
 	var gh: float = PG_ROWS * (PG_CH + PG_GAP) - PG_GAP
 	var dr := Rect2(o + at + Vector2(gw + 16.0, 0), Vector2(1066.0 - (at.x + gw + 16.0), gh))
+	var sit: Dictionary = cells[sel]
+	var long: bool = sit.has("long")      # a lot to read: a taller box, and the words start higher up
+	if long: dr.size.y += 70.0
 	draw_rect(dr, Color(0, 0, 0, 0.18))
 	draw_rect(dr, Art.UI_LINE, false, 1.5)
-	var sit: Dictionary = cells[sel]
-	pg_icon(f, sit, dr.position + Vector2(dr.size.x * 0.5, 58), 2.2)
-	Art.dms(self, f, dr.position + Vector2(12, 128), String(sit.n), HORIZONTAL_ALIGNMENT_CENTER, dr.size.x - 24.0, 18, 2, Art.UI_BRASS)
-	var ly: float = 176.0
+	pg_icon(f, sit, dr.position + Vector2(dr.size.x * 0.5, 38.0 if long else 58.0), 1.5 if long else 2.2)
+	Art.dms(self, f, dr.position + Vector2(12, 98.0 if long else 128.0), String(sit.n), HORIZONTAL_ALIGNMENT_CENTER, dr.size.x - 24.0, 18, 2, Art.UI_BRASS)
+	var ly: float = 128.0 if long else 176.0
 	if sit.has("cat"):
 		var cc2: Color = Art.CAT_COL.get(String(sit.cat), Art.UI_MUTED)
 		var cw: float = Art.tw(f, String(sit.cat), 12) + 16.0
@@ -6705,6 +6710,9 @@ func pg_draw(o: Vector2, f: Font, cells: Array, sel: int, at: Vector2, head: Str
 		Art.ds(self, f, cr.position + Vector2(0, 13), String(sit.cat).to_upper(), HORIZONTAL_ALIGNMENT_CENTER, cw, 11, cc2.lightened(0.25))
 		ly = 200.0
 	for ln in sit.get("lines", []):
+		if long:
+			var lw: float = dr.size.x - 24.0; var lz: int = Art.para_sz(f, String(ln), HORIZONTAL_ALIGNMENT_LEFT, lw, 13, 7)
+			Art.dms(self, f, dr.position + Vector2(12, ly), String(ln), HORIZONTAL_ALIGNMENT_LEFT, lw, 13, 7, Art.UI_INK); ly += f.get_multiline_string_size(String(ln), HORIZONTAL_ALIGNMENT_LEFT, lw, lz, 7).y + 8.0; continue
 		Art.dms(self, f, dr.position + Vector2(14, ly), String(ln), HORIZONTAL_ALIGNMENT_LEFT, dr.size.x - 28.0, 14, 4, Art.UI_INK)
 		ly += 18.0 * float(mini(4, 1 + int(Art.tw(f, String(ln), 14) / maxf(1.0, dr.size.x - 28.0)))) + 6.0
 	# the page counter, with the book or section name when there is one
@@ -6912,7 +6920,7 @@ func _draw() -> void:
 
 # the rooms that are really outdoors, and so have the valley's weather and seasons (v2.5). The Tidal Cove and the isles are kept
 # warm by the sea, the fen never freezes, and the waste, the hollow and the quarry have nothing growing that would show it.
-const SEASON_ROOMS := ["", "glade", "orchard", "pasture", "thorn", "ridge", "pass"]
+const SEASON_ROOMS := ["", "glade", "orchard", "pasture", "thorn", "ridge", "pass", "hart"]
 func season_art() -> void:
 	Art.set_sea(["", "s", "a", "w"][G.season()] if SEASON_ROOMS.has(room) else "")
 
