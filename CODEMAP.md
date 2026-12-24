@@ -35,7 +35,8 @@ Read this first. Find things with `grep -n 'func name' project/*.gd`, then read 
 | world_under.gd | v3.5: the Underwood (`UW_*`), the mushroom caves, zone "under". Extends world_acre | 194 |
 | world_tale.gd | v3.7: the main story told to your face: guardians' goodbyes (`FAREWELL`, `chapter_check`), circles waking (`awaken`, the four puzzles), Quiet Hearth suppers (`C2_SAY`), lending a hand (`hand_*`). Extends world_under | 265 |
 | world_pick.gd | v3.8: storylines that ask you something (`PICKS`, `PICK_TOLD`), and what there is to show for it. Extends world_tale; world_fest.gd extends this | 178 |
-| world_fest.gd | v4.0: the four big festivals as things you do, and the first morning of each season. Extends world_pick; world.gd extends this | 385 |
+| world_fest.gd | v4.0: the four big festivals as things you do, and the first morning of each season. Extends world_pick; world_year.gd extends this | 385 |
+| world_year.gd | v4.1: autumn and winter: the oak and who shares a stove (`lodge`), a story a night at the inn (`TALES`), the white night on the pass (`wn_*`). Extends world_fest; world.gd extends this | 410 |
 | world.gd | test layer ONLY: extends world_fen (then world_town, world_hart, world_wild, world_temple, world_pass, world_edit, world_ear, world_shed, world_waste, world_dig, world_works, world_reach, world_end, world_quay, world_folk, world_cove, world_wood, world_valley, world_land, world_core). `_setup_shot()` presets (--shot=name) and `run_tests()` (--selftest, ~2100 checks in one function; use unique local names). The scene attaches this file. | 2232 |
 | g.gd | autoload G: save state `G.s`, all data tables (crops, fish, dishes, pets, villagers, heart events, achievements), economy rules | 2761 |
 | combat.gd | combat scene (Descent floors, bosses) + its own --selftest | 2442 |
@@ -507,3 +508,12 @@ Not ported yet (export skips them): Terrain (tr_*) and Set traps (set_*), the Va
 - Seed Swap: `SWAP` clues, `swap_give`; what you got right grows in the bed by the well (`G.s.fe_bed`) until autumn. Derby: 90 s, `derby_tick` reads `G.catches_n` / `G.catch_cm`. Harvest Fair: `fair_marks` scores three things for three judges; ribbon in `G.s.ribbon`. Lantern Night: `fe_follow` keeps the line behind you, `fe_lans` is where every lantern is, `lan` draws one; the name is kept in `G.s.lan_name`.
 - `season_turn()` plays once on the first morning of a season (`TURN`, `G.s.turned`).
 - Pictures: `--shot=fest_<plant|derby|harvest|lantern>_<see|go|end>`, `--shot=turn_<0-3>_<say|title>`.
+
+## v4.1: the back half of the year (world_year.gd)
+- `world.tscn -- --year` lives 56 days as somebody who does a bit of everything (`fortnight(3, 56)`, `year_day`) and prints what's new each day. `test_year` keeps it: nothing empty, and at least 18 of the last 28 days with something of their own.
+- `ask(title, items, cb)` is a menu that has to be answered: backing out puts it up again. More than four rows and it goes in the middle of the screen.
+- **The wood** (St "wood", autumn): `OAK`, `s.oak_n`, `OAK_HAND` (uses world_tale's `hand` with id "oak"), then `wood_meet` > `wood_who` > `wood_with` > `wood_done`. `s.wood` = [[who moved, whose house] x2]. In winter `lodge(id)` is the house they're in; `npc_home`, `host_in` and `npc_whereabouts` ask it, and `guest_at(house)` finds them somewhere to stand. `GOOD` pairs have their own lines; the rest are made from `HABIT` and `HOSTS`.
+- **The tales** (St "tales", winter): `tale_now()` is whose turn it is tonight, after 6pm, never on the 11th. The eleventh is yours: `own_tales()` offers what you've really done, `s.tale_own` keeps it.
+- **The white night**: `wn_due()` (winter, from the 8th, 5pm to 10pm, not the 11th), `wn_tick` (warmth, gusts, the barking), `MP_LAMPS` are where it's warm. It's drawn at the end of `draw_pass`. Losing isn't failing: flag `wn_lost`, same ending, different words. The clock stands still while it's on.
+- `place_mail` rows can have a fifth thing: which way has to be open first. New storylines are offered one a morning.
+- Pictures: `--shot=yr_<oak0|oak4|meet|pair|stump|door|home|tale_ID|own|lamp|go|gust|found|back>`.

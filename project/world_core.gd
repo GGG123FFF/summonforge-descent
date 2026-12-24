@@ -767,7 +767,8 @@ func _ready() -> void:
 		return
 	for wk0 in a: if wk0.begins_with("--walkmask="): call("run_walkmask", wk0.substr(11)); get_tree().quit(0); return      # dev: where you can stand, a picture per place
 	if "--fortnight" in a: for fst in 3: print("\nA new player, style %d" % fst); call("fortnight", fst)
-	if "--fortnight" in a: get_tree().quit(0); return
+	if "--year" in a: call("fortnight", 3, 56)
+	if "--fortnight" in a or "--year" in a: get_tree().quit(0); return
 	if "--measure" in a:
 		call("run_measure")   # dev: zone sizes and walk times, world.gd
 		get_tree().quit(0)
@@ -4364,7 +4365,7 @@ const WINS := {
 func draw_inside(nm: String) -> void:
 	draw_texture(Art.tex("in_%s.png" % nm), Vector2.ZERO)
 	var h: float = fposmod(float(G.s.time), 24.0)
-	var dk: float = 0.74 * (1.0 - clampf((h - 5.0) / 2.0, 0.0, 1.0) * clampf((21.0 - h) / 2.5, 0.0, 1.0))
+	var dk: float = 0.74 * (1.0 - clampf((h - 5.0) / 2.0, 0.0, 1.0) * clampf(((19.0 if G.season() == 3 else 20.5) - h) / 2.5, 0.0, 1.0))
 	for w in WINS.get(nm, []):
 		var o := Vector2(float(w[0]) - float(w[2]), float(w[1]) * 2.0)
 		var hw: float = float(w[2]) - 2.0

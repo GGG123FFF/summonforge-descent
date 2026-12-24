@@ -699,7 +699,7 @@ func pet_day(news: Array) -> void:
 			s.gold += take
 			news.append("%s left %dg on the doorstep. You decide not to ask." % [p.name, take])
 
-const VERSION := "4.0.0"
+const VERSION := "4.1.0"
 const VERSION_DATE := "24 Dec 2026"
 # mine easter eggs by floor (found in the hidden chambers); EGGS holds what they say and give
 const MINE_EGGS := {2: "duck", 3: "frog", 4: "bell", 5: "ghost", 8: "cat", 9: "bat", 11: "totem", 13: "rock", 17: "bard", 21: "jon", 25: "map", 33: "dev", 42: "answer"}
@@ -1090,7 +1090,20 @@ func place_mail() -> void:
 		[3, "cards_told", "marta", "I've a box of Summonforge packs in, if you play. Three cards in each, and never one you've got already. Beat any of us across a table and you win one of ours. They all go in your card book: it's in your pause menu."],
 		[4, "thorn_seen", "wren", "If you've an hour, walk out through the stone arch at the bottom corner of your farm. That's Thornwood. I lost some pages of my notebook in there, and I'd be glad of them."],
 		[6, "hart_seen", "bree", "Go up the mountain pass and turn LEFT at the bottom, where there's a post. That's the old drovers' road. It goes to the Hartwood. There are deer!! Walk slowly. If you hold your breath you can hear them chewing."],
-		[8, "cove_seen", "odo", "There are steps down to a beach past the lighthouse, at the east end of the quay. Go at low water, %s, or you'll only see the half of it." % LOW_TEXT]]:
+		[8, "cove_seen", "odo", "There are steps down to a beach past the lighthouse, at the east end of the quay. Go at low water, %s, or you'll only see the half of it." % LOW_TEXT],
+		# v4.1: and on into the year. These wait till the way's open (the fifth thing), however late that is
+		[15, "fen_seen", "odo", "There's a fen behind the Cinder Stair, off to the west of it. My grandad had something to do with it. Mind the edges. I've no reason for telling you."],
+		[17, "ferry_fix", "tolly", "Odo's ferry has been tied up at the quay for years. He says it wants mending. It wants four hundred gold and somebody to go somewhere. He'd never ask."],
+		[18, "ridge_seen", "brann", "The goat track off the top of the quarry bridge goes right up to Highland Ridge, now the wind's dropped. My father kept a light up there. Wrap up.", "ridge"],
+		[19, "hollow_seen", "wick", "There's an arch at the back of the Hollow Fen. It's always been full of water, and I'm told it isn't now. I'm told there are plants. I'm not going on my own.", "hollow"],
+		[21, "waste_seen", "marta", "The Salt Road's passable again, east out of Brookside. It goes to the Amber Waste, and there's a market there. Take water. If you should see anybody I know, you needn't say I asked.", "waste"],
+		[23, "boathouse_seen", "tolly", "If you're down past the standing stones you'll see a boathouse. It's got a lock on it. It's got my lock on it. I only mention it."],
+		[25, "under_seen", "bree", "You know the wood you're clearing, past your river? One of my goats fell down a hole in it! She's FINE. She came back with a mushroom. I think there's a lot of downstairs down there.", "land1"],
+		[31, "wreck_seen", "odo", "Wreck on the beach at Tidal Cove. Best of the pickings come in with the autumn. Low water, %s. She was called the Obstinate." % LOW_TEXT],
+		[36, "fbarn", "bree", "Nobody's been in the red barn over your river since I was little. You could put your harvest in it, and not have to walk it all home."],
+		[40, "guild_board", "pip", "Quiet on the board. If you've a guardian or two you never went back for, they'd like the company. I'd like the paperwork."],
+		[45, "vow_seen", "ashe", "There's a stone in the drowned temple in Sunken Hollow, for promises. We used to go down of a winter and make one. Only small ones. It knows if they're not.", "dry"]]:
+		if m.size() > 4 and not flag_get("mail_" + String(m[1])) and not {"ridge": ridge_open(), "hollow": hollow_open(), "waste": waste_open(), "dry": flag_get("hollow_dry"), "land1": flag_get("land1")}[String(m[4])]: continue
 		if int(s.day) < int(m[0]) or flag_get("mail_" + String(m[1])) or (m[1] == "mined" and not s.ch1_done): continue
 		set_flag("mail_" + String(m[1]))
 		if flag_get(String(m[1])) or (m[1] == "contracted" and stat("contracts") > 0) or (m[1] == "fished" and stat("fish") > 0) or (m[1] == "mined" and int(s.mine_best) > 0): continue

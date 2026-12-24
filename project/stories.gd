@@ -365,6 +365,26 @@ const STORIES := {
 					["Odo the Harbour Master", "I got as far as the second lamp, in the end. It's nice in there. Nobody told me it was nice."]]}],
 		"reward": {"friend": {"odo": 30}, "flag": "fen_punt",
 			"text": "The punt's afloat: it'll take you straight between the way into the fen and the lamp house. Once a day, take a light from the great lamp, and you'll see further in the Descent and the mines till you sleep."}},
+	# v4.1: autumn and winter have one each. Played in world_year.gd
+	"wood": {"n": "Seven Loads", "who": "brann", "sys": "The village", "hearts": 2, "day": 1, "se": 2,
+		"blurb": "Did you hear it go? About four this morning. I thought it was the roof.",
+		"stages": [
+			{"t": "Ask Brann what came down in the night.", "do": "talk", "npc": "brann",
+				"lines": [["Brann the Smith", "The oak. The one up past the healer's, by the river. It'd been leaning since I was a lad. I think it just got tired."],
+					["Brann the Smith", "Nobody's got their wood in. I've asked. They all say \"nearly\". Nearly's what people say when they're cold and they don't want to be a bother."],
+					["Brann the Smith", "So. There's a tree on the ground, and there's winter. I've sharpened your axe. I did it while you were talking."]]},
+			{"t": "Split the fallen oak, on the green east of the healer's.", "do": "flag", "flag": "oak_split"},
+			{"t": "Call everybody to the woodpile, where the oak came down.", "do": "flag", "flag": "wood_shared"}],
+		"reward": {"text": "Everybody's got wood in. When it's winter, two of them'll be living at somebody else's. Knock and see how it's going."}},
+	"tales": {"n": "A Story a Night", "who": "ashe", "sys": "The Last Lamp", "hearts": 1, "day": 1, "se": 3,
+		"blurb": "We used to do something in the winters. I'd forgotten we'd stopped.",
+		"stages": [
+			{"t": "Ask Ashe what they used to do in the winters.", "do": "talk", "npc": "ashe",
+				"lines": [["Elder Ashe", "Stories. Down at the Lamp, after supper, one a night. Everybody had one, and everybody'd heard it. That was the point of it."],
+					["Elder Ashe", "It stopped after the Calling. There was only the one story anybody could think of."],
+					["Elder Ashe", "Nell's going to start it up again. I've told her I'm not coming. So I'll see you there. After six."]]},
+			{"t": "Sit by the fire at the Last Lamp, after 6pm. One story a night.", "do": "count", "key": "tales", "goal": 11}],
+		"reward": {"text": "The lamp over the fire's lit, and there's a chair that's yours: sit in it once a day for 25 energy."}},
 	# v1.6: Marta's sister went east with the salt eleven years ago, over the price of a sack of flour
 	"price": {"n": "A Price Agreed", "who": "marta", "sys": "The Saltmarket", "hearts": 3, "day": 10, "need": "waste_seen",
 		"blurb": "You've been out on the Salt Road. You've sand in your cuffs. Did you... no. Never mind. Did you see anybody?",
@@ -412,7 +432,7 @@ const STORIES := {
 		"reward": {"friend": {"tolly": 30, "odo": 10}, "flag": "tom_done",
 			"text": "The boathouse is open, and Tolly says to use it. There's always a tin of bait on the bench: a bite comes quicker for the day. And he's told you where to look: a slightly wider catch zone, for good."}},
 }
-const ORDER := ["seed", "stray", "quarry", "mirror", "leg_dawn", "leg_lion", "leg_queen", "leg_frost", "vault", "spring", "obs", "seat", "skerry", "rota", "lilies", "names", "eighth", "price", "sheet", "hart", "bell", "lamps"]
+const ORDER := ["seed", "stray", "quarry", "mirror", "leg_dawn", "leg_lion", "leg_queen", "leg_frost", "vault", "spring", "obs", "seat", "skerry", "rota", "lilies", "names", "eighth", "price", "sheet", "hart", "bell", "lamps", "wood", "tales"]
 
 # ---------------------------------------------------------------- state
 func st() -> Dictionary:
@@ -546,6 +566,7 @@ func day_tick(news: Array) -> void:
 	var told: Dictionary = G.s.get("story_told", {})
 	for id in ORDER:
 		if status(id) == "ready" and not told.has(id):
+			if not news.filter(func(n): return String(n).ends_with("a new storyline is waiting.")).is_empty(): break      # v4.1: one a morning. In the second week there were four at once
 			told[id] = true
 			var d: Dictionary = STORIES[id]
 			G.s.mail.append({"who": String(G.NPCS[d.who].n), "text": "Could you come and see me when you've a minute? There's something I'd like your help with. (New storyline: %s. Check your journal.)" % d.n})

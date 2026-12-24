@@ -1,4 +1,4 @@
-extends "res://world_fest.gd"
+extends "res://world_year.gd"
 # The overworld's test layer. world_core.gd holds the game itself (data, logic, drawing, HUD); this file
 # extends it with the screenshot presets (--shot=<name>) and the self-test (--selftest).
 # The scene attaches THIS script, so the game runs through here - core calls run_tests()/_setup_shot()
@@ -98,6 +98,28 @@ func _setup_shot() -> void:
 		if shot == "end_w": G.finale_fire = false; stage_clear(); G.s.time = 11.0; wedding_cs(); cs_i = 1; title_s = ""; cs_next()
 		return
 	if shot == "seedlate": G.s.day = 12; G.s.gold = 400; G.s.intro = true; G.s.ch1_done = true; enter_room("market"); shop_seeds(); return      # dev: the seed list two days before summer
+	if shot.begins_with("yr_"):      # dev: --shot=yr_<oak0|oak4|meet|pair|stump|home|tale_ID|own|lamp|go|gust|found|back>
+		G.s.ch1_done = true; G.s.intro = true; G.s.hero_name = "Jon"; G.s.wx = 0; room = ""; var yq: String = shot.substr(3); var au: bool = yq.left(3) in ["oak", "mee", "pai", "stu"]
+		G.s.day = G.SEASON_DAYS * (2 if au else 3) + 4; G.s.time = 16.0 if au else 19.5; npc_init()
+		if au:
+			St.st()["wood"] = {"st": 1, "t0": 1, "n": 0}; G.s["oak_n"] = {"oak0": 0, "oak4": 4}.get(yq, 7); P.pos = OAK + Vector2(-20, 70)
+			if yq in ["meet", "pair", "stump"]: St.st()["wood"] = {"st": 2, "t0": 1, "n": 0}
+			_build_solids(); cam_pos = P.pos; cam.position = cam_for(P.pos)
+			if yq == "meet": wood_meet()
+			if yq == "pair": wood_meet(); cs = []; cs_on_done = Callable(); mode = "play"; cam_over = false; wood_who()
+			if yq == "stump": St.st()["wood"] = {"st": 3, "t0": 1, "n": 0, "done": true}; G.s["wood"] = [["odo", "wick"], ["pip", "fenn"]]; _build_solids()
+			return
+		if yq == "door": G.s["wood"] = [["odo", "wick"], ["pip", "fenn"]]; P.pos = Vector2(HOME_DOORS["wick"]) + Vector2(0, 50); cam_pos = P.pos; cam.position = cam_for(P.pos); return
+		if yq == "home": G.s["wood"] = [["odo", "wick"], ["pip", "fenn"]]; G.s.time = 21.5; npc_init(); room = "hm_wick"; P.pos = Vector2(640, 540); return
+		if yq.begins_with("tale_") or yq in ["own", "lamp"]:
+			St.st()["tales"] = {"st": 1, "t0": 1, "n": 0}; G.s["tale_n"] = TELLERS.find(yq.substr(5)) if yq.begins_with("tale_") else 10; room = "inn"; G.set_flag("inn_seen"); cam.position = Vector2(640, 360)
+			if yq == "lamp": G.set_flag("tales_done"); St.st().tales.done = true; P.pos = Vector2(640, 520); return
+			tale_go(); if yq == "own": tale_play_to_menu()
+			return
+		wn_go("lamp" if yq == "back" else "flask"); mode = "play"; wn.h = 19.5; wn.t = 2.75 if yq == "gust" else 7.0; toast_t = 0.0
+		P.pos = {"go": Vector2(600, 1420), "gust": Vector2(800, 1010), "found": PIP_AT + Vector2(70, 20), "back": Vector2(560, 700)}[yq]
+		if yq == "back": wn.st = "back"; for i5 in 24: wn.trail.append(Vector2(560 - 0, 700 - (24 - i5) * 8.0))
+		cam_pos = P.pos; cam.position = cam_for(P.pos); return
 	if shot.begins_with("turn_"):      # dev: --shot=turn_<0-3>_<say|title>
 		G.s.ch1_done = true; G.s.intro = true; G.s.hero_name = "Jon"; var tq: PackedStringArray = shot.split("_"); G.s.day = G.SEASON_DAYS * int(tq[1]) + 1 + (G.YEAR_DAYS if tq[1] == "0" else 0); G.s.time = 6.5; G.s.wx = 0
 		season_turn(); cs[1].f.call(); fade_to = 0.0; fade = 0.0; P.pos = HOUSE_DOOR + Vector2(60, 90); cam_pos = HOUSE_DOOR + Vector2(60, 90); cam.position = cam_pos
@@ -2564,6 +2586,7 @@ func run_tests() -> void:
 	test_picks()
 	test_fortnight()
 	test_fests()
+	test_year()
 	test_polish()
 	test_totems()
 	# v2.1: the farm's end of the pass is a way up, not a mine
@@ -6296,6 +6319,7 @@ func fortnight(style: int, days: int = 14, say: bool = true) -> Array:
 				secs += 7.0; if r.randf() < 0.65: G.inv_add("crops", G.fish_roll_pond(r), 1); G.stat_add("fish")
 		if style == 2 and G.s.ch1_done and secs < 800.0:
 			var st: int = maxi(1, int(G.s.mine_best) - int(G.s.mine_best) % 5); G.fight = {"mode": "mine", "floor": st, "start": st, "cleared": st + 2 + (1 if d > 6 else 0), "gold": 20}; G.finish_fight(true, 8, 5); secs += 420.0
+		if style == 3: year_day(d, new, seen)
 		G.sell_crops()
 		if int(G.s.ore) > 6 and style == 2: G.s.gold += G.ore_value(mini(10, int(G.s.ore) - 5)); G.ore_mark(mini(10, int(G.s.ore) - 5)); G.s.ore = 5
 		# spend: the first thing on the list they can afford and keep seed money
@@ -6315,6 +6339,43 @@ func fortnight(style: int, days: int = 14, say: bool = true) -> Array:
 		G.new_day()
 	G.pack_unbounded = true; return log
 
+# somebody who does a bit of everything (style 3, v4.1): goes to one new place a day once it's open, a run down the Descent every other
+# day, wakes the circles, and does one step of one storyline a day. What's new to them each day, over a year
+const YR_PLACES := [["inn_seen", "", 3], ["thorn_seen", "", 4], ["under_seen", "land1", 9], ["hart_seen", "", 6], ["cove_seen", "", 8], ["obs_seen", "", 9], ["bell_rung", "", 12], ["stones_found", "", 13], ["fen_seen", "b1", 5], ["quarry_seen", "st_quarry", 8],
+	["hollow_seen", "e1", 10], ["ridge_seen", "e2", 14], ["waste_seen", "e3", 18], ["lantern_lit", "", 15], ["vow_seen", "b4", 20], ["boathouse_seen", "", 12], ["vale_seen", "land4", 24], ["hollow_dry", "e1", 14], ["noon_seen", "e3", 22], ["fallcave_seen", "e2", 18], ["skerry_seen", "lass_afloat", 20], ["pip_vault_rumour", "b1", 10], ["carvers_seen", "st_quarry", 20]]
+func yr_open(w: String) -> bool:
+	match w:
+		"": return true
+		"b1", "b4": return int(G.s.bosses) >= int(w.right(1))
+		"e1", "e2", "e3": return bool(G.s.elems[int(w.right(1))])
+		"st_quarry": return St.status("quarry") == "done"
+	return G.flag_get(w)
+func year_day(d: int, new: Array, seen: Dictionary) -> void:
+	for p in YR_PLACES:
+		if not G.flag_get(p[0]) and d + 1 >= int(p[2]) and yr_open(p[1]): G.set_flag(p[0]); new.append("PLACE " + String(p[0])); break
+	if d >= 5 and d % 2 == 1 and int(G.s.descent_best) < 40:
+		for _k in (2 if int(G.s.descent_best) < 20 else 1): G.s.descent_best = int(G.s.descent_best) + 1; G.stat_add("floors")
+		var b: int = mini(8, int(G.s.descent_best) / 5)
+		if b > int(G.s.bosses): G.s.bosses = b; new.append("GUARDIAN %d" % b); if b <= 4: G.s.chapter = b + 2
+	for i in range(1, 4): if not G.s.elems[i] and int(G.s.chapter) >= i + 2: G.s.elems[i] = true; G.s.runes[i] = true; new.append("CIRCLE %d" % i); break
+	if finale_ready(): G.set_flag("ending"); new.append("THE ENDING")
+	if d % 6 == 4 and d > 8: for i2 in range(1, 5): if not G.flag_get("land%d" % i2): G.set_flag("land%d" % i2); new.append("FIELD %d" % i2); break
+	for id in St.ORDER: if St.status(id) == "ready": St.start(id); new.append("begins: " + String(St.STORIES[id].n)); break
+	var now_first: Array = St.ORDER.filter(func(k): return St.STORIES[k].has("se")) + St.ORDER.filter(func(k): return not St.STORIES[k].has("se"))      # what belongs to this season comes first
+	for id2 in now_first:      # the step they're nearest to: one a day, and a wait is a wait
+		if St.status(id2) == "active" and String(St.stage(id2).do) != "wait" and not (id2 == "tales" and St.stage_i(id2) == 1):
+			if int(seen.get("sd" + id2, -9)) > d - 2: continue
+			seen["sd" + id2] = d; var fin: String = St.advance(id2); if id2 == "wood" and St.status("wood") == "done": G.s["wood"] = [["odo", "wick"], ["pip", "fenn"]]; G.set_flag("wood_shared")
+			new.append(("FINISHED " if St.status(id2) == "done" else "step: ") + String(St.STORIES[id2].n)); break
+	for w in G.WORK_ORDER:
+		if G.work_open(w) and not seen.has("w" + w): seen["w" + w] = d; new.append("work opens: " + w); break
+	for w2 in G.WORK_ORDER:
+		if seen.has("w" + w2) and not G.work_done(w2) and d - int(seen["w" + w2]) >= 7: G.set_flag("work_" + w2); new.append("WORK DONE: " + w2); break
+	if G.season() == 3 and St.status("tales") == "active" and St.stage_i("tales") == 1 and G.fest_key() == "" and G.day_of_season() != 8: G.s["tale_n"] = int(G.s.get("tale_n", 0)) + 1; St.bump("tales"); new.append("TALE %d" % int(G.s.tale_n)); if St.status("tales") == "done": G.set_flag("tales_done")
+	if G.season() == 3 and G.day_of_season() == 8: G.set_flag("wn_done"); new.append("THE WHITE NIGHT")
+	if G.season() == 3 and not G.s.get("wood", []).is_empty() and not seen.has("lodg"): seen["lodg"] = 1; new.append("they've moved in")
+	for h in G.HOMES: if G.home_open(h) and not seen.has("hm" + h): seen["hm" + h] = 1; new.append("home: " + h); break
+
 func tale_play_to_menu() -> void:
 	var n := 0
 	while mode == "dlg" and n < 60: n += 1; dlg_i = dlg.size(); mode = "play"; var cb := dlg_done; dlg_done = Callable(); if cb.is_valid(): cb.call()
@@ -6329,6 +6390,107 @@ func tale_play(pick: int) -> int:
 		elif cs[cs_i].t == "say": cs_next()
 		else: cs_t = 99.0; cs_tick(0.016)
 	return asked
+
+func test_year() -> void:      # v4.1: the wood, the tales, the white night, the letters
+	G.fresh(); G.s.intro = true; G.s.ch1_done = true; room = ""; mode = "play"; G.s.wx = 0; Tr.instant = true
+	for n in G.NPCS: G.s.friend[n] = 60
+	# the wood
+	G.s.day = G.SEASON_DAYS + 5; check("wood: not in summer", St.status("wood") == "locked"); G.s.day = G.SEASON_DAYS * 2 + 2; G.s.time = 12.0; check("wood: there in autumn", St.status("wood") == "ready"); npc_init()
+	St.start("wood"); St.advance("wood"); _build_solids(); check("wood: the oak's down, and in the way", oak_down() and out_blocked(OAK + Vector2(-20, -8)) and not out_blocked(OAK + Vector2(-20, 40)))
+	P.pos = OAK + Vector2(-20, 40); check("wood: you can get at it", String(find_target().get("id", "")) == "yr:oak"); var goes := 0
+	while oak_n() < OAK_LOADS and goes < 9:
+		goes += 1; G.s.en = 90.0; G.s.time = 12.0; interact({"id": "yr:oak"})
+		for k in 3: tale_play_to_menu(); check("wood: swing %d.%d" % [goes, k], mode == "fish" and String(fs.get("ev", "")) == "hand"); fs.cur = fs.zone; fair_press()
+		tale_play_to_menu()
+	check("wood: four goes, seven loads", goes == 4 and oak_n() == 7 and G.flag_get("oak_split") and wood_flag("wood_shared")); check("wood: it cost you", float(G.s.en) < 90.0)
+	P.pos = OAK + Vector2(0, 40); check("wood: call them", String(find_target().get("id", "")) == "yr:pile"); interact({"id": "yr:pile"}); var asked := 0; var backed := false; var gd := 0
+	while gd < 900 and not G.flag_get("wood_shared"):
+		gd += 1
+		if mode == "menu":
+			if not backed: backed = true; mode = "play"; vx_tick(0.1); check("wood: you can't not answer", mode == "menu"); continue
+			var wants: Array = ["odo", "wick", "fenn", "marta"]; var ix: int = -1
+			for q in menu_items.size(): if String(menu_items[q].id) == wants[asked]: ix = q
+			check("wood: %s is on the list" % wants[asked], ix >= 0 and menu_items.size() == 9 - asked); asked += 1; menu_pick(ix)
+		elif mode == "dlg": tale_play_to_menu()
+		elif mode == "cs": cs_step()
+		else: break
+	play_out()
+	check("wood: two people have moved", asked == 4 and G.s.wood == [["odo", "wick"], ["fenn", "marta"]] and St.status("wood") == "done" and not stage_on)
+	check("wood: some pairs were waiting to happen", pair_good("wick", "odo") and not pair_good("fenn", "marta")); check("wood: nobody's moved yet", lodge("odo") == "")
+	for k in GOOD:
+		for w in String(k).split("|"): check("wood: %s has something to say about %s" % [w, k], pair_say(w, k.split("|")[0], k.split("|")[1]) != "" and GOOD[k].any(func(r): return nm(w).begins_with(String(r[0]).split(" ")[0])))
+	G.s.day = G.SEASON_DAYS * 3 + 3; G.s.time = 21.5; npc_init(); check("wood: come winter they have", lodge("odo") == "wick" and npc_home("odo") == "h_wick" and npc_at("odo") == "home" and not host_in("odo") and host_in("wick"))
+	for h in G.HOMES:
+		room = "hm_" + String(h); var gp: Vector2 = guest_at(h); check("wood: there's room to stand at %s's" % h, not room_blocked(gp) and gp.distance_to(HOME_ROOMS[h].host) > 80.0)
+	room = "hm_wick"; P.pos = guest_at("wick"); check("wood: Odo's at Wick's", String(find_target().get("id", "")) == "npc:odo"); room = "hm_odo"; P.pos = HOME_ROOMS.odo.host; check("wood: and not at his", String(find_target().get("id", "")) != "npc:odo"); room = ""
+	mode = "play"; npc_talk("odo"); check("wood: he tells you how it's going", mode == "dlg" and String(dlg[0].text).contains("cup")); tale_play_to_menu(); mode = "play"
+	npc_talk("marta"); check("wood: so does she", mode == "dlg" and String(dlg[0].text) == HABIT["fenn"]); tale_play_to_menu(); mode = "play"
+	G.s.day = G.YEAR_DAYS + 2; npc_init(); check("wood: they go home in spring", npc_home("odo") == "h_odo"); G.s.day = G.SEASON_DAYS * 3 + 2; G.s.time = 19.0
+	# the tales
+	check("tales: Ashe asks in winter", St.status("tales") == "ready"); St.start("tales"); St.advance("tales"); npc_init()
+	check("tales: everybody's got one", TELLERS.size() == G.NPCS.size() and TELLERS.all(func(k): return TALES.has(k) and G.NPCS.has(k)) and own_tales().size() >= 3)
+	var nights := 0
+	while St.status("tales") == "active" and nights < 14:
+		nights += 1; room = "inn"; mode = "play"; G.s.time = 17.0; if nights == 1: check("tales: not before six", tale_now() == "")
+		G.s.time = 19.0; P.pos = Vector2(706, 414); check("tales: night %d, there's a chair" % nights, String(find_target().get("id", "")) == "yr:tale"); check("tales: %d of them listening" % nights, inn_guests().size() == 5 and not tale_now() in inn_guests())
+		interact({"id": "yr:tale"}); play_out()
+		check("tales: one a night", tale_now() == "" and tl == ""); G.s.day += 2 if G.day_of_season() == G.FEST_DAY - 1 else 1
+	check("tales: eleven nights, and the last was yours", nights == 11 and G.flag_get("tales_done") and St.status("tales") == "done" and G.s.tale_own.size() == 3)
+	P.pos = Vector2(706, 414); G.s.en = 20.0; check("tales: a chair of your own", String(find_target().get("id", "")) == "yr:seat"); interact({"id": "yr:seat"}); check("tales: once a day", float(G.s.en) == 45.0 and not seat_ok())
+	# the white night
+	room = ""; mode = "play"; G.s.day = G.SEASON_DAYS * 3 + 7; G.s.time = 18.0; check("white: not before the 8th", not wn_due()); G.s.day += 1; check("white: the 8th", wn_due()); G.s.time = 12.0; check("white: not till it's dark", not wn_due()); G.s.time = 18.0
+	for run in 2:
+		G.s.flags.erase("wn_done"); room = ""; P.pos = Vector2(1240, 2600); mode = "play"; wn_start(); tale_play_to_menu(); check("white: what do you take", mode == "menu" and menu_items.size() == 3); menu_pick(run); check("white: up the pass", room == "pass" and wn_on() and not pass_blocked(P.pos)); mode = "play"; Tr.finish()
+		if run == 1:
+			P.pos = Vector2(800, 1640); var lt := 0.0
+			while wn_on() and lt < 80.0: lt += 0.1; wn_tick(0.1)
+			check("white: stand about and you lose (%.0f s)" % lt, G.flag_get("wn_lost") and room == "guild" and lt > 14.0 and lt < 60.0); tale_play_to_menu(); break
+		# walk it: a flood of the ground says how far it is, and the lamps say whether anybody could
+		var fw2: Array = [PIP_AT, PASS_GUILD + Vector2(0, 40)]; var worst := 1.0
+		for leg in 2:
+			var path: Array = pass_way(P.pos, fw2[leg]); check("white: there's a way (leg %d, %d steps)" % [leg, path.size()], path.size() > 10)
+			var low2 := false
+			for q in path:
+				P.pos = q
+				if wn_near(q) and low2:
+					while float(wn.w) < 0.98: wn_tick(0.05)
+				wn_tick(24.0 / (200.0 * mount_mult())); worst = minf(worst, float(wn.w)); low2 = float(wn.w) < 0.75
+				if not wn_on(): break
+			check("white: got there (leg %d)" % leg, wn_on())
+			if not wn_on(): break
+			if leg == 0: check("white: there's Pip", String(find_target().get("id", "")) == "yr:pip"); interact({"id": "yr:pip"}); tale_play_to_menu(); mode = "play"; check("white: now home", String(wn.st) == "back")
+			else: P.pos = PASS_GUILD + Vector2(0, 40); check("white: the guild door", String(find_target().get("id", "")) == "yr:door"); interact({"id": "yr:door"}); tale_play_to_menu(); mode = "play"
+		check("white: cold, but it can be done (%.2f at the worst)" % worst, worst > 0.05 and worst < 0.8); check("white: everybody's back", G.flag_get("wn_done") and not G.flag_get("wn_lost") and room == "guild" and wn.is_empty())
+	room = ""; mode = "play"; tl = ""
+	# the letters, and a year with something in it
+	G.fresh(); G.s.day = 16; G.place_mail(); check("letters: Odo writes about the fen", G.s.mail.any(func(m): return String(m.text).contains("There's a fen"))); G.s.day = 30; G.place_mail(); check("letters: not about the ridge till you can get there", not G.s.mail.any(func(m): return String(m.text).contains("goat track")))
+	var lg: Array = fortnight(3, 56, false); var quiet_d: Array = lg.filter(func(e): return e.new.is_empty()).map(func(e): return e.d); check("year: something new every day of it (not %s)" % str(quiet_d), quiet_d.is_empty())
+	var big: Array = lg.slice(28).filter(func(e): return e.new.any(func(x): return x.begins_with("TALE") or x.begins_with("FINISHED") or x.begins_with("PLACE") or x.begins_with("THE ") or x.begins_with("GUARDIAN") or x.begins_with("begins") or x.begins_with("DAY") or x.begins_with("FAIR") or x.begins_with("they") or x.begins_with("FIELD") or x.begins_with("STORY")))
+	print("BALANCE year: %d of the last 28 days have something of their own" % big.size()); check("year: autumn and winter aren't leftovers (%d of 28)" % big.size(), big.size() >= 18)
+	G.fresh(); room = ""; mode = "play"; npc_init(); _build_solids()
+
+func cs_step() -> void:
+	if String(cs[cs_i].t) == "say": cs_next()
+	else: cs_t = 99.0; cs_tick(0.016)
+func play_out() -> void:      # read it all, pick the first thing every time
+	var n := 0
+	while mode in ["cs", "dlg", "menu"] and n < 400:
+		n += 1
+		if mode == "cs": cs_step()
+		elif mode == "menu": menu_pick(0)
+		else: tale_play_to_menu()
+
+func pass_way(a: Vector2, b: Vector2) -> Array:      # the shortest walk across the pass, in 24px steps
+	var st := 24.0; var s0 := Vector2i((a / st).round()); var goal := Vector2i((b / st).round()); var from := {s0: s0}; var q: Array = [s0]; var hit := Vector2i(-1, -1)
+	while not q.is_empty():
+		var c: Vector2i = q.pop_front()
+		if (Vector2(c - goal)).length() < 3.1: hit = c; break
+		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var n: Vector2i = c + d
+			if not from.has(n) and not pass_blocked(Vector2(n) * st): from[n] = c; q.append(n)
+	var out: Array = []
+	while hit != Vector2i(-1, -1) and from[hit] != hit: out.push_front(Vector2(hit) * st); hit = from[hit]
+	return out
 
 func test_fests() -> void:      # v4.0: the four festivals
 	for i in 4:
