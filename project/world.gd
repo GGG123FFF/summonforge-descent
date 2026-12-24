@@ -820,6 +820,23 @@ const MG := 16.0
 func m_cell(p: Vector2) -> Vector2i: return Vector2i(int(p.x / MG), int(p.y / MG))
 
 # breadth-first walk distances (px) from one point over everything you can stand on
+# --walkmask=<dir>: a picture of every outdoor place, a pixel to 8: white you can stand, black you can't. tools/walkmap.py lays it
+# over tools/sweep_zone.sh's pictures, which is how you find ground that looks open and isn't
+func run_walkmask(dir: String) -> void:
+	for z in [["valley", W, H], ["temple", TMAP.size.x, TMAP.size.y], ["cinder", CMAP.size.x, CMAP.size.y], ["pass", PASS_W, PASS_H], ["thorn", TH.x, TH.y], ["cove", CV.x, CV.y], ["ridge", HR.x, HR.y], ["hollow", SH.x, SH.y], ["quarry", OG.x, OG.y], ["waste", AW.x, AW.y],
+		["hart", HT.x, HT.y], ["glade", 1280.0, 720.0], ["orchard", 1280.0, 720.0], ["pasture", 1280.0, 720.0], ["fen", 1280.0, 720.0], ["harbour", 1280.0, 720.0], ["isle", 1280.0, 720.0], ["skerry", 1280.0, 720.0]]:
+		G.fresh(); G.s.intro = true; room = ""; mode = "play"; flying = false; mounted = -1; G.s.time = 9.0; G.s.wx = 0; G.s.ch1_done = true; G.s.day = 20; G.s.elems = [true, true, true, true]
+		for zf in ["quarry_bridge", "quarry_open", "thorn_open", "thorn_cut", "pass_hoist", "ridge_line", "ridge_ladder", "work_beacon", "hollow_dry", "hollow_stair", "sun_floor", "glass_stair", "quarry_tram", "hart_followed", "cove_boat", "lantern_lit"]: G.set_flag(zf)
+		_build_solids(); var o := Vector2.ZERO; var nm: String = z[0]
+		if nm == "temple": o = TMAP.position
+		elif nm == "cinder": o = CMAP.position
+		elif nm == "pass": enter_pass_now()
+		elif nm != "valley": enter_room_now(nm)
+		var im := Image.create(int(float(z[1]) / 8.0), int(float(z[2]) / 8.0), false, Image.FORMAT_L8)
+		for y in im.get_height():
+			for x in im.get_width(): if not blocked(o + Vector2(float(x) * 8.0 + 4.0, float(y) * 8.0 + 4.0)): im.set_pixel(x, y, Color.WHITE)
+		im.save_png("%s/%s_mask.png" % [dir, nm]); print("WALKMASK ", nm, " ", im.get_size())
+
 func m_flood(from: Vector2, box: Rect2) -> Dictionary:
 	var dist := {}
 	var c0 := m_cell(from)
@@ -2449,6 +2466,7 @@ func run_tests() -> void:
 	check("mountain blocks, mine door reachable", blocked(Vector2(1280, 200)) and not blocked(MINE_DOOR + Vector2(0, 40)))
 	test_temple()
 	test_town()
+	test_out_land()
 	test_totems()
 	# v2.1: the farm's end of the pass is a way up, not a mine
 	check("foot of the pass: a picture for every season", Art.tex("foothill.png") != null and Art.tex("foothill_a.png") != null and Art.tex("foothill_w.png") != null)
@@ -6130,6 +6148,32 @@ func test_temple() -> void:
 	G.s = keep; room = ""; mode = "play"; rebuild_fences(); _build_solids()
 
 # ---------------------------------------------------------------- v3.1: Lower Town, and the Cinder Stair on its own
+func test_out_land() -> void:
+	var keep: Dictionary = G.s.duplicate(true); G.s.ch1_done = true; G.s.time = 12.0; G.s.wx = 0
+	for r in OUT_LAND:
+		room = ""; enter_room(r); mode = "play"
+		var pts: PackedVector2Array = out_land(r); var box := Rect2(pts[0], Vector2.ZERO); var open: int = 0; var all: int = 0
+		for p in pts: box = box.expand(p)
+		check("out land: %s starts you on your feet" % r, not room_blocked(P.pos))
+		check("out land: %s is a good deal bigger than a room" % r, box.size.x * box.size.y > (RM_X1 - RM_X0) * (RM_Y1 - RM_Y0) * 1.0 and box.end.y <= 640.0)
+		# all of it in one piece: nothing fenced off by a trunk or a rock
+		var seen := {}; var q: Array = [Vector2i((P.pos / 16.0).round())]; seen[q[0]] = true; var qi: int = 0
+		while qi < q.size():
+			var c: Vector2i = q[qi]; qi += 1
+			for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]: if not seen.has(c + d) and not room_blocked(Vector2(c + d) * 16.0): seen[c + d] = true; q.append(c + d)
+		for y in range(int(box.position.y / 16.0) + 1, int(box.end.y / 16.0)):
+			for x in range(int(box.position.x / 16.0) + 1, int(box.end.x / 16.0)): if not room_blocked(Vector2(x, y) * 16.0): all += 1; open += int(seen.has(Vector2i(x, y)))
+		check("out land: %s, you can get to all of it (%d of %d)" % [r, open, all], open >= all - 2 and all > 200)
+		if WILD_NODES.has(r): for p in WILD_NODES[r] + WILD_SECRETS[r]:
+			var ok: bool = false
+			for a in 12: ok = ok or seen.has(Vector2i(((Vector2(p) + Vector2.from_angle(TAU * float(a) / 12.0) * 34.0) / 16.0).round()))
+			check("out land: %s, you can get to what grows at %s" % [r, str(p)], ok)
+	for r in OUT_LAND: room = r; check("out land: %s has an edge on every side" % r, [Vector2(-40, 540), Vector2(1320, 540), Vector2(640, 700), Vector2(640, 200)].all(func(p): return room_blocked(p)))
+	room = "orchard"; check("orchard: a trunk's solid and you can walk behind it", room_blocked(Vector2(340, 306)) and not room_blocked(Vector2(340, 280)) and room_pieces("orchard").size() == 15)
+	room = "glade"; check("glade: round the back of the old oaks", not room_blocked(Vector2(330, 300)) and room_blocked(Vector2(330, 340)))
+	room = ""; check("quay: the grass behind the houses is grass", not blocked(Vector2(4300, 4030)) and not blocked(Vector2(3270, 3862)))
+	G.s = keep; mode = "play"; npc_init()
+
 func test_town() -> void:
 	var keep: Dictionary = G.s.duplicate(true); room = ""; mode = "play"; G.s.ch1_done = true; G.s.wx = 0
 	check("town: the Cinder Stair's off the valley, and the map tab knows it", CMAP.position.x > W and area_of(GATE) == "cinder" and in_cinder(GATE) and not in_cinder(Vector2(1280, 4000)) and map_pt(GATE).x < W and map_pt(GATE).y < H and area_of(Vector2(1280, 4000)) == "village")

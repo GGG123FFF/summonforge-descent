@@ -425,3 +425,9 @@ Not ported yet (export skips them): Terrain (tr_*) and Set traps (set_*), the Va
 - **The Harbour Road's river bank** can be walked on (`harbour_walk`): it looked open and wasn't.
 - Drawing: woodland shade fades out at clearings (`SHADE_RIM`), river banks are redrawn over the harbour's turf, harbour snow is as deep as the village's, the goal arrow is outlined.
 - `tools/bake_town.py` makes town.png (tn_bell, tn_frame) and sfx/bell_low.ogg. Shots: `--story=ID,STAGE`, `--haul`, and `--at=` now work with at_X_Y.
+
+## v3.3: ground that looks open is open
+- **`OUT_LAND`** (world_core, above `room_blocked`): the walkable outline of the pasture, orchard, glade, fen and harbour, traced from the paintings. They used to share the indoor `RM_*` box. Each stops at y 630, where the hotbar starts. `HB_THINGS` are what's painted on the harbour beach.
+- **`TRUNKS`**: pieces that are trees. Only the trunk is solid, and the tree thins to half when you're behind it. The orchard's fifteen trees are `room_pieces("orchard")` now, not part of the painting.
+- `on_shore` runs up to the tree line behind the quay's houses; the lawn by the first bell is walkable.
+- **Finding more of these**: `world.tscn -- --walkmask=<dir>` writes a mask per outdoor place; put half-size sweeps (`tools/sweep_zone.sh`) in the same folder and run `python3 -I tools/walkmap.py <dir>`: red is shut, yellow is shut but looks like ground. Judge by eye: it over-reports dark woodland. `test_out_land` checks each place is in one piece and everything that grows can be reached.

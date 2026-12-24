@@ -1039,7 +1039,7 @@ func quay_top(x: float) -> float:
 	return 4052.0 + 20.0 * sin(x * 0.011) + 12.0 * sin(x * 0.029 + 2.0)
 
 func on_shore(p: Vector2) -> bool:
-	return QUAY_LAND.has_point(p) and p.y > quay_top(p.x) and (p.x > 3700.0 or p.y > 4180.0 or harbour_road_d(p) < 60.0)
+	return QUAY_LAND.grow_individual(0, 60, 0, 0).has_point(p) and p.y > quay_top(p.x) - 52.0 and (p.x > 3700.0 or p.y > 4180.0 or harbour_road_d(p) < 60.0)
 
 # where the sand ends and the sea begins, wandering along the shore
 func sea_y(x: float) -> float:
@@ -1047,7 +1047,7 @@ func sea_y(x: float) -> float:
 
 func harbour_walk(p: Vector2) -> bool:
 	if quay_wall_blocks(p): return false
-	if LOWER_WAY.has_point(p): return true
+	if LOWER_WAY.has_point(p) or Rect2(3170, 3848, 280, 60).has_point(p): return true      # (the lawn north of it, too, where the first bell hangs)
 	if harbour_road_d(p) < 44.0: return true
 	# v3.2: the grass between the road and the river. It always looked like you could walk on it
 	if p.y < 4180.0 and p.x > 3440.0 + (p.y - 3640.0) * 0.18 and harbour_road_d(p) < 124.0 and river_d(p) < 84.0: return true

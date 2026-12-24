@@ -143,7 +143,7 @@ for SEA in ('', '_a', '_w'):
             x, y = 340 + t * 155 + row * 26, 300 + row * 112
             if not w:
                 for _ in range(7): a, b = x + r.uniform(-44, 44), y + r.uniform(4, 26); c = [(194, 58, 46), (200, 162, 50), (142, 42, 58)][(t + row) % 3]; q = ImageDraw.Draw(im); q.rectangle([a // 2 * 2, b // 2 * 2, a // 2 * 2 + 5, b // 2 * 2 + 5], fill=(40, 40, 24)); q.rectangle([a // 2 * 2, b // 2 * 2, a // 2 * 2 + 4, b // 2 * 2 + 3], fill=c)
-            i = pc(['cl_apple', 'cl_pear', 'cl_cherry'][(t + row) % 3], 1.25, (t * 3 + row) % 2 == 0); put(im, snowy(i) if w else i, x, y + 12)
+            # the trees themselves are drawn by the game (room_pieces "orchard" in world_core.gd), at (x, y + 12), so you can walk behind them
     woods(im, 25, [('cl_apple', 1.1), ('cl_pear', 1.05), ('cl_oak1', 1.1), ('cl_cherry', 1.1)], winter=w, back=0, side=196)
     put(im, 'cl_log1', 980, 590, 1.0); save(im, 'orchard' + SEA)
 # ---- Thistledown Pasture: open ground, the fell behind it, the millpond

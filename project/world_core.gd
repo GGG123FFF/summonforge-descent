@@ -764,6 +764,7 @@ func _ready() -> void:
 		perf_on = true
 		call("_perf_setup")
 		return
+	for wk0 in a: if wk0.begins_with("--walkmask="): call("run_walkmask", wk0.substr(11)); get_tree().quit(0); return      # dev: where you can stand, a picture per place
 	if "--measure" in a:
 		call("run_measure")   # dev: zone sizes and walk times, world.gd
 		get_tree().quit(0)
@@ -879,7 +880,7 @@ func _build_solids() -> void:
 		Rect2(0, 3576, 1206, 34), Rect2(1354, 3576, 1476, 34), Rect2(2970, 3576, HB_OPEN.x - 2970.0, 34),      # (and v3.1: at the end of Garden Lane) Rect2(HB_OPEN.y, 3576, W - HB_OPEN.y, 34),
 		Rect2(CMAP.position.x, CINDER_Y0, CIN_X0 - CMAP.position.x, H - CINDER_Y0), Rect2(CIN_X1, CINDER_Y0, CMAP.end.x - CIN_X1, H - CINDER_Y0),   # the ravine walls
 		Rect2(CMAP.position.x, CIN_END, CMAP.size.x, H - CIN_END), Rect2(CMAP.position.x, 3560, CMAP.size.x, 60),   # the lip of the lava lake below the Gate Court, and the gate shut behind you
-		Rect2(0, LOW_Y1, HB_X0, H - LOW_Y1), Rect2(3192, 3610, HB_X0 - 3192.0, 278), Rect2(3192, 3968, HB_X0 - 3192.0, 440),   # below Lower Town, and the wood on its east side either side of the lane to the river
+		Rect2(0, LOW_Y1, HB_X0, H - LOW_Y1), Rect2(3192, 3610, HB_X0 - 3192.0, 226), Rect2(3192, 3968, HB_X0 - 3192.0, 440),   # below Lower Town, and the wood on its east side either side of the lane to the river
 		Rect2(0, BAND_Y0, W, BAND_Y1 - BAND_Y0),   # forest wall: farm and village are separate areas, joined by two gates
 	]
 	for pi in int(G.s.get("ranch", 0)) + 1:
@@ -2911,6 +2912,8 @@ func room_pieces(r: String) -> Array:
 			for hi in G.HIVES: a.append(["a12_hive%d" % (2 if G.hive_ready(hi) else (1 if G.hive_built(hi) else 0)), 356 + hi * 98, 450 + (18 if hi % 2 == 1 else 0), 1.8, true])
 			a.append(["tf_fnt%d" % (1 if int(G.s.get("spring_day", -1)) == int(G.s.day) else 0), 870, 470, 1.6, true])
 			a.append(["a11_log", 330, 570, 1.6, false]); a.append(["a11_flowers", 980, 560, 1.6, false])
+		"orchard":      # fifteen trees in three crooked rows: they were in the painting until v3.3, and you walked over the top of them
+			for row in 3: for t in 5: a.append([["cl_apple", "cl_pear", "cl_cherry"][(t + row) % 3], 340 + t * 155 + row * 26, 312 + row * 112, 1.25, true])
 		"barn":
 			a.append(["cr_shelfL", 380, 336, 2.0, true]); a.append(["cr_shelfS", 490, 332, 2.0, true]); a.append(["wk_board", 640, 352, 1.0, true]); a.append(["tf_feed", 860, 350, 2.0, true])
 			a.append(["pk_sacks", 970, 470, 2.0, true]); a.append(["pk_pots", 320, 560, 1.3, true]); a.append(["pk_sacks", 366, 574, 1.0, false])
@@ -3019,16 +3022,37 @@ func cross_temple_now(into: bool) -> void:
 	toast("The Lost Temple" if into else "Hearthfield farm", 2.0)
 	autosave()
 
+# v3.3: where you can walk in the outdoor places that fit on one screen. They used to share the indoor rooms' box (RM_*), a
+# 720 x 290 patch in the middle of ground that was plainly open all round it. These follow what's painted (tools/bake_rooms.py,
+# bake_harbour.py), and stop at y 630, where the hotbar starts. tools/walkmap.py shows them over the pictures
+const OUT_LAND := {
+	"pasture": [Vector2(254, 228), Vector2(1026, 228), Vector2(1026, 630), Vector2(254, 630)],
+	"orchard": [Vector2(252, 262), Vector2(1030, 262), Vector2(1044, 330), Vector2(1036, 430), Vector2(1008, 500), Vector2(996, 560), Vector2(1020, 630), Vector2(262, 630), Vector2(222, 590), Vector2(208, 520), Vector2(226, 440), Vector2(238, 350)],
+	"glade": [Vector2(276, 242), Vector2(1004, 242), Vector2(1030, 300), Vector2(1036, 370), Vector2(1004, 440), Vector2(996, 540), Vector2(976, 630), Vector2(262, 630), Vector2(232, 560), Vector2(228, 440), Vector2(250, 340)],
+	"fen": [Vector2(318, 270), Vector2(960, 262), Vector2(984, 320), Vector2(1040, 380), Vector2(1000, 430), Vector2(986, 540), Vector2(960, 606), Vector2(724, 606), Vector2(700, 630), Vector2(590, 630), Vector2(566, 604), Vector2(330, 588), Vector2(262, 540), Vector2(262, 440), Vector2(300, 400), Vector2(286, 340)],
+	"harbour": [Vector2(24, 456), Vector2(1256, 456), Vector2(1256, 630), Vector2(24, 630)]}
+var _out_land := {}
+func out_land(r: String) -> PackedVector2Array:
+	if not _out_land.has(r): _out_land[r] = PackedVector2Array(OUT_LAND[r])
+	return _out_land[r]
+# what's painted on the beach either side: the net, the boat on its blocks, the pots, the log
+const HB_THINGS := [Rect2(96, 508, 142, 24), Rect2(16, 588, 216, 60), Rect2(1070, 524, 100, 26), Rect2(1154, 566, 100, 28), Rect2(1060, 582, 34, 30)]
+# piece: [how far its trunk is off centre, half its width], before scaling
+const TRUNKS := {"cl_apple": [0, 9], "cl_pear": [0, 10], "cl_cherry": [0, 9], "a11_oak": [0, 44], "a11_birch": [-18, 9], "a11_pine": [0, 11]}
+
 func room_blocked(p: Vector2) -> bool:
 	if room == "pass": return pass_blocked(p)
 	if ZONES.has(room): return vx_blocked(p)
-	if p.x < RM_X0 or p.x > RM_X1 or p.y < RM_Y0 or p.y > RM_Y1: return true
+	if OUT_LAND.has(room):
+		if not Geometry2D.is_point_in_polygon(p, out_land(room)) and not (room == "harbour" and p.y >= 300.0 and p.y < 456.0): return true      # (the pier has its own rule, below)
+	elif p.x < RM_X0 or p.x > RM_X1 or p.y < RM_Y0 or p.y > RM_Y1: return true
 	if vx_owns(room) and vx_blocked(p): return true
 	if room == "house" and bed_blocked(p): return true
 	if room == "glade" and (G.hs_open() or St.status("spring") == "active") and ((p - (HS_POS + Vector2(0, 8))) / Vector2(58, 40)).length() < 1.0: return true
 	if room == "harbour":
 		var onpier: bool = p.x >= 596.0 and p.x <= 684.0 or (p.y <= 350.0 and p.x >= 560.0 and p.x <= 720.0)
-		if p.y < 440.0 and not onpier: return true
+		if p.y < 456.0 and not onpier: return true
+		for q in HB_THINGS: if Rect2(q).has_point(p): return true
 		if p.distance_to(HB_ODO) < 26.0 and room_staffed(room) and P.pos.distance_to(HB_ODO) >= 26.0: return true
 	elif room == "fen" and fen_deep(p): return true
 	elif room == "isle":
@@ -3036,6 +3060,10 @@ func room_blocked(p: Vector2) -> bool:
 		if e.length() > 1.0: return true
 	for d in room_pieces(room):
 		if not d[4]: continue
+		if TRUNKS.has(d[0]):      # a tree: its trunk, not the whole width of its crown
+			var tk: Array = TRUNKS[d[0]]
+			if Rect2(float(d[1]) + (float(tk[0]) - float(tk[1])) * float(d[3]), float(d[2]) - 20.0, float(tk[1]) * 2.0 * float(d[3]), 22.0).has_point(p): return true
+			continue
 		var sz: Vector2 = Art.piece_size(d[0]) * float(d[3])
 		if Rect2(float(d[1]) - sz.x * 0.5 - 6.0, float(d[2]) - 22.0, sz.x + 12.0, 26.0).has_point(p): return true
 	var rd: Dictionary = ROOMS[room]
@@ -4478,7 +4506,12 @@ func draw_room(f: Font) -> void:
 			"ghost": draw_place(f)
 			"danibed": draw_in_bed(tms)
 			"vx": vx_draw_ds(e, f, tms)
-			"p": Art.piece(self, e.d[0], Vector2(e.d[1], e.d[2]), e.d[3])
+			"p":
+				var fd := Color.WHITE
+				if TRUNKS.has(e.d[0]):      # you, behind a tree: it thins so you don't lose yourself
+					var ts: Vector2 = Art.piece_size(e.d[0]) * float(e.d[3])
+					if P.pos.y < float(e.d[2]) and P.pos.y > float(e.d[2]) - ts.y * 0.92 and absf(P.pos.x - float(e.d[1])) < ts.x * 0.46: fd.a = 0.5
+				Art.piece(self, e.d[0], Vector2(e.d[1], e.d[2]), e.d[3], fd)
 			"note": Art.piece(self, "na_scroll", rd.np + Vector2(0, 2.0 + sin(tms / 500.0) * 1.5), 1.0)
 			"n": Art.person(self, G.npc_sheet(String(rd.npc)), rd.np + Vector2(0, 8), Vector2.DOWN, false, tms)
 			"me":
