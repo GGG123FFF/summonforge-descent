@@ -451,3 +451,9 @@ Not ported yet (export skips them): Terrain (tr_*) and Set traps (set_*), the Va
 - Missions: `"after": flag` hides one until the flag's set; `"give": [[seed, n]], "gives": text` pays in seeds-bag things; kinds "bits", "acre" (G.s.acre) and "plots".
 - Size: `--measure` prints the soil: 1,565 squares (3,521 tiles) without the vale, 292 (657 tiles) in it.
 - Tests: `test_acre`. Shots: `at_X_Y --plant` fills what can be tilled round you.
+
+## v3.5.1: the polish audit
+- How to audit an area: sweep it (`--shot=atlasz --atlasbox=x,y,w,h`, or tools/sweep_zone.sh), `--walkmask=<dir>`, tools/walkmap.py (yellow = looks open, isn't), then shots at play size in each season. `test_polish` holds what this one found.
+- No barrels or crates as set dressing, anywhere: use pk_sacks / pk_pots. The keg (a machine) keeps its art.
+- Vale: `vl_make_trees` stands the wood round it (nothing tall where a crown would hang over ground you use), `VL_THINGS` the set dressing. Acre: `AC_THINGS`. Underwood: `UW_THINGS`, `UW_ROOTS`. Temple: `tm_lawn` is the grass by the pool.
+- Fringe bushes are `sh_bush` (has autumn and winter art), not g_n_fibre2. Fen mist: two sheets, jittered, so it can't line up in rows.

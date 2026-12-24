@@ -215,11 +215,14 @@ func fen_mist(o: Vector2, t: float) -> void:
 	var tx: Texture2D = Art.tex("fen_mist.png")
 	if tx == null: return
 	var top: float = (0.16 if int(G.s.wx) == 0 else 0.34) if fen_clear() else 0.74
-	for gy in range(int(floor((o.y - 100.0) / 76.0)), int(ceil((o.y + 760.0) / 76.0))):
-		for gx in range(int(floor((o.x - 340.0) / 170.0)), int(ceil((o.x + 1320.0) / 170.0))):
-			var h: float = hash_f(gx + 40, gy + 90); var c := Vector2(float(gx) * 170.0 + float(gy % 2) * 84.0 + sin(t * 0.22 + h * TAU) * 46.0, float(gy) * 76.0 + h * 20.0 + cos(t * 0.17 + h * 5.0) * 8.0)
-			var a: float = top * (0.62 + 0.38 * h) * (1.0 - fen_seen_k(c + Vector2(160, 64)))
-			if a > 0.02: draw_texture_rect(tx, Rect2(c, Vector2(320, 128)), false, Color(1, 1, 1, a))
+	for lay in 2:                                    # two sheets of it, different sizes, sliding over each other: one alone sits in stripes
+		var cw: float = [230.0, 340.0][lay]; var ch: float = [104.0, 168.0][lay]
+		for gy in range(int(floor((o.y - 260.0) / ch)), int(ceil((o.y + 760.0) / ch))):
+			for gx in range(int(floor((o.x - 660.0) / cw)), int(ceil((o.x + 1320.0) / cw))):
+				var h: float = hash_f(gx + 40 + lay * 57, gy + 90); var h2: float = hash_f(gy + 11, gx + 5 + lay * 31); var sc: float = ([0.95, 1.5][lay] as float) * (0.8 + 0.5 * h2); var sz := Vector2(320.0 * sc, 128.0 * sc * (1.0 + 0.5 * h))
+				var c := Vector2(float(gx) * cw + h * cw * 0.7 + sin(t * (0.22 - 0.09 * float(lay)) + h * TAU) * 46.0, float(gy) * ch + (h2 - 0.5) * ch * 0.9 + cos(t * 0.17 + h * 5.0) * 8.0)
+				var a: float = top * ([0.86, 0.74][lay] as float) * (0.5 + 0.5 * h) * (1.0 - fen_seen_k(c + sz * 0.5))
+				if a > 0.02: draw_texture_rect(tx, Rect2(c + (Vector2(sz.x, 0) if h2 > 0.5 else Vector2.ZERO), Vector2(-sz.x if h2 > 0.5 else sz.x, sz.y)), false, Color(1, 1, 1, a))
 
 func draw_flame(t: float) -> void:
 	var c: Vector2 = P.pos + Vector2(15.0 if P.face.x >= 0.0 else -15.0, -20.0); var k: float = 0.45 + 0.55 * fe_fl

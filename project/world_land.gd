@@ -124,7 +124,7 @@ func build_fringe() -> void:
 				var nm: String = ["cl_pineS", "cl_pineT", "cl_oak1", "cl_oak3", "cl_pineU"][int(h2 * 977.0) % 5]
 				fringe.append([p, nm, 0.72 + h2 * 0.2, true])
 			elif h < 0.75:
-				fringe.append([p, "g_n_fibre2", 1.1 + h2 * 0.5, false])
+				fringe.append([p, "sh_bush", 0.62 + h2 * 0.24, false])
 			else:
 				fringe.append([p, "cl_tuft", 1.3 + h2 * 0.5, false])
 	# the farm's south boundary: a laid hedge along the wall, open at the gate road
@@ -794,12 +794,12 @@ const TEMPLE_DECO := [
 	[Vector2(7298, 600), "a11_fern2", 1.0], [Vector2(7554, 1284), "a11_fern", 1.1],
 ]
 const VILLAGE_DECO := [
-	# v3.1 Lower Town: benches and beds on Founders' Green, the hen house and tools by the allotments, barrels outside the inn
+	# v3.1 Lower Town: benches and beds on Founders' Green, the hen house and tools by the allotments, sacks outside the inn
 	[Vector2(600, 4250), "cl_bench", 0.9], [Vector2(920, 4260), "cl_bench", 0.9], [Vector2(680, 4070), "a12_bed0", 1.0], [Vector2(840, 4070), "a12_bed1", 1.0], [Vector2(560, 4070), "a12_bed3", 1.0], [Vector2(980, 4070), "a12_bed3", 1.0],
-	[Vector2(1770, 3892), "cr_barrels", 1.0], [Vector2(1512, 3896), "cl_bench", 0.9], [Vector2(2620, 4170), "a9_hen", 1.1], [Vector2(2560, 4190), "pk_sacks", 1.0], [Vector2(1810, 4200), "g_d_scare", 1.5], [Vector2(2130, 4200), "pk_pots", 0.9],
+	[Vector2(1770, 3892), "pk_sacks", 1.1], [Vector2(1512, 3896), "cl_bench", 0.9], [Vector2(2620, 4170), "a9_hen", 1.1], [Vector2(2560, 4190), "pk_sacks", 1.0], [Vector2(1810, 4200), "g_d_scare", 1.5], [Vector2(2130, 4200), "pk_pots", 0.9],
 	[Vector2(2150, 3896), "a12_bed1", 1.0], [Vector2(1900, 3896), "a12_bed0", 1.0], [Vector2(300, 3890), "pk_pots", 0.8], [Vector2(2540, 3892), "cl_log", 1.4], [Vector2(2800, 4300), "cl_bench", 0.9],
 	[Vector2(3380, 3890), "a13_reedL", 0.9], [Vector2(3600, 4010), "a13_reedS", 0.9],
-	# v0.58: Tolly's shack: the hut, his drying net, crates and barrels, a bench and a bed of flowers on the picnic lawn
+	# v0.58: Tolly's shack: the hut, his drying net, pots and sacks, a bench and a bed of flowers on the picnic lawn
 	[SHACK, "cl_hut", 0.85], [SHACK + Vector2(110, -6), "na_fishnet", 1.6], [SHACK + Vector2(-96, 4), "pk_sacks", 1.2], [SHACK + Vector2(-118, 16), "pk_pots", 0.8],
 	[SHACK + Vector2(-150, 92), "cl_bench", 0.9], [SHACK + Vector2(-40, 120), "a12_bed1", 1.0], [SHACK + Vector2(140, 130), "a12_bed3", 1.0], [SHACK + Vector2(220, 60), "cl_bench", 0.9],
 	# v0.57: benches on Pond Green and Hall Green, flower beds at the Square's corners
@@ -1022,7 +1022,7 @@ const QUAY_PALMS := [[Vector2(5250, 4350), "cv_coco1"], [Vector2(5356, 4336), "c
 const QUAY_TREES := [[Vector2(3860, 4098), "cl_oak1", 0.8], [Vector2(4262, 4110), "cl_oak3", 0.85], [Vector2(4660, 4092), "a11_birch", 1.0], [Vector2(4890, 4116), "cl_oak4", 0.8], [Vector2(5236, 4120), "a11_birch", 1.0]]
 # [name, at, scale, solid radius]
 const QUAY_DECO := [["cl_bench", Vector2(4250, 4238), 1.0, 0.0], ["cl_bench", Vector2(4760, 4238), 1.0, 0.0], ["qy_pots", Vector2(4170, 4372), 0.8, 14.0], ["qy_pots", Vector2(4584, 4380), 0.8, 14.0],
-	["cr_barrels", Vector2(4180, 4210), 0.9, 16.0], ["cr_crate", Vector2(3898, 4212), 0.9, 16.0], ["pk_sacks", Vector2(4348, 4210), 1.0, 0.0], ["cr_barrels", Vector2(4590, 4212), 0.9, 16.0],
+	["pk_pots", Vector2(4180, 4210), 0.9, 16.0], ["pk_sacks", Vector2(3898, 4212), 0.9, 16.0], ["pk_sacks", Vector2(4348, 4210), 1.0, 0.0], ["pk_pots", Vector2(4590, 4212), 0.9, 16.0],
 	["qy_bollard", Vector2(3902, 4452), 0.8, 0.0], ["qy_bollard", Vector2(4002, 4452), 0.8, 0.0], ["qy_bollard", Vector2(4612, 4460), 0.8, 0.0], ["qy_bollard", Vector2(4692, 4460), 0.8, 0.0]]
 const QUAY_LAMPS := [Vector2(3850, 4242), Vector2(4300, 4242), Vector2(4660, 4242), Vector2(4960, 4242), Vector2(5180, 4242)]
 

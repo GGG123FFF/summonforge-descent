@@ -24,6 +24,11 @@ const UW_BEDS := [[Vector2(2020, 420), "palecap"], [Vector2(2340, 440), "palecap
 	[Vector2(1190, 1440), "velvetfoot"], [Vector2(1400, 1540), "palecap"], [Vector2(1600, 1560), "velvetfoot"], [Vector2(1700, 1420), "inkhorn"], [Vector2(1420, 1270), "palecap"], [Vector2(590, 1160), "velvetfoot"], [Vector2(2200, 1660), "moonhood"], [Vector2(2310, 1680), "moonhood"]]
 const UW_BIG := [[Vector2(1470, 580), 0], [Vector2(1290, 610), 2], [Vector2(1690, 790), 1], [Vector2(2080, 330), 3], [Vector2(440, 400), 1], [Vector2(930, 430), 3], [Vector2(1560, 1290), 2], [Vector2(1300, 1520), 0], [Vector2(1760, 1510), 3], [Vector2(2240, 920), 0], [Vector2(250, 1620), 3], [Vector2(430, 1690), 1], [Vector2(2170, 1540), 3], [Vector2(610, 1030), 2]]
 const UW_PUFFS := [Vector2(2040, 960), Vector2(2100, 1010), Vector2(2020, 1040), Vector2(2160, 960), Vector2(2110, 1090), Vector2(2190, 1040), Vector2(1980, 1090), Vector2(2050, 900), Vector2(1880, 858)]
+# what each chamber's got of its own (piece, foot, size): the cellar's all roots, the deep beds are on fallen logs
+const UW_THINGS := [["uw_tiny", Vector2(2060, 500), 1.0], ["uw_tiny", Vector2(2370, 340), 0.8], ["uw_log", Vector2(2270, 510), 0.9], ["uw_tiny", Vector2(1190, 600), 0.9], ["uw_tiny", Vector2(1580, 860), 1.0], ["uw_log", Vector2(1540, 450), 0.8], ["uw_tiny", Vector2(480, 330), 0.8], ["uw_tiny", Vector2(760, 590), 0.9], ["uw_tiny", Vector2(2330, 1080), 0.9],
+	["uw_log", Vector2(1330, 1330), 1.0], ["uw_log", Vector2(1500, 1600), 1.05], ["uw_log", Vector2(1690, 1270), 0.9], ["uw_log", Vector2(1640, 1480), 0.8], ["uw_tiny", Vector2(1310, 1562), 1.0], ["uw_tiny", Vector2(1810, 1340), 0.8], ["uw_tiny", Vector2(560, 1080), 1.0], ["uw_tiny", Vector2(900, 1210), 1.1], ["uw_tiny", Vector2(1020, 1120), 0.8],
+	["uw_tiny", Vector2(180, 1650), 0.9], ["uw_tiny", Vector2(470, 1580), 0.8], ["uw_tiny", Vector2(2380, 1660), 1.0], ["uw_log", Vector2(2150, 1690), 0.8]]
+const UW_ROOTS := [[Vector2(2070, 292), 0], [Vector2(2292, 286), 0], [Vector2(2370, 330), 1], [Vector2(2000, 336), 1], [Vector2(1390, 446), 1], [Vector2(1620, 452), 0], [Vector2(2210, 846), 1], [Vector2(560, 276), 0], [Vector2(810, 268), 1], [Vector2(1440, 1192), 0], [Vector2(1660, 1212), 1], [Vector2(690, 896), 1], [Vector2(230, 1510), 1], [Vector2(2290, 1482), 0]]
 const UW_COL := {"palecap": Color("efe2cc"), "velvetfoot": Color("de7860"), "inkhorn": Color("88a4e0"), "moonhood": Color("8cf0d0")}
 const UW_ART := {"palecap": "uw_pale", "velvetfoot": "uw_velvet", "inkhorn": "uw_ink", "moonhood": "uw_moon"}
 const UW_BIGCOL := [Color(1.0, 0.56, 0.78), Color(0.50, 0.66, 1.0), Color(1.0, 0.78, 0.40), Color(0.44, 1.0, 0.82)]
@@ -40,10 +45,11 @@ func uw_room(p: Vector2) -> int:
 func uw_bed(i: int) -> String: return "uw%d" % i
 
 func under_blocked(p: Vector2) -> bool:
-	if uw_d(p) > -21.0: return true
+	if uw_d(p) > -15.0: return true
 	if ((p - UW_POOL) / Vector2(162, 72)).length() < 1.0: return true
 	for q in UW_BIG: if ((p - (Vector2(q[0]) + Vector2(0, -6))) / Vector2(26, 14)).length() < 1.0: return true
 	for q in UW_BEDS: if ((p - (Vector2(q[0]) + Vector2(0, -8))) / Vector2(34, 16)).length() < 1.0: return true
+	for q in UW_THINGS: if q[0] == "uw_log" and ((p - (Vector2(q[1]) + Vector2(0, -10))) / Vector2(62.0 * float(q[2]), 14)).length() < 1.0: return true
 	if ((p - (UW_MOTHER + Vector2(0, -12))) / Vector2(112, 32)).length() < 1.0 or p.distance_to(UW_CHEST + Vector2(0, -8)) < 22.0: return true
 	for q in [UW_IN, UW_STAIR]: if absf(p.y - q.y + 6.0) < 14.0 and absf(absf(p.x - q.x) - 62.0) < 20.0: return true
 	return false
@@ -167,8 +173,12 @@ func vx_draw_zone(f: Font) -> void:
 	draw_texture_rect(Art.tex("under_ground.png"), Rect2(Vector2.ZERO, UW), false)
 	# light running along the floor, out from wherever you've just trodden
 	for i in 5:
-		var k: float = fposmod(t * 0.55 + float(i) * 0.2, 1.0)
-		draw_set_transform_matrix(Art.base_xf * Transform2D(0.0, Vector2(1.0, 0.5), 0.0, P.pos)); draw_arc(Vector2.ZERO, 20.0 + 130.0 * k, 0, TAU, 40, Color(0.36, 0.94, 0.78, 0.10 * (1.0 - k)), 3.0); draw_set_transform_matrix(Art.base_xf)
+		var k: float = fposmod(t * 0.55 + float(i) * 0.2, 1.0); var rr: float = 20.0 + 130.0 * k; var c0 := Color(0.36, 0.94, 0.78, 0.12 * (1.0 - k)); var last := Vector2.INF
+		for a in 41:
+			var q: Vector2 = P.pos + Vector2(cos(float(a) * TAU / 40.0) * rr, sin(float(a) * TAU / 40.0) * rr * 0.5); var on: bool = uw_d(q) < -4.0      # along the floor, and no further than the floor goes
+			if on and last != Vector2.INF: draw_line(last, q, c0, 3.0)
+			last = q if on else Vector2.INF
+	for q in UW_ROOTS: if vr.grow(120).has_point(q[0]): Art.piece_tl(self, "uw_roots%d" % int(q[1]), Vector2(q[0]) + Vector2(-66 if int(q[1]) == 0 else -44, -52), Vector2(132, 120) if int(q[1]) == 0 else Vector2(88, 148))
 	for q in UW_BIG: if vr.grow(120).has_point(q[0]): halo(Vector2(q[0]) + Vector2(0, -4), 130.0, UW_BIGCOL[q[1]], 0.15 + 0.03 * sin(t * 1.3 + float(q[0].x)))
 	halo(UW_STAIR + Vector2(0, 6), 130.0, Color(1.0, 0.95, 0.72), 0.26); halo(UW_IN + Vector2(0, 6), 100.0, Color(0.92, 0.96, 0.86), 0.16)
 	var ds: Array = []
@@ -176,6 +186,7 @@ func vx_draw_zone(f: Font) -> void:
 	add.call("uw_arch", UW_IN); add.call("uw_arch", UW_STAIR); add.call("uw_mother", UW_MOTHER + Vector2(0, 6))
 	for q in UW_BIG: add.call("uw_big%d" % int(q[1]), q[0], 0.92)
 	for i in UW_BEDS.size(): add.call(UW_ART[UW_BEDS[i][1]] if G.lode_ready(uw_bed(i)) else "uw_stump", UW_BEDS[i][0], 0.86)
+	for q in UW_THINGS: add.call(q[0], q[1], q[2])
 	for i in UW_PUFFS.size(): add.call("uw_puff1" if uw_popped.has(i) else "uw_puff0", Vector2(UW_PUFFS[i]) + Vector2(0, 8), 0.66 + 0.02 * sin(t * 1.6 + float(i)))
 	for i in 3:
 		var on: bool = mode == "glide" and glide_k == "hop" and P.pos.distance_to(UW_HOPS[i]) < 16.0

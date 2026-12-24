@@ -22,19 +22,36 @@ def segd(X, Y, a, b):
 W, H = 1280, 960; yy, xx = np.mgrid[0:H, 0:W].astype('float32'); X, Y = xx * 2, yy * 2
 ROOMS = [(2180, 400, 250, 160), (1500, 660, 420, 250), (2130, 1010, 270, 180), (690, 440, 330, 200), (1500, 1400, 390, 230), (770, 1080, 300, 210), (340, 1620, 230, 150), (2250, 1600, 200, 140)]
 WAYS = [(2000, 480, 1800, 580, 54), (1160, 560, 960, 480, 54), (1800, 800, 1960, 920, 50), (2060, 1140, 1800, 1300, 50), (1180, 1320, 1000, 1200, 54), (700, 600, 740, 920, 50), (620, 1240, 440, 1520, 50)]
-n1 = noise(W, H, 48, 5) * .6 + noise(W, H, 14, 6) * .3 + noise(W, H, 4, 7) * .1; n2 = noise(W, H, 30, 25) * .6 + noise(W, H, 9, 26) * .4; fine = noise(W, H, 2, 9); wob = (noise(W, H, 24, 11) - .5) * 30 + (noise(W, H, 8, 12) - .5) * 10
+n1 = noise(W, H, 48, 5) * .6 + noise(W, H, 14, 6) * .3 + noise(W, H, 4, 7) * .1; n2 = noise(W, H, 30, 25) * .6 + noise(W, H, 9, 26) * .4; fine = noise(W, H, 2, 9); wob = (noise(W, H, 24, 11) - .5) * 20 + (noise(W, H, 8, 12) - .5) * 8
 d = np.full((H, W), 1e9, 'float32')
 for x, y, rx, ry in ROOMS: d = np.minimum(d, (np.hypot((X - x) / rx, (Y - y) / ry) - 1) * min(rx, ry))
 for ax, ay, bx, by, r in WAYS: d = np.minimum(d, segd(X, Y, (ax, ay), (bx, by)) - r)
 fl = d + wob < 0; edge = d + wob
 LOAM = hx('0e0a14 1a1220 281c2c 3a2a38 503c48 6c5458 8c7268'); ROCK = hx('08060e 120e1c 1e182c 2c243e 3e3454 564a6e 766a8c'); GLO = hx('0c2a34 124450 1a6a70 2a968e 54c4a8 9ae8c4 e0fff0'); INK = hx('080a18 0c1228 121e3e 1a2e58 284676 4270a0 86b6d8')
 g = tone(ROCK, .5 + (n1 - .5) * 1.4 + np.clip(1 - edge / 120.0, 0, 1) * .9)
+# out in the dark: more of them, a long way off, and the odd one lit
+r1 = np.random.RandomState(21); far = []
+fz = noise(W, H, 170, 33)
+for _ in range(700):
+    x, y, s_ = r1.randint(20, W - 20), r1.randint(40, H - 6), .6 + r1.rand() * 1.5; cw, ch, sh = 16 * s_, 9 * s_, 20 * s_
+    if fz[y, x] < .47: continue
+    if d[max(0, int(y - sh - ch)):y + 4, max(0, int(x - cw)):int(x + cw)].min() < 56 or any(abs(x - a) < 30 * max(s_, c) and abs(y - b) < 34 * max(s_, c) for a, b, c in far): continue
+    far.append((x, y, s_))
+for x, y, s_ in sorted(far, key=lambda q: q[1]):
+    cw, ch, sh = 16 * s_, 9 * s_, 20 * s_; st = (np.abs(xx - x) < 2.2 * s_) & (yy > y - sh) & (yy <= y); g[st] = ROCK[2]; cp = (np.hypot((xx - x) / cw, (yy - (y - sh)) / ch) < 1) & (yy <= y - sh + 1); g[cp] = np.where((yy < y - sh - ch * .55 + np.abs(xx - x) * .3)[..., None], ROCK[4], ROCK[3])[cp]
+    if (x * 7 + y) % 3 == 0:
+        hu = [GLO[2], hx('6a3a6e')[0], hx('7a5a2c')[0]][(x + y) % 3]; rm = cp & (yy >= y - sh - 1); g[rm] = hu; q = cp & (yy <= y - sh - ch * .86); g[q] = hu * .7
 FACE = 24                                     # the wall you see: earth in courses, with roots hanging out of it
 f_ = np.zeros((H, W), 'float32'); face = np.zeros((H, W), bool)
 for k in range(FACE, 0, -1): m = up(fl, k) & ~fl; face |= m; f_[m] = k
 t = 1.5 + f_ / FACE * 2.4 + (n1 - .5) * 1.6 + (fine - .5) * 1.1 - (np.mod(f_ + np.floor(noise(W, H, 20, 41) * 6), 8) < 1.2) * 1.2; g[face] = tone(LOAM, t)[face]
 rt = face & (np.mod(xx + np.floor(np.sin(yy * .35 + n2 * 9) * 2.4), 23) < 1.6 + TN[(xx // 23).astype(int) + 70]) & (f_ > 3 + TN[(xx // 23).astype(int) + 500] * 14); g[rt] = LOAM[5]; q = np.roll(rt, 1, 1) & face & ~rt; g[q] = LOAM[1]
 lip = face & (f_ >= FACE - 1); g[lip] = ROCK[5]; g[face & (f_ < 2)] *= .55
+LIP = 13                                      # and the near side: the floor's cut edge, going down into nothing, with roots out of it
+l_ = np.zeros((H, W), 'float32')
+for k in range(LIP, 0, -1): l_[dn(fl, k) & ~fl & ~face] = k
+lp = l_ > 0; g[lp] = tone(LOAM, 5.0 - l_ / LIP * 5.4 + (fine - .5) * 1.2 + (n1 - .5))[lp]; q = lp & (l_ <= 1); g[q] = LOAM[6]
+rt = (np.mod(xx * 7 + np.floor(n2 * 40), 29) < 2) & (np.roll(lp, 3, 0) | np.roll(lp, 6, 0) | lp) & ~fl & ~face; g[rt] = LOAM[3]
 t = 3.0 + (n1 - .5) * 2.8 + (fine - .5) * 1.2 - np.clip(1 + edge / 26.0, 0, 1) * 1.3; g[fl] = tone(LOAM, t)[fl]
 moss = fl & (n2 > .60); g[moss] = tone(GLO, 1.2 + (n2 - .6) * 7 + (fine - .5) * 1.6)[moss]
 # threads: they run under everything, and join it all up
@@ -52,19 +69,22 @@ for _ in range(3600):
 save(g, 'under_ground.png')
 # ================================================================ the vale: a meadow with a wall of rock all round it
 W, H = 800, 608; yy, xx = np.mgrid[0:H, 0:W].astype('float32'); X, Y = xx * 2, yy * 2
-n1 = noise(W, H, 48, 105) * .6 + noise(W, H, 14, 106) * .3 + noise(W, H, 4, 107) * .1; n2 = noise(W, H, 30, 125) * .6 + noise(W, H, 9, 126) * .4; fine = noise(W, H, 2, 109); wob = (noise(W, H, 26, 111) - .5) * 26 + (noise(W, H, 8, 112) - .5) * 8
+n1 = noise(W, H, 48, 105) * .6 + noise(W, H, 14, 106) * .3 + noise(W, H, 4, 107) * .1; n2 = noise(W, H, 30, 125) * .6 + noise(W, H, 9, 126) * .4; fine = noise(W, H, 2, 109); wob = (noise(W, H, 26, 111) - .5) * 16 + (noise(W, H, 8, 112) - .5) * 7
 u, v = np.abs(X - 800) / 640, np.abs(Y - 640) / 440; d = ((u ** 4 + v ** 4) ** .25 - 1) * 440
 d = np.minimum(d, np.maximum(np.abs(X - 1320) - 46, np.abs(Y - 1080) - 100))
 fl = d + wob < 0; edge = d + wob
-GR = hx('2c5226 3e6c2c 548836 6ca240 86b850 a4cc68 cce490'); RK = hx('20202c 32343e 4a4c54 66686a 86867e a8a694 ccc8b0'); WD = hx('0c1a14 142a1c 1e3c24 2c522c 42703a 5e8e4a 86ae60')
+GR = hx('2c5226 3e6c2c 548836 6ca240 86b850 a4cc68 cce490'); RK = hx('20202c 32343e 4a4c54 66686a 86867e a8a694 ccc8b0'); WD = hx('0e1a14 12231a 172c1f 1d3725 24432b 2d5231 3c663a')
 t = 2.4 + (n1 - .5) * 2.6 + (fine - .5) * 1.2; g = tone(WD, t)
-cl = np.zeros((H, W), bool); a = noise(W, H, 11, 131)                      # treetops beyond the wall
-g[(a > .62)] = tone(WD, t + 1.4)[(a > .62)]
+lf = noise(W, H, 3, 131) > .74; g[lf] = tone(WD, t + 1.6)[lf]
 F = 46; f_ = np.zeros((H, W), 'float32'); face = np.zeros((H, W), bool)
 for k in range(F, 0, -1): m = up(fl, k) & ~fl; face |= m; f_[m] = k
 cr = np.mod(xx + np.floor(np.sin(yy * .16 + n2 * 10) * 4) + (f_ // 15) * 9, 21 + 6 * np.floor(noise(W, H, 60, 133) * 2)); t = 2.2 + f_ / F * 2.2 + (n1 - .5) * 1.6 + (fine - .5) * .9 - (cr < 1.6) * 1.8 + ((cr > 1.6) & (cr < 4)) * .8 - (np.mod(f_, 15) < 1.4) * 1.3
 g[face] = tone(RK, t)[face]; iv = face & (n2 > .60); g[iv] = tone(GR, 1.6 + (fine - .5) * 2.4 + f_ / F)[iv]; top = face & (f_ >= F - 3); g[top] = tone(GR, 4.4 + (fine - .5) * 2)[top]; g[face & (f_ < 3)] *= .6
-side = (np.roll(fl, 5, 1) | np.roll(fl, -5, 1) | dn(fl, 5)) & ~fl & ~face; g[side] = tone(RK, 3.2 + (fine - .5) * 2)[side]; q = (np.roll(fl, 6, 1) | np.roll(fl, -6, 1) | dn(fl, 6)) & ~fl & ~face & ~side; g[q] = GR[5]
+e_ = np.zeros((H, W), 'float32'); SW = 15         # the sides and the near edge: the top of the wall, looking down on it
+for k in range(SW, 1, -1): e_[(np.roll(fl, k, 1) | np.roll(fl, -k, 1) | dn(fl, k) | (np.roll(dn(fl, int(k * .7)), int(k * .7), 1) | np.roll(dn(fl, int(k * .7)), -int(k * .7), 1))) & ~fl & ~face] = k
+side = e_ > 0; ck = noise(W, H, 13, 151); ck = (np.abs(ck - .5) < .018) | (np.mod(np.arctan2(Y - 640, X - 800) * 74 + n2 * 5, 11) < .8)
+t = 4.3 - np.abs(e_ - 6) * .16 + (n1 - .5) * 2.0 + (fine - .5) * 1.2 - ck * 2.0; g[side] = tone(RK, t)[side]; q = side & (e_ <= 2); g[q] = RK[1]; q = side & (e_ >= SW - 1); g[q] = RK[1]
+mo = side & (n2 > .56); g[mo] = tone(GR, 1.4 + (fine - .5) * 2.4 + (e_ < 8))[mo]
 t = 3.1 + (n1 - .5) * 1.5 + (fine - .5) * .9; g[fl] = tone(GR, t)[fl]; sh = fl & (dn(~fl, 6)); g[sh] *= .74
 # the fall comes down the back wall into a pool, and the pool goes nowhere anybody's ever found
 P = (330, 330); e = np.hypot((X - P[0]) / 150, (Y - P[1]) / 76) + (n2 - .5) * .14; WA = hx('123a52 1a5470 24708c 3490a4 58b0ba 94d4d2 e4fbf4'); m = (e < 1) & fl; g[m] = tone(WA, 2.0 + e * 1.3 + (n1 - .5) * 1.8)[m]; q = (e >= 1) & (e < 1.08) & fl; g[q] = GR[0]; q = m & (e > .93); g[q] = WA[6]
@@ -141,7 +161,32 @@ for q in (7, 12, 17, 22): a |= (np.abs(y - q) < 1.6) & (x > 3) & (x < 42)
 a |= (np.abs(y - (22 - (x - 4) * .42)) < 1.4) & (x > 3) & (x < 40); put('uw_gate1', im, a)
 w, h = 46, 34; x, y, f, m = grid(w, h); e = np.hypot((x - 22.5) / 22, (y - 17) / 15.5) + (m - .5) * .14; a = e < 1; im = tone(RT, 3.4 - (e - .7) * 3 + (f - .5) * 1.6); q = e < .72; im[q] = tone(hx('040608 080c10 0e141a 162028 1e3030 28483e 3c6a58'), np.clip(2.6 - (y - 8) * .22, 0, 6) + (f - .5))[q]
 la = q & (((np.abs(np.abs(x - 22.5) - 6) < 1.4) & (y > 4)) | ((np.abs(x - 22.5) < 6) & (np.mod(y, 5) < 1.4) & (y > 6))); im[la] = tone(RT, 5.4 - y * .16)[la]; put('uw_hole', im, a)
-sheet = Image.new('RGBA', (840, 900)); X_ = Y_ = sh = 0; rects = {}
+# what a chamber's got of its own: roots down from the roof, a log gone to mushrooms, a crowd of little ones, a shelf of brackets
+for i, (w, h) in enumerate(((66, 60), (44, 74))):
+    x, y, f, m = grid(w, h); im = np.zeros((h, w, 3), 'float32'); a = np.zeros((h, w), bool); r_ = np.random.RandomState(60 + i)
+    for k in range(13 if i == 0 else 9):
+        x0 = 5 + r_.rand() * (w - 10); ln = h * (.35 + .62 * r_.rand()); th = 1.6 + 2.6 * r_.rand(); cx = x0 + np.sin(y * .13 + k) * 3 * (y / h); q = (np.abs(x - cx) < th * (1.15 - y / ln)) & (y < ln); im[q] = tone(RT, 3.9 - (x - cx) / th * .9 - y / h * 1.4 + (f - .5))[q]; a |= q
+        if k % 3 == 0: q = np.hypot(x - (x0 + np.sin((ln - 3) * .13 + k) * 3 * ((ln - 3) / h)), y - ln + 2) < 2.2; im[q] = CAPS['moon'][5]; a |= q
+    put('uw_roots%d' % i, im, a, .5)
+w, h = 74, 40; x, y, f, m = grid(w, h); im = np.zeros((h, w, 3), 'float32'); a = (np.abs(y - 28 - np.sin(x * .1)) < 9) & (x > 4) & (x < 66); im[a] = tone(RT, 4.6 - (y - 20) * .22 + (np.mod(y + np.sin(x * .3) * 1.5, 4) < 1.1) * -1.4 + (f - .5))[a]; q = np.hypot((x - 66) / 5, (y - 28.5) / 9.2) < 1; im[q] = tone(RT, 5.2 - np.mod(np.hypot((x - 66) / 5, (y - 28.5) / 9.2) * 5, 1.6) * 1.6)[q]; a |= q
+mo = a & (y < 25) & (m > .44); im[mo] = tone(CAPS['moon'], 2.2 + (f - .5) * 2)[mo]
+for cx, by, cw, ch, sw, sh, pl in ((14, 23, 13, 6, 3, 7, 'velvet'), (25, 22, 17, 8, 4, 10, 'velvet'), (37, 23, 11, 5, 3, 6, 'gold'), (50, 22, 15, 7, 4, 9, 'gold')): shroom(im, a, cx, by, cw, ch, sw, sh, CAPS[pl], 3, True, cx)
+put('uw_log', im, a)
+w, h = 60, 28; im = np.zeros((h, w, 3), 'float32'); a = np.zeros((h, w), bool)
+for by, cx, z, pl in ((17, 30, 1.3, 'moon'), (19, 13, 1.0, 'moon'), (20, 47, 1.1, 'moon'), (23, 22, .8, 'heart'), (24, 38, 1.0, 'moon'), (26, 9, .7, 'moon'), (26, 52, .8, 'heart'), (27, 29, .7, 'moon')): shroom(im, a, cx, by, 10 * z, 5 * z, 2.4, 7 * z, CAPS[pl], 0, False, 1)
+put('uw_tiny', im, a, .5)
+# the crack in the rock at the top of the Long Acre: an outcrop with the arch grown into it
+w, h = 176, 124; x, y, f, m = grid(w, h); n_ = noise(w, h, 14, 88) * .6 + noise(w, h, 6, 89) * .4; e = ((np.abs(x - 87.5) / 87) ** 2.6 + (np.abs(y - 122) / 106) ** 2.6) ** (1 / 2.6) + (noise(w, h, 22, 90) - .5) * .20 + (noise(w, h, 7, 91) - .5) * .08; a = (e < 1) & (y < 122)
+cr = (np.abs(noise(w, h, 15, 92) - .5) < .022) | (np.abs(noise(w, h, 24, 93) - .5) < .016); lt = np.gradient(noise(w, h, 18, 94), axis=1) * 26 + np.gradient(noise(w, h, 18, 95), axis=0) * -20
+im = tone(RK, 4.6 - (y / h) * 1.7 - (x - 87) / w * 1.4 + lt + (n_ - .5) * 1.8 + (f - .5) * .8 - cr * 2.2); tp = a & (dn(~a, 1) | dn(~a, 5) | (n_ > .60) & (y < 84)); im[tp] = tone(GR, 3.0 + (f - .5) * 2.6 - (y / h) * 1.2 + (~dn(a, 2)) * 1.6)[tp]
+v_ = np.asarray(spr['uw_arch'].resize((spr['uw_arch'].width // 2, spr['uw_arch'].height // 2), 0)); ah, aw = v_.shape[:2]; oy, ox = 121 - ah, 88 - aw // 2; q = np.zeros((h, w), bool); q[oy:oy + ah, ox:ox + aw] = v_[..., 3] > 0; sh_ = (np.roll(q, 3, 1) | np.roll(q, -3, 1) | up(q, 3)) & ~q; im[sh_ & a] *= .55; put('po_crack', im, a, .45)
+base = spr['po_crack']; base.alpha_composite(spr['uw_arch'], (ox * 2, oy * 2))
+# farm things that have stood out a while: a haystack, a plough, a trough
+w, h = 56, 50; x, y, f, m = grid(w, h); HY = hx('5a3c14 86601e b08630 d0a644 e6c462 f4dc8c fff2c0'); a = (np.hypot((x - 27.5) / 26, (y - 47) / 45) < 1) & (y < 48) & ((y > 9) | (np.abs(x - 27.5) < 9)); im = tone(HY, 4.6 - (x - 18) * .055 - (y - 10) * .035 + (f - .5) * 2.2 - (np.mod(x * .8 + np.sin(y * .5) * 2 + n_[:h, :w] * 8, 5) < 1) * 1.3); q = a & (np.abs(y - 22 - (x - 27) ** 2 * -.012) < 1.1); im[q] = RT[2]; q = (np.abs(x - 27.5) < 1.4) & (y < 10) & (y > 0); im[q] = RT[4]; a |= q; put('po_hay', im, a)
+w, h = 58, 34; x, y, f, m = grid(w, h); im = np.zeros((h, w, 3), 'float32'); a = np.zeros((h, w), bool)
+for (ax, ay), (bx, by), th, pl, lv in (((8, 6), (34, 24), 1.9, RT, 4.2), ((14, 2), (38, 22), 1.7, RT, 3.6), ((30, 22), (56, 17), 2.2, RT, 4.6), ((34, 20), (36, 31), 2.4, RK, 4.6), ((36, 31), (24, 32), 2.2, RK, 5.4), ((48, 18), (48, 28), 1.4, RK, 3.4)): q = segd(x, y, (ax, ay), (bx, by)) < th; im[q] = tone(pl, lv + (f - .5) * 1.4)[q]; a |= q
+e = np.hypot(x - 48, y - 28); q = (e < 5) & (e > 2.6); im[q] = tone(RK, 3.8 + (f - .5))[q]; a |= q; put('po_plough', im, a)
+sheet = Image.new('RGBA', (840, 1500)); X_ = Y_ = sh = 0; rects = {}
 for k, im in sorted(spr.items(), key=lambda t: -t[1].height):
     im = im.crop((0, im.getbbox()[1], im.width, im.getbbox()[3]))
     if X_ + im.width + 2 > 840: X_, Y_, sh = 0, Y_ + sh + 2, 0

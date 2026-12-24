@@ -2484,6 +2484,7 @@ func run_tests() -> void:
 	test_out_land()
 	test_fen()
 	test_acre()
+	test_polish()
 	test_totems()
 	# v2.1: the farm's end of the pass is a way up, not a mine
 	check("foot of the pass: a picture for every season", Art.tex("foothill.png") != null and Art.tex("foothill_a.png") != null and Art.tex("foothill_w.png") != null)
@@ -6164,6 +6165,34 @@ func test_temple() -> void:
 	for k in 2: interact({"id": "lx:oak"}); mode = "play"
 	check("old oak: a sit does you good once a day", is_equal_approx(float(G.s.en), 25.0))
 	G.s = keep; room = ""; mode = "play"; rebuild_fences(); _build_solids()
+
+# ---------------------------------------------------------------- v3.5.1: the polish audit, so what it found can't creep back
+func test_polish() -> void:
+	var keep: Dictionary = G.s.duplicate(true); G.fresh(); G.s.intro = true; G.s.ch1_done = true; G.s.time = 12.0; room = ""; mode = "play"
+	for lf in ["land1", "land2", "land3", "land4", "vale_seen"]: G.set_flag(lf)
+	_build_solids()
+	# no barrels, and no crates (the keg's a machine you make, and it's meant to be one)
+	var bad: Array = []; var no := func(n: String) -> bool: return n.contains("barrel") or n.contains("crate") or n.begins_with("fu_cr_")
+	for d in VILLAGE_DECO + FARM_DECO + CINDER_DECO + BROOK_DECO + TEMPLE_DECO: if no.call(String(d[1])): bad.append(d[1])
+	for r in ROOMS: for d in room_pieces(r): if no.call(String(d[0])): bad.append("%s in %s" % [d[0], r])
+	for p in PROPS: if no.call(String(p.p)): bad.append(p.p)
+	check("polish: no barrels or crates anywhere  %s" % str(bad), bad.is_empty() and not FileAccess.get_file_as_string("res://world_land.gd").contains("\"cr_barrel") and not FileAccess.get_file_as_string("res://world_land.gd").contains("\"cr_crate"))
+	# grass that looks open is open
+	check("polish: the lawn runs down to the temple pool", [Vector2(7150, 1380), Vector2(7250, 1420), Vector2(7600, 1370), Vector2(7700, 1420)].all(func(p): return not blocked(p)) and blocked(Vector2(7446, 1550)) and blocked(Vector2(6900, 1420)) and blocked(Vector2(7446, 1775)))
+	var gap: float = 0.0
+	for y in range(430, 940, 30):
+		for sd in [-1, 1]:
+			var x: float = 800.0
+			while not lx_blocked(VMAP.position + Vector2(x, y)) and x > 0.0 and x < 1600.0: x += 4.0 * float(sd)
+			gap = maxf(gap, absf(vl_d(Vector2(x, y))) if y > 420 and not vl_pool(VMAP.position + Vector2(x, y)) else 0.0)
+	check("vale: you can walk to within %d px of the rock" % int(gap), gap < 20.0)
+	if vl_trees.is_empty(): vl_make_trees()
+	var over: Array = vl_trees.filter(func(d): return String(d.nm).begins_with("cl_") and vl_d(Vector2(d.p) - VMAP.position + Vector2(0, -100)) < 0.0)
+	check("vale: the wood's all round it (%d), and hangs over none of it (%d)" % [vl_trees.size(), over.size()], vl_trees.size() > 200 and over.is_empty())
+	for q in VL_THINGS + AC_THINGS: check("polish: %s has its art" % q[0], Art.piece_size(String(q[0])).x > 0.0)
+	for q in UW_THINGS: check("under: %s at %s is on the floor, and in nobody's way" % [q[0], str(q[1])], uw_d(q[1]) < -8.0 and UW_BEDS.all(func(b): return Vector2(b[0]).distance_to(q[1]) > 44.0) and UW_BIG.all(func(b): return Vector2(b[0]).distance_to(q[1]) > 30.0))
+	P.pos = VMAP.position + Vector2(580, 596); check("vale: the plough's got something to say", find_target().get("id", "") == "ac:vplough"); P.pos = VMAP.position + Vector2(900, 660); check("vale: so's the scarecrow", find_target().get("id", "") == "ac:vscare")
+	G.s = keep; room = ""; mode = "play"; P.pos = HOUSE_DOOR + Vector2(0, 50); npc_init(); rebuild_fences(); _build_solids()
 
 # ---------------------------------------------------------------- v3.5: the Long Acre, the Underwood and the Winterless
 func acre_plots(f: int) -> int:

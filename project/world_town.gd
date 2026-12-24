@@ -237,7 +237,7 @@ func vx_scene_enter(r: String) -> void:
 
 func room_pieces(r: String) -> Array:
 	if r != "inn": return super(r)
-	return [["fu_shelf_silv", 420, 318, 2.0, false], ["fu_barrel", 530, 320, 2.0, false], ["fu_barrel", 566, 322, 2.0, false], ["fu_ctr_dk", 424, 402, 2.0, false], ["fu_ctr_dk", 520, 402, 2.0, false], ["fu_piano", 940, 344, 2.0, true],
+	return [["fu_shelf_silv", 420, 318, 2.0, false], ["pk_pots", 540, 322, 0.9, false], ["fu_ctr_dk", 424, 402, 2.0, false], ["fu_ctr_dk", 520, 402, 2.0, false], ["fu_piano", 940, 344, 2.0, true],
 		["fu_rug_rr", 760, 452, 3.0, false], ["fu_fire", 760, 322, 2.0, false], ["fu_arm_br", 706, 390, 2.0, false], ["fu_arm_br", 816, 390, 2.0, false], ["fu_tbl_round", 716, 510, 2.0, true], ["fu_tbl_card", 900, 540, 2.0, true], ["fu_tbl_round", 400, 540, 2.0, true], ["fu_stool", 330, 550, 2.0, false], ["fu_stool", 470, 556, 2.0, false], ["fu_pl_big", 296, 590, 2.0, false]]
 
 func vx_draw_back() -> void:

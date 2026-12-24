@@ -19,13 +19,18 @@ const AC_THORNS := [Vector2(5010, 1410), Vector2(5130, 1400), Vector2(5250, 1420
 const AC_SLUICES := [Vector2(4938, 1690), Vector2(4938, 1420), Vector2(4938, 1560)]      # in the order they want lifting: one notch, two, three
 const AC_HOLE := Vector2(5310, 1700)
 const AC_ARCH := Vector2(5296, 906)
+# by the headland down the east side, where nobody ploughs: what's been left standing (piece, foot, size, solid)
+const AC_THINGS := [["po_hay", Vector2(5398, 1130), 0.74], ["po_hay", Vector2(5408, 1184), 0.56], ["po_plough", Vector2(5398, 1560), 0.7], ["cl_oak1", Vector2(5424, 1000), 0.85], ["cl_oak3", Vector2(5420, 1420), 0.9], ["a11_birch", Vector2(5430, 1690), 0.8]]
 const AC_SIGN := Vector2(4456, 1290)
 const VL_CAVE := Vector2(5952 + 1320, 1888 + 1130)
 const VL_CUT := Vector2(5952 + 1120, 1888 + 262)
 const VL_STONE := Vector2(5952 + 560, 1888 + 360)
 const VL_PATH := [Vector2(1320, 1180), Vector2(1320, 1010), Vector2(1296, 940), Vector2(500, 940), Vector2(440, 440)]
 const VL_POOL := Vector2(5952 + 330, 1888 + 330)
-const VL_TREES := [[Vector2(700, 262), "cl_cherry", 1.0], [Vector2(900, 250), "cl_apple", 1.0], [Vector2(1330, 420), "cl_cherry", 1.0], [Vector2(1360, 700), "cl_apple", 1.0], [Vector2(250, 640), "cl_cherry", 1.05], [Vector2(300, 860), "a11_birch", 1.0], [Vector2(1120, 1040), "a11_birch", 0.95], [Vector2(640, 1050), "cl_cherry", 1.0]]
+const VL_TREES := [[Vector2(700, 262), "cl_cherry", 1.0], [Vector2(900, 250), "cl_apple", 1.0], [Vector2(1330, 420), "cl_cherry", 1.0], [Vector2(1360, 700), "cl_apple", 1.0], [Vector2(250, 640), "cl_cherry", 1.05], [Vector2(300, 860), "a11_birch", 1.0], [Vector2(1120, 1040), "a11_birch", 0.95], [Vector2(640, 1050), "cl_cherry", 1.0], [Vector2(1390, 560), "cl_cherry", 0.9], [Vector2(216, 760), "cl_apple", 0.9], [Vector2(860, 1056), "cl_cherry", 0.95], [Vector2(990, 246), "cl_cherry", 0.9]]
+# whoever had it last (piece, foot, size, how far round it's solid)
+const VL_THINGS := [["po_plough", Vector2(580, 560), 1.0, 14.0], ["g_d_scare", Vector2(900, 620), 1.5, 8.0], ["cl_bench", Vector2(600, 300), 0.95, 0.0], ["po_hay", Vector2(1352, 850), 1.0, 26.0], ["po_hay", Vector2(1392, 890), 0.75, 20.0], ["a13_reedL", Vector2(196, 400), 0.8, 0.0], ["a13_reedS", Vector2(240, 424), 0.9, 0.0], ["a13_reedS", Vector2(452, 260), 0.8, 0.0], ["a13_reedL", Vector2(486, 300), 0.7, 0.0], ["a12_bed0", Vector2(690, 306), 0.8, 0.0], ["a12_bed3", Vector2(1210, 266), 0.9, 0.0], ["a11_stump", Vector2(330, 940), 1.1, 8.0], ["a11_log", Vector2(1000, 1062), 0.9, 0.0]]
+var vl_trees: Array = []
 
 func acre() -> Dictionary:
 	if not G.s.has("acre"): G.s["acre"] = {"st": 0, "th": 0, "sl": 0}
@@ -63,6 +68,7 @@ func lx_rounds() -> Array:
 		for i in AC_THORNS.size(): if not land(4) and not (int(acre().th) >> i) & 1: r.append([Vector2(AC_THORNS[i]) + Vector2(0, -12), 22.0])
 	for q in VL_TREES: r.append([VMAP.position + Vector2(q[0]) + Vector2(-16 if q[1] == "a11_birch" else 0, -6), 10.0])
 	r.append([VL_STONE + Vector2(0, -8), 16.0])
+	for q in VL_THINGS: if float(q[3]) > 0.0: r.append([VMAP.position + Vector2(q[1]) + Vector2(0, -8), float(q[3])])
 	return r
 
 # how far outside the vale's grass: the same shape the baker cuts, near enough
@@ -77,7 +83,7 @@ func vl_path(q: Vector2) -> float:
 	return best
 
 func lx_blocked(p: Vector2) -> bool:
-	if area_of(p) == "vale": return vl_d(p - VMAP.position) > -20.0 or vl_pool(p)
+	if area_of(p) == "vale": return vl_d(p - VMAP.position) > -11.0 or vl_pool(p)
 	return super(p)
 func in_water(p: Vector2) -> bool:
 	if area_of(p) == "vale": return vl_pool(p)
@@ -104,7 +110,7 @@ func acre_decor_ok(p: Vector2) -> bool:
 
 # ---- the wood stops at the acre: no floor or trees of it inside, and none close enough below to hang over the bottom row
 func in_acre(p: Vector2) -> bool: return p.x > FARM_X1 + 8.0 and p.x < W + 60.0 and p.y > AC.position.y - 6.0 and p.y < BAND_Y0 + 2.0
-func forest_hole(p: Vector2) -> bool: return in_acre(p) or (G.flag_get("vale_seen") and absf(p.x - AC_ARCH.x) < 70.0 and p.y > 800.0 and p.y < AC.position.y) or super(p)
+func forest_hole(p: Vector2) -> bool: return in_acre(p) or (G.flag_get("vale_seen") and absf(p.x - AC_ARCH.x) < 176.0 and p.y > 850.0 and p.y < AC.position.y) or super(p)
 # cart ruts, not a road: a road's a square wide each way, and the lanes between the fields are only a square and a half
 const AC_RUTS := [[Vector2(4404, 826), Vector2(4404, 1326)], [Vector2(4404, 1332), Vector2(5350, 1332)], [Vector2(4936, 930), Vector2(4936, 1744)]]
 func draw_ruts(vis: Rect2) -> void:
@@ -136,6 +142,8 @@ func vx_world_targets(list: Array, pp: Vector2) -> void:
 	if ar == "vale":
 		list.append({"id": "ac:vcave", "pos": VL_CAVE, "r": 74.0, "label": "Back down into the Underwood"})
 		list.append({"id": "ac:vcut", "pos": VL_CUT + Vector2(0, 10), "r": 74.0, "label": "Through the rock to the Long Acre"})
+		list.append({"id": "ac:vplough", "pos": VMAP.position + Vector2(580, 566), "r": 48.0, "label": "A plough, left in the ground"})
+		list.append({"id": "ac:vscare", "pos": VMAP.position + Vector2(900, 630), "r": 46.0, "label": "A scarecrow"})
 		list.append({"id": "ac:vstone", "pos": VL_STONE + Vector2(0, 8), "r": 56.0, "label": "A stone with writing on it"})
 		if vl_pool(pp + (VL_POOL - pp).normalized() * 40.0): list.append({"id": "ac:vfish", "pos": pp, "r": 30.0, "label": "Fish the pool"})
 		return
@@ -161,6 +169,8 @@ func vx_world_interact(id: String) -> bool:
 		"ac:gate": acre_gate()
 		"ac:sign": say_lines([{"who": "The gatepost", "text": "THE LONG ACRE. Four pieces, sixty-four squares apiece."}, {"who": "", "text": acre_state()}])
 		"ac:vcave": reach_go("under", "vale")
+		"ac:vplough": say_lines([{"who": "", "text": "Whoever it was stopped halfway along a row and never came back to it. The handles are worn to the shape of somebody's hands. They were smaller than yours."}])
+		"ac:vscare": say_lines([{"who": "", "text": "There aren't any crows here. There's never been a crow here. Somebody made him for the company."}, {"who": "", "text": "He's got a seed packet folded in his top pocket, soft as cloth. It's been read a great many times."}])
 		"ac:vfish": start_fish(false); fs["river"] = true
 		"ac:vcut": travel(vale_cross.bind(false), "down")
 		"ac:arch": travel(vale_cross.bind(true), "up")
@@ -251,20 +261,32 @@ func lx_ds(ds: Array, vis: Rect2) -> void:
 	var ar: String = area_of(P.pos); var big: Rect2 = vis.grow(180)
 	var add := func(nm: String, p: Vector2, sc: float = 1.0, mod: Color = Color.WHITE): if big.has_point(p): ds.append({"y": p.y, "k": "ftree", "nm": nm, "p": p, "sc": sc, "mod": mod})
 	if ar == "vale":
-		var c := Color(0.90, 0.92, 0.90)
+		var c := Color(0.96, 0.98, 0.96)
+		if vl_trees.is_empty(): vl_make_trees()
+		var gr := Rect2(view_o.x - 100.0, view_o.y - 8.0, 1480.0, 920.0)
+		for d in vl_trees: if gr.has_point(d.p): ds.append(d)
+		for q in VL_THINGS: add.call(q[0], VMAP.position + Vector2(q[1]), q[2])
 		for q in VL_TREES: add.call(q[1], VMAP.position + Vector2(q[0]), q[2], c)
 		add.call("uw_arch", VL_CUT, 1.0); ds.append({"y": VL_CAVE.y - 60.0, "k": "ftree", "nm": "uw_hole", "p": VL_CAVE + Vector2(0, 30), "sc": 1.0, "mod": Color.WHITE}); add.call("sh_pil1", VL_STONE, 1.0)
 		return
 	if ar != "farm" or not big.intersects(Rect2(FARM_X1 - 60.0, 760, W - FARM_X1 + 60.0, 1100)): return
 	# its own edges: a row of trees between it and the farm, and a hedge along the bottom
-	for i in 21:
-		var p := Vector2(4494.0 + 6.0 * hash_f(i, 61), 926.0 + 41.0 * float(i))
+	for i in 45:                                     # close enough that each one hides the last one's foot
+		var h: float = hash_f(i, 63); var p := Vector2(4482.0 + 26.0 * hash_f(i, 61), 922.0 + 19.0 * float(i) + 6.0 * h)
 		if absf(p.y - AC_GATE.y - 6.0) < 62.0: continue
-		var h: float = hash_f(i, 63); add.call(["cl_pineS", "cl_pineT", "cl_oak3", "cl_pineU"][int(h * 97.0) % 4], p, 0.56 + 0.12 * h, Color(0.90, 0.92, 0.90))
+		var by: bool = false
+		for fr in fringe: if absf(float(fr[0].y) - p.y) < 26.0 and absf(float(fr[0].x) - p.x) < 70.0 and bool(fr[3]): by = true
+		if by or i % 4 != 1: add.call("sh_bush", p, 0.70 + 0.30 * h, Color(0.94, 0.96, 0.94))
+		else: add.call(["cl_pineS", "cl_oak2", "cl_pineT", "cl_oak3"][int(h * 97.0) % 4], p, 0.62 + 0.16 * h, Color(0.92, 0.94, 0.92))
+	for i in 42:                                     # and down the far side, where the farm stops
+		var h2: float = hash_f(i, 67); var hp := Vector2(5422.0 + 16.0 * h2, 930.0 + 20.0 * float(i) + 6.0 * h2)
+		if AC_THINGS.any(func(q): return absf(float(q[1].y) - 18.0 - hp.y) < 40.0): continue
+		add.call("sh_bush", hp, 0.70 + 0.26 * hash_f(i, 69), Color(0.94, 0.96, 0.94))
+	for q in AC_THINGS: add.call(q[0], q[1], q[2])
 	for i in 8: add.call("cl_hedgeH", Vector2(4530.0 + 124.0 * float(i), 1820), 1.0)
 	for i in 3: add.call("cl_hedgeH", Vector2(4546.0 + 124.0 * float(i), 904), 1.0)
 	add.call("a11_sign", AC_SIGN, 1.0); add.call("uw_gate1" if land(1) else "uw_gate0", AC_GATE + (Vector2(52, -34) if land(1) else Vector2(-14, 34)))
-	if G.flag_get("vale_seen"): add.call("uw_arch", AC_ARCH, 1.0)
+	if G.flag_get("vale_seen"): add.call("po_crack", AC_ARCH + Vector2(0, 4), 1.0)
 	if not land(1):
 		for i in 9: add.call("a11_bramble", Vector2(4516.0 + 40.0 * hash_f(i, 71), 1240.0 + 24.0 * float(i)), 0.9)
 	if not land(2):
@@ -278,11 +300,26 @@ func lx_ds(ds: Array, vis: Rect2) -> void:
 			for i in 9: add.call("a13_reedS" if i % 3 else "a13_reedL", f.position + Vector2(10.0 + hash_f(i, 91) * (f.size.x - 30.0), f.size.y - 6.0) if i < 5 else f.position + Vector2(8, 50.0 + 66.0 * float(i - 5)), 0.7)
 	for i in 3: add.call("uw_slu%d%s" % [i + 1, "o" if land(3) or i < int(acre().sl) else "c"], AC_SLUICES[i])
 
+# the wood on top of the rock: never where its crowns would hang over ground you use, or stand in front of the back wall
+func vl_make_trees() -> void:
+	for gy in range(-1, 36):
+		for gx in range(-1, 35):
+			var h: float = hash_f(gx + 310, gy + 533); var q := Vector2(float(gx) * 48.0 + float(gy % 2) * 24.0 + h * 14.0, float(gy) * 40.0 + hash_f(gy + 23, gx) * 10.0); var d: float = vl_d(q)
+			if d < 44.0 or vl_d(q + Vector2(0, 104)) < 8.0: continue
+			if (q - Vector2(1320, 1150)).length() < 96.0: continue
+			var near: bool = false
+			for o in [Vector2(-34, -62), Vector2(34, -62), Vector2(-34, -108), Vector2(34, -108), Vector2(0, -150)]: if vl_d(q + o) < (4.0 if o.y > -140.0 else -14.0): near = true
+			var sh: float = lerpf(0.94, 0.62 + 0.22 * vnoise(float(gx) / 4.0 + 5.0, float(gy) / 4.0 + 9.0), clampf((d - 40.0) / 130.0, 0.0, 1.0)); var nm: String = ["cl_pineT", "cl_pineU", "cl_oak3", "cl_pineS", "cl_oak1"][int(h * 977.0) % 5]; var sc: float = 0.86 + h * 0.30
+			if near: nm = ["sh_bush", "a11_fern2", "sh_bush", "a11_fern"][int(h * 977.0) % 4]; sc = 0.9 + h * 0.4      # low things, along the near side
+			elif h > 0.90: nm = "cl_cherry"; sc = 1.1
+			vl_trees.append({"y": VMAP.position.y + q.y, "k": "ftree", "nm": nm, "p": VMAP.position + q, "sc": sc, "mod": Color(sh, sh + 0.04, sh + 0.02)})
+
 func draw_vale_floor(vis: Rect2) -> void:
 	draw_rect(vis, Color("142a1c")); var r: Rect2 = vis.intersection(VMAP)
 	draw_texture_rect_region(Art.tex("vale_ground.png"), r, Rect2(r.position - VMAP.position, r.size))
 	var t: float = float(Time.get_ticks_msec()) / 1000.0; var top: Vector2 = VMAP.position + Vector2(330, 134)
 	if not vis.grow(200).has_point(VL_POOL): return
+	Art.piece(self, "a13_pad0", VL_POOL + Vector2(-84, 34), 0.8); Art.piece(self, "a13_pad1", VL_POOL + Vector2(70, 46), 0.75); Art.piece(self, "a13_pad0", VL_POOL + Vector2(104, 8), 0.6)
 	for i in 16: draw_rect(Rect2((top + Vector2(-26.0 + 52.0 * hash_f(i, 3), fposmod(t * (120.0 + 60.0 * hash_f(i, 9)) + hash_f(i, 5) * 150.0, 150.0))).round(), Vector2(2, 14)), Color(1, 1, 1, 0.42))
 	for i in 9: var k: float = fposmod(t * 0.9 + hash_f(i, 21), 1.0); draw_circle(top + Vector2(-34.0 + 68.0 * hash_f(i, 23), 156.0 + 8.0 * k), 3.0 + 6.0 * k, Color(1, 1, 1, 0.34 * (1.0 - k)))
 	for i in 10:

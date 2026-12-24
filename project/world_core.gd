@@ -2925,17 +2925,17 @@ func room_pieces(r: String) -> Array:
 		"guild":
 			a.append(["fu_weapons", 380, 264, 2.0, false]); a.append(["fu_armour", 552, 330, 2.0, true]); a.append(["wk_board", 780, 352, 1.0, true]); a.append(["fu_armour2", 900, 330, 2.0, true])
 			a.append(["fu_rug_so", 640, 500, 3.0, false]); a.append(["fu_ctr_lt", 600, 400, 2.0, true]); a.append(["fu_ctr_lt", 680, 400, 2.0, true])
-			a.append(["fu_barrel", 960, 560, 2.0, true]); a.append(["fu_crate", 320, 560, 2.0, true]); a.append(["fu_cr_red", 360, 570, 2.0, false]); a.append(["fu_pl_flow", 990, 420, 2.0, false])
+			a.append(["pk_pots", 960, 560, 1.1, true]); a.append(["pk_sacks", 320, 560, 1.2, true]); a.append(["fu_pl_flow", 990, 420, 2.0, false])
 			a.append(["a11_arch", 430, 420, 1.6, false])
 		"harbour":
 			G.s.ch1_done = true; enter_room("harbour"); P.pos = Vector2(640, 500)
 		"market":
 			a.append(["fu_shelf_toy", 380, 330, 2.0, true]); a.append(["fu_shelf_silv", 900, 330, 2.0, true]); a.append(["fu_potsh", 520, 320, 2.0, true]); a.append(["fu_jarsh", 760, 320, 2.0, true])
 			a.append(["fu_ctr_lt", 580, 390, 2.0, true]); a.append(["fu_ctr_lt", 700, 390, 2.0, true])
-			a.append(["fu_barrel", 960, 560, 2.0, true]); a.append(["fu_crate", 320, 560, 2.0, true]); a.append(["fu_cr_blue", 360, 570, 2.0, false]); a.append(["fu_pl_flow", 990, 420, 2.0, false])
+			a.append(["pk_pots", 960, 560, 1.1, true]); a.append(["pk_sacks", 320, 560, 1.2, true]); a.append(["fu_pl_flow", 990, 420, 2.0, false])
 		"smith":
 			a.append(["fu_fire", 640, 330, 2.0, true]); a.append(["fu_weapons", 880, 330, 2.0, true]); a.append(["fu_armour", 380, 330, 2.0, true]); a.append(["fu_armour2", 450, 330, 2.0, true])
-			a.append(["fu_anvil", 520, 470, 2.0, true]); a.append(["fu_barrel", 960, 560, 2.0, true]); a.append(["fu_cr_red", 320, 560, 2.0, true]); a.append(["fu_bench", 860, 480, 2.0, true])
+			a.append(["fu_anvil", 520, 470, 2.0, true]); a.append(["pk_pots", 960, 560, 1.1, true]); a.append(["pk_sacks", 320, 560, 1.2, true]); a.append(["fu_bench", 860, 480, 2.0, true])
 		"healer":
 			a.append(["fu_cab", 400, 330, 2.0, true]); a.append(["fu_potsh", 540, 320, 2.0, true]); a.append(["fu_jarsh", 760, 320, 2.0, true]); a.append(["fu_shelf_bk", 900, 330, 2.0, true])
 			a.append(["fu_bed_b", 960, 520, 2.0, true]); a.append(["fu_pl_flow", 320, 560, 2.0, false]); a.append(["fu_rug_rt", 640, 500, 3.0, false]); a.append(["fu_tbl_pale", 450, 480, 2.0, true])

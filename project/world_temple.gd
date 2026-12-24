@@ -82,8 +82,21 @@ func tm_d(p: Vector2) -> float:
 	best = minf(best, (((p - TM_YARD) / Vector2(220, 140)).length() - 1.0) * 140.0)
 	return minf(best, (((p - Vector2(7446, 1555)) / Vector2(440, 180)).length() - 1.0) * 180.0)
 
+# v3.5.1: the grass between the four circles and the pool, and round the pool, looked open and wasn't. It is now, up to the trees
+var _lawn := {}
+func tm_lawn(p: Vector2) -> bool:
+	if not Rect2(6940, 1326, 1010, 440).has_point(p): return false
+	if not (Rect2(6980, 1326, 930, 130).has_point(p) or ((p - Vector2(7446, 1555)) / Vector2(520, 206)).length() < 1.0): return false
+	var c := Vector2i(int(p.x) >> 3, int(p.y) >> 3)
+	if not _lawn.has(c):
+		if tm_trees.is_empty(): tm_make_trees()
+		var ok: bool = true
+		for d in tm_trees: if absf(d.p.x - p.x) < 40.0 and p.y > d.p.y - 74.0 and p.y < d.p.y + 20.0: ok = false; break
+		_lawn[c] = ok
+	return _lawn[c]
+
 func lx_blocked(p: Vector2) -> bool:
-	if p.x >= TMAP.position.x - 200.0 and p.y < BAND_Y0: return p.x < TMAP.position.x + 24.0 or tm_d(p) > -14.0
+	if p.x >= TMAP.position.x - 200.0 and p.y < BAND_Y0: return p.x < TMAP.position.x + 24.0 or (tm_d(p) > -14.0 and not tm_lawn(p))
 	return super(p)
 func in_water(p: Vector2) -> bool: return TM_POOL.has_point(p) if p.x > TMAP.position.x - 200.0 and p.y < BAND_Y0 else super(p)
 func cast_water(p: Vector2) -> bool: return TM_POOL.grow(-6).has_point(p) if room == "" and p.x > TMAP.position.x - 200.0 else super(p)
