@@ -457,3 +457,4 @@ Not ported yet (export skips them): Terrain (tr_*) and Set traps (set_*), the Va
 - No barrels or crates as set dressing, anywhere: use pk_sacks / pk_pots. The keg (a machine) keeps its art.
 - Vale: `vl_make_trees` stands the wood round it (nothing tall where a crown would hang over ground you use), `VL_THINGS` the set dressing. Acre: `AC_THINGS`. Underwood: `UW_THINGS`, `UW_ROOTS`. Temple: `tm_lawn` is the grass by the pool.
 - Fringe bushes are `sh_bush` (has autumn and winter art), not g_n_fibre2. Fen mist: two sheets, jittered, so it can't line up in rows.
+- v3.5.2 did the older places the same way. `jit(i, s)` (world_core) is the scatter to use for things laid in a line: `hash_f` with only one number moving climbs in steps. `HILL_WEST`, `QUAY_SCRUB` (world_land), `CV_TUMBLE` (world_cove) are the edges it added.

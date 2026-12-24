@@ -219,9 +219,9 @@ const VILLAGE_LANES := [
 ]
 const BROOK_LANES := [
 	[Vector2(3487, 2515), Vector2(3662, 2540), Vector2(3861, 2592), Vector2(4061, 2622), Vector2(4245, 2601), Vector2(4436, 2597)],
-	[Vector2(4436, 2597), Vector2(4436, 2333), Vector2(4506, 2304), Vector2(4691, 2304)],     # up the ramp to the observatory
-	[Vector2(3861, 2592), Vector2(3821, 2779), Vector2(3738, 2940), Vector2(3677, 3029)],       # down to the boathouse
-	[Vector2(3465, 3337), Vector2(3570, 3269), Vector2(3643, 3137), Vector2(3677, 3029)],       # the ford to the boathouse
+	[Vector2(4436, 2597), Vector2(4436, 2333), Vector2(4448, 2266), Vector2(4560, 2258), Vector2(4640, 2290), Vector2(4691, 2284)],     # up the ramp to the observatory
+	[Vector2(3861, 2592), Vector2(3868, 2760), Vector2(3858, 2940), Vector2(3800, 3040), Vector2(3677, 3036)],       # down to the boathouse
+	[Vector2(3465, 3337), Vector2(3570, 3269), Vector2(3643, 3137), Vector2(3677, 3036)],       # the ford to the boathouse
 	[Vector2(4061, 2622), Vector2(4230, 2854), Vector2(4414, 3083), Vector2(4522, 3201)],       # the woodland path to the stones
 	[Vector2(4436, 2597), Vector2(4600, 2622), Vector2(4780, 2618), Vector2(4980, 2640)],       # the Salt Road, east out of the valley (v1.6)
 ]
@@ -278,6 +278,19 @@ func lx_roads() -> void:
 		for py in range(int(PROM.position.y / 32.0), int(PROM.end.y / 32.0)): paved[Vector2i(px, py)] = true
 	for cell in paved.keys():
 		if not road_cells.has(cell) and not lane_cells.has(cell): road_cells[cell] = true
+	# a lane that's been paved over can leave one square of dirt sticking out beside the stone
+	for gy in range(63, 105):
+		for gx in range(34, 47):
+			var c0 := Vector2i(gx, gy)
+			if paved.has(c0) or not (road_cells.has(c0) or lane_cells.has(c0)): continue
+			var bit: Array = [c0]; var stone: bool = false; var qi: int = 0
+			while qi < bit.size() and bit.size() < 7:
+				for q in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+					var c2: Vector2i = bit[qi] + q
+					if paved.has(c2): stone = true
+					elif (road_cells.has(c2) or lane_cells.has(c2)) and not bit.has(c2): bit.append(c2)
+				qi += 1
+			if stone and bit.size() < 5: for c3 in bit: road_cells.erase(c3); lane_cells.erase(c3)
 	build_fringe()
 
 func lx_main_edge(e: Array) -> bool:
@@ -291,6 +304,10 @@ const HILL := Rect2(4276, 1961, 707, 372)       # the observatory's plateau
 const HILL_FACE_Y := 2333.0                     # the cliff face runs from here down 4 tiles
 const HILL_RAMP_X := 4387.0                     # the ramp gap is two tiles wide from here
 const OBS_AT := Vector2(4691, 2261)             # the observatory dome (bottom-centre)
+# the hill's west side: a tumble of rock and scrub where you can't get up (piece, foot, size)
+const HILL_WEST := [["cl_bigrock", Vector2(4262, 1998), 1.0], ["sh_bush", Vector2(4284, 2018), 0.8], ["cl_boulder", Vector2(4250, 2046), 1.15], ["cl_boulder", Vector2(4282, 2064), 0.8], ["sh_bush", Vector2(4252, 2084), 0.95], ["cl_bigrock", Vector2(4270, 2120), 1.1], ["sh_bush", Vector2(4246, 2132), 0.75], ["cl_boulder", Vector2(4256, 2168), 1.0],
+	["cl_boulder", Vector2(4284, 2186), 1.15], ["sh_bush", Vector2(4252, 2206), 0.9], ["cl_bigrock", Vector2(4268, 2244), 1.1], ["cl_boulder", Vector2(4246, 2270), 0.85], ["sh_bush", Vector2(4278, 2284), 0.95], ["cl_boulder", Vector2(4254, 2318), 1.2]]
+const QUAY_SCRUB := [Vector2(3668, 3676), Vector2(3658, 3724), Vector2(3674, 3768), Vector2(3664, 3812), Vector2(3688, 3856), Vector2(3682, 3900), Vector2(3712, 3938), Vector2(3752, 3958), Vector2(3796, 3966)]      # where the wood comes down to the Harbour Road
 const OBS_DOOR := Vector2(4691, 2291)
 const OBS_SCOPE := Vector2(4506, 2154)
 const STONES_C := Vector2(4645, 3262)
@@ -309,7 +326,7 @@ func stone_ring() -> Array:
 # deliberate groves (not scatter): [position, piece, scale]
 const GROVES := [
 	# v0.57: shade on the village lawns between the quarters
-	[Vector2(1620, 2900), "a11_oak", 1.0], [Vector2(1770, 2990), "cl_oak1", 0.95], [Vector2(1880, 2830), "a11_birch", 0.95], [Vector2(2480, 2640), "a11_birch", 0.9], [Vector2(2630, 2910), "a11_oak", 1.05], [Vector2(2500, 2990), "cl_pineT", 0.9], [Vector2(380, 2960), "a11_oak", 1.0], [Vector2(960, 2980), "cl_oak1", 0.9], [Vector2(1800, 2290), "a11_birch", 0.9], [Vector2(2580, 2330), "cl_oak1", 1.0], [Vector2(2790, 2250), "a11_oak", 0.95], [Vector2(1080, 2960), "a11_birch", 0.85], [Vector2(2000, 3000), "cl_oak3", 0.9],
+	[Vector2(1620, 2900), "a11_oak", 1.0], [Vector2(1770, 2990), "cl_oak1", 0.95], [Vector2(1880, 2830), "a11_birch", 0.95], [Vector2(2480, 2640), "a11_birch", 0.9], [Vector2(2836, 2880), "a11_oak", 1.0], [Vector2(2500, 2990), "cl_pineT", 0.9], [Vector2(380, 2960), "a11_oak", 1.0], [Vector2(960, 2980), "cl_oak1", 0.9], [Vector2(1800, 2290), "a11_birch", 0.9], [Vector2(2580, 2330), "cl_oak1", 1.0], [Vector2(2790, 2250), "a11_oak", 0.95], [Vector2(1080, 2960), "a11_birch", 0.85], [Vector2(2000, 3000), "cl_oak3", 0.9],
 	# v0.56: more of the south-east wood, and an old wild orchard of apple, cherry and pear in the north-east field
 	[Vector2(2784, 1704), "cl_pineS", 0.91], 
 	[Vector2(2335, 1658), "cl_oak3", 1.02], [Vector2(2657, 1738), "cl_pineT", 1.08], 
@@ -810,7 +827,7 @@ const VILLAGE_DECO := [
 	[Vector2(1784, 3530), "a12_bed1", 1.0], [Vector2(2124, 3533), "a12_bed0", 1.0], [Vector2(2426, 3530), "a12_bed3", 1.0], [Vector2(3080, 3533), "a12_bed1", 1.0],
 	[Vector2(1160, 3476), "cl_bench", 0.9], [Vector2(1595, 3476), "cl_bench", 0.9],
 	[Vector2(3282, 2669), "cl_bench", 0.9], [Vector2(3124, 2493), "cl_lamp", 0.6], [Vector2(3322, 2422), "tf_sign2", 2.0],
-	[Vector2(488, 2808), "a12_bed1", 1.0], [Vector2(484, 3222), "a12_bed0", 1.0], [Vector2(330, 3297), "cl_hedgeH", 1.0],
+	[Vector2(488, 2808), "a12_bed1", 1.0], [Vector2(650, 3318), "a12_bed0", 1.0],
 	[Vector2(3302, 3233), "a13_reedL", 0.8], [Vector2(3322, 2154), "a13_reedS", 0.9],
 ]
 const BROOK_DECO := [
@@ -859,7 +876,9 @@ func lx_ds(ds: Array, vis: Rect2) -> void:
 	if ar != "village": return
 	_deco(ds, vis, VILLAGE_DECO)
 	if vis.grow(60).intersects(LBRIDGE): ds.append({"y": LBRIDGE.end.y + 2.0, "k": "lx", "w": "parapet3"})
+	for i in QUAY_SCRUB.size(): if vis.grow(120).has_point(QUAY_SCRUB[i]): ds.append({"y": QUAY_SCRUB[i].y, "k": "ftree", "nm": "sh_bush", "p": QUAY_SCRUB[i], "sc": 0.8 + 0.4 * hash_f(i, 17), "mod": Color(0.90, 0.94, 0.88)})
 	if not BROOKSIDE.grow(200).intersects(vis): return
+	for q in HILL_WEST: if vis.grow(120).has_point(q[1]): ds.append({"y": Vector2(q[1]).y, "k": "ftree", "nm": q[0], "p": q[1], "sc": q[2], "mod": Color.WHITE})
 	_deco(ds, vis, BROOK_DECO)
 	# the bridge's south parapet sits in front of whoever's crossing
 	if vis.grow(60).intersects(BRIDGE): ds.append({"y": BRIDGE.end.y + 2.0, "k": "lx", "w": "parapet"})

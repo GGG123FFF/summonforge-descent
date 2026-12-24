@@ -68,6 +68,8 @@ func lx_rounds() -> Array:
 		for i in AC_THORNS.size(): if not land(4) and not (int(acre().th) >> i) & 1: r.append([Vector2(AC_THORNS[i]) + Vector2(0, -12), 22.0])
 	for q in VL_TREES: r.append([VMAP.position + Vector2(q[0]) + Vector2(-16 if q[1] == "a11_birch" else 0, -6), 10.0])
 	r.append([VL_STONE + Vector2(0, -8), 16.0])
+	for a in [[GLADE_DOOR + Vector2(0, -6), 1.6], [THORN_DOOR + Vector2(8, 30), 1.35], [RUINS_POS + Vector2(0, -2), 1.1]]:      # the old arches: you go through them, not through the legs
+		for sd in [-1.0, 1.0]: r.append([Vector2(a[0]) + Vector2(38.0 * float(a[1]) * sd, -8.0), 5.0])
 	for q in VL_THINGS: if float(q[3]) > 0.0: r.append([VMAP.position + Vector2(q[1]) + Vector2(0, -8), float(q[3])])
 	return r
 

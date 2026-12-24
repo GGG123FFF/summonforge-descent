@@ -6191,6 +6191,21 @@ func test_polish() -> void:
 	check("vale: the wood's all round it (%d), and hangs over none of it (%d)" % [vl_trees.size(), over.size()], vl_trees.size() > 200 and over.is_empty())
 	for q in VL_THINGS + AC_THINGS: check("polish: %s has its art" % q[0], Art.piece_size(String(q[0])).x > 0.0)
 	for q in UW_THINGS: check("under: %s at %s is on the floor, and in nobody's way" % [q[0], str(q[1])], uw_d(q[1]) < -8.0 and UW_BEDS.all(func(b): return Vector2(b[0]).distance_to(q[1]) > 44.0) and UW_BIG.all(func(b): return Vector2(b[0]).distance_to(q[1]) > 30.0))
+	# the older places
+	_build_solids(); var br: Dictionary = m_flood(Vector2(3861, 2592), Rect2(3462, 1904, 1536, 1672))
+	check("brookside: the lane goes round the boathouse, not under it", BROOK_LANES[2].all(func(p): return not blocked(p)) and BROOK_LANES[3].all(func(p): return not blocked(p)))
+	check("brookside: there's a way up to the observatory, and it's the ramp", br.has(m_cell(OBS_DOOR + Vector2(0, 20))) and HILL_WEST.all(func(q): return blocked(Vector2(4262, float(q[1].y)))) )
+	for y in range(1994, 3360, 32):
+		for x in range(1100, 1480, 32):
+			var c := cell_of(Vector2(x + 4, y + 4))
+			if paved.has(c) or not is_dirt(c): continue
+			var n: int = 0
+			for q in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]: n += int(is_dirt(c + q) and not paved.has(c + q))
+			check("village: no lone square of dirt by the paving at %s" % str(c), n > 0)
+	for r in ROOMS:
+		for d in room_pieces(r): if String(d[0]) == "a11_log": check("%s: you walk round the log" % r, bool(d[4]))
+	check("glade arch: nothing growing in the way in", trees.all(func(v): return v.distance_to(GLADE_DOOR) > 90.0) and fringe.all(func(q): return not bool(q[3]) or Vector2(q[0]).distance_to(GLADE_DOOR) > 90.0))
+	check("scatter: jit doesn't climb", range(40).any(func(i): return jit(i, 5) < 0.2) and range(40).any(func(i): return jit(i, 5) > 0.8) and absf(jit(3, 5) - jit(4, 5)) > 0.02)
 	P.pos = VMAP.position + Vector2(580, 596); check("vale: the plough's got something to say", find_target().get("id", "") == "ac:vplough"); P.pos = VMAP.position + Vector2(900, 660); check("vale: so's the scarecrow", find_target().get("id", "") == "ac:vscare")
 	G.s = keep; room = ""; mode = "play"; P.pos = HOUSE_DOOR + Vector2(0, 50); npc_init(); rebuild_fences(); _build_solids()
 

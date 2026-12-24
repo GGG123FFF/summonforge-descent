@@ -947,6 +947,7 @@ func _tree_ok(v: Vector2) -> bool:
 	if Rect2(1260, 760, 480, 330).has_point(v): return false         # animal pen
 	if Rect2(1150, 300, 260, 120).has_point(v): return false
 	if v.x > FARM_X1 - 50.0 and v.y < 1844.0: return false
+	if v.distance_to(GLADE_DOOR + Vector2(0, 30)) < 120.0: return false      # not in the mouth of the arch
 	if Rect2(1080, 3565, 400, 145).has_point(v): return false         # town south gate
 	return true
 
@@ -2896,7 +2897,7 @@ func room_pieces(r: String) -> Array:
 			a.append(["pk_sacks", 900, 560, 1.6, true]); a.append(["qy_pots", 380, 570, 1.0, true])
 		"isle":
 			a.append(["hb_tower_on" if G.flag_get("lantern_lit") else "hb_tower", 640, 440, 1.0, true])
-			a.append(["cr_chest", 800, 420, 1.7, true]); a.append(["a11_log", 470, 500, 1.6, false])
+			a.append(["cr_chest", 800, 420, 1.7, true]); a.append(["a11_log", 470, 500, 1.6, true])
 		"cellar":
 			a.append(["cr_shelfL", 360, 336, 2.0, true]); a.append(["cr_shelfS", 470, 332, 2.0, true]); a.append(["cr_chest", 640, 334, 1.7, true]); a.append(["wk_board", 780, 352, 1.0, true])
 			a.append(["pk_sacks", 960, 470, 2.0, true]); a.append(["pk_pots", 320, 556, 1.3, true]); a.append(["pk_sacks", 370, 570, 1.0, false])
@@ -2913,7 +2914,7 @@ func room_pieces(r: String) -> Array:
 			a.append(["a11_oak", 330, 350, 2.0, true]); a.append(["a11_birch", 460, 340, 2.0, true]); a.append(["a11_pine", 800, 340, 2.0, true]); a.append(["a11_oak", 960, 360, 2.0, true])
 			for hi in G.HIVES: a.append(["a12_hive%d" % (2 if G.hive_ready(hi) else (1 if G.hive_built(hi) else 0)), 356 + hi * 98, 450 + (18 if hi % 2 == 1 else 0), 1.8, true])
 			a.append(["tf_fnt%d" % (1 if int(G.s.get("spring_day", -1)) == int(G.s.day) else 0), 870, 470, 1.6, true])
-			a.append(["a11_log", 330, 570, 1.6, false]); a.append(["a11_flowers", 980, 560, 1.6, false])
+			a.append(["a11_log", 330, 570, 1.6, true]); a.append(["a11_flowers", 980, 560, 1.6, false])
 		"orchard":      # fifteen trees in three crooked rows: they were in the painting until v3.3, and you walked over the top of them
 			for row in 3: for t in 5: a.append([["cl_apple", "cl_pear", "cl_cherry"][(t + row) % 3], 340 + t * 155 + row * 26, 312 + row * 112, 1.25, true])
 		"barn":
@@ -3365,6 +3366,8 @@ func lx_tree_ok(_v: Vector2) -> bool: return true
 func lx_targets(_list: Array, _pp: Vector2) -> void: pass
 func lx_interact(_id: String) -> bool: return false
 func lx_roads() -> void: pass
+# a scatter for things in a line: hash_f drifts when only one of its numbers moves, and a row laid out with it climbs in steps
+func jit(i: int, s: int) -> float: return fposmod(sin(float(i) * 127.1 + float(s) * 311.7) * 43758.5453, 1.0)
 func in_acre(_p: Vector2) -> bool: return false      # world_acre.gd
 func land(_i: int) -> bool: return false
 func draw_vale_floor(_vis: Rect2) -> void: pass

@@ -162,8 +162,12 @@ func vx_draw_world_doors(vr: Rect2) -> void:
 			var h: float = lerpf(20.0, 78.0, k) + (hash_f(i, 71) - 0.5) * 14.0
 			var top: float = roundf((-h * 0.5 + sin(x * 0.021) * 7.0 - 8.0) / 2.0) * 2.0
 			if hash_f(i, 79) > k * 2.2 + 0.1: continue
+			var fade: float = clampf((250.0 - x) / 200.0, 0.0, 1.0)      # it goes in under the trees, and it's gone
+			h = maxf(8.0, h * smoothstep(0.0, 1.0, fade))
+			if fade < 0.5 and hash_f(i, 87) > fade * 1.7 + 0.15: continue
+			top = roundf((-h * 0.5 + sin(x * 0.021) * 7.0 - 8.0) / 2.0) * 2.0
 			draw_rect(Rect2(o + Vector2(x, top + h - 2.0), Vector2(8, 5)), Color(0.30, 0.22, 0.12, 0.45))
-			draw_rect(Rect2(o + Vector2(x, top), Vector2(8, h)), Color("dcae6e").darkened(clampf((x - 120.0) / 420.0, 0.0, 0.42)))
+			draw_rect(Rect2(o + Vector2(x, top), Vector2(8, h)), Color("dcae6e").darkened(0.13 * floorf(clampf((x - 90.0 + 150.0 * (hash_f(i, 89) - 0.5)) / 60.0, 0.0, 2.0))))
 			for q in 3: if hash_f(i, 73 + q) > 0.45: draw_rect(Rect2(o + Vector2(x, top + 6.0 + floorf(hash_f(i, 77 + q) * (h - 14.0) / 2.0) * 2.0), Vector2(16, 2)), Color("f2cd8c") if q < 2 else Color("bc8a50"))
 		for i in 26:                 # and it gets into the grass
 			var gp := Vector2(-250.0 + hash_f(i, 81) * 330.0, (hash_f(i, 83) - 0.5) * 150.0)
@@ -545,6 +549,10 @@ func draw_waste(f: Font) -> void:
 	for h in AW_STALLS: sh.call(h[1], Vector2(40, 10)); add.call(h[0], h[1], 1.15)
 	for h in AW_BITS: sh.call(Vector2(h[1]) + Vector2(-4, -2), Vector2(18, 6)); add.call(h[0], h[1], h[2])
 	for h in AW_PALMS: sh.call(Vector2(h[0]) + Vector2(2, -4), Vector2(34 if int(h[1]) < 3 else 60, 13)); add.call("wa_palm%d" % int(h[1]), h[0], 1.25)
+	for i in 30:                                     # the last dune, along the near side: rock and dry scrub in drifts
+		var q := Vector2(20.0 + float(i) * 96.0 + 60.0 * jit(i, 91), AW.y - 34.0 + 22.0 * jit(i, 93))
+		if jit(i / 3, 95) > 0.25: add.call("wa_rock", q, 0.7 + 0.9 * jit(i, 97) * jit(i, 97))
+		if jit(i, 99) > 0.5: add.call("wa_rock", q + Vector2(44, 10), 0.6)
 	for i in AW_ROCKS.size(): sh.call(Vector2(AW_ROCKS[i]) + Vector2(0, -4), Vector2(34, 10)); add.call("wa_rock", AW_ROCKS[i], 1.0 + 0.3 * hash_f(i, 3))
 	for i in AW_BUSH.size(): add.call(["wa_dead", "wa_dry", "wa_dry2", "wa_dead"][i % 4], AW_BUSH[i], 1.0)
 	add.call("wa_well", AW_WELL, 1.3); sh.call(AW_WELL, Vector2(36, 10))

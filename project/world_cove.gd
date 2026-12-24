@@ -25,11 +25,15 @@ const CV_PALMS := [[Vector2(120, 268), "cv_coco1", 1.0], [Vector2(312, 246), "cv
 	[Vector2(880, 288), "cv_coco1", 0.95], [Vector2(1086, 262), "cv_palm1", 1.05]]
 const CV_BUSH := [[Vector2(48, 214), "cv_bush0"], [Vector2(222, 206), "cv_bush1"], [Vector2(560, 212), "cv_bush0"], [Vector2(640, 204), "cv_bush2"], [Vector2(990, 210), "cv_bush1"]]
 const COVE_DOOR := Vector2(5330, 4396)       # the east end of Lantern Quay
+# what's come down off the headlands: it breaks up the corners where rock meets water
+const CV_TUMBLE := [["cv_rockB", Vector2(1150, 292), 0.9], ["cv_rockA", Vector2(1196, 302), 1.25], ["cv_rockB", Vector2(1246, 296), 0.8], ["cv_rockA", Vector2(1290, 306), 1.05], ["cv_rockB", Vector2(1338, 296), 1.3], ["cv_rockA", Vector2(1346, 246), 0.8], ["cv_rockB", Vector2(1340, 212), 0.65], ["cv_rockA", Vector2(1420, 196), 0.6], ["cv_rockB", Vector2(1588, 200), 0.7], ["cv_rockA", Vector2(1626, 232), 0.85],
+	["cv_rockB", Vector2(1632, 282), 1.15], ["cv_rockA", Vector2(1676, 304), 1.2], ["cv_rockB", Vector2(1728, 294), 0.85], ["cv_rockA", Vector2(1776, 304), 1.1]]
 var cove_exit := "quay"
 var cv_turn := -1.0                          # the tide a moment ago, to say when it turns
 
 func sea_hi(x: float) -> float:
 	var k: float = smoothstep(0.0, 1.0, clampf((x - 1110.0) / 190.0, 0.0, 1.0))
+	k = clampf(k + 0.22 * k * (1.0 - k) * (sin(x * 0.17) + 0.6 * sin(x * 0.39 + 1.0)), 0.0, 1.0)      # it nibbles at the point
 	return (560.0 + 26.0 * sin(x * 0.006) + 12.0 * sin(x * 0.017 + 1.0)) * (1.0 - k) + 150.0 * k
 
 func sea_lo(x: float) -> float: return 862.0 + 18.0 * sin(x * 0.007 + 2.0) + 10.0 * sin(x * 0.019)
@@ -368,6 +372,7 @@ func vx_draw_zone(f: Font) -> void:
 	add.call("a13_board", CV_BOARD, 1.6)
 	add.call("a13_post", CV_IN + Vector2(4, -34), 0.9)
 	add.call("cv_wreck", CV_WRECK + Vector2(0, 16), 1.0)
+	for q in CV_TUMBLE: add.call(q[0], q[1], q[2])
 	add.call("cv_rockA", Vector2(1376, 300), 1.2); add.call("cv_rockB", Vector2(1606, 318), 1.0); add.call("cv_rockA", Vector2(1716, 700), 1.0); add.call("cv_drift0", Vector2(334, 520), 1.1)
 	var afloat: bool = G.flag_get("cove_boat")
 	add.call("a13_boat", CV_BOAT + Vector2(0, 8), 1.25, Color.WHITE if afloat else Color(0.72, 0.70, 0.70))

@@ -528,7 +528,11 @@ func draw_ridge(f: Font) -> void:
 	var ds: Array = []
 	var add := func(nm: String, at: Vector2, sc: float, mod: Color = Color.WHITE): if vr.has_point(at) or vr.has_point(at + Vector2(0, -200)): ds.append({"y": at.y, "k": "p", "nm": nm, "p": at, "sc": sc, "mod": mod})
 	for p in HR_PINES: add.call("hr_pine%d" % int(p[1]), p[0], 1.1)
-	for i in 28: add.call("hr_pine%d" % (i % 2), Vector2(30.0 + float(i) * 112.0 + hash_f(i, 5) * 40.0, 1140.0 + hash_f(i, 8) * 26.0), 1.15)
+	for i in 46:                                     # the tree line: stands of them, and gaps with rock and bushes, not a fence
+		var hp: float = jit(i / 4, 41); var h: float = jit(i, 5); var at := Vector2(10.0 + float(i) * 68.0 + h * 40.0, 1112.0 + jit(i, 8) * 56.0)
+		if hp > 0.34: add.call("hr_pine%d" % int(h * 1.99), at, 0.85 + 0.65 * jit(i, 9))
+		elif i % 3 == 0: add.call("hr_bush", at, 0.7 + 0.3 * h)
+		elif i % 3 == 1: add.call("hr_rock", at, 0.7 + 0.5 * h)
 	for i in HR_ROCKS.size(): add.call("hr_rock", HR_ROCKS[i], 1.0)
 	for i in 6: add.call("hr_bush", [Vector2(260, 1060), Vector2(560, 1010), Vector2(1100, 880), Vector2(1960, 1060), Vector2(2300, 1070), Vector2(2790, 850)][i], 0.9)
 	add.call("a13_post", HR_IN + Vector2(30, -52), 0.9); add.call("hr_beacon", HR_BEACON, 1.0)

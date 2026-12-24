@@ -434,7 +434,10 @@ func draw_quarry(f: Font) -> void:
 	for ci in scene_cast.size(): ds.append({"y": Vector2(scene_cast[ci][1]).y, "k": "f", "f": vx_draw_ds.bind({"w": "cast", "i": ci}, f, tms)})
 	for q in OG_STACKS: add.call(q[1], q[0], 1.0)
 	for i in OG_ROCKS.size(): add.call("cl_boulder", OG_ROCKS[i], 0.9 + 0.2 * hash_f(i, 3), Color(1.10, 1.02, 0.92))
-	for i in 22: add.call("cl_boulder", Vector2(40.0 + float(i) * 120.0 + hash_f(i, 5) * 50.0, 1530.0 + hash_f(i, 8) * 14.0), 1.3 + 0.4 * hash_f(i, 9), Color(0.94, 0.88, 0.82))
+	for i in 46:                                     # the spoil along the near side: heaps, and gaps with scrub in them
+		var hp: float = jit(i / 4, 43); var h: float = jit(i, 5); var at := Vector2(20.0 + float(i) * 56.0 + h * 26.0, 1508.0 + jit(i, 8) * 32.0)
+		if hp > 0.42: add.call(["cl_boulder", "cl_bigrock", "cl_boulder"][i % 3], at, 0.7 + 0.8 * (hp - 0.35) + 0.8 * h, Color(0.94, 0.88, 0.82))
+		elif h > 0.55: add.call("sh_bush", at, 0.6 + 0.3 * h, Color(0.86, 0.92, 0.74))
 	add.call("og_banker", OG_BANKER, 1.0); add.call("cl_hut", OG_LODGE, 0.85, Color(1.04, 0.98, 0.90)); add.call("a13_board", OG_LODGE + Vector2(100, -4), 1.2)
 	add.call("a13_post", Vector2(186, 742), 0.9); add.call("dp_cm_cartB", OG_TRAM, 1.05)
 	if mode == "glide" and glide_k == "skip": ds.append({"y": P.pos.y + 9.0, "k": "p", "nm": "dp_cm_cartA", "p": P.pos + Vector2(0, 16), "sc": 1.05, "mod": Color.WHITE})
