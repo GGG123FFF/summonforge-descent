@@ -97,6 +97,7 @@ func _setup_shot() -> void:
 			for k in cs.size(): if cs[k].t == "roll": cs_i = k - 1; title_s = ""; dlg = []; cs_next(); cs_t = 11.0; break
 		if shot == "end_w": G.finale_fire = false; stage_clear(); G.s.time = 11.0; wedding_cs(); cs_i = 1; title_s = ""; cs_next()
 		return
+	if shot == "seedlate": G.s.day = 12; G.s.gold = 400; G.s.intro = true; G.s.ch1_done = true; enter_room("market"); shop_seeds(); return      # dev: the seed list two days before summer
 	if shot.begins_with("pick_"):
 		# dev: --shot=pick_<question> (the menu), pick_kid, pick_shelf|home|next (the vault), pick_arch (the stone bridge)
 		G.s.ch1_done = true; G.s.intro = true; G.s.day = 20; G.s.hero_name = "Jon"; G.s.time = 12.0; var pn: String = shot.substr(5)
@@ -2535,6 +2536,7 @@ func run_tests() -> void:
 	test_menus()
 	test_tale()
 	test_picks()
+	test_fortnight()
 	test_polish()
 	test_totems()
 	# v2.1: the farm's end of the pass is a way up, not a mine
@@ -3954,7 +3956,7 @@ func test_fish_round() -> void:
 	check("catch log: the lure is yours", G.flag_get("tolly_lure"))
 	var mw := 0.0
 	for i3 in 40:
-		start_fish(); mw = maxf(mw, float(fs.wait)); fish_end("")
+		G.s.en = 100.0; start_fish(); mw = maxf(mw, float(fs.wait)); fish_end("")
 	check("catch log: with the lure, no bite takes longer than 3.2s on a plain rod", mw <= 4.0 * G.LURE_BITE + 0.001)
 	journal_sub = "books"
 	var jc5 := journal_book_cells()
@@ -5955,7 +5957,7 @@ func test_cast() -> void:
 			for fc in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
 				P.face = fc; mode = "play"; fs = {}; cast_at = Vector2.INF
 				G.s["rpool"] = {}
-				interact(tg)
+				G.s.en = 100.0; interact(tg)
 				if mode == "menu": menu_pick(0)
 				if mode != "fish": bad = "no cast at %s" % str(c); break
 				var feet: Vector2 = P.pos + Vector2(0, 8)
@@ -6223,6 +6225,69 @@ func test_temple() -> void:
 
 # ---------------------------------------------------------------- v3.5.1: the polish audit, so what it found can't creep back
 # play whatever scene's on to its end, always taking the same answer
+# dev: --fortnight. A new player's first two weeks, by the game's own prices, energy, friendship and unlocks: what's new each day, and
+# what they've got to spend. `style` 0 farms and talks, 1 fishes with whatever energy's left, 2 goes down the mine
+func fortnight(style: int, days: int = 14, say: bool = true) -> Array:
+	G.fresh(); G.s.intro = true; room = ""; mode = "play"; seed(77); var r := RandomNumberGenerator.new(); r.seed = 77; G.pack_unbounded = true; G.pack_reset(); G.pack_sync()
+	var log: Array = []; var seen := {}; var bought: Array = []; var spent := 0; var plots := 0; var path: Array = []
+	for d in days:
+		var new: Array = []; var g0: int = int(G.s.gold); G.s.en = float(G.max_en()) if d == 0 else float(G.s.en); var secs := 0.0
+		for m in G.s.mail: if not seen.has("m" + String(m.text).left(40)): seen["m" + String(m.text).left(40)] = 1; if not String(m.who) in ["Lanternrest Herald", "Wick the hedge-witch", "Reminder"]: new.append("letter: %s" % String(m.who).split(" ")[0])
+		# the field: pick, plant the best that grows now and that there's money for, water
+		for i in plots:
+			var c := Vector2i(i % 8, 3 + i / 8); var k: String = G.plot_key(c); var pl: Dictionary = G.s.plots[k]
+			if pl.crop != "" and int(pl.age) >= int(G.CROPS[pl.crop].days): G.plot_act(c); secs += 1.2; pl = G.s.plots[k]; G.stat_add("harvest")
+		var fits: Array = G.CROP_ORDER.filter(func(c2): return G.season() in G.CROPS[c2].se); fits = fits.filter(func(c2): return not G.too_late(c2)); fits.sort_custom(func(a, b): return float(G.CROPS[a].sell - G.CROPS[a].seed) / G.CROPS[a].days > float(G.CROPS[b].sell - G.CROPS[b].seed) / G.CROPS[b].days)
+		var want: int = mini(10 + d * 3, 40); var room_for: int = int(float(G.s.en) * 0.6 / 1.2)
+		for i in mini(want, maxi(plots, room_for)):
+			var c := Vector2i(i % 8, 3 + i / 8); var k: String = G.plot_key(c)
+			if not G.s.plots.has(k):
+				if float(G.s.en) < 30.0: break
+				G.plot_act(c); secs += 1.0; plots = maxi(plots, i + 1)
+			if String(G.s.plots[k].crop) == "":
+				var sd := ""
+				for f2 in fits: if int(G.s.seeds.get(f2, 0)) > 0: sd = f2; break
+				if sd == "":
+					for f2 in fits: if int(G.s.gold) - 20 >= int(G.CROPS[f2].seed): sd = f2; G.s.gold -= int(G.CROPS[f2].seed); G.inv_add("seeds", f2, 1); break
+				if sd == "": continue
+				G.s.seed_sel = sd; G.plot_act(c); secs += 0.8
+			if G.s.plots[k].crop != "" and not G.s.plots[k].wet and not int(G.s.wx) in [1, 2]: G.plot_act(c); secs += 1.1
+		# the village: everybody in the street, and a present for two of them
+		var who: Array = ["marta", "brann", "wick", "tolly", "ashe"] if d < 4 else G.NPCS.keys()
+		for n in who: G.add_friend(n, 3); secs += 12.0
+		for n in [who[d % who.size()], who[(d + 1) % who.size()]]:
+			if d > 0 and G.crop_total() > 0: G.add_friend(n, 5); G.stat_add("gifts"); secs += 6.0
+		secs += 60.0
+		if d == 1: G.s.ch1_done = true; G.s.elems[0] = true; G.s.runes[0] = true; new.append("the Ember circle")
+		for o in G.NPCS: if St.status("seed") == "x": pass
+		for _f in 4: G.inv_add("crops", ["leek", "dandelion", "berry"][r.randi() % 3], 1)
+		secs += 90.0
+		# then whatever they like doing
+		if style == 1:
+			while float(G.s.en) > 4.0 and secs < 960.0:
+				if not G.spend(G.tool_cost(G.CAST_EN, int(G.s.tools[5]))): break
+				secs += 7.0; if r.randf() < 0.65: G.inv_add("crops", G.fish_roll_pond(r), 1); G.stat_add("fish")
+		if style == 2 and G.s.ch1_done and secs < 800.0:
+			var st: int = maxi(1, int(G.s.mine_best) - int(G.s.mine_best) % 5); G.fight = {"mode": "mine", "floor": st, "start": st, "cleared": st + 2 + (1 if d > 6 else 0), "gold": 20}; G.finish_fight(true, 8, 5); secs += 420.0
+		G.sell_crops()
+		if int(G.s.ore) > 6 and style == 2: G.s.gold += G.ore_value(mini(10, int(G.s.ore) - 5)); G.ore_mark(mini(10, int(G.s.ore) - 5)); G.s.ore = 5
+		# spend: the first thing on the list they can afford and keep seed money
+		for w in [["can tier 1", 300, 3], ["scarecrow", 100, 0], ["bigger bag", 2500, 0], ["coop", 600, 0], ["hoe tier 1", 300, 3], ["house", 500, 0], ["Dani, waterer", 150, 0], ["silo", 450, 0], ["stable", 1400, 0]]:
+			if w[0] in bought or int(G.s.gold) < int(w[1]) + 80 or int(G.s.ore) < int(w[2]): continue
+			G.s.gold -= int(w[1]); G.s.ore = int(G.s.ore) - int(w[2]); bought.append(w[0]); spent += int(w[1]); new.append("BUYS " + String(w[0])); if w[0] == "can tier 1": G.s.tools[1] = 1
+			break
+		for i in G.MISSIONS:
+			if G.mission_done(i) and not G.mission_claimed(String(i.id)): G.mission_claim(String(i.id)); new.append("mission: " + String(i.n))
+		for id in St.ORDER: if St.status(id) == "ready" and not seen.has("s" + id): seen["s" + id] = 1; new.append("STORY: " + String(St.STORIES[id].n))
+		for n in G.HEART_EVENTS: for e in G.HEART_EVENTS[n].size(): if G.hearts(n) >= int(G.HEART_EVENTS[n][e].h) and not seen.has("h%s%d" % [n, e]): seen["h%s%d" % [n, e]] = 1; new.append("heart scene: %s" % n)
+		if not G.ev_today().is_empty(): new.append("DAY: " + String(G.ev_today().n))
+		if G.fest_key() != "": new.append("FAIR: " + G.fest_key())
+		if G.is_fair(): new.append("Lantern Fair")
+		path.append(int(G.s.gold) + int(G.s.bin)); log.append({"d": d + 1, "gold": g0, "bin": int(G.s.bin), "worth": int(G.s.gold) + int(G.s.bin) + spent, "en": int(G.s.en), "mins": secs / 60.0, "plots": plots, "new": new})
+		if say: print("DAY %2d  gold %5d  bin %4d  energy left %3d  busy %4.1f of 17 min  plots %2d | %s" % [d + 1, g0, int(G.s.bin), int(G.s.en), secs / 60.0, plots, ", ".join(new)])
+		G.new_day()
+	G.pack_unbounded = true; return log
+
 func tale_play(pick: int) -> int:
 	var n := 0; var asked := 0
 	while n < 4000 and (mode == "cs" or mode == "menu" or mode == "dlg"):
@@ -6234,6 +6299,27 @@ func tale_play(pick: int) -> int:
 		elif cs[cs_i].t == "say": cs_next()
 		else: cs_t = 99.0; cs_tick(0.016)
 	return asked
+
+func test_fortnight() -> void:      # v3.9: the first two weeks, three ways of playing them
+	var ends: Array = []
+	for st in 3:
+		var lg: Array = fortnight(st, 14, false); ends.append(int(lg[13].worth))
+		check("fortnight %d: something new nearly every day" % st, lg.filter(func(e): return e.new.is_empty()).size() == 0)
+		check("fortnight %d: you can always afford seed" % st, lg.all(func(e): return int(e.gold) + int(e.bin) >= 60))
+	print("BALANCE fortnight: farmer %d, fisher %d, miner %d" % ends)
+	check("fortnight: a day at the pond isn't ten days' farming", ends[1] < ends[0] * 2.6 and ends[0] > 4000 and ends[2] > ends[0])
+	# fishing
+	G.fresh(); G.s.intro = true; room = ""; mode = "play"; P.pos = POND + Vector2(0, -140); G.s.en = 10.0; start_fish(); check("fishing: a cast costs energy", mode == "fish" and is_equal_approx(float(G.s.en), 6.0)); fish_end("")
+	G.s.en = 0.0; start_fish(); check("fishing: too tired to cast", mode == "play"); G.s.en = 100.0
+	G.s.crops = {}; G.inv_add("crops", "carp", 20); var cw: int = G.crop_worth(); check("fishing: the first six fetch full price, six half, then a fifth", cw == int(22.0 * (6.0 + 3.0 + 8.0 * 0.2)))
+	var b0: int = int(G.s.bin); G.sell_crops(); check("fishing: what it says is what it pays", int(G.s.bin) - b0 == int(cw * 1.2) or G.is_fair()); G.inv_add("crops", "carp", 1); check("fishing: and the bin remembers till morning", G.crop_worth() == 4); G.new_day(); check("fishing: a new day, a new price", G.crop_worth() == 22)
+	G.s.crops = {}; G.inv_add("crops", "carp", 8); G.inv_add("crops", "goldfin", 1); check("fishing: the dearest go first", G.crop_worth() == 400 + 22 * 5 + 33)
+	# the season turning
+	G.fresh(); G.s.day = 9; check("seeds: a cauliflower on the 9th makes it", not G.too_late("cauliflower")); G.s.day = 10; check("seeds: on the 10th it doesn't", G.too_late("cauliflower")); check("seeds: one that likes summer is always all right", not G.too_late("ember"))
+	G.s.plots = {"3,3": {"crop": "", "age": 0, "wet": false, "fert": ""}}; G.s.seeds["cauliflower"] = 1; G.s.seed_sel = "cauliflower"; check("seeds: and you're told as you plant it", G.plot_act(Vector2i(3, 3)).contains("won't be ripe"))
+	check("seeds: one of them's for the chop", G.doomed() == 1); G.s.day = 11; G.s.mail = []; G.new_day(); check("seeds: Marta writes two days ahead", G.s.mail.any(func(m): return String(m.text).contains("summer in three days"))); G.new_day(); G.new_day(); check("seeds: and the last morning says so", int(G.s.day) == 14 and G.s.news.any(func(n): return String(n).contains("won't see summer")))
+	check("mail: only today's weather", G.s.mail.filter(func(m): return String(m.who) == "Lanternrest Herald").size() == 1)
+	G.fresh(); mode = "play"; room = ""; G.s.intro = true; G.s.ch1_done = true; P.pos = Vector2(1000, 760); G.pack_unbounded = true
 
 func test_picks() -> void:      # v3.8: storylines that ask you something
 	for p in PICKS:

@@ -766,6 +766,8 @@ func _ready() -> void:
 		call("_perf_setup")
 		return
 	for wk0 in a: if wk0.begins_with("--walkmask="): call("run_walkmask", wk0.substr(11)); get_tree().quit(0); return      # dev: where you can stand, a picture per place
+	if "--fortnight" in a: for fst in 3: print("\nA new player, style %d" % fst); call("fortnight", fst)
+	if "--fortnight" in a: get_tree().quit(0); return
 	if "--measure" in a:
 		call("run_measure")   # dev: zone sizes and walk times, world.gd
 		get_tree().quit(0)
@@ -1632,7 +1634,7 @@ func interact(t: Dictionary) -> void:
 		else:
 			var n: int = G.crop_total()
 			var g: int = G.sell_crops()
-			toast("Shipped %d crops. The bin pays %dg at dawn." % [n, g], 3.5)
+			toast("Shipped %d thing%s. The bin pays %dg at dawn.%s" % [n, "" if n == 1 else "s", g, "  (That's a lot of fish for one day. The first six fetch full price, then half.)" if G.fish_sold_today() > 6 else ""], 4.5)
 	elif id == "pass":
 		enter_pass()
 	elif id == "area:t" or id == "area:tb":
@@ -4895,7 +4897,7 @@ func shop_seeds() -> void:
 	var current_season := G.season()
 	for c in G.CROP_ORDER:
 		if current_season in G.CROPS[c].se:
-			its.append({"label": "%s seeds  %dg   (have %d)" % [String(c).capitalize(), G.seed_cost(c), int(G.s.seeds.get(c, 0))], "id": c})
+			its.append({"label": "%s seeds  %dg   (%s%s)" % [String(c).capitalize(), G.seed_cost(c), "%d days, sells %dg" % [int(G.CROPS[c].days), int(G.CROPS[c].sell * 1.2)] if not G.too_late(c) else "%d days: too late now" % int(G.CROPS[c].days), ", have %d" % int(G.s.seeds.get(c, 0)) if int(G.s.seeds.get(c, 0)) > 0 else ""], "id": c})
 		else:
 			its.append({"label": "%s seeds  %dg  (out of season)" % [String(c).capitalize(), G.seed_cost(c)], "id": "__oos_" + c})
 	its.append({"label": "Scarecrow  %dg   (have %d)" % [G.SCARE_COST, int(G.s.seeds.get("scarecrow", 0))], "id": "scarecrow"})
@@ -5097,6 +5099,7 @@ func animal_act(i: int) -> void:
 # ---------------------------------------------------------------- fishing
 func start_fish(sea: bool = false) -> void:
 	var rod_tier: int = int(G.s.tools[5])  # fishing rod tier (0-4)
+	if not G.spend(G.tool_cost(G.CAST_EN, rod_tier)): fs = {}; toast("Too tired to cast. Sleep to recover.", 1.6); return
 	# Rod tier affects: wait time (cast distance), zone width, and bite chance
 	var wait_mod: float = 1.0 - rod_tier * 0.15  # Iridium: 40% faster bite
 	if G.pet_perk_is("parrot"): wait_mod *= 1.0 - 0.35 * G.pet_power()  # a lookout on your shoulder

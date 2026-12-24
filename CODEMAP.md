@@ -491,3 +491,10 @@ Not ported yet (export skips them): Terrain (tr_*) and Set traps (set_*), the Va
 - While a question's up (`asking`) the world stays lit, and what it's about is drawn in it by `draw_hud`; the menu keeps off whoever's asking.
 - Tutorial: eight steps, watering and bed among them, kept in `s.tut_i` so it survives a reload. Letters on days 2, 5 and 7 (`place_mail`) for whatever you haven't tried.
 - Dev: `--shot=pick_<question>`, `pick_kid`, `pick_shelf|home|next`, `pick_arch`. Tests: `test_picks`.
+
+## v3.9: the first fortnight
+- `world.tscn -- --fortnight` lives a new player's first 14 days three ways (farms, fishes, mines) under the game's own prices, energy and unlocks, and prints what's new each day and what they can buy. `fortnight(style)` in world.gd; `test_fortnight` keeps it: nothing new on no day, the fisher under 2.6 times the farmer.
+- **Fishing**: a cast costs `CAST_EN` (less with a better rod). The bin pays full price for the day's first six fish, half for the next six, then a fifth (`FISH_CURVE`, `fish_split`, `s.fish_sold`), the dearest first. Anything new that calls `start_fish` must cope with `fs` being empty: you may be too tired.
+- **The season turning**: `G.too_late(crop)` (seed list, and as you plant), `G.doomed()` (the last morning's news), Marta's letter two days ahead.
+- **Letters**: `place_mail` has one for most days up to 13, each only if you haven't been. `day_mail` clears yesterday's weather, luck and birthday notes.
+- Dev: `--shot=seedlate`.

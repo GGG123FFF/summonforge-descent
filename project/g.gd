@@ -302,6 +302,11 @@ func in_glass(k: String) -> bool:
 func crop_ok(crop: String, k: String) -> bool:
 	return season() in CROPS[crop].se or in_glass(k) or (0 in CROPS[crop].se and in_vale(k))
 
+# v3.9: would this, planted out of doors today and watered every day, be ripe before the season turns and takes it?
+func too_late(crop: String) -> bool: return not (season() + 1) % 4 in CROPS[crop].se and day_of_season() + int(CROPS[crop].days) > SEASON_DAYS
+func doomed() -> int:      # what's in the ground that won't see next season
+	return s.plots.keys().filter(func(k): var c: String = String(s.plots[k].get("crop", "")); return c != "" and not (season() + 1) % 4 in CROPS[c].se and not in_glass(k) and not (0 in CROPS[c].se and in_vale(k))).size()
+
 # v3.5: the Winterless (VMAP in world_core.gd), where it's always spring
 func in_vale(k: String) -> bool:
 	var xy: PackedStringArray = k.split(",")
@@ -694,7 +699,7 @@ func pet_day(news: Array) -> void:
 			s.gold += take
 			news.append("%s left %dg on the doorstep. You decide not to ask." % [p.name, take])
 
-const VERSION := "3.8.0"
+const VERSION := "3.9.0"
 const VERSION_DATE := "24 Dec 2026"
 # mine easter eggs by floor (found in the hidden chambers); EGGS holds what they say and give
 const MINE_EGGS := {2: "duck", 3: "frog", 4: "bell", 5: "ghost", 8: "cat", 9: "bat", 11: "totem", 13: "rock", 17: "bard", 21: "jon", 25: "map", 33: "dev", 42: "answer"}
@@ -1077,13 +1082,17 @@ func place_mail() -> void:
 	for m in [[2, "fished", "tolly", "There's a pond on your farm and I've not seen a line in it. Rod out, face the water, and wait for the tug. Don't snatch. Everybody snatches."],
 		[5, "mined", "brann", "There's a mine up the mountain pass, top of your farm. Take a pick. The first few floors are only rocks and bad manners. Come up when you're tired, not after."],
 		[7, "inn_seen", "wick", "Nell does a supper at the Last Lamp, in Lower Town. It's hot, it's thirty gold, and everybody's in there by dark. You look like somebody who forgets to eat. I'd know."],
+		[9, "obs_seen", "fenn", "If you should ever be on the hill in Brookside, over the river, you may see a door with a chart on it. It's locked. It isn't interesting. I thought I'd better say."],
+		[10, "contracted", "pip", "The Guild's up on the mountain pass. There's a board, there's a fire, and there's a dog who'll be pleased to see you. I would be, too. It's been a bit quiet."],
+		[12, "bell_rung", "ashe", "There's a Bell House in Lower Town. It's got a bell in it, and a rope. Nobody's rung it for a long while. I'm not telling you to. I'm telling you there's a rope."],
+		[13, "stones_found", "wren", "There's a ring of stones in the long grass at Brookside. My girls won't fly across the middle. They go round. See what you make of it."],
 		[3, "cards_told", "marta", "I've a box of Summonforge packs in, if you play. Three cards in each, and never one you've got already. Beat any of us across a table and you win one of ours. They all go in your card book: it's in your pause menu."],
 		[4, "thorn_seen", "wren", "If you've an hour, walk out through the stone arch at the bottom corner of your farm. That's Thornwood. I lost some pages of my notebook in there, and I'd be glad of them."],
 		[6, "hart_seen", "bree", "Go up the mountain pass and turn LEFT at the bottom, where there's a post. That's the old drovers' road. It goes to the Hartwood. There are deer!! Walk slowly. If you hold your breath you can hear them chewing."],
 		[8, "cove_seen", "odo", "There are steps down to a beach past the lighthouse, at the east end of the quay. Go at low water, %s, or you'll only see the half of it." % LOW_TEXT]]:
-		if int(s.day) < int(m[0]) or flag_get("mail_" + String(m[1])): continue
+		if int(s.day) < int(m[0]) or flag_get("mail_" + String(m[1])) or (m[1] == "mined" and not s.ch1_done): continue
 		set_flag("mail_" + String(m[1]))
-		if flag_get(String(m[1])) or (m[1] == "fished" and stat("fish") > 0) or (m[1] == "mined" and int(s.mine_best) > 0): continue
+		if flag_get(String(m[1])) or (m[1] == "contracted" and stat("contracts") > 0) or (m[1] == "fished" and stat("fish") > 0) or (m[1] == "mined" and int(s.mine_best) > 0): continue
 		s.mail.append({"who": String(NPCS[m[2]].n), "text": String(m[3])})
 
 # the letter that says the door is open, once
@@ -3361,9 +3370,31 @@ func _sell_base(id: String) -> int:
 	if id.begins_with("roe_") and FISH.has(id.substr(4)): return roe_value(id.substr(4))
 	return 0
 
+# v3.9: Marta can only shift so many fish in a day. Fishing cost nothing and never ran out, so a day at the pond paid four times
+# what a day of everything else does. Now a cast costs energy (`CAST_EN`) and the bin's price drops as the day's fish go in, the dearest first.
+const CAST_EN := 4.0
+const FISH_CURVE := [[6, 1.0], [6, 0.5], [1000000, 0.2]]
+func fish_sold_today() -> int: return int(s.get("fish_sold", 0)) if int(s.get("fish_sday", -1)) == int(s.day) else 0
+func fish_split() -> Dictionary:      # what each kind in your bag would fetch now, before the bin's own mark-up
+	var ks: Array = s.crops.keys().filter(func(k): return FISH.has(k) and int(s.crops[k]) > 0)
+	ks.sort_custom(func(a, b): return item_sell(a) > item_sell(b)); var x: int = fish_sold_today(); var out := {}
+	for k in ks:
+		var v := 0.0
+		for i in int(s.crops[k]):
+			var edge := 0
+			for st in FISH_CURVE:
+				edge += int(st[0])
+				if x < edge: v += float(item_sell(k)) * float(st[1]); break
+			x += 1
+		out[k] = v
+	return out
+
 func crop_worth() -> int:
 	var t := 0
+	var fsp: Dictionary = fish_split()
+	for k in fsp: t += int(fsp[k])
 	for k in s.crops:
+		if fsp.has(k): continue
 		var n: int = int(s.crops[k])
 		t += n * item_sell(k)
 		if s.q.has(k):
@@ -4470,7 +4501,7 @@ func plot_act(c: Vector2i) -> String:
 		if not spend(0.8): return "Too tired. Sleep to recover."
 		if inv_take("seeds", sel):
 			p.crop = sel; p.age = 0; p.wet = bool(int(s.wx) in [1, 2])
-			return "Planted %s." % sel
+			return "Planted %s.%s" % [sel, "  It won't be ripe before %s is out." % season_name().to_lower() if too_late(sel) and not in_glass(k) and not (0 in CROPS[sel].se and in_vale(k)) else ""]
 		return "Out of %s seeds." % sel
 	if p.age >= CROPS[p.crop].days:
 		if not spend(0.4): return "Too tired. Sleep to recover."
@@ -4704,6 +4735,7 @@ func new_day(slept_well: bool = true, home: bool = false) -> void:
 	pet_day(news)
 	if not ev_today().is_empty(): news.append("%s today: %s." % [ev_today().n, ev_today().where])
 	if fest_key() != "": news.append("Today is the %s! Find the stall on the village plaza." % FEST[fest_key()].n)
+	if day_of_season() == SEASON_DAYS and doomed() > 0: news.append("The last day of %s. %d of your crops won't see %s: pick what's ripe." % [season_name().to_lower(), doomed(), String(SEASONS[(season() + 1) % 4]).to_lower()])
 	St.day_tick(news)
 	s.talked = {}; s.gifted = {}; s.gave = {}
 	s.en = clampf(float(max_en()) * rest, minf(float(s.en), float(max_en())), float(max_en()))      # a short night never leaves you with less than you went to bed with
@@ -4719,17 +4751,19 @@ func new_day(slept_well: bool = true, home: bool = false) -> void:
 func sell_crops() -> int:
 	var mult: float = 1.2 * (1.25 if is_fair() else 1.0)
 	if not s.has("shipped"): s.shipped = {}
+	var g := int(crop_worth() * mult); var fsp: Dictionary = fish_split(); var nf := 0
 	for k in s.crops:
 		var n: int = int(s.crops[k])
 		if n <= 0: continue
 		var one := {k: n}
 		var keep: Dictionary = s.crops
 		s.crops = one
-		var w := int(crop_worth() * mult)
+		var w := int(float(fsp[k]) * mult) if fsp.has(k) else int(crop_worth() * mult)
 		s.crops = keep
+		if fsp.has(k): nf += n
 		var cur: Array = s.shipped.get(k, [0, 0])
 		s.shipped[k] = [int(cur[0]) + n, int(cur[1]) + w]
-	var g := int(crop_worth() * mult)
+	if nf > 0: s["fish_sold"] = fish_sold_today() + nf; s["fish_sday"] = int(s.day)
 	s.crops = {}
 	s.q = {}
 	s.bin = int(s.bin) + g
@@ -5181,6 +5215,7 @@ func mail_add(from: String, text: String) -> void:
 	s.mail.append({"who": from, "text": text})
 
 func day_mail() -> void:
+	if s.has("mail"): s.mail = s.mail.filter(func(m): return not String(m.who) in ["Lanternrest Herald", "Wick the hedge-witch", "Reminder"])      # yesterday's weather is no use to anybody
 	var tm := weather_for(int(s.day) + 1)
 	mail_add("Lanternrest Herald", "Tomorrow's weather: %s.%s" % [["clear skies", "rain (your crops water themselves)", "storms", "snow"][tm], " Stay off the hills." if tm == 2 else ""])
 	var nd: int = int(s.day) % YEAR_DAYS + 1
@@ -5189,6 +5224,9 @@ func day_mail() -> void:
 			var nm: String = "Dani" if id == "dani" else String(NPCS[id].n)
 			mail_add("Reminder", "Tomorrow is %s's birthday. Gifts count triple." % nm)
 	mail_add("Wick the hedge-witch", luck_name())
+	if day_of_season() == SEASON_DAYS - 2:
+		var nx: Array = CROP_ORDER.filter(func(c): return (season() + 1) % 4 in CROPS[c].se); var ns: String = String(SEASONS[(season() + 1) % 4])
+		mail_add("Marta Reed", "It'll be %s in three days, and what doesn't like it won't last the night. Get your ripe ones in. I've got %s seed coming, if you want something to put after them." % [ns.to_lower(), " and ".join(nx.slice(0, 2))])
 	if (int(s.day) + 1) % 7 == 0: mail_add("Elder Ashe", "Tomorrow is the Lantern Fair. Gifts mean double, and the shipping bin pays a quarter more.")
 
 func set_flag(k: String) -> void:
