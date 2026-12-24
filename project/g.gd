@@ -689,7 +689,7 @@ func pet_day(news: Array) -> void:
 			s.gold += take
 			news.append("%s left %dg on the doorstep. You decide not to ask." % [p.name, take])
 
-const VERSION := "3.3.0"
+const VERSION := "3.4.0"
 const VERSION_DATE := "24 Dec 2026"
 # mine easter eggs by floor (found in the hidden chambers); EGGS holds what they say and give
 const MINE_EGGS := {2: "duck", 3: "frog", 4: "bell", 5: "ghost", 8: "cat", 9: "bat", 11: "totem", 13: "rock", 17: "bard", 21: "jon", 25: "map", 33: "dev", 42: "answer"}
@@ -1202,6 +1202,11 @@ func boat_mend() -> String:
 # ---- Highland Ridge and Sunken Hollow (v1.1)
 # the ridge opens once the quarry bridge is up and the Gale circle's awake, so the wind lets you stand; the hollow
 # once the Tide circle's awake and the water under the fen arch has dropped
+func fen_lamps() -> int:      # the lamp road, v3.4 (world_fen.gd)
+	var n := 0
+	for i in range(1, 7): n += int(flag_get("fen_l%d" % i))
+	return n
+func fen_sight() -> int: return 3 if int(s.get("fen_light", -1)) == int(s.day) else 0      # a light from the lamp house, till you sleep
 func ridge_open() -> bool: return quarry_open() and bool(s.elems[2])
 func hollow_open() -> bool: return bool(s.ch1_done) and bool(s.elems[1])
 
@@ -1209,6 +1214,7 @@ func hollow_open() -> bool: return bool(s.ch1_done) and bool(s.elems[1])
 const OWN_FISH := {"ridge": {"vendace": 34.0, "char": 18.0, "trout": 16.0, "salmon": 4.0, "skyfin": 1.6},
 	"hollow": {"mudloach": 30.0, "eel": 16.0, "tench": 14.0, "glasseel": 20.0, "moonbream": 15.0, "lampeye": 1.6},
 	"quarry": {"chalkdace": 34.0, "stoneperch": 20.0, "perch": 14.0, "tench": 10.0, "oldswimmer": 1.4},
+	"fen": {"tench": 26.0, "eel": 24.0, "carp": 20.0, "perch": 14.0, "pike": 10.0},
 	"hart": {"trout": 30.0, "tench": 22.0, "perch": 20.0, "pike": 7.0, "eel": 8.0},
 	"waste": {"pupfish": 34.0, "mirrorback": 20.0, "carp": 14.0, "tench": 10.0, "sunscale": 1.4}}
 const NIGHT_FISH := ["glasseel", "moonbream", "lampeye"]

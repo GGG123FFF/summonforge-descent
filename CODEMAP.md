@@ -30,7 +30,8 @@ Read this first. Find things with `grep -n 'func name' project/*.gd`, then read 
 | world_wild.gd | v2.9: wild animals everywhere (`BEASTS`, `HOMES`, `fauna`), the field guide, feeding tables. Extends world_temple | 350 |
 | world_hart.gd | v2.9: the Hartwood (`HT_*`), the white hart, the hart's hall ("harthall"). Extends world_wild | 400 |
 | world_town.gd | v3.1: Lower Town: the Last Lamp (room "inn"), the Bell House, the tailor, three doors to knock at. Extends world_hart | 215 |
-| world.gd | test layer ONLY: extends world_town (then world_hart, world_wild, world_temple, world_pass, world_edit, world_ear, world_shed, world_waste, world_dig, world_works, world_reach, world_end, world_quay, world_folk, world_cove, world_wood, world_valley, world_land, world_core). `_setup_shot()` presets (--shot=name) and `run_tests()` (--selftest, ~2100 checks in one function; use unique local names). The scene attaches this file. | 2232 |
+| world_fen.gd | v3.4: the Hollow Fen as a zone (`FE_*`): the lamp road, wisps, mist, the lamp house, the punt. Extends world_town | 300 |
+| world.gd | test layer ONLY: extends world_fen (then world_town, world_hart, world_wild, world_temple, world_pass, world_edit, world_ear, world_shed, world_waste, world_dig, world_works, world_reach, world_end, world_quay, world_folk, world_cove, world_wood, world_valley, world_land, world_core). `_setup_shot()` presets (--shot=name) and `run_tests()` (--selftest, ~2100 checks in one function; use unique local names). The scene attaches this file. | 2232 |
 | g.gd | autoload G: save state `G.s`, all data tables (crops, fish, dishes, pets, villagers, heart events, achievements), economy rules | 2761 |
 | combat.gd | combat scene (Descent floors, bosses) + its own --selftest | 2442 |
 | cardlib.gd | v1.2, autoload "Cl": card data, what you own (G.s.cg), where each card comes from (`_home` lists per villager, `FEATS` for the 50 legendaries, `hint`), packs, guardian/vow cards, tags, strength, decks (`deck_for`, `toggle`, `build` quick decks, `readout`, `advice`). | 330 |
@@ -431,3 +432,11 @@ Not ported yet (export skips them): Terrain (tr_*) and Set traps (set_*), the Va
 - **`TRUNKS`**: pieces that are trees. Only the trunk is solid, and the tree thins to half when you're behind it. The orchard's fifteen trees are `room_pieces("orchard")` now, not part of the painting.
 - `on_shore` runs up to the tree line behind the quay's houses; the lawn by the first bell is walkable.
 - **Finding more of these**: `world.tscn -- --walkmask=<dir>` writes a mask per outdoor place; put half-size sweeps (`tools/sweep_zone.sh`) in the same folder and run `python3 -I tools/walkmap.py <dir>`: red is shut, yellow is shut but looks like ground. Judge by eye: it over-reports dark woodland. `test_out_land` checks each place is in one piece and everything that grows can be reached.
+
+## v3.4: the Hollow Fen at full size
+- Zone "fen", 2304 x 1600, world_fen.gd. Ground and pieces: `python3 -I tools/bake_fen.py project/art` -> fen_ground.png (`_a`, `_w`), fen.png (`fn_*`), fen_mist.png. `ISLES` and `WALKS` there = `FE_ISLES` and `FE_WALKS`. The one-screen fen, `FEN_POOLS` and `fen_deep` are gone. `FEN_ARCH` (world_reach) is on the north island; nothing in the fen is needed to get to it.
+- **The lamp road**: `FE_LAMPS` (0 is always lit), flags `fen_l1`..`fen_l6`, `G.fen_lamps()`. `fe_fl` is the light you carry, 0 to 1. `fen_burn(dt)`: about 3 s at a walk, 13 s creeping, brought back within 110 px of a wisp (`wisp_at`). `fen_seen_k(p)` is how clear of mist a spot is.
+- **The lamp house**: flag `fen_house` (`fen_clear()`). Daily: `s.fen_light` = the day; `G.fen_sight()` adds 3 tiles to the lantern in combat.gd `mine_reveal`.
+- Story `lamps` (Odo, 2 hearts, needs `fen_seen`). Its end sets `fen_punt`: `FE_PUNT_WAY`, `glide_go(..., "punt")`.
+- Fish: `G.OWN_FISH.fen`. The fen has seasons now (`SEASON_ROOMS`). Shots: `in_fen-X_Y --flags=... --flame`.
+- The orchard has a summer picture (`room_orchard_s.png`): no blossom on the wild trees round it.

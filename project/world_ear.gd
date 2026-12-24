@@ -32,7 +32,7 @@ func ground_kind() -> String:
 		"thorn": return "snow" if snow else ("dirt" if zone_dirt.has(Vector2i((p / 32.0).floor())) else "grass")
 		"hart": return hart_floor(p)
 		"glade", "orchard", "pasture": return "snow" if snow else "grass"
-		"fen": return "wet" if fen_deep(p + Vector2(0, 16)) or fen_deep(p - Vector2(0, 16)) else "grass"
+		"fen": return fen_floor(p)
 	return "stone" if STONE_ROOMS.has(room) else "wood"
 
 func foot_sound() -> void: Sfx.play("step_" + ground_kind(), 0.0 if mounted < 0 else 3.0, 0.08)

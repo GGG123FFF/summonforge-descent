@@ -3029,7 +3029,6 @@ const OUT_LAND := {
 	"pasture": [Vector2(254, 228), Vector2(1026, 228), Vector2(1026, 630), Vector2(254, 630)],
 	"orchard": [Vector2(252, 262), Vector2(1030, 262), Vector2(1044, 330), Vector2(1036, 430), Vector2(1008, 500), Vector2(996, 560), Vector2(1020, 630), Vector2(262, 630), Vector2(222, 590), Vector2(208, 520), Vector2(226, 440), Vector2(238, 350)],
 	"glade": [Vector2(276, 242), Vector2(1004, 242), Vector2(1030, 300), Vector2(1036, 370), Vector2(1004, 440), Vector2(996, 540), Vector2(976, 630), Vector2(262, 630), Vector2(232, 560), Vector2(228, 440), Vector2(250, 340)],
-	"fen": [Vector2(318, 270), Vector2(960, 262), Vector2(984, 320), Vector2(1040, 380), Vector2(1000, 430), Vector2(986, 540), Vector2(960, 606), Vector2(724, 606), Vector2(700, 630), Vector2(590, 630), Vector2(566, 604), Vector2(330, 588), Vector2(262, 540), Vector2(262, 440), Vector2(300, 400), Vector2(286, 340)],
 	"harbour": [Vector2(24, 456), Vector2(1256, 456), Vector2(1256, 630), Vector2(24, 630)]}
 var _out_land := {}
 func out_land(r: String) -> PackedVector2Array:
@@ -3054,7 +3053,6 @@ func room_blocked(p: Vector2) -> bool:
 		if p.y < 456.0 and not onpier: return true
 		for q in HB_THINGS: if Rect2(q).has_point(p): return true
 		if p.distance_to(HB_ODO) < 26.0 and room_staffed(room) and P.pos.distance_to(HB_ODO) >= 26.0: return true
-	elif room == "fen" and fen_deep(p): return true
 	elif room == "isle":
 		var e: Vector2 = (p - Vector2(640, 470)) / Vector2(270, 130)
 		if e.length() > 1.0: return true
@@ -3124,7 +3122,7 @@ func leave_room_now() -> void:
 # ---- doors (v0.60): the one table of where each place lets you out, and which way you face when it does
 # which way the screen wipes going in; anything not here is a plain door and fades
 # rooms bigger than a screen, with their own coordinates and camera (world_wood.gd, world_cove.gd)
-const ZONES := ["thorn", "cove", "ridge", "hollow", "quarry", "waste", "hart"]
+const ZONES := ["thorn", "cove", "ridge", "hollow", "quarry", "waste", "hart", "fen"]
 const ROOM_WIPE := {"hart": "up", "harthall": "up", "tmhall": "up", "ridge": "up", "hollow": "up", "fallcave": "up", "choir": "up", "cove": "right", "seacave": "up", "glade": "left", "orchard": "left", "fen": "left", "pasture": "up", "harbour": "down", "quarry": "right", "carvers": "up", "waste": "right", "dome": "up", "noon": "up", "boathouse": "up", "vault": "up", "pass": "up", "thorn": "left"}
 
 func door_out(r: String) -> Vector2:
@@ -3409,7 +3407,7 @@ func story_talk(id: String) -> void:
 # way out or on top of anything else.
 const WILD_NODES := {
 	"hart": [Vector2(560, 1700), Vector2(1080, 1290), Vector2(1560, 1390), Vector2(1960, 1560), Vector2(2390, 1340), Vector2(2200, 960), Vector2(300, 1030), Vector2(2280, 400)],
-	"fen": [Vector2(380, 330), Vector2(560, 470), Vector2(820, 300), Vector2(930, 470), Vector2(430, 560), Vector2(760, 560)],
+	"fen": [Vector2(2160, 890), Vector2(1390, 940), Vector2(1460, 470), Vector2(1010, 1260), Vector2(960, 700), Vector2(380, 1270)],
 	"orchard": [Vector2(300, 352), Vector2(470, 256), Vector2(620, 462), Vector2(890, 352), Vector2(386, 576), Vector2(884, 576)],
 	"pasture": [Vector2(330, 300), Vector2(520, 250), Vector2(300, 560), Vector2(560, 590), Vector2(980, 300)],
 	"thorn": [Vector2(1290, 640), Vector2(520, 1440), Vector2(300, 700), Vector2(1110, 1420), Vector2(620, 170), Vector2(900, 190)],
@@ -3419,7 +3417,7 @@ const WILD_NODES := {
 	"cove": [Vector2(240, 430), Vector2(520, 390), Vector2(790, 450), Vector2(1000, 370), Vector2(110, 500), Vector2(560, 780), Vector2(1110, 730), Vector2(1470, 660)]}
 const WILD_SECRETS := {
 	"hart": [Vector2(2210, 1270), Vector2(1660, 1700), Vector2(1100, 1130)],
-	"fen": [Vector2(320, 470), Vector2(1000, 330), Vector2(640, 250)],
+	"fen": [Vector2(1900, 1330), Vector2(800, 1130), Vector2(1600, 990)],
 	"orchard": [Vector2(978, 468), Vector2(300, 262), Vector2(466, 506)],
 	"pasture": [Vector2(420, 430), Vector2(1000, 560)],
 	"thorn": [Vector2(1000, 700), Vector2(400, 1390), Vector2(1260, 1440)],
@@ -3497,47 +3495,13 @@ func wild_interact(id: String) -> bool:
 	return false
 
 # the pools you'd go in up to the neck: the same three shapes as tools/bake_rooms.py
-const FEN_POOLS := [[Vector2(690, 385), Vector2(86, 38)], [Vector2(452, 428), Vector2(52, 26)], [Vector2(880, 392), Vector2(48, 22)]]
-func fen_deep(p: Vector2) -> bool:
-	for q in FEN_POOLS: if ((p - Vector2(q[0])) / (Vector2(q[1]) + Vector2(2, 2))).length() < 1.0: return true
-	return false
-
-# the four outdoor places that fit on one screen (v1.6): a whole picture each, right to the edges, with a snowy one for winter
-const OUT_ROOMS := ["glade", "orchard", "pasture", "fen"]
+# the three outdoor places that fit on one screen (v1.6): a whole picture each, right to the edges, with a snowy one for winter
+const OUT_ROOMS := ["glade", "orchard", "pasture"]
 func draw_out_room() -> void:
 	var se: int = G.season()
-	var nm: String = "room_%s%s.png" % [room, ["", "", "_a", "_w"][se] if room != "fen" else ""]
-	draw_texture(Art.tex(nm), Vector2.ZERO, [Color(1.0, 1.0, 0.96), Color.WHITE, Color(1.0, 0.90, 0.74) if room == "fen" else Color(1.0, 0.97, 0.92), Color(0.90, 0.94, 1.0) if room == "fen" else Color.WHITE][se])
+	var nm: String = "room_%s%s.png" % [room, ["", "_s" if room == "orchard" else "", "_a", "_w"][se]]      # (the orchard's blossom is over by summer)
+	draw_texture(Art.tex(nm), Vector2.ZERO, [Color(1.0, 1.0, 0.96), Color.WHITE, Color(1.0, 0.97, 0.92), Color.WHITE][se])
 
-# The Hollow Fen: standing water, peat hummocks, reeds and a low mist. Nothing stands up straight.
-func draw_fen_back() -> void:
-	var tms := float(Time.get_ticks_msec()) / 1000.0
-	draw_out_room()
-	for i in 14:                 # the water moves, a little
-		var rr: float = sin(tms * 0.9 + hash_f(i, 3) * 6.3)
-		var rp := Vector2(40.0 + hash_f(i, 5) * 1200.0, 240.0 + hash_f(i, 7) * 440.0)
-		if i < 6: rp = Vector2(FEN_POOLS[i % 3][0]) + Vector2((hash_f(i, 5) - 0.5) * 60.0, (hash_f(i, 7) - 0.5) * 22.0)
-		elif rp.x > 200.0 and rp.x < 1080.0: continue
-		if rr > 0.0: draw_arc(rp, 4.0 + rr * 14.0, 0, TAU, 16, Color(0.70, 0.86, 0.80, 0.22 * (1.0 - rr)), 1.5)
-	# two big reeds by each pool, leaning about
-	for i in 6:
-		var q: Array = FEN_POOLS[i / 2]
-		Art.piece(self, "a13_reedS", Vector2(q[0]) + Vector2((-1.0 if i % 2 == 0 else 1.0) * (Vector2(q[1]).x + 6.0) + sin(tms * 0.8 + float(i)) * 2.0, 8), 0.8, Color(0.80, 0.86, 0.70))
-	# mist, on its way across
-	for m in 16:
-		var mx: float = fposmod(tms * 6.0 + float(m) * 140.0, 1480.0) - 100.0
-		var my: float = 200.0 + hash_f(m, 29) * 460.0
-		for lump in 6:
-			var lx: float = mx + float(lump) * 26.0 - 65.0
-			draw_circle(Vector2(lx, my + sin(float(lump)) * 5.0), 30.0, Color(0.80, 0.88, 0.86, 0.045))
-	# will-o-the-wisps over the water
-	for q in 5:
-		var qa: float = tms * (0.3 + hash_f(q, 31) * 0.2) + float(q) * 1.9
-		var qp := Vector2(640.0 + cos(qa) * (190.0 + float(q) * 32.0), 380.0 + sin(qa * 1.6) * 90.0)
-		draw_circle(qp, 7.0, Color(0.60, 1.0, 0.80, 0.06))
-		draw_circle(qp, 2.4, Color(0.78, 1.0, 0.88, 0.55 + 0.3 * sin(tms * 2.2 + float(q))))
-
-# The Old Orchard: rows gone crooked, long grass, windfalls under every tree.
 func draw_orchard_back() -> void:
 	draw_out_room()
 	var tms := float(Time.get_ticks_msec()) / 1000.0
@@ -4449,7 +4413,6 @@ func draw_room(f: Font) -> void:
 	var rd: Dictionary = ROOMS[room]
 	var baked: bool = (CAVES.has(room) or room == "harthall") or FileAccess.file_exists("res://art/in_%s.png" % room)
 	if room == "camp": draw_camp_back()
-	elif room == "fen": draw_fen_back()
 	elif room == "orchard": draw_orchard_back()
 	elif vx_owns(room): vx_draw_back()
 	elif room == "glade": draw_glade_back()
@@ -6997,7 +6960,7 @@ func _draw() -> void:
 
 # the rooms that are really outdoors, and so have the valley's weather and seasons (v2.5). The Tidal Cove and the isles are kept
 # warm by the sea, the fen never freezes, and the waste, the hollow and the quarry have nothing growing that would show it.
-const SEASON_ROOMS := ["", "glade", "orchard", "pasture", "thorn", "ridge", "pass", "hart"]
+const SEASON_ROOMS := ["", "glade", "orchard", "pasture", "thorn", "ridge", "pass", "hart", "fen"]
 func season_art() -> void:
 	Art.set_sea(["", "s", "a", "w"][G.season()] if SEASON_ROOMS.has(room) else "")
 

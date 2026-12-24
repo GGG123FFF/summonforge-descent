@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Whole-screen pictures for the places that are one screen big (v1.6): the Glade, the orchard, the pasture and the fen
+"""Whole-screen pictures for the places that are one screen big (v1.6): the Glade, the orchard and the pasture
 (with an autumn and a snowy version of the first three), and the insides of the Great Dome, the Hall of Noon and the boathouse. Also
 art/shed.png, Tolly's boat. Nothing here is collision: the solid shapes are in the code, and have to match.
   python3 -I tools/bake_rooms.py <project/art>"""
@@ -122,7 +122,7 @@ for SEA in ('', '_a', '_w'):
         for i in range(9): a = i / 9 * math.tau; x, y = int(960 + 34 * math.cos(a)) // 2 * 2, int(396 + 17 * math.sin(a)) // 2 * 2; q.rectangle([x, y, x + 3, y + 5], fill=(240, 230, 206)); q.rectangle([x - 4, y - 4, x + 7, y], fill=(196, 62, 52)); q.rectangle([x - 2, y - 6, x + 5, y - 4], fill=(222, 88, 70)); q.rectangle([x, y - 4, x + 1, y - 3], fill=(255, 240, 226))
     put(im, 'cl_log2', 330, 420, 1.6); save(im, 'glade' + SEA)
 # ---- the Old Orchard: three crooked rows, a wall, and the hill going on behind it
-for SEA in ('', '_a', '_w'):
+for SEA in ('', '_s', '_a', '_w'):
     w = SEA == '_w'; fall = SEA == '_a'
     g, d = clearing(21, (0.56, 0.72, 0.42), (0.98, 1.04, 0.74), [(640, 736), (640, 600), (560, 520), (700, 410), (600, 320)], w, 470, 240, 440); im = img(g); r = random.Random(8)
     for i in range(24): i2 = pc('cl_pineT' if i % 4 == 0 else r.choice(['cl_apple', 'cl_pear', 'cl_cherry']), .9); put(im, snowy(i2) if w else i2, -20 + i * 57 + r.uniform(-10, 10), 176 + r.uniform(-14, 12), mod=(.66, .74, .68))
@@ -175,26 +175,6 @@ for SEA in ('', '_a', '_w'):
     for i in range(9): a = [2.7, 2.9, 3.3, .1, .3, 5.9, .55, 3.6, 2.5][i]; i2 = pc('a13_reedL' if i % 2 else 'a13_reedS', .7); put(im, i2, 800 + 158 * math.cos(a), 326 + 78 * math.sin(a), sh=False)
     save(im, 'pasture' + SEA)
 SEA = ''
-# ---- the Hollow Fen: black water all round, and a raft of peat to stand on
-n1, n2, n3 = noise(110, 41), noise(34, 42), noise(12, 43); g = turf(41)
-v = step(n1 * .55 + n2 * .45); g = g * ((np.array((.44, .54, .42)) * (1 - v[..., None])) + np.array((.76, .80, .54)) * v[..., None])
-land = (np.abs((xx - 640) / 404) ** 3 + np.abs((yy - 436) / 206) ** 3) ** (1 / 3.0); land = np.minimum(land, seg([(640, 740), (640, 600)]) / 74.0); land = np.minimum(land, seg([(500, 300), (500, 238)]) / 90.0); wob = (n2 - .5) * .30 + (n3 - .5) * .08
-e = 1.0 / np.maximum(0.05, land + wob) ** 1.6; e = np.where(land + wob > 1, 1 - np.clip((land + wob - 1) * 1.6, 0, .98), 1.0 + (1 - land - wob) * 3)
-for c, rr in (((690, 385), (86, 38)), ((452, 428), (52, 26)), ((880, 392), (48, 22))): e = np.minimum(e, ell(c, rr) + (n2 - .5) * .5 + (n3 - .5) * .14)
-pd = np.minimum(seg([(640, 740), (640, 600), (590, 480), (530, 360), (500, 262)]), seg([(590, 480), (760, 490), (900, 500)])) + (n3 - .5) * 16 + (n2 - .5) * 12; p = (pd < 17) & (e > 1.1); paint(g, p, (104, 88, 58), .62); paint(g, ~p & dn(p, 3), (46, 44, 28), .5)
-water(g, e, (16, 34, 40), (46, 80, 78), (62, 54, 36), (132, 168, 146)); im = img(g); r = random.Random(44); sp = []
-for i in range(56):
-    x, y = r.uniform(-10, W + 10), r.uniform(120, 214) if i < 30 else r.uniform(214, 716)
-    if i >= 30 and 200 < x < 1080: x = r.choice([r.uniform(0, 170), r.uniform(1110, 1280)])
-    if abs(x - 500) < 96 and y > 150: continue
-    sp.append((y, x))
-for y, x in sorted(sp): k = .40 + .34 * min(1, max(0, (y - 100) / 160)); put(im, pc(r.choice(['cl_pineT', 'a11_pine', 'cl_pineM', 'cl_pineU']), r.uniform(.8, 1.05), r.random() < .5), x, y, mod=(k * .9, k, k * .96))
-scatter(im, 45, 60, [('cl_tuft', .7), ('cl_tuftg', .7)], np.where(p, 9, np.where(e > 1.2, .5, 9)), 0, 1, (240, 246, 1040, 700)); scatter(im, 46, 90, [('g_n_reed', .95), ('a13_reedS', .7), ('g_n_reed', .8)], e, .82, 1.22, (60, 240, 1220, 716), keep=[(640, 640, 70), (500, 250, 80)])
-q = ImageDraw.Draw(im)
-for i in range(34):
-    x, y = r.randrange(40, 1240) // 2 * 2, r.randrange(230, 690) // 2 * 2
-    if e[y, x] < .75: q.ellipse([x, y, x + 15, y + 7], fill=(38, 66, 40)); q.ellipse([x, y - 2, x + 15, y + 5], fill=(78, 116, 62)); q.rectangle([x + 8, y, x + 15, y + 1], fill=(26, 50, 50))
-save(im, 'fen')
 
 # ================================================================ insides
 def inside(floor, wallc, wall_lo, dark, fr=(256, 268, 1024, 640), wt=150):

@@ -25,12 +25,12 @@ const HOMES := [["", "hare", 2, Vector2(330, 1500), Vector2(200, 120)], ["", "ha
 	["", "crow", 2, Vector2(1700, 3000), Vector2(220, 160)], ["", "crow", 2, Vector2(2000, 4290), Vector2(260, 40)], ["", "hare", 1, Vector2(2850, 4180), Vector2(160, 90)], ["", "doe", 3, Vector2(4061, 2760), Vector2(240, 150)], ["", "hare", 2, Vector2(4500, 2500), Vector2(220, 160)], ["", "frog", 3, POND, Vector2(150, 140)], ["", "gull", 4, Vector2(3700, 4230), Vector2(320, 110)],
 	["thorn", "doe", 2, Vector2(1130, 1420), Vector2(180, 90)], ["thorn", "buck", 1, Vector2(760, 820), Vector2(260, 130)], ["thorn", "hare", 2, Vector2(1240, 610), Vector2(130, 70)], ["thorn", "frog", 2, Vector2(380, 1040), Vector2(200, 130)],
 	["glade", "doe", 1, Vector2(520, 420), Vector2(180, 120)], ["glade", "hare", 1, Vector2(800, 470), Vector2(160, 90)], ["pasture", "hare", 2, Vector2(560, 480), Vector2(240, 110)], ["orchard", "crow", 2, Vector2(640, 430), Vector2(240, 130)],
-	["fen", "frog", 3, Vector2(640, 440), Vector2(280, 130)], ["fen", "turtle", 1, Vector2(560, 470), Vector2(240, 110)], ["cove", "gull", 4, Vector2(700, 420), Vector2(480, 110)], ["isle", "gull", 2, Vector2(640, 470), Vector2(200, 90)],
+	["fen", "frog", 4, Vector2(1500, 900), Vector2(240, 150)], ["fen", "frog", 3, Vector2(960, 1180), Vector2(260, 160)], ["fen", "turtle", 1, Vector2(1950, 1290), Vector2(220, 130)], ["fen", "crow", 2, Vector2(880, 640), Vector2(170, 80)], ["fen", "hare", 1, Vector2(420, 540), Vector2(130, 70)], ["cove", "gull", 4, Vector2(700, 420), Vector2(480, 110)], ["isle", "gull", 2, Vector2(640, 470), Vector2(200, 90)],
 	["ridge", "snowfox", 1, Vector2(900, 900), Vector2(420, 110)], ["ridge", "snowfox", 1, Vector2(2350, 900), Vector2(320, 110)], ["quarry", "crow", 2, Vector2(1500, 860), Vector2(320, 70)], ["pass", "crow", 2, Vector2(420, 1500), Vector2(240, 90)],
 	["hart", "doe", 4, Vector2(2050, 800), Vector2(260, 150)], ["hart", "buck", 1, Vector2(2100, 720), Vector2(200, 120)], ["hart", "doe", 2, Vector2(1030, 1070), Vector2(150, 70)], ["hart", "hare", 4, Vector2(1800, 1640), Vector2(230, 90)],
 	["hart", "fox", 1, Vector2(1760, 1620), Vector2(260, 100)], ["hart", "hare", 1, Vector2(2330, 440), Vector2(110, 60)], ["hart", "snowfox", 1, Vector2(2060, 860), Vector2(260, 140), "", true], ["hart", "crow", 3, Vector2(1360, 1360), Vector2(240, 80)],
 	["hart", "frog", 4, Vector2(470, 860), Vector2(330, 200)], ["hart", "turtle", 1, Vector2(480, 900), Vector2(320, 180)], ["hart", "crow", 2, Vector2(620, 1650), Vector2(130, 70)]]
-const FA_WET := ["fen"]                       # pools cast_water doesn't know: frogs may sit anywhere there
+const FA_WET := []                       # pools cast_water doesn't know: frogs may sit anywhere there
 var fauna: Array = []
 var homes: Array = HOMES.duplicate()          # HOMES, and after them any that go with a feeding table on the farm
 var fa_tabs := 0

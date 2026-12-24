@@ -544,7 +544,10 @@ func cast_water(p: Vector2) -> bool:
 		"hollow": return not hollow_land(p, 10.0) and p.y > 224.0 and p.x > 70.0 and p.x < SH.x - 80.0 and p.y < SH.y - 80.0
 		"quarry": return ((p - OG_POOL) / OG_POOL_R).length() < 0.94
 		"hart": return hart_water(p)
+		"fen": return fen_water(p)
 	return false
+func fen_water(_p: Vector2) -> bool: return false       # world_fen.gd
+func fen_floor(_p: Vector2) -> String: return "grass"
 
 func hart_water(_p: Vector2) -> bool: return false      # world_hart.gd
 

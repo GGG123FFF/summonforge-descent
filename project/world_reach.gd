@@ -49,7 +49,7 @@ const SH_CARVE := Vector2(330, 1010)
 const SH_PILLARS := [[Vector2(500, 960), 0], [Vector2(640, 1000), 3], [Vector2(700, 830), 1], [Vector2(820, 720), 2], [Vector2(1300, 720), 0], [Vector2(1420, 900), 1], [Vector2(1510, 770), 3], [Vector2(990, 1010), 2], [Vector2(1128, 960), 0], [Vector2(1660, 640), 1],
 	[Vector2(1800, 700), 0], [Vector2(490, 400), 3], [Vector2(300, 540), 0], [Vector2(1560, 470), 2], [Vector2(1770, 370), 0]]
 const SH_BUSH := [Vector2(120, 1010), Vector2(260, 1280), Vector2(420, 1200), Vector2(890, 1200), Vector2(1220, 1190), Vector2(1950, 900), Vector2(1700, 1070), Vector2(1920, 1060), Vector2(1510, 370), Vector2(1810, 440), Vector2(240, 430), Vector2(540, 520)]
-const FEN_ARCH := Vector2(500, 256)
+const FEN_ARCH := Vector2(1560, 366)
 const STAIR_DOOR := Vector2(3618, 1000) + TO      # the drowned stair, between the Lost Temple's lower circles
 const CH_STAIR := Vector2(980, 330)
 const CH_VOW := Vector2(640, 380)
@@ -202,7 +202,6 @@ func interact(t: Dictionary) -> void:
 	super(t)
 
 func room_pieces(r: String) -> Array:
-	if r == "fen": return super(r) + [["a11_arch", FEN_ARCH.x, FEN_ARCH.y, 1.15, false], ["sh_pil1", FEN_ARCH.x - 84.0, FEN_ARCH.y + 10.0, 1.0, true]]
 	if r == "fallcave": return [["cc_rock4", 330, 392, 1.8, true], ["hr_rock", 1000, 500, 1.2, true], ["hr_rock", 300, 560, 1.0, true], ["cr_chest", 500, 340, 1.5, true]]
 	if r == "choir": return [["sh_pil0", 330, 380, 1.4, true], ["sh_pil0", 950, 520, 1.4, true], ["sh_pil3", 340, 540, 1.3, true], ["sh_pil1", 820, 350, 1.2, true], ["sh_pil2", 520, 340, 1.2, true]]
 	return super(r)

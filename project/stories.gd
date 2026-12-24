@@ -323,6 +323,27 @@ const STORIES := {
 			{"t": "Ring the bell in Lower Town, and listen.", "do": "flag", "flag": "bell_answered"}],
 		"reward": {"friend": {"fenn": 20, "ashe": 20, "tolly": 10}, "flag": "bell_home",
 			"text": "The first bell hangs by the lower bridge. Ring the Bell House, once a day, and the other one answers, and everybody stops to listen (+1 friendship with everyone)."}},
+	# v3.4: the lamp road through the Hollow Fen (world_fen.gd)
+	"lamps": {"n": "Keep to the Lamps", "who": "odo", "sys": "The Hollow Fen", "hearts": 2, "day": 6, "need": "fen_seen",
+		"blurb": "You've been in the fen. There's peat on your boots, and it's not farm peat. Is it still lit? The one by the way in?",
+		"stages": [
+			{"t": "Ask Odo about the lamp in the fen.", "do": "talk", "npc": "odo",
+				"lines": [["Odo the Harbour Master", "My grandad kept that road. Seven lamps, and a big one in the tower. He'd punt over of an evening with a light in his hand and he'd be back for his tea."],
+					["Odo the Harbour Master", "Then he got old, and they said they'd send somebody. That's all that happened. They said they'd send somebody."],
+					["Odo the Harbour Master", "The first lamp never went out. He used to say it was waiting for him to finish his round. I don't go in there. I'm fine with the sea."],
+					["Odo the Harbour Master", "If you were going anyway. You take a light off that one and you WALK it to the next. Don't run. He was very firm about that."]]},
+			{"t": "Light the six dead lamps in the Hollow Fen. Carry a light from one that's lit, and go slowly.", "do": "count", "key": "fen_lamps", "live": "fen_lamps", "goal": 6},
+			{"t": "Carry one last light up to the tower, in the north-west of the fen.", "do": "flag", "flag": "fen_house"},
+			{"t": "Tell Odo it's lit.", "do": "talk", "npc": "odo",
+				"lines": [["Odo the Harbour Master", "I know. I was on the end of the pier. There's a light up behind the mountain that wasn't there yesterday, and I thought, that's a star, and then I thought, no it isn't."],
+					["", "He's got his hat in his hands. He looks at the inside of it."],
+					["Odo the Harbour Master", "I had it on my chart, you know. All these years. \"Fen Light, not showing.\" I never could rub it out."],
+					["Odo the Harbour Master", "His punt's still in there. I'll come and see to her. I'll come tomorrow. Would you come with me? Only as far as the first lamp."]]},
+			{"t": "Bring Odo 4 driftwood and 6 stone, for the punt.", "do": "bring", "npc": "odo", "items": {"driftwood": 4}, "stone": 6,
+				"lines": [["Odo the Harbour Master", "That's her patched. The stone's for ballast. There was a newt. I've moved him. He's in a bucket with a view."],
+					["Odo the Harbour Master", "I got as far as the second lamp, in the end. It's nice in there. Nobody told me it was nice."]]}],
+		"reward": {"friend": {"odo": 30}, "flag": "fen_punt",
+			"text": "The punt's afloat: it'll take you straight between the way into the fen and the lamp house. Once a day, take a light from the great lamp, and you'll see further in the Descent and the mines till you sleep."}},
 	# v1.6: Marta's sister went east with the salt eleven years ago, over the price of a sack of flour
 	"price": {"n": "A Price Agreed", "who": "marta", "sys": "The Saltmarket", "hearts": 3, "day": 10, "need": "waste_seen",
 		"blurb": "You've been out on the Salt Road. You've sand in your cuffs. Did you... no. Never mind. Did you see anybody?",
@@ -368,7 +389,7 @@ const STORIES := {
 		"reward": {"friend": {"tolly": 30, "odo": 10}, "flag": "tom_done",
 			"text": "The boathouse is open, and Tolly says to use it. There's always a tin of bait on the bench: a bite comes quicker for the day. And he's told you where to look: a slightly wider catch zone, for good."}},
 }
-const ORDER := ["seed", "stray", "quarry", "mirror", "leg_dawn", "leg_lion", "leg_queen", "leg_frost", "vault", "spring", "obs", "seat", "skerry", "rota", "lilies", "names", "eighth", "price", "sheet", "hart", "bell"]
+const ORDER := ["seed", "stray", "quarry", "mirror", "leg_dawn", "leg_lion", "leg_queen", "leg_frost", "vault", "spring", "obs", "seat", "skerry", "rota", "lilies", "names", "eighth", "price", "sheet", "hart", "bell", "lamps"]
 
 # ---------------------------------------------------------------- state
 func st() -> Dictionary:

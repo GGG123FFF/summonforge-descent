@@ -887,7 +887,7 @@ func mine_reveal() -> void:
 	var t := tile_of(P.pos)
 	if t == seen_t: return
 	seen_t = t
-	var rad := 8 + (2 if bool(G.s.get("lantern", false)) else 0) + (2 if G.flag_get("trail_done") else 0)
+	var rad := 8 + (2 if bool(G.s.get("lantern", false)) else 0) + (2 if G.flag_get("trail_done") else 0) + G.fen_sight()
 	if mm_img == null:
 		mm_img = Image.create(GW, GH, false, Image.FORMAT_RGBA8); mm_img.fill(Color(0, 0, 0, 0))
 	for dy in range(-rad, rad + 1):

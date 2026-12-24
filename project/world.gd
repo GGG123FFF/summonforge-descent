@@ -1,4 +1,4 @@
-extends "res://world_town.gd"
+extends "res://world_fen.gd"
 # The overworld's test layer. world_core.gd holds the game itself (data, logic, drawing, HUD); this file
 # extends it with the screenshot presets (--shot=<name>) and the self-test (--selftest).
 # The scene attaches THIS script, so the game runs through here - core calls run_tests()/_setup_shot()
@@ -19,6 +19,7 @@ func _setup_shot() -> void:
 		for tf in ["thorn_open", "thorn_cut", "thorn_chest", "thorn_p0", "thorn_p1", "thorn_p2", "thorn_p3"]:
 			G.s.flags[tf] = "--open" in OS.get_cmdline_user_args() and tf in ["thorn_open", "thorn_cut"]
 		for ua2 in OS.get_cmdline_user_args(): if ua2.begins_with("--at="): G.s.time = float(ua2.substr(5))
+		if "--flame" in OS.get_cmdline_user_args(): set_deferred("fe_fl", 0.7); fa_v = 100.0
 		if "--boat" in OS.get_cmdline_user_args(): G.set_flag("cove_boat")
 		else: G.s.flags["cove_boat"] = false
 		if "--runes" in OS.get_cmdline_user_args(): G.s.runes = [true, true, true, true]; G.s.bosses = 4
@@ -824,7 +825,7 @@ func m_cell(p: Vector2) -> Vector2i: return Vector2i(int(p.x / MG), int(p.y / MG
 # over tools/sweep_zone.sh's pictures, which is how you find ground that looks open and isn't
 func run_walkmask(dir: String) -> void:
 	for z in [["valley", W, H], ["temple", TMAP.size.x, TMAP.size.y], ["cinder", CMAP.size.x, CMAP.size.y], ["pass", PASS_W, PASS_H], ["thorn", TH.x, TH.y], ["cove", CV.x, CV.y], ["ridge", HR.x, HR.y], ["hollow", SH.x, SH.y], ["quarry", OG.x, OG.y], ["waste", AW.x, AW.y],
-		["hart", HT.x, HT.y], ["glade", 1280.0, 720.0], ["orchard", 1280.0, 720.0], ["pasture", 1280.0, 720.0], ["fen", 1280.0, 720.0], ["harbour", 1280.0, 720.0], ["isle", 1280.0, 720.0], ["skerry", 1280.0, 720.0]]:
+		["hart", HT.x, HT.y], ["glade", 1280.0, 720.0], ["orchard", 1280.0, 720.0], ["pasture", 1280.0, 720.0], ["fen", FE.x, FE.y], ["harbour", 1280.0, 720.0], ["isle", 1280.0, 720.0], ["skerry", 1280.0, 720.0]]:
 		G.fresh(); G.s.intro = true; room = ""; mode = "play"; flying = false; mounted = -1; G.s.time = 9.0; G.s.wx = 0; G.s.ch1_done = true; G.s.day = 20; G.s.elems = [true, true, true, true]
 		for zf in ["quarry_bridge", "quarry_open", "thorn_open", "thorn_cut", "pass_hoist", "ridge_line", "ridge_ladder", "work_beacon", "hollow_dry", "hollow_stair", "sun_floor", "glass_stair", "quarry_tram", "hart_followed", "cove_boat", "lantern_lit"]: G.set_flag(zf)
 		_build_solids(); var o := Vector2.ZERO; var nm: String = z[0]
@@ -866,7 +867,7 @@ func m_route(a: Vector2, b: Vector2, box: Rect2) -> float:
 
 # ---- dev: --perf walks the camera through every zone and times the script work of each frame
 var perf_only: String = ""
-var perf_zones := [["Hartwood temple", Vector2(1280, 1000)], ["Hartwood road", Vector2(1280, 1300)], ["farm house and yard", Vector2(600, 800)], ["farm fields + paddocks", Vector2(1300, 900)], ["east fields, all planted", Vector2(2200, 1100)], ["south fields + wood", Vector2(2000, 1550)], ["Amber Waste, the market", Vector2(900, 800)], ["Amber Waste, the oasis", Vector2(1560, 1240)], ["Hollow Fen (room)", Vector2(640, 520)], ["Old Quarry, the crane", Vector2(1400, 1250)], ["Old Quarry, the lodge", Vector2(2100, 800)], ["Highland Ridge, the fall", Vector2(1530, 700)], ["Highland Ridge, the beacon", Vector2(1960, 440)], ["Sunken Hollow, the court", Vector2(1056, 700)], ["Tidal Cove, low water", Vector2(900, 620)], ["Tidal Cove, high water", Vector2(900, 460)], ["Thornwood, by the oak", Vector2(760, 900)], ["Thornwood, in the trees", Vector2(1130, 1200)], ["village square", Vector2(1240, 2500)], ["Lantern Quay", Vector2(4560, 4330)],
+var perf_zones := [["Hollow Fen mist", Vector2(1000, 900)], ["Hollow Fen way in", Vector2(2060, 840)], ["Hartwood temple", Vector2(1280, 1000)], ["Hartwood road", Vector2(1280, 1300)], ["farm house and yard", Vector2(600, 800)], ["farm fields + paddocks", Vector2(1300, 900)], ["east fields, all planted", Vector2(2200, 1100)], ["south fields + wood", Vector2(2000, 1550)], ["Amber Waste, the market", Vector2(900, 800)], ["Amber Waste, the oasis", Vector2(1560, 1240)], ["Hollow Fen (room)", Vector2(640, 520)], ["Old Quarry, the crane", Vector2(1400, 1250)], ["Old Quarry, the lodge", Vector2(2100, 800)], ["Highland Ridge, the fall", Vector2(1530, 700)], ["Highland Ridge, the beacon", Vector2(1960, 440)], ["Sunken Hollow, the court", Vector2(1056, 700)], ["Tidal Cove, low water", Vector2(900, 620)], ["Tidal Cove, high water", Vector2(900, 460)], ["Thornwood, by the oak", Vector2(760, 900)], ["Thornwood, in the trees", Vector2(1130, 1200)], ["village square", Vector2(1240, 2500)], ["Lantern Quay", Vector2(4560, 4330)],
 	["Pond Green", Vector2(2150, 2600)], ["Garden Lane", Vector2(1600, 3160)], ["Brookside", Vector2(4122, 2690)], ["Lost Temple", Vector2(3628, 830) + TO], ["temple pool", Vector2(7446, 1470)], ["East Bank", Vector2(3800, 1000)], ["river meadow", Vector2(3100, 900)], ["Cinder Stair", Vector2(6720, 3880)],
 	["Gate Court + lava lake", Vector2(6720, 4230)], ["Lower Town", Vector2(1640, 3930)], ["Founders Green", Vector2(760, 4200)], ["Harbour Road", Vector2(3612, 3880)], ["Lantern Quay", Vector2(3952, 4380)],
 	["village square, rain at night", Vector2(1240, 2500)], ["market (room)", Vector2(640, 450)]]
@@ -1365,9 +1366,9 @@ func run_tests() -> void:
 		G.s.day = 1 + G.SEASON_DAYS * se_i; room = ""; season_art(); sea_got.append(Art.sea_name("cl_oak1") + "/" + Art.sea_name("cl_pineT") + "/" + Art.sea_name("cl_cherry"))
 	check("seasons: the drawing follows the calendar outdoors", sea_got == ["cl_oak1/cl_pineT/cl_cherry", "cl_oak1/cl_pineT/s:cl_cherry", "a:cl_oak1/cl_pineT/a:cl_cherry", "w:cl_oak1/w:cl_pineT/w:cl_cherry"])
 	var in_ok := true
-	for rk in ["house", "cove", "fen", "isle", "waste"]:
+	for rk in ["house", "cove", "isle", "waste"]:
 		room = rk; season_art(); in_ok = in_ok and Art.sea_name("cl_oak1") == "cl_oak1"
-	check("seasons: no snow indoors, by the warm sea or in the fen", in_ok)
+	check("seasons: no snow indoors or by the warm sea", in_ok)
 	room = ""; season_art()
 	var sm: Color = Art.sea_mod(Color(0.6, 0.8, 0.5, 0.7))
 	check("seasons: a leaf-green tint is dropped but its shade is kept", is_equal_approx(sm.r, sm.b) and is_equal_approx(sm.g, 0.8) and is_equal_approx(sm.a, 0.7))
@@ -2467,6 +2468,7 @@ func run_tests() -> void:
 	test_temple()
 	test_town()
 	test_out_land()
+	test_fen()
 	test_totems()
 	# v2.1: the farm's end of the pass is a way up, not a mine
 	check("foot of the pass: a picture for every season", Art.tex("foothill.png") != null and Art.tex("foothill_a.png") != null and Art.tex("foothill_w.png") != null)
@@ -4727,7 +4729,7 @@ func run_fuzz() -> void:
 			"play":
 				if room == "": P.pos = pts[rng.randi() % pts.size()] + Vector2(rng.randf_range(-30, 30), rng.randf_range(-20, 20))
 				else:
-					var zs: Vector2 = {"thorn": TH, "cove": CV, "ridge": HR, "hollow": SH, "quarry": OG, "waste": AW, "hart": HT, "pass": Vector2(PASS_W, PASS_H)}.get(room, Vector2(1280, 720))
+					var zs: Vector2 = {"thorn": TH, "cove": CV, "ridge": HR, "hollow": SH, "quarry": OG, "waste": AW, "hart": HT, "fen": FE, "pass": Vector2(PASS_W, PASS_H)}.get(room, Vector2(1280, 720))
 					for q in 30:
 						var p := Vector2(rng.randf_range(60, zs.x - 60), rng.randf_range(100, zs.y - 40))
 						if not blocked(p): P.pos = p; break
@@ -5574,7 +5576,6 @@ func test_shed() -> void:
 		var cells: Array = room_walk(P.pos, 16.0)
 		for i in WILD_NODES[r].size(): check("%s: gather spot %d can be reached" % [r, i], cells.any(func(c): return c.distance_to(WILD_NODES[r][i]) < 56.0))
 		for i in WILD_SECRETS[r].size(): check("%s: secret %d can be reached" % [r, i], cells.any(func(c): return c.distance_to(WILD_SECRETS[r][i]) < 62.0))
-	room = "fen"; check("fen: the pools are deep and the path's dry", room_blocked(Vector2(690, 385)) and not room_blocked(Vector2(590, 480)) and not room_blocked(Vector2(520, 340)))
 	room = ""; room_via = {}; mode = "play"; reach_by = ""
 
 # ---- a cast always goes into the water you're facing (v1.5)
@@ -6148,6 +6149,48 @@ func test_temple() -> void:
 	G.s = keep; room = ""; mode = "play"; rebuild_fences(); _build_solids()
 
 # ---------------------------------------------------------------- v3.1: Lower Town, and the Cinder Stair on its own
+func test_fen() -> void:
+	var keep: Dictionary = G.s.duplicate(true); G.fresh(); G.s.intro = true; G.s.ch1_done = true; G.s.time = 12.0; G.s.wx = 0; G.s.day = 9; mode = "play"; mounted = -1; room = ""; P.pos = FEN_DOOR
+	enter_room("fen"); mode = "play"
+	check("fen: in off the stair, with the exit behind you", room == "fen" and not room_blocked(P.pos) and P.pos.distance_to(FE_IN) < 60.0 and find_target().get("id", "") == "r:out")
+	var seen := {}; var q: Array = [Vector2i((P.pos / 16.0).round())]; seen[q[0]] = true; var qi: int = 0
+	while qi < q.size():
+		var c: Vector2i = q[qi]; qi += 1
+		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]: if not seen.has(c + d) and not room_blocked(Vector2(c + d) * 16.0): seen[c + d] = true; q.append(c + d)
+	var all: int = 0
+	for y in 100: for x in 144: all += int(not room_blocked(Vector2(x, y) * 16.0))
+	check("fen: every island's joined up (%d of %d)" % [seen.size(), all], seen.size() >= all - 6 and all > 1400)
+	var near := func(p: Vector2, r: float) -> bool:
+		for c in seen: if (Vector2(c) * 16.0).distance_to(p) < r: return true
+		return false
+	for i in FE_LAMPS.size(): check("fen: lamp %d can be reached" % i, near.call(Vector2(FE_LAMPS[i]) + Vector2(-6, 8), 40.0))
+	for p in [FE_HOUSE + Vector2(0, 12), FE_BOAT + Vector2(0, 16), FE_STONE + Vector2(0, 14), FE_CHEST + Vector2(0, 10), FEN_ARCH, FE_PUNT_A, FE_PUNT_B] + WILD_NODES["fen"] + WILD_SECRETS["fen"]: check("fen: you can get to %s" % str(p), near.call(p, 40.0))
+	for p in FE_PUNT_WAY: check("fen: the punt keeps to the water at %s" % str(p), fe_land(p) > 14.0 and fe_walk(p) > 60.0)
+	for i in FE_TREES.size() + FE_LAMPS.size(): var tp: Vector2 = FE_TREES[i][0] if i < FE_TREES.size() else FE_LAMPS[i - FE_TREES.size()]; check("fen: %s stands on dry land, off the boards" % str(tp), fe_land(tp) < -8.0 and fe_walk(tp) > 34.0)
+	# the round
+	G.s.friend["odo"] = 60; check("lamps: Odo's got something to say once you've been in", St.status("lamps") == "ready"); St.npc_act("odo", "lamps"); check("lamps: six to light", St.stage_i("lamps") == 1)
+	interact({"id": "fe:l1", "pos": Vector2.ZERO}); hush(); mode = "play"; check("lamps: a dead one wants a light bringing to it", not lamp_on(1) and fe_fl == 0.0)
+	P.pos = Vector2(FE_LAMPS[0]) + Vector2(-6, 30); check("lamps: the first's always lit", String(find_target().get("label", "")).begins_with("Take a light")); interact(find_target()); hush(); mode = "play"; check("lamps: and gives you one", fe_fl == 1.0)
+	var out := func(v: float) -> float:
+		fe_fl = 1.0; P.pos = Vector2(2200, 860); fa_v = v; var s_: float = 0.0
+		while fe_fl > 0.0 and s_ < 60.0: s_ += 0.05; fa_last = P.pos; fa_v = v; mode = "play"; fen_burn(0.05)
+		return s_
+	var fast: float = out.call(200.0); var slow: float = out.call(100.0); check("lamps: walking blows it out in %.1f s, creeping makes it last %.1f s" % [fast, slow], fast > 2.4 and fast < 3.6 and slow > 11.0)
+	# the hardest leg can be crept: the light lasts longer than the longest gap between lamps
+	fe_fl = 0.2; P.pos = wisp_at(0); fa_v = 200.0; for i in 30: P.pos = wisp_at(0); fen_burn(0.05)
+	check("lamps: wisps bring it back", fe_fl > 0.9)
+	for i in range(1, 7): fe_fl = 1.0; interact({"id": "fe:l%d" % i, "pos": Vector2.ZERO}); hush(); mode = "play"
+	check("lamps: six lit, and Odo's told so in your journal", G.fen_lamps() == 6 and St.stage_i("lamps") == 2 and lamp_on(4))
+	check("fen: a lit lamp holds the mist back", fen_seen_k(Vector2(FE_LAMPS[4]) + Vector2(60, 0)) == 1.0)
+	fe_fl = 0.0; interact({"id": "fe:house", "pos": Vector2.ZERO}); hush(); mode = "play"; check("lamp house: not without a light", not fen_clear())
+	fe_fl = 1.0; interact({"id": "fe:house", "pos": Vector2.ZERO}); hush(); mode = "play"; check("lamp house: lit", fen_clear() and St.stage_i("lamps") == 3)
+	check("lamp house: no light to take down till you've asked", G.fen_sight() == 0); interact({"id": "fe:house", "pos": Vector2.ZERO}); check("lamp house: you see further in the dark for the day", G.fen_sight() == 3); G.s.day += 1; check("lamp house: only for the day", G.fen_sight() == 0)
+	St.npc_act("odo", "lamps"); G.inv_add("crops", "driftwood", 4); G.s.stone = 6; St.npc_act("odo", "lamps"); check("lamps: the punt's mended, and that's the story", St.status("lamps") == "done" and G.flag_get("fen_punt"))
+	P.pos = FE_PUNT_A; check("punt: it's there", find_target().get("id", "") == "fe:punt"); interact(find_target()); check("punt: over to the lamp house", P.pos.distance_to(FE_PUNT_B) < 30.0 and not room_blocked(P.pos)); interact({"id": "fe:punt", "pos": Vector2.ZERO}); check("punt: and back", P.pos.distance_to(FE_PUNT_A) < 30.0 and not room_blocked(P.pos))
+	check("talk: everyone's got something to say about the fen light", Fk.LINES.keys().all(func(k): return (Fk.LINES[k] as Array).any(func(l): return String(l[0]) == "fen")))
+	P.pos = FE_IN + Vector2(-20, 0); interact(find_target()); check("fen: and out by the way you came", room == "" and P.pos.distance_to(FEN_DOOR) < 60.0)
+	G.s = keep; room = ""; mode = "play"; fe_fl = 0.0; npc_init()
+
 func test_out_land() -> void:
 	var keep: Dictionary = G.s.duplicate(true); G.s.ch1_done = true; G.s.time = 12.0; G.s.wx = 0
 	for r in OUT_LAND:
