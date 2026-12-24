@@ -6821,6 +6821,7 @@ func draw_summary(o: Vector2, f: Font) -> void:
 
 const LQ_LABEL := Vector2(4400, 4270)
 var map_sub := 0      # 0 places, 1 people (LT / RT)
+func map_at() -> Vector2: return room_out if room != "" else P.pos      # where the map says you are
 func draw_map(o: Vector2, f: Font) -> void:
 	# fit the whole valley plus its two legend lines inside the 720px screen: at the old fixed 0.2
 	# the map ran 30px off the bottom and the legend was never visible at all
@@ -6887,7 +6888,7 @@ func draw_map(o: Vector2, f: Font) -> void:
 	if gp.x >= 0.0:
 		var pulse: float = 8.0 + 3.0 * sin(float(Time.get_ticks_msec()) / 160.0)
 		draw_arc(mr.position + gp * sc, pulse, 0, TAU, 16, Art.UI_BRASS, 3.0)
-	var pp: Vector2 = room_out if room != "" else P.pos
+	var pp: Vector2 = map_at()
 	draw_circle(mr.position + pp * sc, 6, Color.WHITE); draw_circle(mr.position + pp * sc, 4, Color("e0384a"))
 	Art.ds(self, f, Vector2(o.x + 40.0, mr.end.y + 32), "You (red)   Goal (brass ring)   Rune circles glow when awake   Dug-up secret (gold cross)   %s / %s: who's where" % [Inp.pname("row_prev"), Inp.pname("row_next")], HORIZONTAL_ALIGNMENT_CENTER, 1200.0, 14, Art.UI_MUTED)
 	var sline: String = "Secrets turned over: %d of %d." % [G.secrets_found(), G.secrets_total()]

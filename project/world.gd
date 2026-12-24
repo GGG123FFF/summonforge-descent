@@ -24,6 +24,7 @@ func _setup_shot() -> void:
 		if "--runes" in OS.get_cmdline_user_args(): G.s.runes = [true, true, true, true]; G.s.bosses = 4
 		for ua3 in OS.get_cmdline_user_args(): if ua3.begins_with("--flags="): for fk3 in ua3.substr(8).split(","): G.set_flag(fk3)
 		if "--notes" in OS.get_cmdline_user_args(): for nk in G.NOTE_ORDER: for ns in G.NOTES[nk].st: if true: G.note_add(nk, ns)      # most of a field guide
+		if "--map" in OS.get_cmdline_user_args(): panel_kind = "map"; mode = "panel"; map_sub = 0
 		if "--guide" in OS.get_cmdline_user_args():
 			journal_sub = "books"; panel_kind = "journal"; mode = "panel"; var gc: Array = journal_book_cells()
 			while not String(gc[jb_sel].book).begins_with("Field guide"): jb_sel += 1
@@ -5508,6 +5509,8 @@ func test_hart() -> void:
 	G.s.decor = []; fa_homes(false); check("table: and they go when it does", homes.size() == HOMES.size() and not fauna.any(func(a): return int(a.home) >= HOMES.size()))
 	check("table: Bree's boots come with the plans, and the hart when it's done", G.DECOR.feeder.need == "soft_boots" and G.decor_known("st_hart") and Art.atlas.has("ht_table"))
 	for id in Fk.LINES: check("talk: %s has something to say about the Hartwood" % id, (Fk.LINES[id] as Array).any(func(x): return x[0] == "hart") and (Fk.LINES[id] as Array).any(func(x): return x[0] == "hartdone"))
+	room = "hart"; check("map: the Hartwood's dot is on the Hartwood", map_at() == Vector2(520, 210)); room = ""; check("map: and yours is on you", map_at() == P.pos)
+	check("thornwood: its ground is a picture the size of the wood, for each season", Art.tex("thorn_ground.png").get_size() == TH and Art.tex("thorn_ground_a.png").get_size() == TH and Art.tex("thorn_ground_w.png").get_size() == TH)
 	fauna = []; room = ""; fa_place = "~"; hart = {}; G.fresh()
 
 func test_shed() -> void:

@@ -189,7 +189,7 @@ Not ported yet (export skips them): Terrain (tr_*) and Set traps (set_*), the Va
 ## Friends' homes and Thornwood (v0.60)
 - Rules in g.gd: `HOMES` (hearts, keepsake, `fx`, daily), `home_open`, `home_keepsake`, `home_daily`, `home_stat` (feeds `pstat`), `home_mail`. A new friend needs `HOMES`, `HOME_AT`, `HOME_DOORS`, `HOME_ROOMS`, `ROOMS["hm_x"]` and `ROOM_MUSIC`.
 - Shops after hours: `shop_key` (5 hearts, not on a rest day).
-- Thornwood is room "thorn" with its own coordinates (`TH` 1536 x 1664) and camera (`vx_cam`). Open ground is `TH_AREAS` + `TH_WAYS` (`th_d` = distance outside it); paths are `TH_PATHS`, laid in `zone_dirt` and drawn with the valley's earth tiles while `zone_on`. The ground is baked once per season into `th_vp` by wood_ground.gd. Trees: `th_make_trees`, kept back from walkable ground.
+- Thornwood is room "thorn" with its own coordinates (`TH` 1536 x 1664) and camera (`vx_cam`). Open ground is `TH_AREAS` + `TH_WAYS` (`th_d` = distance outside it); paths are `TH_PATHS`, laid in `zone_dirt` and drawn with the valley's earth tiles while `zone_on`. Since v2.9.1 the ground is a picture for each season, `python3 -I tools/bake_thorn.py project/art` -> thorn_ground.png, `_a`, `_w` (its shapes = `TH_*`), pool and paths included; `th_make_flat` lays the tufts and ferns on it. Trees: `th_make_trees`, kept back from walkable ground.
 - Flags: `thorn_open` (brambles), `thorn_cut` (south track), `thorn_chest`, `thorn_p0..3`, `thorn_book`; `s.oak_week`.
 - Dev: `--shot=in_ROOM-X_Y[_e|_n|_w|_a] [--open]`; `--perfzone=thornwood`.
 
@@ -396,3 +396,4 @@ Not ported yet (export skips them): Terrain (tr_*) and Set traps (set_*), the Va
 - **The white hart**: `hart_tick`, `HART_PATH`; dusk 5pm to 9pm, dawn 5am to 8am, once you've `soft_boots`; `hart_followed` parts the ivy. After that he's about every other day. His way home must not double back on whoever's following.
 - State: `s.notes`, `s.lick_day` (offering stone), `s.hall_day` (basin); flags hart_seen, soft_boots, hart_followed, hart_done, guide_full, ht_chest. Story `hart`. Decor `feeder` makes homes of its own (`fa_tables`, first three).
 - Shots: `in_hart-X_Y`, `in_harthall-X_Y` with `--wild=<seconds>` (let them move first), `--notes`, `--guide`; `at_X_Y --feeder`.
+- `map_at()` says where the map's red dot goes: override it for a zone whose way in isn't where it is.

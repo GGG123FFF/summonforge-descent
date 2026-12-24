@@ -98,8 +98,6 @@ const TH_HW := 42.0
 const THORN_DOOR := Vector2(112, 1476)       # the farm's south-west corner
 const THORN_SOUTH := Vector2(104, 2146)      # the west end of North Lane
 var th_exit := "farm"
-var th_vp: SubViewport = null
-var th_sig := ""
 var th_trees: Array = []
 
 # how far outside the open ground a point is (negative inside)
@@ -369,61 +367,20 @@ func vx_draw_ds(e: Dictionary, f: Font, tms: float) -> void:
 
 # ---------------------------------------------------------------- drawing: Thornwood
 # the ground never changes within a season, so it is drawn once into a texture (like the valley's ground chunks)
-func thorn_ground_ready() -> void:
-	var fsx: float = get_viewport().get_final_transform().get_scale().x if get_viewport() != null else 1.0
-	var sc: float = clampf(snappedf(fsx, 0.25), 1.0, 2.0)
-	var sig := "%d|%.2f" % [G.season(), sc]
-	if th_vp != null and sig == th_sig: return
-	if th_vp != null: th_vp.queue_free()
-	th_sig = sig
-	th_vp = SubViewport.new()
-	th_vp.size = Vector2i(TH * sc)
-	th_vp.disable_3d = true
-	th_vp.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
-	th_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
-	var n: Node2D = preload("res://wood_ground.gd").new()
-	n.set("w", self); n.scale = Vector2(sc, sc)
-	th_vp.add_child(n); add_child(th_vp)
-
-func draw_thorn_ground(n: CanvasItem) -> void:
-	cv = n; zone_on = true
-	if zone_dirt.is_empty(): th_lay_paths()
-	var st: Color = SEASON_TURF[G.season()]
+# the pieces that lie flat on the ground: tufts, ferns in the shade, reeds round the pool, mushrooms by the oak
+var th_flat: Array = []
+func th_make_flat() -> void:
 	for ty in int(TH.y / 32.0):
 		for tx in int(TH.x / 32.0):
-			var at := Vector2(float(tx) * 32.0, float(ty) * 32.0)
-			var c := at + Vector2(16, 16)
-			var h: float = hash_f(tx + 71, ty + 29)
-			var d: float = th_d(c)
-			var k: float = vnoise(float(tx) / 8.0 + 3.0, float(ty) / 8.0 + 8.0) * 0.7 + vnoise(float(tx) / 3.0, float(ty) / 3.0) * 0.3
-			var base: Color = GRASS_LO.lerp(GRASS_HI, k) * Color(0.86, 0.94, 0.86)
-			# the light goes as the trees close in
-			base = base.lerp(Color(0.58, 0.70, 0.58), smoothstep(10.0, 330.0, d))
-			_tile_tint("gr0" if h < 0.6 else "gr%d" % (1 + int(h * 10.0) % 4), at, Color(base.r * st.r, base.g * st.g, base.b * st.b))
-			if G.season() == 3: n.draw_rect(Rect2(at, Vector2(32, 32)), Color(0.93, 0.96, 1.0).lerp(Color(0.70, 0.78, 0.90), 0.7 * smoothstep(10.0, 330.0, d)) * Color(1, 1, 1, 0.88 + k * 0.05))
-			if d > -26.0 and h > 0.70: Art.piece(n, "cl_tuft" if h > 0.8 else "cl_tuftg", c + Vector2(hash_f(ty, tx + 3) * 26.0 - 13.0, 4.0 + hash_f(tx, ty + 9) * 22.0), 0.75 + h * 0.2, Color(0.72, 0.88, 0.72))
-			elif d > 6.0 and h < 0.10: Art.piece(n, "a11_fern" if h < 0.05 else "a11_fern2", c + Vector2(0, 14), 1.1, Color(0.74, 0.86, 0.74))
-			elif d <= -30.0 and h > 0.93: Art.piece(n, "cl_tuftg", c + Vector2(0, 12), 0.7)
-	# trodden paths: the valley's own earth tiles and grassy edges
-	for cell in zone_dirt:
-		var at2 := Vector2(cell) * 32.0
-		var h2: float = hash_f(cell.x + 71, cell.y + 29)
-		_tile_tint("sd%d" % (int(h2 * 10.0) % 4), at2, Color(0.96, 0.78, 0.66))
-		# the grass at the path's edge is the same grass as beside it, so it's shaded the same way
-		var k2: float = vnoise(float(cell.x) / 8.0 + 3.0, float(cell.y) / 8.0 + 8.0) * 0.7 + vnoise(float(cell.x) / 3.0, float(cell.y) / 3.0) * 0.3
-		var e2: Color = (GRASS_LO.lerp(GRASS_HI, k2) * Color(0.86, 0.94, 0.86)).lerp(Color(0.58, 0.70, 0.58), smoothstep(10.0, 330.0, th_d(at2 + Vector2(16, 16))))
-		dirt_edges(cell, at2, h2, Color(e2.r * st.r, e2.g * st.g, e2.b * st.b))
-	zone_on = false
-	# reeds round the pool (its water is drawn live)
+			var c := Vector2(float(tx) * 32.0 + 16.0, float(ty) * 32.0 + 16.0); var h: float = hash_f(tx + 71, ty + 29); var d: float = th_d(c)
+			if zone_dirt.has(Vector2i(tx, ty)) or th_pool_e(c) < 1.25: continue
+			if d > -26.0 and d < 60.0 and h > 0.86: th_flat.append(["cl_tuft", c + Vector2(hash_f(ty, tx + 3) * 26.0 - 13.0, 4.0 + hash_f(tx, ty + 9) * 22.0), 0.75 + h * 0.2, Color(0.80, 0.92, 0.84)])
+			elif d > 6.0 and d < 90.0 and h < 0.10: th_flat.append(["a11_fern" if h < 0.05 else "a11_fern2", c + Vector2(0, 14), 1.1, Color(0.78, 0.90, 0.80)])
 	for i in 15:
 		var an2: float = TAU * float(i) / 15.0 + 0.2
-		if i % 5 == 2: continue
-		Art.piece(n, "a13_reedS" if i % 3 == 0 else "cl_tuft", TH_POOL + Vector2(cos(an2), sin(an2)) * TH_POOL_R * 1.10 + Vector2(0, 14), 0.8 if i % 3 == 0 else 0.9)
-	# the oak's own ring of shade and mushrooms
-	Art.piece(n, "a11_ring", TH_OAK + Vector2(150, 70), 1.3)
-	if G.season() != 3:
-		Art.piece(n, "a11_flowers", Vector2(620, 900), 1.1); Art.piece(n, "a11_flowers", Vector2(1180, 1500), 1.1); Art.piece(n, "a11_flowers", Vector2(880, 270), 1.1)
-	cv = self
+		if i % 5 != 2: th_flat.append(["a13_reedS" if i % 3 == 0 else "cl_tuft", TH_POOL + Vector2(cos(an2), sin(an2)) * TH_POOL_R * 1.10 + Vector2(0, 14), 0.8 if i % 3 == 0 else 0.9, Color.WHITE])
+	th_flat.append(["a11_ring", TH_OAK + Vector2(150, 70), 1.3, Color.WHITE])
+	for q in [Vector2(620, 900), Vector2(1180, 1500), Vector2(880, 270)]: th_flat.append(["a11_flowers", q, 1.1, Color.WHITE])
 
 # which cells the paths cover: two wide, wandering a little, along every way and across the clearings
 const TH_PATHS := [[Vector2(1536, 910), Vector2(1240, 900), Vector2(1000, 860), Vector2(850, 850), Vector2(690, 850), Vector2(520, 780), Vector2(400, 730), Vector2(290, 716), Vector2(0, 706)],
@@ -460,13 +417,17 @@ func th_make_trees() -> void:
 			th_trees.append([p, nm, sc, Color(sh, sh + 0.08, sh + 0.02)])
 
 func vx_draw_zone(f: Font) -> void:
-	thorn_ground_ready()
+	if zone_dirt.is_empty(): th_lay_paths()
+	if th_flat.is_empty(): th_make_flat()
 	var tms := float(Time.get_ticks_msec())
 	var o: Vector2 = cam.position - Vector2(640, 360)
 	var vis := Rect2(o, Vector2(1280, 720)).grow(40)
-	draw_rect(vis, Color("23382a"))
-	draw_texture_rect(th_vp.get_texture(), Rect2(Vector2.ZERO, TH), false)
-	draw_pool(TH_POOL, TH_POOL_R)
+	draw_texture_rect(Art.tex("thorn_ground%s.png" % ["", "", "_a", "_w"][G.season()]), Rect2(Vector2.ZERO, TH), false)      # tools/bake_thorn.py
+	for q in th_flat: if vis.has_point(q[1]) and not (q[0] == "a11_flowers" and G.season() > 1): Art.piece(self, q[0], q[1], q[2], q[3])
+	if G.season() != 3 and vis.has_point(TH_POOL):
+		for i in 16:
+			var a: float = hash_f(i, 3) * TAU; var k: float = 0.5 + 0.5 * sin(tms / 770.0 + float(i) * 2.1)
+			if k > 0.45: draw_rect(Rect2((TH_POOL + Vector2(cos(a), sin(a)) * TH_POOL_R * (0.2 + 0.62 * hash_f(i, 5))).round(), Vector2(6.0 + 6.0 * k, 2)), Color(0.86, 0.97, 0.94, 0.34 * k))
 	if G.season() != 3:
 		Art.piece(self, "a13_pad0", TH_POOL + Vector2(-60, 10), 1.0); Art.piece(self, "a13_pad1", TH_POOL + Vector2(66, 34), 0.9)
 	draw_wild_room()

@@ -119,6 +119,7 @@ func pass_interact(id: String) -> bool:
 	if id == "ht:in": reach_to("hart", Vector2.ZERO, Vector2.LEFT, "left", "pass"); return true
 	return super(id)
 
+func map_at() -> Vector2: return Vector2(520, 210) if room in ["hart", "harthall"] else super()
 func vx_map_labels(lab: Callable) -> void:
 	super(lab)
 	if G.flag_get("hart_seen"): lab.call(Vector2(520, 210), "The Hartwood", Color("b8d890"))

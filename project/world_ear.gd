@@ -29,7 +29,7 @@ func ground_kind() -> String:
 		"ridge": return "snow"
 		"pass": return pass_floor(p)
 		"hollow", "quarry": return "stone"
-		"thorn": return "snow" if snow else "grass"
+		"thorn": return "snow" if snow else ("dirt" if zone_dirt.has(Vector2i((p / 32.0).floor())) else "grass")
 		"hart": return hart_floor(p)
 		"glade", "orchard", "pasture": return "snow" if snow else "grass"
 		"fen": return "wet" if fen_deep(p + Vector2(0, 16)) or fen_deep(p - Vector2(0, 16)) else "grass"
