@@ -5242,6 +5242,7 @@ func menu_pick(i: int) -> void:
 
 # ---------------------------------------------------------------- cutscenes
 var roll: Array = []      # credits on their way up the screen (a "roll" step)
+var intro_i := -1
 var cs_from := Vector2.ZERO      # a scene somewhere else: where you really are while it's on
 func run_cs(steps: Array) -> void:
 	if cs_from != Vector2.ZERO: P.pos = cs_from; cs_from = Vector2.ZERO
@@ -5268,6 +5269,11 @@ func cs_next() -> void:
 		"call": s.f.call()
 		"say": dlg = [{"who": s.who, "text": s.text}]; dlg_i = 0; dlg_c = 0.0
 
+func cs_place(who: String, at: Vector2, face: Vector2, moving: bool, dt: float) -> void:
+	if who != "": return
+	P.pos = at; P.face = face; P.moving = moving
+	if moving: P.walk += dt * 9.0
+
 func cs_tick(dt: float) -> void:
 	cs_t += dt
 	var s: Dictionary = cs[cs_i]
@@ -5278,6 +5284,14 @@ func cs_tick(dt: float) -> void:
 			cam_pos = pan_from.lerp(pan_to, k * k * (3.0 - 2.0 * k))
 			if k >= 1.0: cs_next()
 		"flash": if cs_t >= s.d: cs_next()
+		"dark":      # down to black (to 1) or up out of it (to 0)
+			fade_to = float(s.to)
+			if cs_t >= float(s.get("d", 1.0)): cs_next()
+		"walk":      # somebody walks: "who" is "" for you, or whoever cs_place knows
+			var wk: float = clampf(cs_t / s.d, 0.0, 1.0); var wp: Vector2 = Vector2(s.from).lerp(s.to, wk); var wf: Vector2 = (Vector2(s.to) - Vector2(s.from)).normalized()
+			cs_place(String(s.get("who", "")), wp, wf, wk < 1.0, dt)
+			if bool(s.get("cam", false)): cam_pos = wp
+			if wk >= 1.0: cs_next()
 		"title": if cs_t >= s.d: title_s = ""; cs_next()
 		"call": cs_next()
 		"roll":
@@ -5289,7 +5303,7 @@ func cs_tick(dt: float) -> void:
 			if cs_t >= s.d: roll = []; cs_next()
 		"say":
 			dlg_c += dt * 40.0
-			if shot == "intro" and cs_t > 1.5: cs_next()
+			if shot == "intro" and cs_t > 2.2: cs_next()
 			elif shot != "" and cs_t > 0.6: cs_next()
 			if Input.is_action_just_pressed("interact") or Input.is_action_just_pressed("attack") or Input.is_action_just_pressed("advance"):
 				var full := dlg_text().length()
@@ -5330,30 +5344,7 @@ func wedding_cs() -> void:
 		{"t": "flash", "d": 0.5},
 	])
 
-func start_intro() -> void:
-	if G.hero_name() == "" and not test_mode and not soak:
-		call_deferred("name_menu"); return
-	G.s.intro = true
-	tut_offer = true
-	var home: Vector2 = P.pos
-	var plaza := Vector2(1240, 2620)
-	run_cs([
-		{"t": "flash", "d": 0.6},
-		{"t": "title", "text": "SUMMONFORGE DESCENT|Chapter 1: A Bad Roof and Eleven Acres", "d": 4.0},
-		{"t": "say", "who": "", "text": "The deed came in a brown envelope with a key taped inside. Eleven acres, a house with a bad roof, and a field nobody's turned in forty years."},
-		{"t": "pan", "to": home, "d": 3.2},
-		{"t": "say", "who": "", "text": "You got in at dusk. The kettle works. The bed's damp. It'll do."},
-		{"t": "say", "who": "Elder Ashe", "text": "Saw your chimney going. Nobody's lit that one since Aldric had the place, so I came up to see who was mad enough."},
-		{"t": "say", "who": "Elder Ashe", "text": "Ashe. I keep the lamps in the village, which is a grand way of saying I carry oil about. Marta sells seed. Brann does anything iron."},
-		{"t": "pan", "to": FARM_GATE + Vector2(0, 60), "d": 3.2},
-		{"t": "say", "who": "Elder Ashe", "text": "Lanternrest's south, down the forest road. Small place. We'll all have opinions about you by Thursday."},
-		{"t": "pan", "to": TGATE_F + Vector2(-60, -40), "d": 3.2},
-		{"t": "say", "who": "Elder Ashe", "text": "East, over the river, there's an old temple. Some evenings it hums. I've never liked the tune."},
-		{"t": "say", "who": "", "text": "He says it the way people say things they'd rather you didn't ask about."},
-		{"t": "say", "who": "Elder Ashe", "text": "Go and listen to it when you've the nerve. Nothing in this valley makes much sense until you do."},
-		{"t": "say", "who": "Elder Ashe", "text": "Not tonight, though. Turn a bit of that field first. Something in the ground beats something in your head."},
-		{"t": "flash", "d": 0.5},
-	])
+func start_intro() -> void: pass      # the opening is in world_end.gd (v3.6.2)
 
 # ---- hidden "Lantern Trail": three glints scattered across the farm, the temple and the village; the last pays out and lights the mine
 const TRAIL := [Vector2(160, 380), Vector2(3008, 1150) + TO, Vector2(2992, 3315)]
@@ -5868,9 +5859,9 @@ func _process_all(delta: float) -> void:
 	if soak: soak_tick()
 	if shot != "":
 		if shot == "intro":
-			if frames in [20, 330, 520, 760, 1000, 1250]:
-				get_viewport().get_texture().get_image().save_png("res://shot_intro_%d.png" % frames)
-			if frames == 1260: get_tree().quit(0)
+			# a picture of each step of it, then of the first morning
+			if mode == "cs" and cs_i != intro_i and cs_t > (0.3 if cs[cs_i].t == "say" else minf(1.2, s_d(cs_i) * 0.6 if cs[cs_i].t != "title" else 2.4)) and cs[cs_i].t != "call": intro_i = cs_i; get_viewport().get_texture().get_image().save_png("res://shot_intro_%02d.png" % cs_i)
+			if mode != "cs" and frames > 5 and fade <= 0.0: get_viewport().get_texture().get_image().save_png("res://shot_intro_99.png"); get_tree().quit(0)
 		elif shot == "awaken":
 			var want := ""
 			if cs_i == 6 and cs_t > 0.1: want = "a0_say"
@@ -8439,7 +8430,9 @@ func draw_goal_arrow(o: Vector2, f: Font) -> void:
 	draw_colored_polygon(PackedVector2Array([o + tip, o + at + d.orthogonal() * 12.0, o + at - d.orthogonal() * 12.0]), Art.UI_BRASS)
 	Art.otext(self, f, o + at - d * 30.0 + Vector2(0, 5), "%dm" % int(P.pos.distance_to(gp) / 32.0), 15, Color("ffe08a"), 80.0)
 
+var photo: bool = "--clean" in OS.get_cmdline_user_args()
 func draw_hud(o: Vector2, f: Font) -> void:
+	if photo: return      # (dev: --clean, a picture with nothing written over it)
 	if mode != "cs":
 		draw_pops(f)
 		# hit: a red wash in from the edges; nearly out of hearts: a slow red pulse until you heal
@@ -8533,6 +8526,11 @@ func draw_hud(o: Vector2, f: Font) -> void:
 	if title_s != "":
 		var parts := title_s.split("|")
 		var a: float = clampf(1.0 - absf(cs_t - 2.0) / 3.0 + 0.4, 0.0, 1.0)
+		if parts[0] == "logo":      # the very start: the game's own name out of the dark, and then the farm
+			var ld: float = s_d(cs_i); var la: float = minf(clampf(cs_t / 0.9, 0.0, 1.0), clampf((ld - 0.7 - cs_t) / 0.7, 0.0, 1.0)); var lt: Texture2D = Art.tex("title_logo.png")
+			draw_rect(Rect2(o, Vector2(1280, 720)), Color(0.02, 0.03, 0.06, clampf((ld - cs_t) / 0.7, 0.0, 1.0)))
+			draw_texture(lt, o + Vector2(640.0 - float(lt.get_width()) * 0.5, 250.0), Color(1, 1, 1, la)); hs(f, o, Vector2(0, 452), parts[1], 24, Color(0.93, 0.87, 0.74, la), HORIZONTAL_ALIGNMENT_CENTER, 1280.0)
+			parts = PackedStringArray(["", ""]); a = 0.0
 		draw_rect(Rect2(o, Vector2(1280, 720)), Color(0, 0, 0, 0.6 * a))
 		hs(f, o, Vector2(0, 340), parts[0], 52, Color(1, 0.9, 0.6, a), HORIZONTAL_ALIGNMENT_CENTER, 1280.0)
 		if parts.size() > 1: hs(f, o, Vector2(0, 390), parts[1], 24, Color(1, 1, 1, a), HORIZONTAL_ALIGNMENT_CENTER, 1280.0)

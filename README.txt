@@ -1,5 +1,5 @@
 Engine: run-linux.sh / run-windows.bat expect Godot 4.3 at linux/godot or windows\godot.exe (not in git, too big; get them from the zip or godotengine.org).
-Summonforge Descent 3.6.1 - the whole game: farm, village, mine, Descent, and the story from the first morning to the last lamp.
+Summonforge Descent 3.6.2 - the whole game: farm, village, mine, Descent, and the story from the first morning to the last lamp.
 Run: Linux/Deck ./run-linux.sh   Windows run-windows.bat
 
 STEAM DECK STANDALONE BUILD (no editor needed)

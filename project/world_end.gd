@@ -36,14 +36,77 @@ func vx_npc_away(id: String) -> bool: return false if stage_on else super(id)
 
 func vx_world_ds(ds: Array, vis: Rect2) -> void:
 	super(ds, vis)
+	if op.has("ashe"): ds.append({"y": Vector2(op.ashe).y, "k": "vx", "w": "opening"})
+	if bool(op.get("lit", false)): ds.append({"y": HOUSE_DOOR.y + 2.0, "k": "vx", "w": "opening", "smoke": HOUSE_DOOR + Vector2(40, -262)})
 	if stage_on and G.finale_fire: ds.append({"y": FIRE_AT.y + 14.0, "k": "vx", "w": "gather", "p": FIRE_AT + Vector2(0, 14), "nm": "na_firepit", "sc": 1.6})
 
 # firelight, drawn over the dusk: and when the last lamp is lit, a good deal more of it
 func draw_npc_bubbles(f: Font) -> void:
+	if not op.is_empty():      # the opening: your own window lit, and Ashe's lamp
+		var ol: float = 0.92 + 0.08 * sin(float(Time.get_ticks_msec()) / 210.0)
+		if op.has("ashe"): for k in 16: draw_circle(Vector2(op.ashe) + Vector2(16, -18), (8.0 + float(k) * 5.6) * ol, Color(1.0, 0.80, 0.42, 0.026))
+		if bool(op.get("lit", false)):
+			for q in [Rect2(-90, -140, 24, 33), Rect2(58, -140, 24, 33), Rect2(-4, -128, 10, 11)]: draw_rect(Rect2(HOUSE_DOOR + q.position, q.size), Color(1.0, 0.80, 0.42, 0.50 * ol))
+			for q in [-78.0, 70.0]: for k in 14: draw_circle(HOUSE_DOOR + Vector2(q, -112), (8.0 + float(k) * 5.0) * ol, Color(1.0, 0.76, 0.40, 0.020))
 	if stage_on and G.finale_fire:
 		var fl: float = 0.9 + 0.1 * sin(float(Time.get_ticks_msec()) / 170.0)
 		for k in 7: draw_circle(FIRE_AT + Vector2(0, -8), (52.0 + float(k) * (30.0 + 34.0 * glow)) * fl, Color(1.0, 0.72 + 0.14 * glow, 0.36 + 0.2 * glow, 0.045 + 0.02 * glow))
 	super(f)
+
+# ---- the opening (v3.6.2): you walk up at dusk with the key, get a fire going, and Ashe comes up the lane with his lamp to see who's mad enough
+var op := {}      # while it's on: "ashe" where he is, "af" which way he looks, "am" walking, "lit" the stove's going
+const OP_UP := [Vector2(416, 1206), Vector2(376, 960), Vector2(376, 700)]
+func cs_place(who: String, at: Vector2, face: Vector2, moving: bool, dt: float) -> void:
+	if who == "ashe": op["ashe"] = at; op["af"] = face; op["am"] = moving; P.face = (at - P.pos).normalized() if at.distance_to(P.pos) < 260.0 else P.face
+	else: super(who, at, face, moving, dt)
+
+func start_intro() -> void:
+	if G.hero_name() == "" and not test_mode and not soak: call_deferred("name_menu"); return
+	G.s.intro = true
+	op = {"lit": false}; G.s.time = 19.4; P.pos = OP_UP[0]; P.face = Vector2.UP
+	var step: Vector2 = HOUSE_DOOR + Vector2(4, 48); var by: Vector2 = HOUSE_DOOR + Vector2(4, 128); var view: Vector2 = HOUSE_DOOR + Vector2(60, 44)
+	run_cs([
+		{"t": "title", "text": "logo|Chapter 1: A Bad Roof and Eleven Acres", "d": 5.0},
+		{"t": "say", "who": "", "text": "The deed came in a brown envelope with a key taped inside. Eleven acres, a house with a bad roof, and a field nobody's turned in forty years."},
+		{"t": "walk", "from": OP_UP[0], "to": OP_UP[1], "d": 1.9, "cam": true},
+		{"t": "walk", "from": OP_UP[1], "to": OP_UP[2], "d": 2.0, "cam": true},
+		{"t": "dark", "to": 1.0, "d": 1.0},
+		{"t": "call", "f": func(): op = {"lit": true, "ashe": OP_UP[1], "af": Vector2.UP, "am": false}; G.s.time = 20.1; P.pos = step; P.face = Vector2.DOWN; P.moving = false; cam_pos = view},
+		{"t": "dark", "to": 0.0, "d": 1.1},
+		{"t": "say", "who": "", "text": "You got in at dusk. The kettle works. The bed's damp. It'll do."},
+		{"t": "walk", "who": "ashe", "from": OP_UP[1], "to": by, "d": 2.2},
+		{"t": "call", "f": func(): op["af"] = Vector2.UP; P.face = Vector2.DOWN},
+		{"t": "say", "who": "Elder Ashe", "text": "Saw your chimney going. Nobody's lit that one since Aldric had the place, so I came up to see who was mad enough."},
+		{"t": "say", "who": "Elder Ashe", "text": "Ashe. I keep the lamps in the village, which is a grand way of saying I carry oil about. Marta sells seed. Brann does anything iron."},
+		{"t": "pan", "to": FARM_GATE + Vector2(0, 60), "d": 3.2},
+		{"t": "say", "who": "Elder Ashe", "text": "Lanternrest's south, down the forest road. Small place. We'll all have opinions about you by Thursday."},
+		{"t": "pan", "to": TGATE_F + Vector2(-60, -40), "d": 3.2},
+		{"t": "say", "who": "Elder Ashe", "text": "East, over the river, there's an old temple. Some evenings it hums. I've never liked the tune."},
+		{"t": "say", "who": "", "text": "He says it the way people say things they'd rather you didn't ask about."},
+		{"t": "pan", "to": view, "d": 2.4},
+		{"t": "say", "who": "Elder Ashe", "text": "Go and listen to it when you've the nerve. Nothing in this valley makes much sense until you do."},
+		{"t": "say", "who": "Elder Ashe", "text": "Not tonight, though. Turn a bit of that field first. Something in the ground beats something in your head."},
+		{"t": "walk", "who": "ashe", "from": by, "to": OP_UP[1], "d": 2.2},
+		{"t": "dark", "to": 1.0, "d": 1.0},
+	])
+	cs_on_done = opening_done
+
+# the first morning, however you got here (seen through or skipped)
+func opening_done() -> void:
+	op = {}; G.s.time = 7.0; P.pos = HOUSE_DOOR + Vector2(0, 66); P.face = Vector2.DOWN; P.moving = false
+	cam_pos = P.pos; fade = 1.0; fade_to = 0.0
+	call_deferred("tutorial_offer")
+
+func vx_draw_ds(e: Dictionary, f: Font, tms: float) -> void:
+	if String(e.get("w", "")) != "opening": super(e, f, tms); return
+	if e.has("smoke"):
+		for k in 6:
+			var pr: float = fmod(tms / 2600.0 + float(k) / 6.0, 1.0)
+			draw_circle(Vector2(e.smoke) + Vector2(sin(tms / 1100.0 + float(k)) * 8.0 * pr + pr * 14.0, -pr * 74.0), 4.0 + pr * 11.0, Color(0.78, 0.76, 0.76, (1.0 - pr) * 0.42))
+		return
+	var at: Vector2 = op.ashe
+	draw_circle(at + Vector2(0, 2), 12, Color(0, 0, 0, 0.22)); Art.person(self, G.npc_sheet("ashe"), at + Vector2(0, 8), op.get("af", Vector2.DOWN), bool(op.get("am", false)), tms)
+	Art.piece(self, "tf_lampo", at + Vector2(17, 6), 0.8)
 
 # ---- getting there
 func vx_tick(dt: float) -> void:

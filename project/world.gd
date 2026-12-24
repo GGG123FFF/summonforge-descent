@@ -419,6 +419,7 @@ func _setup_shot() -> void:
 			G.s.time = 12.0; G.s.wx = 0; G.s.ch1_done = true; G.s.day = 20; G.s.elems = [true, true, true, true]
 			for zf in ["land1", "land2", "land3", "land4", "vale_seen", "quarry_bridge", "quarry_open", "thorn_open", "thorn_cut", "pass_hoist", "ridge_line", "ridge_ladder", "work_beacon", "hollow_dry", "hollow_stair", "sun_floor", "glass_stair", "quarry_tram", "hart_followed", "cove_boat", "lantern_lit", "land1", "land2", "land3", "land4", "vale_seen"]: G.set_flag(zf)
 			for za in OS.get_cmdline_user_args():
+				if za.begins_with("--noflag="): for nf in za.substr(9).split(","): G.s.flags.erase(nf)      # (a map to show somebody, with the secrets left off)
 				if za.begins_with("--zone="):
 					if za == "--zone=pass": enter_pass()
 					else: enter_room_now(za.substr(7))
@@ -2613,6 +2614,9 @@ func run_tests() -> void:
 		if st.t == "say": dlg_c = 999.0; cs_next()
 		else: cs_t = 99.0; cs_tick(0.016)
 	check("intro cutscene plays through and sets the objective", mode == "play" and G.s.intro and objective().contains("Ember"))
+	check("the opening leaves you by your door on the first morning, with nobody left standing in the dark", is_equal_approx(float(G.s.time), 7.0) and op.is_empty() and P.pos.distance_to(HOUSE_DOOR) < 90.0 and not blocked(P.pos) and int(G.s.day) == 1)
+	G.fresh(); mode = "play"; start_intro(); cs_next(); mode = "play"; cam_over = false; cs = []; title_s = ""; var opcb := cs_on_done; cs_on_done = Callable(); opcb.call()
+	check("and so does skipping it", is_equal_approx(float(G.s.time), 7.0) and op.is_empty() and fade_to == 0.0); fade = 0.0; mode = "play"
 	G.s.bosses = 4; G.s.chapter = 6; G.s.ch1_done = true
 	check("ending: the goal is to come home, and the arrow points at the village", finale_ready() and objective().contains("lamps") and objective_pos() == FARM_GATE)
 	start_ending(); run_out_cs()

@@ -212,6 +212,7 @@ func vx_draw_zone(f: Font) -> void:
 
 # the mist: banks of it, thick where no lamp reaches
 func fen_mist(o: Vector2, t: float) -> void:
+	if photo and "--zone=fen" in OS.get_cmdline_user_args(): return      # (dev: a sweep of the ground under it)
 	var tx: Texture2D = Art.tex("fen_mist.png")
 	if tx == null: return
 	var top: float = (0.16 if int(G.s.wx) == 0 else 0.34) if fen_clear() else 0.74
