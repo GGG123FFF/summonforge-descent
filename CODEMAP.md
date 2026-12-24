@@ -468,3 +468,4 @@ Not ported yet (export skips them): Terrain (tr_*) and Set traps (set_*), the Va
 - `who_sheet(who)` finds the face to put beside a line. New folk outside `G.NPCS` go in `WHO_FOLK`.
 - Pictures for things no art pack has: `python3 -I tools/bake_icons.py project/art` -> things.png (`th_*`, `f_i_fert_*`, `f_i_crab_pot`, `f_i_geode`).
 - Tests: `test_menus` (world), the "eight realms" group (combat).
+- v3.6.1: the mine's and the lands' floors are 256 square too, from x 512 of lands.png. `tools/bake_road.py` paints five of the Long Road's pictures (camp, caravan, well, mirror, sharp) and `tools/bake_rims.py` puts a thin light rim round card creatures too dark to read: run both, in that order, after export_cards.py / modes_export.py. A card's tag ("Fights", "Next turn") sits under its name. The stones in the circles' puzzle are `pz_off<el>` / `pz_on<el>` (bake_icons.py), drawn by `draw_circle_pillar`, sorted under your feet.

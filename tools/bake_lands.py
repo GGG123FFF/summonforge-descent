@@ -173,30 +173,32 @@ def cut(n, R, s):
                             if 0 <= y_ < 24 and 0 <= x_ < 32: a[y_, x_] = (*P_[int(np.clip(4 - u * 1.6 + v / h * 1.4, 0, 6))], 255)
         out[oy:oy + 24, ox:ox + 32] = a
     return out
+def ground(n, fl, F, R, s, q):      # what lies on the mine's and the lands' floors (q: how many times the ground)
+    if n == 'mine1': pebbles(fl, R, 60 * q, s, 3.4); r = np.random.RandomState(s)
+    if n in ('mine2',): c = (noise(4, s + 20) > .90) & (noise(16, s + 21) > .6); fl[c] = hx('8a7ae0')[0]; e = roll(c, 1, 0) & ~c; fl[e] *= .6
+    if n == 'mine3': d = np.abs(noise(16, s + 22) - .5) < .012; fl[d & (noise(8, s + 23) > .45)] = hx('f08a3a')[0]
+    if n == 'frost':
+        ic = noise(32, s + 24) * .6 + noise(8, s + 25) * .4 > .60; t = 2.2 + (noise(8, s + 26) - .5) * 1.4 + (np.abs(noise(16, s + 27) - .5) < .02) * 2.4; fl[ic] = pick(hx('123250 1e4c74 306a96 4a8cb6 74b0d2 a6d4ea e4f8ff'), t)[ic]; e = ic & ~roll(ic, 2, 0); fl[e] = hx('1e4c74')[0]
+    if n == 'dunes':
+        st = slabs(s + 9, 6 * N // 128, 9 * N // 128, 3.6, 0, jit=.25); m = noise(32, s + 28) * .65 + noise(8, s + 29) * .35 > .60; fl[m] = pick(hx('4a2c18 704626 966638 ba8a52 d0a468 e0ba80 f2d8a6'), st)[m]; e = ~m & roll(m, 1, 0); fl[e] *= .8
+    if n == 'fen':
+        w = noise(32, s + 30) * .6 + noise(8, s + 31) * .4 > .63; fl[w] = pick(hx('0c1c1c 12282a 1a3a3a 24504c 36685e 548474 88ae98'), 1.8 + (noise(8, s + 32) - .5) * 1.6 + ((yy % 7 == 3) & (noise(4, s + 33) > .62)) * 2.2)[w]; e = w & ~roll(w, 1, 0); fl[e] = hx('081212')[0]; r = np.random.RandomState(s)
+        for _ in range(130 * q):
+            x, y = r.randint(N), r.randint(N)
+            if not w[y, x]:
+                for a, h in ((-1, 3), (0, 5), (1, 3)):
+                    for v in range(h): fl[(y - v) % N, (x + a) % N] = F[4 if v > h // 2 else 3]
+    if n == 'peaks': sn = noise(32, s + 34) * .6 + noise(4, s + 35) * .4 > .57; fl[sn] = pick(hx('8ca0bc a8bcd4 c4d4e6 dce8f4 ecf4fc ffffff ffffff'), 3 + (noise(4, s + 36) - .5) * 2)[sn]; e = sn & ~roll(sn, -1, 0); fl[e] = hx('a8bcd4')[0]
+    if n == 'quarry': pebbles(fl, F, 50 * q, s, 3.8); d = noise(32, s + 37) * .5 + noise(4, s + 38) * .5 > .60; fl[d] = fl[d] * .5 + F[5] * .5
+    if n in ('mine2', 'mine3', 'peaks'): pebbles(fl, R, 34 * q, s + 3, 3.0)
+    return fl
 def bake(L, fname, s0, more):
     rows = []
     for k, (n, (F, R, fm, face)) in enumerate(L.items()):
         s = s0 + k * 50; fl = pick(F, fm(s))
-        if n == 'mine1': pebbles(fl, R, 60, s, 3.4); r = np.random.RandomState(s)
-        if n in ('mine2',): c = (noise(4, s + 20) > .90) & (noise(16, s + 21) > .6); fl[c] = hx('8a7ae0')[0]; e = roll(c, 1, 0) & ~c; fl[e] *= .6
-        if n == 'mine3': d = np.abs(noise(16, s + 22) - .5) < .012; fl[d & (noise(8, s + 23) > .45)] = hx('f08a3a')[0]
-        if n == 'frost':
-            ic = noise(32, s + 24) * .6 + noise(8, s + 25) * .4 > .60; t = 2.2 + (noise(8, s + 26) - .5) * 1.4 + (np.abs(noise(16, s + 27) - .5) < .02) * 2.4; fl[ic] = pick(hx('123250 1e4c74 306a96 4a8cb6 74b0d2 a6d4ea e4f8ff'), t)[ic]; e = ic & ~roll(ic, 2, 0); fl[e] = hx('1e4c74')[0]
-        if n == 'dunes':
-            st = slabs(s + 9, 6, 9, 3.6, 0, jit=.25); m = noise(32, s + 28) * .65 + noise(8, s + 29) * .35 > .60; fl[m] = pick(hx('4a2c18 704626 966638 ba8a52 d0a468 e0ba80 f2d8a6'), st)[m]; e = ~m & roll(m, 1, 0); fl[e] *= .8
-        if n == 'fen':
-            w = noise(32, s + 30) * .6 + noise(8, s + 31) * .4 > .63; fl[w] = pick(hx('0c1c1c 12282a 1a3a3a 24504c 36685e 548474 88ae98'), 1.8 + (noise(8, s + 32) - .5) * 1.6 + ((yy % 7 == 3) & (noise(4, s + 33) > .62)) * 2.2)[w]; e = w & ~roll(w, 1, 0); fl[e] = hx('081212')[0]; r = np.random.RandomState(s)
-            for _ in range(130):
-                x, y = r.randint(N), r.randint(N)
-                if not w[y, x]:
-                    for a, h in ((-1, 3), (0, 5), (1, 3)):
-                        for q in range(h): fl[(y - q) % N, (x + a) % N] = F[4 if q > h // 2 else 3]
-        if n == 'peaks': sn = noise(32, s + 34) * .6 + noise(4, s + 35) * .4 > .57; fl[sn] = pick(hx('8ca0bc a8bcd4 c4d4e6 dce8f4 ecf4fc ffffff ffffff'), 3 + (noise(4, s + 36) - .5) * 2)[sn]; e = sn & ~roll(sn, -1, 0); fl[e] = hx('a8bcd4')[0]
-        if n == 'quarry': pebbles(fl, F, 50, s, 3.8); d = noise(32, s + 37) * .5 + noise(4, s + 38) * .5 > .60; fl[d] = fl[d] * .5 + F[5] * .5
-        if n in ('mine2', 'mine3', 'peaks'): pebbles(fl, R, 34, s + 3, 3.0)
+        fl = ground(n, fl, F, R, s, 1)
         # rock from above: columns, small and lit from the top left; kept darker than the floor so the way is plain
         d1, gap, who, ox, oy = plates(11, 14, s + 40, .5, 1.15, 0, .5 if False else 0); t = 1.5 + (TN[who + 50] - .5) * 1.5 + (noise(4, s + 41) - .5) * .8; e = gap < 2.2; tl = ox + oy < 0; t = np.where(e & tl, t + 1.4, np.where(e, t - .8, t)); t = np.where((gap < .8) & ~tl, 0, t); tp = pick(R, t)
-        if n in ('frost', 'peaks', 'ic'): c = noise(16, s + 42) * .7 + noise(4, s + 43) * .3 > (.79 if n != 'ic' else .84); tp[c] = pick(hx('5a7494 6e88a8 8aa2be a4bad2 bccee2 d4e2f0 e8f2fa'), 2.6 + (noise(4, s + 44) - .5) * 1.6)[c]; e = c & ~roll(c, -1, 0); tp[e] = hx('5a7494')[0]
         # the face
         H = 28; fy = np.arange(H)[:, None]
         if face == 'block': t = courses(s + 60, 16, 9, 3.0)[:H]
@@ -241,3 +243,10 @@ for k, (n, (F, R, fm, face)) in enumerate(L.items()):
     y, x = k // 2 * 192, 512 + k % 2 * 192; sheet[y:y + 192, x:x + 192] = seal(n, F, s)
 im = Image.fromarray(np.concatenate([np.asarray(Image.open(OUT + '/descent.png').convert('RGBA')), sheet.clip(0, 255).astype('uint8')], 1)); im.save(OUT + '/descent.png'); print('descent.png', im.size)      # (one sheet, so it all goes to the screen in one go)
 if len(sys.argv) > 2: g = Image.new('RGB', im.size, (60, 56, 60)); g.paste(im, (0, 0), im); g.resize((im.width * 2, im.height * 2), 0).save(sys.argv[2] + '/descent.png')
+# and the mine's and the lands', the same way, from x 512 of lands.png (v3.6.1)
+sheet = np.zeros((1024, 512, 4), 'float32'); sheet[..., 3] = 255
+BIG = {'mine2': lambda s: slabs(s, 14, 20, 2.7, 4, big=.9), 'mine3': lambda s: slabs(s, 14, 20, 2.6, 4, big=.9), 'peaks': lambda s: slabs(s, 14, 20, 2.9, 4), 'quarry': lambda s: slabs(s, 14, 20, 3.0, 2, jit=.6)}
+for k, (n, (F, R, fm, face)) in enumerate(D.items()):
+    s = 100 + k * 50; y, x = k // 2 * 256, k % 2 * 256; sheet[y:y + 256, x:x + 256, :3] = ground(n, pick(F, BIG.get(n, fm)(s)), F, R, s, 3)
+im = Image.fromarray(np.concatenate([np.asarray(Image.open(OUT + '/lands.png').convert('RGBA')), sheet.clip(0, 255).astype('uint8')], 1)); im.save(OUT + '/lands.png'); print('lands.png', im.size)
+if len(sys.argv) > 2: im.convert('RGB').resize((im.width, im.height), 0).save(sys.argv[2] + '/lands.png')

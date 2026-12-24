@@ -3885,7 +3885,7 @@ func guild_target(pp: Vector2) -> Dictionary:
 func guild_interact(id: String) -> bool:
 	if id == "g:arena":
 		var best: int = int(G.s.get("arena_best", 0))
-		var its: Array = [{"label": "Enter the Wave Trial" + (" (best: %d waves held)" % best if best > 0 else ""), "id": "go"}, {"label": "Not now", "id": "no"}]
+		var its: Array = [{"label": "Enter the Wave Trial" + (" (best: %d wave%s held)" % [best, "" if best == 1 else "s"] if best > 0 else ""), "id": "go"}, {"label": "Not now", "id": "no"}]
 		open_menu("Summonforge Arena: hold ten escalating waves for gold. Die before the tenth and the haul is lost.", its, func(i):
 			if i == "go": go_fight("arena", 1)
 			return false)
@@ -5454,7 +5454,7 @@ func draw_tutorial(o: Vector2, f: Font) -> void:
 	Art.ds(self, f, r.position + Vector2(16, 24), "TUTORIAL  %d / %d  -  %s" % [tut + 1, TUT_STEPS.size(), TUT_STEPS[tut][0]], HORIZONTAL_ALIGNMENT_LEFT, 560, 15, Art.UI_BRASS)
 	Art.dms(self, f, r.position + Vector2(16, 46), Inp.say(TUT_STEPS[tut][1]), HORIZONTAL_ALIGNMENT_LEFT, 570, 15, 2, Art.UI_INK)
 	var sk := Rect2(o + TUT_SKIP.position, TUT_SKIP.size)
-	draw_rect(sk, Color(0, 0, 0, 0.55)); draw_rect(sk, Color(Art.UI_BRASS, 0.7), false, 1.5)
+	Art.button(self, sk, false)
 	Art.ds(self, f, sk.position + Vector2(0, 21), "Skip tutorial  (%s)" % (Inp.pname("elem") if Inp.pad_last else "K"), HORIZONTAL_ALIGNMENT_CENTER, sk.size.x, 14, Art.UI_INK)
 
 func awaken(i: int) -> void:
@@ -5545,7 +5545,7 @@ func start_puzzle(i: int) -> void:
 	for k in n: order.append(k)
 	order.shuffle()
 	puzzle = {"i": i, "c": CIRCLES[i], "n": n, "order": order, "phase": "show", "t": 0.0, "ok": 0, "on": -1, "lit": -1, "wait": 0.0}
-	toast("Watch the pillars. Then step on them in the same order.", 3.0)
+	toast("Watch the stones. Then step on them in the same order.", 3.0)
 
 func pillar_pos(c: Vector2, k: int, n: int) -> Vector2:
 	var a := -PI / 2.0 + float(k) * TAU / float(n)
@@ -5578,7 +5578,7 @@ func puzzle_tick(dt: float) -> void:
 						puzzle = {}
 						awaken(i); return
 				else:
-					toast("Wrong pillar. The runes fade. Watch again.", 2.0)
+					toast("Wrong stone. The runes fade. Watch again.", 2.0)
 					pz.phase = "show"; pz.t = -0.8; pz.lit = -1
 		pz.wait -= dt
 		if pz.wait <= 0.0 and pz.phase == "input": pz.lit = -1
@@ -6177,7 +6177,7 @@ func mission_scan(dt: float) -> void:
 			toast("Mission complete: %s. Claim it in the pause menu." % m.n, 3.5)
 
 func journal_tip() -> String:
-	if not G.s.ch1_done: return "The rune circles are in the wilds east of the farm. Step on the pillars in the order they light."
+	if not G.s.ch1_done: return "The rune circles are in the wilds east of the farm. Step on the stones in the order they light."
 	if G.s.runes.count(true) < 6: return "%d of 6 rune circles are awake. Each one you wake makes you stronger." % G.s.runes.count(true)
 	if int(G.s.bosses) < 4: return "The Descent gate is at the south end of the village. Guardians wait every fifth floor."
 	if not G.s.get("cloud", false): return "Beat Old Greytusk in Greyspine Peaks, then Elder Ashe can sell you a Cloudwing."
@@ -7449,7 +7449,7 @@ func draw_world(o: Vector2, f: Font) -> void:
 	# stand up through the middle of those trees)
 	for i in (4 if area_of(P.pos) == "temple" else 0):
 		ds.append({"y": CIRCLES[i].y - 400.0, "k": "circle", "i": i})   # the shrine floor lies under everything
-		for pk in pil_n(i): ds.append({"y": pillar_pos(CIRCLES[i], pk, pil_n(i)).y + 16.0, "k": "cpil", "i": i, "pk": pk})
+		for pk in pil_n(i): ds.append({"y": pillar_pos(CIRCLES[i], pk, pil_n(i)).y + (16.0 if puzzle.is_empty() or puzzle.i != i else -60.0), "k": "cpil", "i": i, "pk": pk})
 	# village buildings: nothing of Lanternrest is drawn while you are still up on the farm
 	if side_of(P.pos.y) == 1 and not in_c:
 		Art.piece(self, "cl_well", WELL, 1.0)
@@ -7635,13 +7635,9 @@ func draw_world(o: Vector2, f: Font) -> void:
 			draw_arc(target.pos, 40, 0, TAU, 24, Color(1, 0.9, 0.5, 0.8), 3.0)
 	# puzzle pillars
 	if not puzzle.is_empty():
-		var n: int = puzzle.n
-		for k in n:
-			var pp := pillar_pos(puzzle.c, k, n)
-			var lit: bool = puzzle.lit == k
-			draw_circle(pp, 22, EL_COL[puzzle.i % 4] if lit else Color("5a5a62"))
-			draw_arc(pp, 22, 0, TAU, 16, Color(0, 0, 0, 0.6), 3.0)
-		for k in puzzle.ok: draw_circle(puzzle.c + Vector2(-30 + k * 22, -150), 8, EL_COL[puzzle.i % 4])
+		for k in int(puzzle.n):      # how many you've got right
+			var qr := Rect2(puzzle.c + Vector2(float(k) * 20.0 - float(puzzle.n) * 10.0 + 4.0, 52), Vector2(12, 12))
+			draw_rect(qr.grow(2), Color(0.07, 0.05, 0.09)); draw_rect(qr, EL_COL[puzzle.i % 4] if k < int(puzzle.ok) else Color("4a4252"))
 	# night
 	var t: float = G.s.time
 	var a := 0.0
@@ -8297,10 +8293,15 @@ func draw_circle_site(i: int, f: Font) -> void:
 
 # each fire totem is y-sorted on its own base, so you walk behind the north ones and in front of the south ones
 func draw_circle_pillar(i: int, k: int) -> void:
-	if not puzzle.is_empty() and puzzle.i == i: return
 	var col: Color = EL_COL[i % 4]
 	var done: bool = G.s.runes[i]
 	var pp := pillar_pos(CIRCLES[i], k, pil_n(i))
+	if not puzzle.is_empty() and puzzle.i == i:      # while it's being woken they sink into rune stones you step on (v3.6.1; they were flat grey discs)
+		var lit: bool = puzzle.lit == k
+		if lit: for q in 3: draw_circle(pp, 34.0 + 9.0 * float(q), Color(col, 0.20 - 0.05 * float(q)))
+		Art.piece_tl(self, "pz_%s%d" % ["on" if lit else "off", i % 4], pp - Vector2(32, 28), Vector2(64, 64))
+		if lit: for q in 4: draw_rect(Rect2(pp + Vector2(-22.0 + float(q) * 13.0, -34.0 - fposmod(float(Time.get_ticks_msec()) * 0.05 + float(q) * 17.0, 40.0)), Vector2(3, 6)), Color(col.lightened(0.5), 0.8))
+		return
 	draw_circle(pp + Vector2(0, 14), 13, Color(0, 0, 0, 0.22))
 	Art.piece(self, "tf_ped%d" % [3, 1, 4, 0][i % 4], pp + Vector2(0, 16), 2.2, Color(col.lightened(0.55), 1.0) if done else Color(col.lightened(0.15), 1.0))
 	draw_circle(pp + Vector2(0, -34), 7 if done else 4, Color(col, 0.9 if done else 0.45))

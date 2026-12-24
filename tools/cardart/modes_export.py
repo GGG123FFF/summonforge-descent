@@ -26,3 +26,4 @@ for f in sorted(glob.glob(ART+'/live/*.png')):
     if k in C: Image.open(f).convert('RGB').save(D+f'live/{k}.webp', 'WEBP', quality=84, method=6); n += 1
 M['live'] = sorted(os.path.basename(f)[:-5] for f in glob.glob(D+'live/*.webp'))
 json.dump(M, open(D+'modes.json', 'w'), ensure_ascii=False, separators=(',', ':')); print(n, 'loops', sum(os.path.getsize(f) for f in glob.glob(D+'live/*'))//1024, 'KB')
+print('now run: python3 -I tools/bake_road.py project/art   (camp, caravan, well, mirror and sharp have pictures of their own since v3.6.1)')

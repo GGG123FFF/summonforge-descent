@@ -6178,6 +6178,7 @@ func test_menus() -> void:      # v3.6
 	check("a menu of things to say stays as it was", not menu_is_list()); mode = "play"
 	check("everything you can buy has a picture in the bag", ["fert_basic", "fert_quality", "fert_deluxe", "fert_retain", "crab_pot"].all(func(k): return Art.atlas.has(String(G.pack_icon("s:" + k)[0]))) and Art.atlas.has(String(G.item_icon("geode")[0])))
 	check("a face beside the words, whichever way the name's written, and none for a stone", G.NPCS.keys().all(func(id): return who_sheet(String(G.NPCS[id].n)) == G.npc_sheet(id) and who_sheet(id) == G.npc_sheet(id)) and who_sheet("Tolly") != "" and who_sheet("Nell") != "" and who_sheet("Dani") != "" and who_sheet("The stone") == "" and who_sheet("") == "")
+	check("the circles have stones to step on, dark and lit, for all four", [0, 1, 2, 3].all(func(q): return Art.atlas.has("pz_off%d" % q) and Art.atlas.has("pz_on%d" % q)))
 	check("the festival's stall is clear of the daily one", FEST_POS.distance_to(STALL_POS) > 220.0 and SQUARE.has_point(FEST_POS))
 
 func test_polish() -> void:

@@ -1683,7 +1683,7 @@ func _draw_slot(s: int, l: int, fc: Dictionary) -> void:
 			sy += 20
 	if u.frozen or u.chilled: draw_rect(rr.grow(-1), Color(0.53, 0.84, 1.0, 0.24 * alpha))
 	if not u.gear.is_empty() and live:
-		for i in mini(3, u.gear.size()): _draw_sprite(String(u.gear[-1 - i]), Rect2(rr.end.x - 30, rr.position.y + 28 + i * 25, 24, 24), false, 0.0, 0, alpha)
+		for i in mini(3, u.gear.size()): _draw_sprite(String(u.gear[-1 - i]), Rect2(rr.end.x - 30, rr.position.y + 48 + i * 25, 24, 24), false, 0.0, 0, alpha)
 	var chip := ""
 	var cc: Color = Color(MUTED, 0.95)
 	if live and s == 0 and turn == 0 and not attacked:
@@ -1696,7 +1696,7 @@ func _draw_slot(s: int, l: int, fc: Dictionary) -> void:
 	elif live and (u.frozen or (u.chilled and not u.ready)): chip = "Frozen"; cc = Color("86d6ff")
 	if chip != "":
 		var cw: float = text_w(chip, 14) + 14
-		var cr := Rect2(rr.get_center().x - cw * 0.5, rr.position.y - 13, cw, 19)
+		var cr := Rect2(rr.end.x - cw - 6.0, rr.position.y + 27, cw, 19)      # (v3.6.1: under the name. Sat on the edge above it, it ran into the line between the lanes)
 		draw_rect(cr, cc); _txt(chip, cr.position + Vector2(7, 0), cw, 14, PANEL)
 	# what the attack would do to it, while the pointer's on Attack
 	var fk := "%d:%d" % [s, l]
@@ -1816,7 +1816,7 @@ func _draw_info() -> void:
 			y = _wrap(t, Vector2(at.x, y), w, 17, INK if y < INFO.position.y + 210 else MUTED) + 7
 		return
 	_txt("So far", at, w, 28, BRASS, true)
-	var ly := INFO.end.y - 26.0
+	var ly := INFO.end.y - 40.0
 	for i in range(logl.size() - 1, -1, -1):
 		var ls: Array = lines_of(String(logl[i]), w, 16)
 		if ly - (ls.size() - 1) * 19.0 < INFO.position.y + 46: break

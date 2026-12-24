@@ -62,7 +62,35 @@ def cart():
     for x in (7, 16): p.fill(oval(x, 19, 2.8, 2.8), '2a2e38 4a5260 7c8896'); p.px([(x, 19)], 'd2dce6')
     return p.ink()
 P = {'f_i_fert_basic': sack('3a5a24 6a9a3c a4d060'), 'f_i_fert_quality': sack('5a6a7a a8bac8 e8f0f6'), 'f_i_fert_deluxe': sack('8a5a1c e0a838 ffe490'), 'f_i_fert_retain': sack('1c4a7a 3c8cc8 98d8f4'), 'f_i_crab_pot': crab(), 'f_i_geode': geode(), 'th_ore': ore(), 'th_whet': whet(), 'th_plates': plates(), 'th_pack': pack(), 'th_feed': feed(), 'th_cart': cart()}
-sheet = Image.new('RGBA', (Z * 8, Z * 2)); p = OUT + '/atlas.json'; at = json.load(open(p))
+# the stones you step on to wake a circle (v3.6.1): 32x32, dark, then lit in each element's colour
+def stone(el, lit):
+    n = 32; y, x = np.mgrid[0:n, 0:n]; a = np.zeros((n, n, 4), 'uint8'); S = hx('3a3444 524a5e 72687e 948a9c b6acba d8d0d6'); E = hx(['a83a10 ff8238 ffd89a', '1a5a98 4ab0f4 c4ecff', '3a7a5a 86dca8 e4ffe8', '80602a dcae5c fff0c0'][el])
+    q = np.hypot((x - 15.5) / 14.5, (y - 13.0) / 12.0); side = (np.hypot((x - 15.5) / 14.5, (y - 18.0) / 12.0) <= 1) & (q > 1)
+    r = np.random.RandomState(5).rand(n, n)
+    for v in range(n):
+        for u in range(n):
+            if side[v, u]: a[v, u] = (*S[1 if u < 20 else 0], 255)
+            elif q[v, u] <= 1:
+                t = 3.2 - (u - 15.5) * .05 - (v - 13) * .05 + (r[v, u] - .5) * .9
+                if q[v, u] > .86: t += 1.2 if (u + v) < 27 else -.4
+                elif q[v, u] > .74: t = 1.0
+                c = S[int(np.clip(t, 0, 5))]; a[v, u] = (*(tuple(int(c[i] * .55 + E[1][i] * .45) for i in range(3)) if lit and q[v, u] <= .74 else c), 255)
+                if lit and .74 < q[v, u] <= .86: a[v, u] = (*E[1], 255)
+    g = Image.new('L', (n, n)); d = ImageDraw.Draw(g)
+    if el == 0: d.line([(15, 5), (11, 12), (12, 17), (16, 20), (20, 17), (20, 12), (17, 10), (15, 5)], 255); d.line([(16, 14), (16, 18)], 255)
+    if el == 1: [d.line([(8, y0), (12, y0 - 3), (16, y0), (20, y0 - 3), (23, y0)], 255) for y0 in (10, 15, 20)]
+    if el == 2: d.arc((9, 5, 19, 13), 180, 60, 255); d.line([(8, 14), (23, 14)], 255); d.arc((12, 13, 22, 21), 270, 150, 255)
+    if el == 3: d.polygon([(15, 5), (23, 13), (16, 21), (8, 13)], outline=255); d.polygon([(15, 10), (18, 13), (16, 16), (12, 13)], outline=255)
+    m = np.asarray(g) > 0
+    for v, u in zip(*np.nonzero(m)):
+        a[v, u] = (*(E[2] if lit else S[0]), 255)
+        if not lit and v + 1 < n and not m[v + 1, u] and q[v + 1, u] < .74: a[v + 1, u] = (*S[4], 255)
+    p = Pic(); o = a[..., 3] > 0; e = np.zeros_like(o)
+    for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0)): e |= np.roll(o, (dy, dx), (0, 1))
+    a[e & ~o] = (24, 16, 26, 255); p.a = a; return p
+B = {f'pz_{"on" if l else "off"}{e}': stone(e, l) for l in (0, 1) for e in range(4)}
+sheet = Image.new('RGBA', (256, Z * 2 + 32)); p = OUT + '/atlas.json'; at = json.load(open(p))
 for i, (k, v) in enumerate(P.items()): x, y = i % 8 * Z, i // 8 * Z; sheet.paste(Image.fromarray(v.a), (x, y)); at[k] = {'f': 'things.png', 'r': [x, y, Z, Z]}
-sheet.save(OUT + '/things.png'); json.dump(at, open(p, 'w'), separators=(',', ':')); print('things.png', sheet.size, len(P))
-if len(sys.argv) > 2: g = Image.new('RGB', sheet.size, (40, 66, 60)); g.paste(sheet, (0, 0), sheet); g.resize((Z * 64, Z * 16), 0).save(sys.argv[2])
+for i, (k, v) in enumerate(B.items()): sheet.paste(Image.fromarray(v.a), (i * 32, Z * 2)); at[k] = {'f': 'things.png', 'r': [i * 32, Z * 2, 32, 32]}
+sheet.save(OUT + '/things.png'); json.dump(at, open(p, 'w'), separators=(',', ':')); print('things.png', sheet.size, len(P) + len(B))
+if len(sys.argv) > 2: g = Image.new('RGB', sheet.size, (40, 66, 60)); g.paste(sheet, (0, 0), sheet); g.resize((g.width * 6, g.height * 6), 0).save(sys.argv[2])

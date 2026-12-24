@@ -2562,7 +2562,7 @@ func draw_ground2(look: int) -> void:
 	var x0 := int(floor((cam_o.x - o.x) / GT)) - 1; var y0 := int(floor((cam_o.y - o.y) / GT)) - 1; var deepc := Color(0.62, 0.62, 0.68) if fmode == "land" else Color(0.42, 0.42, 0.46)
 	lg_lay()
 	# (the Descent, v3.6: no small floor at the start of a row; its floors are 256 square, from x 448, so nothing comes round again in one room)
-	var de: bool = look >= 8; var u0: float = 0.0 if de else 128.0; var fo := Vector2(448.0 + float(look % 2) * 256.0, float((look - 8) / 2) * 256.0) if de else Vector2(0, v); var fm: int = 15 if de else 7
+	var de: bool = look >= 8; var u0: float = 0.0 if de else 128.0; var fo := Vector2((448.0 if de else 512.0) + float(look % 2) * 256.0, float(look % 8 / 2) * 256.0)
 	var w := GW + 8; var mine: bool = fmode in ["mine", "descent"] and gen_on and seen.size() == GW * GH
 	for ty in range(y0, y0 + 26):
 		for tx in range(x0, x0 + 43):
@@ -2577,7 +2577,7 @@ func draw_ground2(look: int) -> void:
 				draw_texture_rect_region(t, wr, Rect2(u0 + sx, v + sy, 16, 16), Color.WHITE if b & 8 else deepc)
 				if b & 4: draw_texture_rect_region(t, Rect2(wr.position + Vector2(0, 8), Vector2(GT, 24)), Rect2(u0 + 128.0 + sx, v, 16, 12))
 				continue
-			draw_texture_rect_region(t, wr, Rect2(fo + Vector2(tx & fm, ty & fm) * 16.0, Vector2(16, 16)))
+			draw_texture_rect_region(t, wr, Rect2(fo + Vector2(tx & 15, ty & 15) * 16.0, Vector2(16, 16)))
 			if b == 0: continue
 			var h: float = float(int(_dh(tx, ty) * 977.0) % 4) * 16.0
 			if b & 2: draw_rect(Rect2(wr.position, Vector2(GT, 6)), Color(0, 0, 0, 0.42)); draw_rect(Rect2(wr.position + Vector2(0, 6), Vector2(GT, 6)), Color(0, 0, 0, 0.20))
@@ -3434,7 +3434,7 @@ func run_tests() -> void:
 	check("ledges are solid", any_ledge(P.pos, 0.0) and push_out(P.pos, 14.0) != P.pos)
 	# v2.8: each land and each depth of the mine has its own ground
 	var lt: Texture2D = Art.tex("lands.png")
-	check("lands.png holds a row for every look", lt != null and lt.get_size() == Vector2(512, 128 * LOOKS.size()))
+	check("lands.png holds a row for every look", lt != null and lt.get_size() == Vector2(1024, 128 * LOOKS.size()))
 	var fm0 := fmode; var ff0 := ffloor; var seen_l := {}
 	for q in [["mine", 1], ["mine", 10], ["mine", 20], ["land", 0], ["land", 1], ["land", 2], ["land", 3], ["land", 4]]: fmode = q[0]; ffloor = q[1]; seen_l[land_look()] = LOOKS[land_look()]
 	var lands_ok := true
@@ -3447,6 +3447,11 @@ func run_tests() -> void:
 	fmode = "descent"
 	for i in 40: ffloor = i + 1; dset[land_look()] = true; dkey = dkey and ["st", "dr", "ro", "em", "ic", "sg", "ar", "ec"][land_look() - 8] == dg_key()
 	fmode = fm0; ffloor = ff0
+	var flat := {}      # v3.6.1: the mine's and the lands' floors are 256 square too
+	var li: Image = lt.get_image()
+	if li.is_compressed(): li.decompress()
+	for i in 8: flat[li.get_region(Rect2i(512 + i % 2 * 256, i / 2 * 256, 256, 256)).get_data().hex_encode().hash()] = true
+	check("eight big floors for the mine and the lands, no two the same", flat.size() == 8)
 	check("eight realms, eight kinds of ground, in the order the floors go", dset.size() == 8 and dkey and dt.get_size() == Vector2(1344, 1024))
 	var pink := 0; var holes := 0
 	for tq in [dt, lt]:
