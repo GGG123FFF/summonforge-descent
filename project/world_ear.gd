@@ -15,11 +15,11 @@ func ground_kind() -> String:
 	var snow: bool = G.season() == 3
 	match room:
 		"":
-			if BRIDGE.grow(6).has_point(p) or PIER.grow(8).has_point(p) or JETTY.grow(8).has_point(p): return "wood"
+			if on_bridge(p, 6.0) or PIER.grow(8).has_point(p) or JETTY.grow(8).has_point(p): return "wood"
 			if on_ford(p): return "wet"
 			if in_cinder(p): return "stone"
 			if p.x > HB_X0 and p.y > sea_y(p.x) - 90.0: return "sand"
-			if paved.has(cell_of(p)) or area_of(p) == "temple": return "stone"
+			if paved.has(cell_of(p)) or (area_of(p) == "temple" and p.x > 6370.0 and p.y < 1360.0): return "stone"
 			if snow: return "snow"
 			return "dirt" if is_dirt(cell_of(p)) or G.s.plots.has(G.plot_key(Vector2i(int((p.x - PL.x) / PS), int((p.y - PL.y) / PS)))) else "grass"
 		"waste": return "stone" if aw_oval(p, AW_SQ, Vector2(300, 150)) or aw_oval(p, AW_SUN, Vector2(150, 110)) else ("grass" if aw_oval(p, AW_OASIS, AW_OASIS_R + Vector2(60, 40)) else "sand")
@@ -77,7 +77,7 @@ func place_beds() -> Dictionary:
 		"":
 			if in_cinder(P.pos): b["amb_lava"] = 0.0; return b
 			live.call(-3.0 if area_of(P.pos) == "village" else 0.0)
-			var rd: float = river_d(P.pos) if P.pos.y >= BAND_Y0 else 999.0
+			var rd: float = river_d(P.pos)
 			if rd < 420.0: b["amb_river"] = clampf(-rd / 22.0, -20.0, 0.0)
 			if P.pos.x > HB_X0:
 				var sd: float = sea_y(P.pos.x) - P.pos.y

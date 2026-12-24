@@ -528,8 +528,8 @@ func cast_water(p: Vector2) -> bool:
 	match room:
 		"":
 			if ((p - (POND + Vector2(0, -18))) / Vector2(94, 88)).length() < 1.0: return true
+			if river_d(p) < -6.0 and not on_bridge(p, 6.0) and not on_ford(p): return true
 			if p.y < BAND_Y0: return duck_d(p) < -5.0
-			if river_d(p) < -6.0 and not BRIDGE.grow(6).has_point(p) and not on_ford(p): return true
 			return p.x > HB_X0 and p.y > sea_y(p.x) + 8.0 and not PIER.grow(8).has_point(p) and not JETTY.grow(8).has_point(p)
 		"harbour": return p.y < 424.0 and p.y > 150.0 and absf(p.x - 640.0) < 370.0 and not Rect2(598, 280, 84, 170).has_point(p) and not Rect2(550, 280, 180, 48).has_point(p) and not Rect2(396, 330, 172, 72).has_point(p)
 		"isle": return ((p - Vector2(640, 470)) / Vector2(285, 145)).length() > 1.12 and Rect2(270, 160, 740, 440).has_point(p)

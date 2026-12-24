@@ -20,7 +20,8 @@ const BEASTS := {
 	"frog": {"sh": "wl_frog", "sc": 1.4, "walk": 26.0, "run": 130.0, "see": 92.0, "on": [[0.0, 26.0]], "do": ["idle", "idle", "walk", "call"], "off": "gone", "wet": true, "warm": true},
 	"turtle": {"sh": "wl_turtle", "sc": 1.4, "walk": 9.0, "run": 9.0, "see": 80.0, "on": [[8.0, 19.5]], "do": ["idle", "idle", "walk"], "off": "gone", "wet": true, "warm": true}}
 # [place, kind, how many, where, how far they stray, a flag they wait for, winter only]
-const HOMES := [["", "hare", 2, Vector2(330, 1500), Vector2(200, 120)], ["", "hare", 2, Vector2(2520, 1560), Vector2(200, 130)], ["", "crow", 3, Vector2(1500, 1500), Vector2(260, 130)], ["", "fox", 1, Vector2(2560, 900), Vector2(170, 180)],
+const HOMES := [["", "hare", 2, Vector2(330, 1500), Vector2(200, 120)], ["", "hare", 2, Vector2(2520, 1560), Vector2(200, 130)], ["", "crow", 3, Vector2(1500, 1500), Vector2(260, 130)], ["", "fox", 1, Vector2(2560, 900), Vector2(170, 180)], ["", "doe", 3, Vector2(4110, 1330), Vector2(230, 140)], ["", "hare", 3, Vector2(3020, 1000), Vector2(180, 200)], ["", "crow", 2, Vector2(3640, 1560), Vector2(150, 80)], ["", "frog", 3, Vector2(3400, 1240), Vector2(140, 200)],
+	["", "hare", 2, Vector2(6252, 1330), Vector2(170, 90)], ["", "frog", 3, Vector2(7446, 1555), Vector2(300, 110)], ["", "crow", 3, Vector2(7446, 1650), Vector2(280, 40)], ["", "buck", 1, Vector2(7060, 1560), Vector2(90, 90)],
 	["", "crow", 2, Vector2(1700, 3000), Vector2(220, 160)], ["", "doe", 3, Vector2(4061, 2760), Vector2(240, 150)], ["", "hare", 2, Vector2(4500, 2500), Vector2(220, 160)], ["", "frog", 3, POND, Vector2(150, 140)], ["", "gull", 4, Vector2(3700, 4230), Vector2(320, 110)],
 	["thorn", "doe", 2, Vector2(1130, 1420), Vector2(180, 90)], ["thorn", "buck", 1, Vector2(760, 820), Vector2(260, 130)], ["thorn", "hare", 2, Vector2(1240, 610), Vector2(130, 70)], ["thorn", "frog", 2, Vector2(380, 1040), Vector2(200, 130)],
 	["glade", "doe", 1, Vector2(520, 420), Vector2(180, 120)], ["glade", "hare", 1, Vector2(800, 470), Vector2(160, 90)], ["pasture", "hare", 2, Vector2(560, 480), Vector2(240, 110)], ["orchard", "crow", 2, Vector2(640, 430), Vector2(240, 130)],
@@ -258,6 +259,7 @@ func vx_tick(dt: float) -> void:
 	fa_tick(dt)
 
 func fa_tick(dt: float) -> void:
+	if shot.begins_with("atlas"): return
 	if room != fa_place or P.pos.distance_to(fa_last) > 400.0: fa_enter()
 	if dt > 0.0: fa_v = lerpf(fa_v, P.pos.distance_to(fa_last) / dt, clampf(dt * 9.0, 0.0, 1.0))
 	fa_last = P.pos; fa_call -= dt; fa_look -= dt

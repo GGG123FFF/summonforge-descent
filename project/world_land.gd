@@ -31,6 +31,19 @@ const DUCK_POND_R := Vector2(80, 44)
 const EAST_POND := Vector2(2380, 1150)
 const EAST_POND_R := Vector2(150, 78)
 
+# v3.0: the same river before it gets to the village: off the mountain in the farm's north-east, down past the East Bank and
+# out under the wall. (It keeps its own points, so everything about the village's river is as it was)
+const UP := [[Vector2(3372, 372), 26.0], [Vector2(3376, 500), 54.0], [Vector2(3350, 640), 38.0], [Vector2(3352, 800), 34.0], [Vector2(3392, 980), 38.0], [Vector2(3436, 1160), 48.0],
+	[Vector2(3410, 1330), 38.0], [Vector2(3366, 1504), 35.0], [Vector2(3358, 1660), 38.0], [Vector2(3384, 1780), 32.0], [Vector2(3384, 1846), 30.0]]
+const UP_BOX := Rect2(3240, 340, 300, 1520)
+const FBRIDGE := Rect2(3276, 776, 152, 48)      # on the temple road
+const FFORD := [Vector2(3338, 1506), Vector2(3366, 1498), Vector2(3394, 1507)]      # and stepping stones on the south lane
+const HAY := Vector2(4110, 1330)                # the East Bank's meadow
+const HAY_R := Vector2(290, 190)
+var up_pts := PackedVector2Array()
+var up_hw := PackedFloat32Array()
+var up_ns := PackedVector2Array()
+
 var fringe: Array = []          # [pos, piece, scale, solid]: the ragged edge where each clearing meets the woods
 var river_pts := PackedVector2Array()
 var river_hw := PackedFloat32Array()
@@ -39,24 +52,8 @@ var water_tex: ImageTexture = null
 func land_init() -> void:
 	if not river_pts.is_empty(): return
 	texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
-	# Catmull-Rom through the control points, a sample every ~12px
-	var n: int = RIVER.size()
-	for i in n - 1:
-		var p0: Vector2 = RIVER[maxi(i - 1, 0)][0]
-		var p1: Vector2 = RIVER[i][0]
-		var p2: Vector2 = RIVER[i + 1][0]
-		var p3: Vector2 = RIVER[mini(i + 2, n - 1)][0]
-		var w1: float = RIVER[i][1]
-		var w2: float = RIVER[i + 1][1]
-		var steps: int = maxi(2, int(p1.distance_to(p2) / 12.0))
-		for s in steps:
-			var t: float = float(s) / float(steps)
-			var t2 := t * t
-			var t3 := t2 * t
-			var q: Vector2 = 0.5 * ((2.0 * p1) + (-p0 + p2) * t + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2 + (-p0 + 3.0 * p1 - 3.0 * p2 + p3) * t3)
-			river_pts.append(q)
-			river_hw.append(lerpf(w1, w2, t * t * (3.0 - 2.0 * t)))
-	river_pts.append(RIVER[n - 1][0]); river_hw.append(RIVER[n - 1][1])
+	var lo: Array = _spline(RIVER); river_pts = lo[0]; river_hw = lo[1]
+	var hi: Array = _spline(UP); up_pts = hi[0]; up_hw = hi[1]; up_ns = _strip_normals(up_pts)
 	build_fringe()
 	# the water texture: the middle of the game's own pond art, tiled
 	var a: Dictionary = Art.atlas["cl_pool"]
@@ -67,6 +64,26 @@ func land_init() -> void:
 			if img.is_compressed(): img.decompress()
 			var r: Array = a.r
 			water_tex = ImageTexture.create_from_image(img.get_region(Rect2i(int(r[0]) + 34, int(r[1]) + 34, 80, 80)))
+
+# Catmull-Rom through the control points, a sample every ~12px: [points, half-widths]
+func _spline(ctl: Array) -> Array:
+	var pts := PackedVector2Array(); var hw := PackedFloat32Array(); var n: int = ctl.size()
+	for i in n - 1:
+		var p0: Vector2 = ctl[maxi(i - 1, 0)][0]
+		var p1: Vector2 = ctl[i][0]
+		var p2: Vector2 = ctl[i + 1][0]
+		var p3: Vector2 = ctl[mini(i + 2, n - 1)][0]
+		var w1: float = ctl[i][1]
+		var w2: float = ctl[i + 1][1]
+		var steps: int = maxi(2, int(p1.distance_to(p2) / 12.0))
+		for s in steps:
+			var t: float = float(s) / float(steps)
+			var t2 := t * t
+			var t3 := t2 * t
+			pts.append(0.5 * ((2.0 * p1) + (-p0 + p2) * t + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2 + (-p0 + 3.0 * p1 - 3.0 * p2 + p3) * t3))
+			hw.append(lerpf(w1, w2, t * t * (3.0 - 2.0 * t)))
+	pts.append(ctl[n - 1][0]); hw.append(ctl[n - 1][1])
+	return [pts, hw]
 
 const RIVER_BOX := Rect2(3200, 1864, 700, 2950)
 
@@ -80,7 +97,7 @@ func build_fringe() -> void:
 	var runs := [
 		# [from, to, outward normal, side]: the farm's west, south and east edges, the village's west edge
 		[Vector2(76, 380), Vector2(76, 1250), Vector2(-1, 0)],
-		[Vector2(TWALL.position.x - 24.0, 340), Vector2(TWALL.position.x - 24.0, BAND_Y0 - 50.0), Vector2(1, 0)],   # v0.56: the east edge is the temple wood now
+		[Vector2(FARM_X1 - 24.0, 340), Vector2(FARM_X1 - 24.0, BAND_Y0 - 50.0), Vector2(1, 0)],
 		[Vector2(76, 2011), Vector2(76, 3530), Vector2(-1, 0)],
 	]
 	for ri in runs.size():
@@ -110,15 +127,15 @@ func build_fringe() -> void:
 	# the farm's south boundary: a laid hedge along the wall, open at the gate road
 	var hx: float = 96.0
 	var hi := 0
-	while hx < TWALL.position.x - 16.0:
+	while hx < FARM_X1 - 16.0:
 		hi += 1
 		var onroad := false
 		for ox in [-60.0, -30.0, 0.0, 30.0, 60.0]:
 			var hc := cell_of(Vector2(hx + 63.0 + ox, BAND_Y0 - 28.0))
 			for dy in range(-1, 2):
 				if lane_cells.has(hc + Vector2i(0, dy)) or road_cells.has(hc + Vector2i(0, dy)): onroad = true
-		if onroad or absf(hx + 63.0 - GATE_X) < 150.0: hx += 124.0; continue
-		if hash_f(hi, 404) < 0.18:
+		if onroad or absf(hx + 63.0 - GATE_X) < 150.0 or absf(hx + 63.0 - UP[UP.size() - 1][0].x) < 104.0: hx += 124.0; continue
+		if hash_f(hi * 37 + 11, 404 + hi * 5) < 0.18:
 			fringe.append([Vector2(hx + 63.0, BAND_Y0 - 20.0), ["cl_oak1", "cl_pineT", "cl_oak3"][hi % 3], 0.8, true])
 		else:
 			fringe.append([Vector2(hx + 63.0, BAND_Y0 - 14.0), "cl_hedgeH", 1.0, false])
@@ -127,21 +144,27 @@ func build_fringe() -> void:
 # signed distance to the river's edge: negative in the water
 func river_d(p: Vector2) -> float:
 	land_init()
-	if not RIVER_BOX.grow(40).has_point(p): return 999.0
+	var up: bool = p.y < BAND_Y0
+	if not (UP_BOX if up else RIVER_BOX).grow(40).has_point(p): return 999.0
+	var pts: PackedVector2Array = up_pts if up else river_pts
+	var hw: PackedFloat32Array = up_hw if up else river_hw
 	var best := 1e9
-	for i in river_pts.size() - 1:
-		var a: Vector2 = river_pts[i]
-		var b: Vector2 = river_pts[i + 1]
+	for i in pts.size() - 1:
+		var a: Vector2 = pts[i]
+		if absf(a.y - p.y) > 420.0: continue
+		var b: Vector2 = pts[i + 1]
 		var ab := b - a
 		var t: float = clampf((p - a).dot(ab) / maxf(ab.length_squared(), 0.001), 0.0, 1.0)
-		var d: float = p.distance_to(a + ab * t) - lerpf(river_hw[i], river_hw[i + 1], t)
+		var d: float = p.distance_to(a + ab * t) - lerpf(hw[i], hw[i + 1], t)
 		best = minf(best, d)
 	return best
 
 func on_ford(p: Vector2) -> bool:
-	for s in FORD:
+	for s in (FFORD if p.y < BAND_Y0 else FORD):
 		if p.distance_to(s) < FORD_R: return true
 	return false
+
+func on_bridge(p: Vector2, g: float = 0.0) -> bool: return BRIDGE.grow(g).has_point(p) or FBRIDGE.grow(g).has_point(p)
 
 func duck_d(p: Vector2) -> float:
 	var e: Vector2 = (p - DUCK_POND) / DUCK_POND_R
@@ -149,10 +172,8 @@ func duck_d(p: Vector2) -> float:
 	return minf((e.length() - 1.0) * DUCK_POND_R.y, (e2.length() - 1.0) * EAST_POND_R.y)
 
 func in_water(p: Vector2) -> bool:
-	if p.y >= BAND_Y0:
-		if river_d(p) < 0.0 and not BRIDGE.has_point(p) and not on_ford(p): return true
-	elif duck_d(p) < 0.0: return true
-	return false
+	if river_d(p) < 0.0 and not on_bridge(p) and not on_ford(p): return true
+	return p.y < BAND_Y0 and duck_d(p) < 0.0
 
 # ---------------------------------------------------------------- paths
 # extra lanes, laid as ordinary dirt (lane_cells) so they get the same soft fringe as every road
@@ -160,7 +181,13 @@ const FARM_LANES := [
 	# v0.60: the track out of the south-west corner to Thornwood
 	[Vector2(416, 1205), Vector2(416, 1450), Vector2(396, 1472), Vector2(110, 1472)],
 	# round the mill and up the paddocks' west side to the meadow, the greenhouse, the pasture gate and the temple gate
-	[Vector2(1196, 1236), Vector2(1262, 1190), Vector2(1280, 1060), Vector2(1280, 900), Vector2(1300, 800), Vector2(1400, 770), Vector2(1520, 772), Vector2(1660, 786), Vector2(1800, 800), Vector2(2100, 812), Vector2(2420, 790), Vector2(2700, 800)],
+	[Vector2(1196, 1236), Vector2(1262, 1190), Vector2(1280, 1060), Vector2(1280, 900), Vector2(1300, 800), Vector2(1400, 770), Vector2(1520, 772), Vector2(1660, 786), Vector2(1800, 800), Vector2(2100, 812), Vector2(2420, 790), Vector2(2700, 800), Vector2(3000, 808), Vector2(3276, 800)],
+	# v3.0: over the river, and on across the East Bank to the temple road
+	[Vector2(3428, 800), Vector2(3660, 786), Vector2(3920, 812), Vector2(4200, 796), Vector2(4424, 800), Vector2(4800, 800)],
+	# the river lane: off the cart track, below the east pond, and over the stepping stones to the East Bank
+	[Vector2(2130, 1290), Vector2(2380, 1274), Vector2(2640, 1262), Vector2(2900, 1310), Vector2(3100, 1420), Vector2(3326, 1504)],
+	[Vector2(3406, 1504), Vector2(3600, 1490), Vector2(3740, 1400), Vector2(3800, 1240), Vector2(3790, 1040), Vector2(3830, 800)],
+	[Vector2(3796, 1180), Vector2(3680, 1176)],
 	# v0.56: the south field lane, east from the gate road along the new fields to the wood
 	[Vector2(1180, 1504), Vector2(1500, 1510), Vector2(1880, 1500), Vector2(2200, 1508), Vector2(2380, 1504)],
 	# and a cart track up the east side from the temple lane to the south field lane
@@ -192,11 +219,14 @@ const BROOK_LANES := [
 	[Vector2(4436, 2597), Vector2(4600, 2622), Vector2(4780, 2618), Vector2(4980, 2640)],       # the Salt Road, east out of the valley (v1.6)
 ]
 
-func lane_line(pts: Array, rad: float) -> void:
+func lane_line(pts: Array, rad0: float) -> void:
 	for i in pts.size() - 1:
 		var a: Vector2 = pts[i]
 		var b: Vector2 = pts[i + 1]
 		var st: int = int(a.distance_to(b) / 10.0) + 1
+		var ab: Vector2 = (b - a).abs()
+		var sl: float = minf(ab.x, ab.y) / maxf(1.0, maxf(ab.x, ab.y))
+		var rad: float = rad0 + 9.0 * smoothstep(0.0, 0.04, sl) + 4.0 * smoothstep(0.1, 0.4, sl)      # a slanting lane's laid wider, or the soft edges eat it into islands
 		for k in st + 1:
 			var p: Vector2 = a.lerp(b, float(k) / float(st))
 			for dx in range(-2, 3):
@@ -245,6 +275,8 @@ func lx_main_edge(e: Array) -> bool:
 	return String(e[0]) in ["gate", "nC", "plaza", "board", "wellW", "wellS", "wellE", "south", "sC"] and String(e[1]) in ["nC", "plaza", "board", "wellW", "wellS", "wellE", "south", "door_m", "door_s"]
 
 # ---------------------------------------------------------------- Brookside
+const FBARN := Vector2(3660, 1130)             # the field barn, over the river
+const FBARN_YARD := Rect2(3540, 940, 270, 290)
 const BROOKSIDE := Rect2(3462, 1904, 1536, 1672)
 const HILL := Rect2(4276, 1961, 707, 372)       # the observatory's plateau
 const HILL_FACE_Y := 2333.0                     # the cliff face runs from here down 4 tiles
@@ -270,25 +302,32 @@ const GROVES := [
 	# v0.57: shade on the village lawns between the quarters
 	[Vector2(1620, 2900), "a11_oak", 1.0], [Vector2(1770, 2990), "cl_oak1", 0.95], [Vector2(1880, 2830), "a11_birch", 0.95], [Vector2(2480, 2640), "a11_birch", 0.9], [Vector2(2630, 2910), "a11_oak", 1.05], [Vector2(2500, 2990), "cl_pineT", 0.9], [Vector2(380, 2960), "a11_oak", 1.0], [Vector2(960, 2980), "cl_oak1", 0.9], [Vector2(1800, 2290), "a11_birch", 0.9], [Vector2(2580, 2330), "cl_oak1", 1.0], [Vector2(2790, 2250), "a11_oak", 0.95], [Vector2(1080, 2960), "a11_birch", 0.85], [Vector2(2000, 3000), "cl_oak3", 0.9],
 	# v0.56: more of the south-east wood, and an old wild orchard of apple, cherry and pear in the north-east field
-	[Vector2(2777, 1332), "cl_pineT", 0.91], [Vector2(2784, 1704), "cl_pineS", 0.91], [Vector2(2445, 1380), "cl_pineS", 1.01], [Vector2(2364, 1391), "a11_birch", 1.01],
-	[Vector2(2335, 1658), "cl_oak3", 1.02], [Vector2(2300, 1554), "a11_birch", 1.04], [Vector2(2657, 1738), "cl_pineT", 1.08], [Vector2(2681, 1381), "cl_oak1", 0.87],
-	[Vector2(2605, 1282), "cl_oak3", 1.0], [Vector2(2311, 1486), "cl_oak3", 0.85], [Vector2(2505, 1351), "cl_pineS", 0.9], [Vector2(2713, 1305), "a11_birch", 0.96],
-	[Vector2(2570, 1347), "cl_oak3", 0.96], [Vector2(2788, 1393), "a11_birch", 1.07], [Vector2(1962, 435), "cl_apple", 1.0], [Vector2(2047, 426), "cl_cherry", 1.0],
+	[Vector2(2784, 1704), "cl_pineS", 0.91], 
+	[Vector2(2335, 1658), "cl_oak3", 1.02], [Vector2(2657, 1738), "cl_pineT", 1.08], 
+	
+	[Vector2(1962, 435), "cl_apple", 1.0], [Vector2(2047, 426), "cl_cherry", 1.0],
 	[Vector2(2137, 431), "cl_pear", 1.0], [Vector2(2224, 424), "cl_apple", 1.0], [Vector2(1958, 522), "cl_cherry", 1.0], [Vector2(2047, 510), "cl_pear", 1.0],
 	[Vector2(2141, 522), "cl_apple", 1.0], [Vector2(2226, 517), "cl_cherry", 1.0], [Vector2(1956, 597), "cl_pear", 1.0], [Vector2(2053, 608), "cl_apple", 1.0],
 	[Vector2(2141, 604), "cl_cherry", 1.0], [Vector2(2230, 599), "cl_pear", 1.0],
 	# v0.56 the bigger farm: a wood in the south-east corner, a copse under the mountain, a few oaks by the east pasture
 	[Vector2(2792, 1582), "a11_birch", 1.01], [Vector2(2460, 1576), "a11_birch", 1.03], [Vector2(2357, 1604), "cl_pineT", 1.01], [Vector2(2689, 1450), "cl_oak3", 0.99],
-	[Vector2(2502, 1381), "cl_oak1", 0.95], [Vector2(2433, 1405), "cl_oak1", 0.99], [Vector2(2532, 1641), "cl_oak1", 1.07], [Vector2(2572, 1438), "cl_oak1", 0.88],
+	[Vector2(2433, 1405), "cl_oak1", 0.99], [Vector2(2532, 1641), "cl_oak1", 1.07], [Vector2(2572, 1438), "cl_oak1", 0.88],
 	[Vector2(2587, 1601), "a11_birch", 1.02], [Vector2(2548, 1511), "cl_oak3", 0.97], [Vector2(2705, 1547), "a11_oak", 0.9], [Vector2(2380, 1465), "a11_oak", 1.08],
 	[Vector2(2454, 1668), "cl_oak1", 1.03], [Vector2(2515, 1724), "cl_pineS", 1.01], [Vector2(2600, 1699), "cl_oak3", 1.05], [Vector2(2635, 1532), "cl_pineT", 1.08],
 	[Vector2(2697, 1691), "cl_oak3", 1.01], [Vector2(2511, 1462), "a11_oak", 1.05], [Vector2(2751, 1502), "a11_birch", 0.99], [Vector2(2360, 1542), "a11_birch", 1.1],
-	[Vector2(2730, 1622), "a11_birch", 1.02], [Vector2(2749, 1441), "a11_oak", 0.87], [Vector2(2614, 1379), "cl_oak1", 1.02], [Vector2(2643, 1659), "cl_oak1", 0.92],
+	[Vector2(2730, 1622), "a11_birch", 1.02], [Vector2(2749, 1441), "a11_oak", 0.87], [Vector2(2643, 1659), "cl_oak1", 0.92],
 	[Vector2(2374, 582), "cl_oak3", 0.9], [Vector2(2434, 499), "a11_oak", 1.1], [Vector2(2531, 408), "a11_birch", 0.94], [Vector2(2533, 537), "cl_oak1", 1.05],
 	[Vector2(2463, 418), "cl_oak3", 1.08], [Vector2(2249, 458), "a11_birch", 1.0], [Vector2(2477, 576), "cl_oak3", 0.95], [Vector2(2320, 557), "cl_oak3", 1.05],
 	[Vector2(2587, 389), "cl_pineT", 1.09], [Vector2(2323, 465), "cl_oak1", 1.01], [Vector2(2309, 388), "cl_oak1", 0.92], [Vector2(2365, 368), "cl_pineT", 1.1],
 	[Vector2(2037, 1206), "a11_oak", 0.99], [Vector2(1941, 1221), "cl_pineT", 1.01], [Vector2(2070, 1120), "a11_oak", 1.04], [Vector2(1909, 1163), "cl_oak1", 1.01],
 	[Vector2(1988, 1110), "a11_oak", 1.05], [Vector2(2095, 1188), "cl_oak3", 0.99],
+	# v3.0 the river meadow and the East Bank: birches down the water, a copse under the mountain, a spinney in the far
+	# corner, and one very old oak with a seat round it
+	[Vector2(3262, 560), "a11_birch", 1.0], [Vector2(3472, 660), "a11_birch", 0.95], [Vector2(3300, 1080), "a11_birch", 0.95], [Vector2(3532, 1210), "a11_birch", 1.0], [Vector2(3292, 1300), "a11_birch", 0.9], [Vector2(3450, 1700), "a11_birch", 1.0], [Vector2(3286, 1720), "cl_oak1", 0.95],
+	[Vector2(3700, 392), "cl_pineT", 1.05], [Vector2(3752, 440), "cl_pineM", 1.0], [Vector2(3806, 388), "cl_pineU", 1.05], [Vector2(3858, 452), "cl_pineS", 1.0], [Vector2(3912, 396), "cl_pineT", 1.0], [Vector2(3790, 506), "cl_oak3", 1.0], [Vector2(3690, 500), "a11_birch", 0.95], [Vector2(3968, 440), "cl_oak1", 1.0], [Vector2(4022, 388), "cl_pineM", 1.05],
+	[Vector2(4180, 610), "a11_oak", 1.45],
+	[Vector2(4390, 1420), "cl_oak3", 1.0], [Vector2(4420, 1500), "cl_pineT", 1.0], [Vector2(4360, 1560), "a11_birch", 1.0], [Vector2(4300, 1620), "cl_oak1", 1.0], [Vector2(4410, 1620), "cl_pineM", 1.05], [Vector2(4350, 1690), "cl_oak4", 0.95], [Vector2(4240, 1700), "cl_pineS", 1.0], [Vector2(4160, 1660), "a11_birch", 1.0], [Vector2(4420, 1730), "cl_oak3", 1.0], [Vector2(4110, 1740), "cl_oak1", 0.95],
+	[Vector2(2960, 480), "a11_oak", 1.0], [Vector2(3080, 1640), "a11_oak", 1.0], [Vector2(2920, 1700), "cl_oak1", 0.95], [Vector2(3600, 1650), "cl_oak3", 1.0], [Vector2(3790, 1700), "cl_pineT", 1.0], [Vector2(4400, 1080), "cl_oak1", 1.0], [Vector2(4330, 480), "cl_pineU", 1.0], [Vector2(4400, 420), "cl_oak3", 1.0],
 	# Brookside: oaks framing the meadow, birches along the river, a pine stand behind the boathouse
 	[Vector2(3600, 2083), "a11_birch", 1.0], [Vector2(3677, 2261), "a11_birch", 0.9], [Vector2(3539, 2744), "a11_birch", 0.95],
 	[Vector2(3969, 2190), "a11_oak", 1.05], [Vector2(4169, 2333), "cl_oak1", 0.9], [Vector2(3815, 2333), "cl_pineT", 0.9],
@@ -312,7 +351,7 @@ func lx_forage_zones() -> Array:
 
 func lx_tree_ok(v: Vector2) -> bool:
 	if v.y >= BAND_Y0 and v.x > 3250.0: return false
-	if in_water(v) or (v.y >= BAND_Y0 and river_d(v) < 40.0): return false
+	if in_water(v) or river_d(v) < 40.0 or FBARN_YARD.has_point(v) or Rect2(4200, 700, 280, 260).has_point(v) or ((v - HAY) / HAY_R).length() < 1.0: return false
 	return duck_d(v) > 30.0
 
 func lx_solids() -> Array:
@@ -327,8 +366,9 @@ func lx_solids() -> Array:
 	# the observatory, the boathouse
 	s.append(Rect2(OBS_AT.x - 64.0, OBS_AT.y - 70.0, 128, 64))
 	s.append(Rect2(BOATHOUSE.x - 80.0, BOATHOUSE.y - 70.0, 160, 64))
-	# the waterfall's rock lip
-	s.append(Rect2(3278, FALLS_TOP - 10.0, 220, 100))
+	# the waterfalls' rock lips
+	s.append(Rect2(3278, FALLS_TOP - 10.0, 220, 100)); s.append(Rect2(3260, 300, 228, 106))
+	s.append(Rect2(FBARN.x - 76.0, FBARN.y - 74.0, 152, 68))
 	return s
 
 func lx_rounds() -> Array:
@@ -357,12 +397,14 @@ func lx_blocked(p: Vector2) -> bool:
 # ---------------------------------------------------------------- targets
 func lx_targets(list: Array, pp: Vector2) -> void:
 	# fishing from the river bank and the duck pond's
-	var rd: float = river_d(pp) if pp.y >= BAND_Y0 else 999.0
-	if rd > -2.0 and rd < 40.0 and not BRIDGE.grow(8).has_point(pp):
+	var rd: float = river_d(pp)
+	if rd > -2.0 and rd < 40.0 and not on_bridge(pp, 8.0):
 		list.append({"id": "lx:fish", "pos": pp + Vector2(0, -4), "r": 30.0, "label": "Fish the river"})
 	elif pp.y < BAND_Y0 and duck_d(pp) > -2.0 and duck_d(pp) < 40.0:
 		list.append({"id": "lx:fish", "pos": pp + Vector2(0, -4), "r": 30.0, "label": "Fish the duck pond"})
 	if pp.distance_to(SHACK) < 150.0: list.append({"id": "lx:shack", "pos": SHACK + Vector2(74, 30), "r": 46.0, "label": "Read Tolly's chalkboard"})
+	if pp.distance_to(FBARN) < 150.0: list.append({"id": "lx:fbarn", "pos": FBARN + Vector2(10, 20), "r": 62.0, "label": "The field barn: chest and bin" if G.flag_get("fbarn") else "The field barn  (nailed shut)"})
+	if pp.distance_to(OAK_SEAT) < 120.0: list.append({"id": "lx:oak", "pos": OAK_SEAT, "r": 56.0, "label": "Sit under the old oak"})
 	harbour_targets(list, pp)
 	if pp.x > 3462.0 and pp.y >= BAND_Y0 and pp.y < 3576.0:
 		if not G.flag_get("brookside_found"):
@@ -382,6 +424,15 @@ func lx_interact(id: String) -> bool:
 			depth_board(); return true
 		"lx:lift":
 			lift_menu(); return true
+		"lx:fbarn":
+			fbarn_menu(); return true
+		"lx:oak":
+			if int(G.s.get("oak_day", -1)) == int(G.s.day): toast("You've had your sit. The tree hasn't got anywhere to be, but you have.", 2.4); return true
+			G.s["oak_day"] = int(G.s.day); G.s.en = minf(float(G.max_en()), float(G.s.en) + 15.0); Sfx.play("heal"); G.save()
+			if G.flag_get("oak_sat"): toast("You sit until you've stopped thinking about the next thing. (+15 energy)", 3.0); return true
+			G.set_flag("oak_sat")
+			say_lines([{"who": "", "text": "You can see all of it from here. The river, the bridge, the smoke going up from your own chimney, very small."},
+				{"who": "", "text": "Somebody's cut a line of little marks in the seat, a pair of boots to every ten years. The last pair's a good size smaller than yours. (+15 energy. Once a day.)"}]); return true
 		"lx:warn":
 			say_lines([{"who": "", "text": "A skull on red tin, and paint under it: NO LIGHT BELOW THE COURT. EAT FIRST. TELL SOMEONE."},
 				{"who": "", "text": "Someone has scratched a line of tallies beneath. The last one isn't crossed off."}]); return true
@@ -420,6 +471,30 @@ func lx_interact(id: String) -> bool:
 			G.s.flags["boathouse_seen"] = true
 			return true
 	return false
+
+# the field barn: open it up once and it's a second front on the farm's own chest and shipping bin, so the far end of a farm
+# this size isn't a walk home with your arms full
+const OAK_SEAT := Vector2(4180, 640)
+const FBARN_GOLD := 400
+const FBARN_STONE := 20
+func fbarn_menu() -> void:
+	if not G.flag_get("fbarn"):
+		say_lines([{"who": "", "text": "A good red barn with its doors nailed shut. You look through the gap. A floor you could eat off, a chest, and a bin with the same carter's mark on it as yours."},
+			{"who": "", "text": "Nobody gave up on this one. They locked it and meant to come back."}], func():
+				open_menu("Open up the field barn?", [{"label": "Yes  (%dg and %d stone, for new hinges and a sill)" % [FBARN_GOLD, G.build_stone(FBARN_STONE)], "id": "y"}, {"label": "Not yet", "id": "n"}], func(c):
+					if c == "y": fbarn_open()
+					return false)
+				menu_dy = 250.0)
+		return
+	open_menu("The field barn", [{"label": "Storage chest (%d/%d slots)" % [G.chest_used(), G.chest_cap()], "id": "chest"}, {"label": "Ship crops (%dg)" % G.crop_worth() if G.crop_total() > 0 else "Shipping bin  (nothing to ship)", "id": "bin"}, {"label": "Done", "id": "n"}], func(c):
+		if c == "chest": call_deferred("chest_menu")
+		elif c == "bin": interact({"id": "bin"})
+		return false)
+
+func fbarn_open() -> bool:
+	if int(G.s.gold) < FBARN_GOLD or G.stone() < G.build_stone(FBARN_STONE): Sfx.play("cancel"); toast("You need %dg and %d stone." % [FBARN_GOLD, G.build_stone(FBARN_STONE)], 2.4); return false
+	G.s.gold -= FBARN_GOLD; last_gold = int(G.s.gold); G.stone_take(G.build_stone(FBARN_STONE)); G.set_flag("fbarn"); chunk_rev += 1; shake(3.0); Sfx.play("fanfare", -4.0); fx_burst(FBARN + Vector2(0, -20), Color("e8c888"), 22, 120.0, 60.0); G.save()
+	toast("The doors swing. Your chest and your bin, on this side of the river.", 3.6); return true
 
 # ---------------------------------------------------------------- drawing: water
 func _strip_normals(pts: PackedVector2Array) -> PackedVector2Array:
@@ -488,10 +563,17 @@ func draw_pool(c: Vector2, r: Vector2, murky: bool = false, mild: bool = false) 
 
 func draw_river(vis: Rect2) -> void:
 	land_init()
-	if not RIVER_BOX.grow(80).intersects(vis): return
+	var up: bool = vis.get_center().y < BAND_Y0 and area_of(P.pos) == "farm"
+	if not (UP_BOX if up else RIVER_BOX).grow(80).intersects(vis): return
+	var lo_pts := river_pts; var lo_hw := river_hw
+	if up: river_pts = up_pts; river_hw = up_hw
+	draw_river_run(vis, up)
+	river_pts = lo_pts; river_hw = lo_hw
+
+func draw_river_run(vis: Rect2, up: bool) -> void:
 	var tm := float(Time.get_ticks_msec()) / 1000.0
-	if _river_ns.is_empty(): _river_ns = _strip_normals(river_pts)
-	var ns := _river_ns
+	if not up and _river_ns.is_empty(): _river_ns = _strip_normals(river_pts)
+	var ns: PackedVector2Array = up_ns if up else _river_ns
 	var segs := _river_segs(vis)
 	var winter: bool = G.season() == 3
 	# the banks and the deep water never move: they are drawn into the ground chunks
@@ -515,32 +597,33 @@ func draw_river(vis: Rect2) -> void:
 			var off: float = (hash_f(i, 3) - 0.5) * river_hw[i] * 1.3
 			var p0: Vector2 = a + ns[i] * off + dir * (ph * 24.0)
 			draw_line(p0, p0 + dir * 9.0, Color(0.88, 0.97, 1.0, 0.55 * sin(ph * PI)), 2.0)
-	draw_falls(vis, tm)
-	draw_bridge(vis)
+	if up: draw_falls(vis, tm, UP[0][0], 3266.0, 312.0, 462.0)
+	else: draw_falls(vis, tm, RIVER[0][0], 3278.0, FALLS_TOP, FALLS_FOOT)
+	draw_bridge(vis, FBRIDGE if up else BRIDGE)
+	var stones: Array = FFORD if up else FORD
 	# the ford: flat stones, with the current breaking round them
-	for s in FORD:
+	for s in stones:
 		if not vis.grow(60).has_point(s): continue
 		if not winter: draw_arc(s + Vector2(0, 4), 22.0, 0.2, PI - 0.2, 12, Color(1, 1, 1, 0.35), 2.0)
-		Art.piece(self, ["e2_rock1", "e2_rock3", "e2_rock2", "e2_rock1"][FORD.find(s) % 4], s + Vector2(0, 10), 1.35, Color(0.92, 0.9, 0.86))
+		Art.piece(self, ["e2_rock1", "e2_rock3", "e2_rock2", "e2_rock1"][stones.find(s) % 4], s + Vector2(0, 10), 1.35, Color(0.92, 0.9, 0.86))
 
-func draw_falls(vis: Rect2, tm: float) -> void:
-	var c: Vector2 = RIVER[0][0]
-	if not vis.grow(160).has_point(Vector2(c.x, FALLS_FOOT)): return
+func draw_falls(vis: Rect2, tm: float, c: Vector2, x0: float, ftop: float, foot: float) -> void:
+	if not vis.grow(160).has_point(Vector2(c.x, foot)): return
 	var winter: bool = G.season() == 3
 	# the rock lip: the same cliff tiles as the farm terrace, three courses tall
-	var x0: float = 3278.0
 	for tx in 7:
 		var px: float = x0 + float(tx) * 32.0
 		for r in 3:
 			var nm := "cfM%d_%d" % [r, tx % 4]
 			if tx == 0: nm = "cfL%d" % r
 			elif tx == 6: nm = "cfR%d" % r
-			Art.piece_tl(self, nm, Vector2(px, FALLS_TOP + float(r) * 32.0), Vector2(32, 32))
+			if winter and r == 0: nm = "n" + nm
+			Art.piece_tl(self, nm, Vector2(px, ftop + float(r) * 32.0), Vector2(32, 32))
 	# the falling water: bright streaks sliding down a darker sheet
 	var fx0: float = c.x - 26.0
 	var fw: float = 52.0
-	var top: float = FALLS_TOP - 6.0
-	var h: float = FALLS_FOOT - top
+	var top: float = ftop - 6.0
+	var h: float = foot - top
 	draw_rect(Rect2(fx0, top, fw, h), Color(0.78, 0.88, 0.95, 0.9) if winter else Color(0.30, 0.55, 0.66, 0.95))
 	if not winter:
 		for k in 9:
@@ -552,7 +635,7 @@ func draw_falls(vis: Rect2, tm: float) -> void:
 		# white water where it lands, and mist
 		for k in 10:
 			var ph2: float = fposmod(tm * 0.8 + float(k) * 0.1, 1.0)
-			var mp := Vector2(c.x + (hash_f(k, 4) - 0.5) * 80.0, FALLS_FOOT + 6.0 - ph2 * 26.0)
+			var mp := Vector2(c.x + (hash_f(k, 4) - 0.5) * 80.0, foot + 6.0 - ph2 * 26.0)
 			draw_circle(mp, 6.0 + ph2 * 10.0, Color(1, 1, 1, 0.35 * (1.0 - ph2)))
 	else:
 		# icicles hanging off the lip
@@ -560,27 +643,27 @@ func draw_falls(vis: Rect2, tm: float) -> void:
 			var ix: float = fx0 - 10.0 + float(k) * 9.0
 			draw_colored_polygon(PackedVector2Array([Vector2(ix, top), Vector2(ix + 6.0, top), Vector2(ix + 3.0, top + 14.0 + hash_f(k, 2) * 18.0)]), Color(0.9, 0.96, 1.0, 0.9))
 
-func draw_bridge(vis: Rect2) -> void:
-	if not vis.grow(60).intersects(BRIDGE): return
+func draw_bridge(vis: Rect2, br: Rect2) -> void:
+	if not vis.grow(60).intersects(br): return
 	# a timber footbridge: shadow on the water, cross-planked deck, a post-and-rail fence each side
-	draw_rect(Rect2(BRIDGE.position.x + 8.0, BRIDGE.end.y, BRIDGE.size.x - 16.0, 14.0), Color(0, 0, 0, 0.30))
-	draw_rect(Rect2(BRIDGE.position.x - 2.0, BRIDGE.position.y - 2.0, BRIDGE.size.x + 4.0, BRIDGE.size.y + 6.0), Color(0.26, 0.17, 0.10))
-	var tx := BRIDGE.position.x
-	while tx < BRIDGE.end.x:
-		var ty := BRIDGE.position.y
-		while ty < BRIDGE.end.y:
-			Art.piece_tl(self, "ci_plank", Vector2(tx, ty), Vector2(minf(32.0, BRIDGE.end.x - tx), minf(32.0, BRIDGE.end.y - ty)), Color(1.0, 0.9, 0.76))
+	draw_rect(Rect2(br.position.x + 8.0, br.end.y, br.size.x - 16.0, 14.0), Color(0, 0, 0, 0.30))
+	draw_rect(Rect2(br.position.x - 2.0, br.position.y - 2.0, br.size.x + 4.0, br.size.y + 6.0), Color(0.26, 0.17, 0.10))
+	var tx := br.position.x
+	while tx < br.end.x:
+		var ty := br.position.y
+		while ty < br.end.y:
+			Art.piece_tl(self, "ci_plank", Vector2(tx, ty), Vector2(minf(32.0, br.end.x - tx), minf(32.0, br.end.y - ty)), Color(1.0, 0.9, 0.76))
 			ty += 32.0
 		tx += 32.0
 	# the north rail (the south one is drawn in front of you, in the y-sort)
-	low_rail(BRIDGE.position.y + 2.0)
+	low_rail(br.position.y + 2.0, br)
 
 # a knee-high post-and-rail along one side of the bridge
-func low_rail(y: float) -> void:
-	var n: int = int(BRIDGE.size.x / 38.0)
-	var st: float = (BRIDGE.size.x - 8.0) / float(n)
+func low_rail(y: float, br: Rect2 = BRIDGE) -> void:
+	var n: int = int(br.size.x / 38.0)
+	var st: float = (br.size.x - 8.0) / float(n)
 	for i in n + 1:
-		var x: float = BRIDGE.position.x + 4.0 + st * float(i)
+		var x: float = br.position.x + 4.0 + st * float(i)
 		if i < n: Art.piece_tl(self, "fp_rail", Vector2(x + 4.0, y - 20.0), Vector2(st - 8.0, 24), Color(0.92, 0.82, 0.7))
 		Art.piece_tl(self, "fp_post", Vector2(x - 5.0, y - 22.0), Vector2(10, 28), Color(0.92, 0.82, 0.7))
 
@@ -603,11 +686,26 @@ func lx_ground(vis: Rect2) -> void:
 	if ar == "farm":
 		if gd() and vis.grow(140).has_point(DUCK_POND): draw_duck_pond()
 		if gd() and vis.grow(220).has_point(EAST_POND): draw_east_pond()
+		if vis.end.x > UP_BOX.position.x: draw_river(vis)
+		if gs() and vis.intersects(Rect2(HAY - HAY_R, HAY_R * 2.0)): draw_hay(vis)
 		return
 	if ar != "village": return
 	if gs(): draw_paving(vis)
 	draw_river(vis)
 	if gs() and BROOKSIDE.grow(100).intersects(vis): draw_brookside_ground(vis)
+
+# the East Bank's meadow: flowers in spring and summer, seedheads after
+func draw_hay(vis: Rect2) -> void:
+	var se: int = G.season()
+	if se == 3: return
+	for tx in range(int(floor(maxf(vis.position.x, HAY.x - HAY_R.x) / 32.0)), int(ceil(minf(vis.end.x, HAY.x + HAY_R.x) / 32.0))):
+		for ty in range(int(floor(maxf(vis.position.y, HAY.y - HAY_R.y) / 32.0)), int(ceil(minf(vis.end.y, HAY.y + HAY_R.y) / 32.0))):
+			var p := Vector2(float(tx) * 32.0 + 16.0, float(ty) * 32.0 + 16.0)
+			var e: float = ((p - HAY) / HAY_R).length()
+			var k: float = hash_f(tx + 311, ty + 77)
+			if e > 1.0 or k < 0.25 + e * 0.45 or is_dirt(Vector2i(tx, ty)) or G.s.plots.has(G.plot_key(Vector2i(int(floor((p.x - PL.x) / PS)), int(floor((p.y - PL.y) / PS))))): continue
+			if se < 2 and k < 0.94: draw_bloom(p + Vector2(k * 10.0 - 5.0, 0), k, se)
+			else: Art.piece(cv, "cl_tuftb", p + Vector2(hash_f(tx, ty + 9) * 28.0 - 14.0, hash_f(ty, tx + 5) * 30.0 - 6.0), 0.6, Color(1.0, 0.95, 0.8) if se < 2 else Color(1.0, 0.85, 0.6))
 
 func draw_duck_pond() -> void:
 	draw_pool(DUCK_POND, DUCK_POND_R)
@@ -669,14 +767,18 @@ const FARM_DECO := [
 	[Vector2(118, 1046), "a12_hive0", 1.0], [Vector2(150, 1058), "a12_hive1", 1.0], [Vector2(182, 1046), "a12_hive2", 1.0],
 	[Vector2(1722, 1154), "a13_reedL", 0.8], [Vector2(1864, 1210), "a13_reedS", 0.9], [Vector2(1738, 1226), "a13_reedS", 0.8],
 	[Vector2(1640, 1210), "cl_bench", 0.9], [Vector2(1300, 812), "tf_lamp", 1.6], [Vector2(1846, 1124), "a13_basket", 0.9],
+	# v3.0: down the river, round the field barn, the bees by the meadow and the seat under the oak
+	[Vector2(3300, 690), "a13_reedL", 0.9], [Vector2(3450, 560), "a13_reedS", 1.0], [Vector2(3462, 930), "a13_reedL", 0.9], [Vector2(3366, 1130), "a13_reedS", 0.9], [Vector2(3506, 1130), "a13_reedL", 0.85], [Vector2(3300, 1610), "a13_reedL", 0.9], [Vector2(3424, 1420), "a13_reedS", 0.9],
+	[Vector2(3262, 770), "tf_lamp", 1.6], [Vector2(3442, 770), "tf_lamp", 1.6], [Vector2(3568, 1150), "pk_sacks", 1.2], [Vector2(3752, 1144), "cl_log", 1.4], [Vector2(3770, 1154), "cl_log2", 1.3],
+	[Vector2(3880, 1120), "a12_hive1", 1.0], [Vector2(3912, 1132), "a12_hive0", 1.0], [Vector2(3944, 1120), "a12_hive2", 1.0], [OAK_SEAT + Vector2(0, 14), "cl_bench", 1.1], [Vector2(3876, 760), "a13_post", 1.0],
 	[Vector2(1410, 560), "a11_flowers", 0.8], [Vector2(1650, 700), "a11_flowers", 0.7], [Vector2(1320, 690), "a11_fern2", 1.0],
 ]
 # the Lost Temple: the forest is taking it back - saplings through the paving, ferns at the column feet,
 # (all well clear of the four circles)
 const TEMPLE_TREES := []      # world_temple.gd has them (TM_WOOD)
 const TEMPLE_DECO := [
-	[Vector2(2980, 676), "a11_fern", 1.1], [Vector2(2980, 1066), "a11_fern2", 1.1], [Vector2(3530, 684), "a11_fern", 1.0], [Vector2(4214, 660), "a11_fern2", 1.1],
-	[Vector2(3470, 540), "a11_fern2", 1.0], [Vector2(3726, 1224), "a11_fern", 1.1],
+	[Vector2(6808, 736), "a11_fern", 1.1], [Vector2(6808, 1126), "a11_fern2", 1.1], [Vector2(7358, 744), "a11_fern", 1.0], [Vector2(8042, 720), "a11_fern2", 1.1],
+	[Vector2(7298, 600), "a11_fern2", 1.0], [Vector2(7554, 1284), "a11_fern", 1.1],
 ]
 const VILLAGE_DECO := [
 	# v0.58: Tolly's shack: the hut, his drying net, crates and barrels, a bench and a bed of flowers on the picnic lawn
@@ -725,6 +827,8 @@ func lx_ds(ds: Array, vis: Rect2) -> void:
 		ds.append({"y": fp.y, "k": "ftree", "nm": String(fr[1]), "p": fp, "sc": float(fr[2]), "mod": Color(shf, shf, shf)})
 	if ar == "farm":
 		_deco(ds, vis, FARM_DECO)
+		if vis.grow(60).intersects(FBRIDGE): ds.append({"y": FBRIDGE.end.y + 2.0, "k": "lx", "w": "parapet2"})
+		if vis.grow(200).has_point(FBARN): ds.append({"y": FBARN.y, "k": "ftree", "nm": "a9_barn", "p": FBARN, "sc": 1.1, "mod": Color.WHITE if G.flag_get("fbarn") else Color(0.72, 0.70, 0.68)})
 		return
 	if ar == "temple":
 		_deco(ds, vis, TEMPLE_TREES)
@@ -752,6 +856,7 @@ func lx_draw_ds(d: Dictionary, _f: Font) -> void:
 	match String(d.get("w", "")):
 		"parapet":
 			low_rail(BRIDGE.end.y + 2.0)
+		"parapet2": low_rail(FBRIDGE.end.y + 2.0, FBRIDGE)
 
 # ---------------------------------------------------------------- the village's edges, now Brookside's
 func lx_village_edges(vis: Rect2, ds: Array) -> void:
@@ -1199,4 +1304,5 @@ func lx_after_world() -> void:
 	landing_fx()
 
 func on_cliff_face(p: Vector2) -> bool:
+	if p.y < BAND_Y0: return river_d(p) < 12.0
 	return p.y > HILL_FACE_Y - 6.0 and p.y < HILL_FACE_Y + 146.0 and p.x > HILL.position.x - 12.0 and p.x < HILL.end.x + 12.0

@@ -1,27 +1,35 @@
 extends "res://world_pass.gd"
 # ---------------------------------------------------------------- the Lost Temple (v2.3)
-# tools/bake_temple.py bakes the ground (a picture a season), the forecourt on the farm's side, the ruins and the hall's
-# inside. The shapes below have to stay in step with it. The four circles, their pillars and their puzzles are still in
+# tools/bake_temple.py bakes the ground (a picture a season for the whole map), the ruins and the hall's inside. The shapes below have to stay in step with it. The four circles, their pillars and their puzzles are still in
 # world_core.gd; the drowned stair is in world_reach.gd.
-#     Outside   a forecourt off the east lane: two keepers, a wall with a light in it for every circle that's awake
+# v3.0: a map of its own (TMAP in world_core), at the end of the temple road, east out of the farm. It's still "out of doors"
+# (room == ""), a long way past the valley's edge, so everything that works in the open works here.
+#     The road   in from the west, through the wood
+#     The yard   the masons' yard, down a path off the road, and the keeper they never finished
+#     Outside   a forecourt: two keepers, a wall with a light in it for every circle that's awake
 #     Inside    circles in the corners, each with a channel cut to the altar in the middle. Wake one and it runs with light
 #               the Hall of Totems at the top of the steps, the drowned stair at the foot, the keepers' court at the far end
+#     The pool   out of the open south side: still water, with a light in it for each circle that's awake, and fish from the Hollow
 
-const TM_AT := Vector2(2824, 300)          # where the ground picture goes
-const TM_GATE_AT := Vector2(2548, 620)
-const COURT := Rect2(2556, 636, 268, 262)  # the forecourt: nothing of yours can be built on it
-const TM_ALTAR := Vector2(3618, 836)
-const TM_HALL := Vector2(3618, 452)
-const TM_HALL_DOOR := Vector2(3618, 474)
-const TM_KEEP := Vector2(4308, 812)
-const TM_DISCS := Vector2(2664, 683)       # the first light in the forecourt wall; 26 apart
-const TM_PIECES := [["tm_keep0", Vector2(3438, 528)], ["tm_keep2", Vector2(3798, 528)], ["tm_keep1", TM_KEEP],
-	["tm_pil0", Vector2(2960, 668)], ["tm_pil1", Vector2(2956, 1060)], ["tm_pil2", Vector2(3506, 676)], ["tm_pil4", Vector2(3736, 690)], ["tm_pil3", Vector2(4192, 652)],
-	["tm_pil1", Vector2(4170, 1000)], ["tm_pil0", Vector2(4352, 1186)], ["tm_pil3", Vector2(2958, 1210)], ["tm_pil2", Vector2(3700, 1216)]]
-const TM_FARM_PIECES := [["tm_keep0", Vector2(2610, 750)], ["tm_keep1", Vector2(2802, 750)]]
-const TM_LAMPS := [[Vector2(3080, 744), 0], [Vector2(3400, 744), 0], [Vector2(3836, 744), 1], [Vector2(4140, 744), 1], [Vector2(3836, 896), 2], [Vector2(4140, 896), 2], [Vector2(3080, 896), 3], [Vector2(3400, 896), 3]]
-const TM_FLAMES := [Vector2(4236, 762), Vector2(4380, 762), Vector2(4236, 896), Vector2(4380, 896)]     # one for each guardian you've laid to rest
-const TM_WOOD := [[Vector2(2946, 452), "cl_oak3", 0.8], [Vector2(4396, 560), "cl_pineT", 0.8], [Vector2(3560, 1232), "cl_oak1", 0.8], [Vector2(4392, 1090), "cl_pineS", 0.8]]
+const COURT := Rect2(2556 + 3828, 696, 268, 262)
+const TM_ALTAR := Vector2(7446, 896)
+const TM_HALL := Vector2(7446, 512)
+const TM_HALL_DOOR := Vector2(7446, 534)
+const TM_KEEP := Vector2(8136, 872)
+const TM_DISCS := Vector2(6492, 743)       # the first light in the forecourt wall; 26 apart
+const TM_PIECES := [["tm_keep0", Vector2(7266, 588)], ["tm_keep2", Vector2(7626, 588)], ["tm_keep1", TM_KEEP],
+	["tm_pil0", Vector2(6788, 728)], ["tm_pil1", Vector2(6784, 1120)], ["tm_pil2", Vector2(7334, 736)], ["tm_pil4", Vector2(7564, 750)], ["tm_pil3", Vector2(8020, 712)],
+	["tm_pil1", Vector2(7998, 1060)], ["tm_pil0", Vector2(8180, 1246)], ["tm_pil3", Vector2(6786, 1270)], ["tm_pil2", Vector2(7528, 1276)]]
+const TM_POOL := Rect2(7216, 1500, 460, 110)      # the still pool
+const TM_YARD := Vector2(6252, 1330)
+const TM_ROUGH := Vector2(6330, 1290)
+const TM_ROAD_PIECES := [["tm_keep0", Vector2(4452, 738)], ["tm_pil0", Vector2(4446, 902)]]      # on the farm, either side of the temple road
+const TM_POOL_PIECES := [["tm_pil0", Vector2(7150, 1480)], ["tm_pil3", Vector2(7744, 1486)], ["tm_pil1", Vector2(7150, 1668)], ["tm_pil4", Vector2(7746, 1672)], ["tm_keep2", Vector2(7790, 1600)],
+	["tm_pil2", Vector2(7040, 1580)], ["tm_pil1", Vector2(7470, 1690)], ["og_stack", Vector2(6170, 1300)], ["og_banker", Vector2(6232, 1420)], ["og_stack", Vector2(6400, 1390)], ["tm_pil2", Vector2(6120, 1390)], ["tm_rough", TM_ROUGH]]
+const TM_FARM_PIECES := [["tm_keep0", Vector2(6438, 810)], ["tm_keep1", Vector2(6630, 810)]]
+const TM_LAMPS := [[Vector2(6908, 804), 0], [Vector2(7228, 804), 0], [Vector2(7664, 804), 1], [Vector2(7968, 804), 1], [Vector2(7664, 956), 2], [Vector2(7968, 956), 2], [Vector2(6908, 956), 3], [Vector2(7228, 956), 3]]
+const TM_FLAMES := [Vector2(8064, 822), Vector2(8208, 822), Vector2(8064, 956), Vector2(8208, 956)]     # one for each guardian you've laid to rest
+const TM_WOOD := [[Vector2(6774, 512), "cl_oak3", 0.8], [Vector2(8224, 620), "cl_pineT", 0.8], [Vector2(7388, 1292), "cl_oak1", 0.8], [Vector2(8220, 1150), "cl_pineS", 0.8]]
 const TH_AT := [Vector2(400, 262), Vector2(560, 262), Vector2(720, 262), Vector2(880, 262)]
 
 func tm_awake() -> int: return G.s.runes.count(true)
@@ -45,9 +53,12 @@ func tm_state() -> String:
 # ---- what's solid
 func lx_solids() -> Array:
 	var s: Array = super()
-	s.append(Rect2(COURT.position.x + 6.0, 652, COURT.size.x, 86)); s.append(Rect2(2622, 884, 92, 8)); s.append(Rect2(2748, 880, 80, 12))
-	s.append(Rect2(TEMPLE.position.x, 300, TEMPLE.size.x, 78))
-	s.append(Rect2(TM_HALL.x - 172.0, 378, 334, 68))
+	s.append(Rect2(COURT.position.x + 6.0, 712, COURT.size.x, 86)); s.append(Rect2(6450, 944, 92, 8)); s.append(Rect2(6576, 940, 80, 12))
+	s.append(Rect2(TEMPLE.position.x, 360, TEMPLE.size.x, 78))
+	s.append(Rect2(TM_HALL.x - 172.0, 438, 334, 68))
+	s.append(TM_POOL.grow(2))
+	for q in TM_ROAD_PIECES: s.append(Rect2(q[1].x - 26.0, q[1].y - 40.0, 52, 28))
+	for q in TM_POOL_PIECES: if not String(q[0]).begins_with("tm_pil"): s.append(Rect2(q[1].x - 40.0, q[1].y - 34.0, 80, 24))
 	s.append(Rect2(TM_ALTAR.x - 40.0, TM_ALTAR.y - 58.0, 80, 46))
 	for q in TM_PIECES: if String(q[0]).begins_with("tm_keep"): s.append(Rect2(q[1].x - 26.0, q[1].y - 40.0, 52, 28))
 	return s
@@ -55,66 +66,87 @@ func lx_solids() -> Array:
 func lx_rounds() -> Array:
 	var r: Array = super()
 	for q in TM_PIECES: if not String(q[0]).begins_with("tm_keep"): r.append([q[1] + Vector2(0, -8), 11.0])
+	for q in TM_POOL_PIECES: if String(q[0]).begins_with("tm_pil"): r.append([q[1] + Vector2(0, -8), 11.0])
 	for q in TM_LAMPS: r.append([q[0] + Vector2(0, -6), 9.0])
 	for q in TM_FLAMES: r.append([q + Vector2(0, -8), 10.0])
 	for q in TM_WOOD: r.append([q[0] + Vector2(0, -6), 15.0])
 	return r
 
-func lx_tree_ok(v: Vector2) -> bool: return super(v) and not Rect2(2480, 610, 344, 400).has_point(v)
-# the wood stands back from the gate, on both sides of the wall
-func forest_trees_in(r: Rect2, cr: Rect2, hedge_top: bool, lane: bool, lane_y0: float, lane_y1: float, ds: Array) -> void:
-	var mine: Array = []
-	super(r, cr, hedge_top, lane, lane_y0, lane_y1, mine)
-	for d in mine: if not Rect2(2560, 660, 420, 330).has_point(d.p): ds.append(d)
-func build_fringe() -> void:
-	super()
-	fringe = fringe.filter(func(q): return not Rect2(2540, 620, 300, 400).has_point(q[0]))
+# how far outside anywhere you can walk (tools/bake_temple.py shades the wood by the same shapes)
+const TM_WAYS := [[Vector2(5892, 860), Vector2(6182, 876), 62.0], [Vector2(6182, 876), Vector2(6382, 868), 62.0], [Vector2(6192, 880), Vector2(6174, 1080), 54.0], [Vector2(6174, 1080), Vector2(6222, 1260), 54.0], [Vector2(7446, 1260), Vector2(7446, 1440), 54.0]]
+func tm_d(p: Vector2) -> float:
+	var q: Vector2 = p - Vector2(6652, 360)
+	var best: float = maxf(maxf(64.0 - q.x, q.x - 1612.0), maxf(78.0 - q.y, q.y - 982.0))
+	best = minf(best, maxf(maxf(-280.0 - q.x, q.x - 160.0), maxf(300.0 - q.y, q.y - 584.0)))
+	for w in TM_WAYS: best = minf(best, p.distance_to(Geometry2D.get_closest_point_to_segment(p, w[0], w[1])) - float(w[2]))
+	best = minf(best, (((p - TM_YARD) / Vector2(220, 140)).length() - 1.0) * 140.0)
+	return minf(best, (((p - Vector2(7446, 1555)) / Vector2(440, 180)).length() - 1.0) * 180.0)
 
-func ed_why(ctr: Vector2, k: String) -> String: return "That's the temple's ground" if COURT.grow(16).has_point(ctr) else super(ctr, k)
-func bld_why(b: Dictionary, at: Vector2) -> String: return "That's the temple's ground" if bld_rect(b, at).intersects(COURT.grow(16)) else super(b, at)
+func lx_blocked(p: Vector2) -> bool:
+	if p.x >= TMAP.position.x - 200.0: return p.x < TMAP.position.x + 24.0 or tm_d(p) > -14.0
+	return super(p)
+func in_water(p: Vector2) -> bool: return TM_POOL.has_point(p) if p.x > TMAP.position.x - 200.0 else super(p)
+func cast_water(p: Vector2) -> bool: return TM_POOL.grow(-6).has_point(p) if room == "" and p.x > TMAP.position.x - 200.0 else super(p)
 
-# anything a save already had standing in the forecourt: placed pieces are paid back, and a building shuffles west of it
+# the temple road goes on into the trees at the farm's east edge
+func forest_hole(p: Vector2) -> bool: return (p.x > FARM_X1 - 20.0 and p.x < FARM_X1 + 340.0 and p.y > 744.0 and p.y < 890.0) or super(p)
+
 func farm_migrate() -> void:
 	super()
-	if int(G.s.get("farm_mig", 0)) >= 2: return
-	G.s.farm_mig = 2
-	var n := 0
-	for i in range(G.s.decor.size() - 1, -1, -1):
-		var d: Dictionary = G.s.decor[i]
-		if COURT.grow(8).has_point(Vector2(d.x, d.y)): G.refund_place(dinfo(d.k)); G.s.decor.remove_at(i); n += 1
-	for b in BUILD:
-		if not b.has("id") or not bld_up(b): continue
-		var br: Rect2 = bld_rect(b, bat(b))
-		if br.intersects(COURT) and area_of(bat(b)) == "farm": G.s.bpos[String(b.id)] = [bat(b).x - (br.end.x - COURT.position.x) - 24.0, bat(b).y]; n += 1
-	if n > 0: G.s.mail.append({"who": "Elder Ashe", "text": "They've come up through the grass at the end of your east lane. Two keepers and a bit of wall. I'm sorry about your things: what was standing there has been moved, or paid for."})
-	rebuild_fences(); _build_solids()
+	if int(G.s.get("farm_mig", 0)) < 3: G.s.farm_mig = 3; rebuild_fences(); _build_solids()
 
 # ---- the ground
 func tm_pic(n: String) -> Texture2D: return Art.tex("%s%s.png" % [n, ["", "", "_a", "_w"][G.season()]])
 
-func draw_temple_floor_still(vis: Rect2, _tm: Texture2D) -> void:
-	if vis.intersects(Rect2(TM_AT, Vector2(1624, 990))): cv.draw_texture(tm_pic("temple_ground"), TM_AT)
-
-func draw_temple_wall_tiles(vis: Rect2) -> void:
-	if not vis.intersects(Rect2(TM_GATE_AT.x, 300, 416, 990)): return
-	if area_of(P.pos) == "farm": cv.draw_texture(tm_pic("temple_gate"), TM_GATE_AT)
-	else:
-		cv.draw_texture_rect_region(tm_pic("temple_ground"), Rect2(TM_AT, Vector2(64, 990)), Rect2(0, 0, 64, 990))      # the wood's floor runs a tile over it
-		cv.draw_texture_rect_region(tm_pic("temple_gate"), Rect2(TM_GATE_AT, Vector2(276, 420)), Rect2(0, 0, 276, 420))
-
 func draw_temple_floor(vis: Rect2) -> void:
-	if gs(): draw_temple_floor_still(vis, null)
-	if chunk_pass: return
+	draw_rect(vis, Color("16241a"))
+	var r: Rect2 = vis.intersection(TMAP)
+	draw_texture_rect_region(tm_pic("temple_ground"), r, Rect2(r.position - TMAP.position, r.size))
 	var t: float = float(Time.get_ticks_msec()) / 1000.0
 	for i in 4: draw_channel(i, t)
 	if G.flag_get("ending") or tm_awake() == 4:
 		halo(TM_ALTAR + Vector2(0, -34), 150.0, Color(1.0, 0.86, 0.52), 0.16 + 0.03 * sin(t * 1.3))
+	if vis.grow(80).intersects(TM_POOL): draw_still(t)
+
+# the still pool: nothing moves on it but the lights, one for each circle, standing in the water as if they were a long way down
+func draw_still(t: float) -> void:
+	var ice: bool = G.season() == 3
+	for i in 4:
+		var c: Vector2 = TM_POOL.position + Vector2(70.0 + 106.7 * float(i), 55)
+		if G.s.runes[i]:
+			var col: Color = EL_COL[i]
+			for k in 5: draw_rect(Rect2(c.x - 15.0 + 3.0 * float(k) + roundf(sin(t * 0.9 + float(k + i) * 1.3) * 2.0), c.y - 38.0 + 15.0 * float(k), 30.0 - 6.0 * float(k), 4), Color(col, (0.20 if ice else 0.42) * (1.0 - 0.14 * float(k))))
+			halo(c + Vector2(0, -20), 44.0, col, 0.16 + 0.03 * sin(t * 1.1 + float(i)))
+		elif circle_ready(i): halo(c + Vector2(0, -20), 34.0, EL_COL[i], 0.08 + 0.08 * sin(t * 2.2))
+	if ice: return
+	for i in 14:
+		var k: float = 0.5 + 0.5 * sin(t * 0.8 + float(i) * 2.3)
+		if k > 0.55: draw_rect(Rect2((TM_POOL.position + Vector2(24.0 + hash_f(i, 3) * 400.0, 14.0 + hash_f(i, 5) * 82.0)).round(), Vector2(10.0 + 8.0 * k, 2)), Color(0.80, 0.95, 1.0, 0.26 * k))
+	for q in [Vector2(40, 84), Vector2(414, 26), Vector2(372, 92)]: Art.piece(self, "a13_pad%d" % (int(q.x) % 2), TM_POOL.position + q, 0.8)
+
+# the wood round it, worked out once
+var tm_trees: Array = []
+func tm_make_trees() -> void:
+	for gy in range(-1, 50):
+		for gx in range(-1, 56):
+			var h: float = hash_f(gx + 710, gy + 233)
+			var p: Vector2 = TMAP.position + Vector2(float(gx) * 48.0 + float(gy % 2) * 24.0 + h * 14.0, float(gy) * 40.0 + hash_f(gy + 23, gx) * 10.0)
+			var d: float = tm_d(p)
+			if d < 26.0 or tm_d(p + Vector2(0, -56)) < -4.0 or tm_d(p + Vector2(0, -110)) < -36.0: continue
+			if p.x > 6652.0 and p.x < 8280.0 and p.y > 340.0 and p.y < 500.0: continue      # the north wall stands clear
+			if Rect2(6360, 660, 320, 460).has_point(p) or (absf(p.x - 6684.0) < 52.0 and p.y > 350.0 and p.y < 1360.0): continue
+			var sh: float = lerpf(0.50 + 0.30 * vnoise(float(gx) / 4.0 + 5.0, float(gy) / 4.0 + 9.0), 0.90, clampf(1.0 - (d - 26.0) / 70.0, 0.0, 1.0) * 0.7)
+			var nm: String = ["cl_pineT", "cl_pineU", "cl_pineM", "cl_pineS"][int(h * 977.0) % 4]
+			var sc: float = 0.92 + h * 0.32
+			if h > 0.93: nm = "a11_birch"; sc = 1.0
+			elif h > 0.66: nm = ["cl_oak1", "cl_oak3", "cl_oak4", "cl_oak2"][int(h * 977.0) % 4]; sc = 0.80 + h * 0.22
+			tm_trees.append({"y": p.y, "k": "ftree", "nm": nm, "p": p, "sc": sc, "mod": Color(sh, sh + 0.06, sh + 0.06)})
 
 # each circle's channel, from its sill to the altar. Dark, then breathing while the circle's calling, then running
 func chan_path(i: int) -> PackedVector2Array:
 	var c: Vector2 = CIRCLES[i]
-	var up: bool = c.y < 808.0
-	var y: float = 794.0 if up else 822.0
+	var up: bool = c.y < 868.0
+	var y: float = 854.0 if up else 882.0
 	return PackedVector2Array([Vector2(c.x, c.y + (114.0 if up else -114.0)), Vector2(c.x, y), Vector2(TM_ALTAR.x + (-62.0 if c.x < TM_ALTAR.x else 62.0), y)])
 
 func draw_channel(i: int, t: float) -> void:
@@ -134,15 +166,20 @@ func draw_channel(i: int, t: float) -> void:
 
 func draw_temple_wall(vis: Rect2, _f: Font, inside: bool, ds: Array) -> void:
 	var t: float = float(Time.get_ticks_msec()) / 1000.0
-	if gs(): draw_temple_wall_tiles(vis)
 	var big: Rect2 = vis.grow(200)
+	if not inside:
+		for q in TM_ROAD_PIECES: if big.has_point(q[1]): _tm_ds(ds, q[0], q[1])
+		return
 	for q in TM_FARM_PIECES: if big.has_point(q[1]): _tm_ds(ds, q[0], q[1])
 	if big.has_point(COURT.get_center()):
 		for i in 4:                       # the wall's four lights: which circles have answered, read from the lane
 			var at: Vector2 = TM_DISCS + Vector2(26.0 * float(i), 0)
 			if G.s.runes[i]: draw_circle(at, 8.0, EL_COL[i]); draw_circle(at, 4.0, EL_COL[i].lightened(0.6)); draw_circle(at, 17.0, Color(EL_COL[i], 0.14))
 			elif circle_ready(i): draw_circle(at, 8.0, Color(EL_COL[i], 0.24 + 0.20 * sin(t * 2.2)))
-	if not inside: return
+	if tm_trees.is_empty(): tm_make_trees()
+	var tr: Rect2 = Rect2(vis.position + Vector2(0, 60), vis.size + Vector2(0, 130))
+	for d in tm_trees: if tr.has_point(d.p): ds.append(d)
+	for q in TM_POOL_PIECES: if big.has_point(q[1]): _tm_ds(ds, q[0], q[1])
 	for q in TM_PIECES: if big.has_point(q[1]): _tm_ds(ds, q[0], q[1])
 	for q in TM_LAMPS: if big.has_point(q[0]): ds.append({"y": q[0].y, "k": "lx", "t": "tmlamp", "p": q[0], "c": EL_COL[q[1]], "on": bool(G.s.runes[q[1]])})
 	for i in 4: if big.has_point(TM_FLAMES[i]): ds.append({"y": TM_FLAMES[i].y, "k": "lx", "t": "tmlamp", "p": TM_FLAMES[i], "c": Color("ffb050"), "on": int(G.s.bosses) > i, "low": true})
@@ -180,8 +217,13 @@ func lx_draw_ds(d: Dictionary, f: Font) -> void:
 func vx_world_targets(list: Array, pp: Vector2) -> void:
 	super(list, pp)
 	for q in list:
-		if String(q.id) == "area:t": q.label = "Enter the Lost Temple  (%s)" % tm_state()
+		if String(q.id) == "area:t": q.label = "East, to the Lost Temple  (%s)" % tm_state()
 	if area_of(pp) != "temple": return
+	if pp.distance_to(TM_ROUGH) < 220.0: list.append({"id": "tm:rough", "pos": TM_ROUGH + Vector2(0, 8), "r": 70.0, "label": "The one they never finished"}); list.append({"id": "tm:bench", "pos": Vector2(6232, 1424), "r": 62.0, "label": "The masons' bench" if G.flag_get("tm_bench") else "The masons' bench  (something's under it)"})
+	if TM_POOL.grow(160).has_point(pp):
+		list.append({"id": "tm:words", "pos": Vector2(7790, 1604), "r": 72.0, "label": "The keeper by the pool"})
+		var e: Vector2 = pp.clamp(TM_POOL.position, TM_POOL.end)
+		if pp.distance_to(e) < 46.0: list.append({"id": "tm:fish", "pos": pp.lerp(e, 0.5), "r": 40.0, "label": "Fish the still pool"})
 	if pp.distance_to(TM_ALTAR) < 200.0: list.append({"id": "tm:altar", "pos": TM_ALTAR + Vector2(0, -14), "r": 78.0, "label": "The altar"})
 	if pp.distance_to(TM_HALL_DOOR) < 200.0: list.append({"id": "tm:hall", "pos": TM_HALL_DOOR, "r": 62.0, "label": "Go up into the Hall of Totems" if hall_open() else "A door, shut"})
 
@@ -192,6 +234,16 @@ func vx_world_interact(id: String) -> bool:
 			else: say_lines([{"who": "", "text": "There's no handle and no lock. There are four little windows over it, all dark, and you'd swear it's waiting for one of them."}])
 			return true
 		"tm:altar": altar_full(); return true
+		"tm:fish":
+			P.face = (P.pos.clamp(TM_POOL.position, TM_POOL.end) - P.pos).normalized(); start_fish(false); fs["tide"] = true; fs["own"] = "hollow"; return true
+		"tm:rough": say_lines([{"who": "", "text": "A plinth, a pair of knees and the tip of a wing. The chisel marks go up as far as the lap and stop in the middle of a stroke."},
+			{"who": "", "text": "Four keepers were ordered and three were delivered. " + ("The fourth's still here, waiting for somebody to come back from their dinner." if not G.flag_get("ending") else "Somebody's left a chisel on the plinth since you were last here. It's a new one. It's got Brann's mark on it.")}]); return true
+		"tm:bench":
+			if G.flag_get("tm_bench"): toast("A bench, a mallet with no head, and a head with no mallet.", 2.0); return true
+			G.set_flag("tm_bench"); G.inv_add("crops", "geode", 2); Sfx.play("secret", -3.0); G.save()
+			say_lines([{"who": "", "text": "Under the bench there's a sack with two geodes in it and a note, folded small. (+2 geodes.)"}, {"who": "The note", "text": "GONE HOME. THE HUMMING'S GOT INTO MY TEETH. WHOEVER FINISHES HIM CAN HAVE THESE."}]); return true
+		"tm:words": say_lines([{"who": "", "text": "This one's looking down, into the water. There's a line cut round the rim in front of it."}, {"who": "The rim", "text": "WHAT WAKES ABOVE SHINES BELOW."},
+			{"who": "", "text": ["You look. It's only dark, and a very long way down.", "One light's standing in the water, perfectly still. You wave a hand over it and it doesn't mind.", "Two lights are standing in the water, side by side.", "Three lights, and a gap where you'd put another.", "Four lights in a row. They're the only things in the pool that aren't upside down."][tm_awake()]}]); return true
 	return super(id)
 
 func statue_whisper() -> void:
@@ -364,4 +416,5 @@ func vx_map_labels(lab: Callable) -> void:
 func audit_points() -> Dictionary:
 	var pts: Dictionary = super()
 	pts["temple altar"] = TM_ALTAR + Vector2(0, 24); pts["hall of totems"] = TM_HALL_DOOR + Vector2(0, 30); pts["temple keeper"] = TM_KEEP + Vector2(0, 24); pts["temple gate, arriving on the farm"] = TGATE_F + Vector2(-30, 0)
+	pts["masons' yard"] = TM_YARD; pts["still pool, north"] = Vector2(7446, 1470); pts["still pool, south"] = Vector2(7380, 1660); pts["field barn"] = FBARN + Vector2(10, 24); pts["old oak"] = OAK_SEAT + Vector2(0, 24); pts["river meadow"] = Vector2(3050, 1000)
 	return pts

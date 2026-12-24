@@ -3,7 +3,13 @@ extends Node2D
 # Controls: move = stick/WASD, Interact = A/F (or click the prompt pill), Seed = Q/R3 (1-5 keys), Menu = Start/R.
 
 const W := 5440.0
-const VIL_W := 3284.0                             # the village stops here; the map runs on east only for the Lost Temple
+const VIL_W := 3284.0                             # the village stops here
+# v3.0: the Lost Temple is a map of its own, out past the valley's east edge in the same world, so its circles, its foes and
+# its doors all still work as places out of doors. You only ever get there by the temple road. TO is how far it was carried
+const TMAP := Rect2(5952, 0, 2560, 1792)
+const TO := Vector2(3828, 60)
+const WX := 8512.0
+const FARM_X1 := 4480.0        # and the farm runs on to here: the river meadow, the river, and the East Bank beyond it
 const H := 4780.0
 const CINDER_Y0 := 3610.0                       # below the town wall: the Cinder Stair, a burnt ravine down to the Descent gate
 const CIN_X0 := 720.0
@@ -13,7 +19,7 @@ const PS := 48.0
 const PCOLS := 12
 const PROWS := 7
 const SPEED := 200.0
-const CIRCLES := [Vector2(3258, 520), Vector2(3978, 520), Vector2(3978, 1080), Vector2(3258, 1080)]  # Ember, Tide, Gale, Stone - all four live in the Lost Temple
+const CIRCLES := [Vector2(3258, 520) + TO, Vector2(3978, 520) + TO, Vector2(3978, 1080) + TO, Vector2(3258, 1080) + TO]  # Ember, Tide, Gale, Stone - all four live in the Lost Temple
 func pil_n(i: int) -> int:
 	return 3 if i == 0 else 4
 const EL_COL := [Color("ff7a3a"), Color("4aa8ff"), Color("b8f0c8"), Color("c8a878")]
@@ -25,10 +31,10 @@ const BOWL := Vector2(306, 676)
 const MINE_DOOR := Vector2(1280, 330)
 const BAND_Y0 := 1834.0        # the forest wall between the farm (north) and the village (south)
 const BAND_Y1 := 1904.0
-const TEMPLE := Rect2(2888, 300, 1560, 990)      # the Lost Temple: its own walled area at the east end of the farm
-const TWALL := Rect2(2824, 300, 64, 990)
-const TGATE_F := Vector2(2776, 800)             # farm side of the temple gate
-const TGATE_T := Vector2(2968, 800)             # temple side
+const TEMPLE := Rect2(2888 + 3828, 360, 1560, 990)      # inside the temple's wall
+const TWALL := Rect2(2824 + 3828, 360, 64, 990)       # the wall itself; the gate through it is y 780..956
+const TGATE_F := Vector2(4424, 800)             # where the temple road leaves the farm
+const TGATE_T := Vector2(6020, 860)             # and where it comes out
 const FARM_GATE := Vector2(1180, 1790)   # stand here on the farm side to walk to the village
 const VIL_GATE := Vector2(1180, 1997)    # and here on the village side to walk back
 # the mountain pass (v2.0) lives in world_pass.gd; these are the places other code needs to know
@@ -565,8 +571,8 @@ func bugs_tick(dt: float) -> void:
 	if bug_day != int(G.s.day) or (bugs.is_empty() and not night and rng.randf() < 0.002):
 		bug_day = int(G.s.day); bugs.clear()
 		if G.season() == 3: return
-		for i in 5:
-			var p := Vector2(rng.randf_range(300, 2700), rng.randf_range(520, 1740))
+		for i in 8:
+			var p := Vector2(rng.randf_range(300, 4380), rng.randf_range(520, 1740))
 			var k: String = BF_KINDS[mini(BF_KINDS.size() - 1, int(pow(rng.randf(), 2.0) * float(BF_KINDS.size())))]
 			if night and k != "luna": k = "luna"
 			bugs.append({"pos": p, "vel": Vector2.ZERO, "k": k, "t": rng.randf() * 6.0, "home": p})
@@ -674,6 +680,7 @@ func debris_hit(di: int) -> void:
 			else: toast("Broke it apart: %s." % what, 1.8))
 
 func draw_me(feet: Vector2, tms: float) -> void:
+	if shot == "atlasz": return
 	var sh: String = G.look_sheet()
 	if fainted:
 		draw_set_transform(feet + Vector2(22, -8), -PI * 0.5, Vector2.ONE)
@@ -846,9 +853,8 @@ func _build_solids() -> void:
 		Rect2(0, 0, W, 300),                  # mountain
 		Rect2(508, 746, 104, 34),             # shipping bin
 		Rect2(426, 694, 48, 30),              # storage chest
-		TWALL,
-		Rect2(TWALL.position.x, TEMPLE.end.y, W - TWALL.position.x, BAND_Y0 - TEMPLE.end.y),   # v0.56: the wood below the temple, east of the bigger farm
-		Rect2(TEMPLE.end.x, 300, W - TEMPLE.end.x, TEMPLE.end.y - 300.0),   # v0.57: the wood east of the temple (the map is wider now)
+		Rect2(TWALL.position.x, TWALL.position.y, 64, 420), Rect2(TWALL.position.x, 956, 64, 394),   # the temple's west wall, either side of its gate
+		Rect2(FARM_X1, 300, W - FARM_X1, BAND_Y0 - 300.0),   # the wood east of the farm
 		Rect2(544, 384, 224, 96), Rect2(864, 384, 224, 96),   # farm terrace cliff face (ramp gap between)
 		# town wall along the south, open at the Cinder Stair road and (v0.55) at the Harbour Road out of Brookside
 		Rect2(0, 3576, 1206, 34), Rect2(1354, 3576, HB_OPEN.x - 1354, 34), Rect2(HB_OPEN.y, 3576, W - HB_OPEN.y, 34),
@@ -918,7 +924,7 @@ func _tree_ok(v: Vector2) -> bool:
 	if Rect2(1300, 440, 400, 330).has_point(v): return false         # meadow
 	if Rect2(1260, 760, 480, 330).has_point(v): return false         # animal pen
 	if Rect2(1150, 300, 260, 120).has_point(v): return false
-	if v.x > 2788.0 and v.y < 1844.0: return false                    # temple area and its wall
+	if v.x > FARM_X1 - 50.0 and v.y < 1844.0: return false
 	if Rect2(1080, 3565, 400, 145).has_point(v): return false         # town south gate
 	return true
 
@@ -968,7 +974,7 @@ func blocked(p: Vector2) -> bool:
 	return out_blocked(p)
 
 func out_blocked(p: Vector2) -> bool:
-	if p.x < 56 or p.x > W - 56 or p.y < 24 or p.y > H - 112: return true
+	if p.x < 56 or (p.x > W - 56 and p.x < TMAP.position.x) or p.y < 24 or p.y > H - 112: return true
 	for r in solids:
 		if r.grow(12).has_point(p): return true
 	if not flying and fence_cells.has(cell_of(p)): return true
@@ -1328,7 +1334,7 @@ func plot_ground_ok(c: Vector2i) -> bool:
 func _plot_ground_ok(c: Vector2i) -> bool:
 	var ctr := plot_center(c)
 	if room != "" or area_of(ctr) != "farm": return false
-	if ctr.y < 520.0 or ctr.y > BAND_Y0 - 80.0 or ctr.x < 90.0 or ctr.x > TWALL.position.x - 80.0: return false    # v0.56: a headland left along the hedge and the east wood
+	if ctr.y < 520.0 or ctr.y > BAND_Y0 - 80.0 or ctr.x < 90.0 or ctr.x > FARM_X1 - 80.0: return false    # v0.56: a headland left along the hedge and the east wood
 	for pr in PENS:
 		if pr.grow(20).has_point(ctr): return false
 	for q in [Vector2(-18, -18), Vector2(18, -18), Vector2(-18, 18), Vector2(18, 18), Vector2.ZERO]:
@@ -1426,8 +1432,8 @@ func find_target() -> Dictionary:
 		elif (tool_now() == "axe" and dc.k in DEB_AXE) or (tool_now() == "pick" and dc.k in DEB_PICK):
 			list.append({"id": "deb:%d" % di, "pos": Vector2(dc.x, dc.y), "r": 56.0, "label": ("Chop the %s" if tool_now() == "axe" else "Break the %s") % G.DECOR[dc.k].n.to_lower()})
 	list.append({"id": "pass", "pos": MINE_DOOR, "r": 90.0, "label": "Climb the steps to the mountain pass"})
-	list.append({"id": "area:t", "pos": TGATE_F, "r": 90.0, "label": "Enter the Lost Temple"})
-	list.append({"id": "area:tb", "pos": TGATE_T, "r": 90.0, "label": "Leave the Lost Temple"})
+	list.append({"id": "area:t", "pos": TGATE_F, "r": 90.0, "label": "East along the temple road"})
+	list.append({"id": "area:tb", "pos": TGATE_T, "r": 90.0, "label": "Back along the road to the farm"})
 	list.append({"id": "area:v", "pos": FARM_GATE, "r": 90.0, "label": "Walk down to Lanternrest village"})
 	list.append({"id": "area:f", "pos": VIL_GATE, "r": 90.0, "label": "Walk up to Hearthfield farm"})
 	list.append({"id": "gate", "pos": GATE, "r": 90.0, "label": "Descent gate" if G.s.ch1_done else "A sealed gate"})
@@ -1450,7 +1456,7 @@ func find_target() -> Dictionary:
 		var cp: Vector2 = G.CART_STOPS[ck].pos
 		if pp.distance_to(cp) < 90.0:
 			list.append({"id": "cart:" + ck, "pos": cp, "r": 80.0, "label": ("Mine cart: ride" if G.cart_built(ck) else "Build a cart stop (%d stone, %dg)" % [G.build_stone(G.CART_COST_STONE), G.CART_COST_GOLD])})
-	if pp.distance_to(Vector2(4308, 812)) < 110.0: list.append({"id": "statue", "pos": Vector2(4308, 812), "r": 90.0, "label": "The keeper at the end of the avenue"})
+	if pp.distance_to(Vector2(4308, 812) + TO) < 110.0: list.append({"id": "statue", "pos": Vector2(4308, 812) + TO, "r": 90.0, "label": "The keeper at the end of the avenue"})
 	list.append({"id": "well", "pos": WELL + Vector2(0, 64), "r": 64.0, "label": "Wishing well (10g)" if int(G.s.get("wish_day", -1)) != int(G.s.day) else "Wishing well"})
 	list.append({"id": "fish", "pos": POND, "r": 168.0, "label": "Fish in the pond"})
 	for i in G.s.herd.size():
@@ -1627,7 +1633,7 @@ func interact(t: Dictionary) -> void:
 	elif id == "gate":
 		if not G.s.ch1_done:
 			say_lines([{"who": "", "text": "The gate is sealed, and there is no keyhole in it."},
-				{"who": "", "text": "Ashe said it himself: east of the farm, past the stone gate, there is an old temple. Four circles stand in it. Wake the Ember circle and come back."}])
+				{"who": "", "text": "Ashe said it himself: east of the farm, over the river, there is an old temple. Four circles stand in it. Wake the Ember circle and come back."}])
 		else:
 			var nxt2: int = int(G.s.descent_best) + 1
 			var gu: String = ""
@@ -1964,7 +1970,7 @@ func talk_dani_work() -> void:
 
 
 # ---------------------------------------------------------------- free-roam combat in the wilds + the Cloudwing
-const WILD := Rect2(2918, 400, 1480, 840)   # north-east wilds only: monsters never reach the village
+const WILD := Rect2(2918 + 3828, 460, 1480, 840)   # north-east wilds only: monsters never reach the village
 var wilds: Array = []
 var wh := 12
 var w_cd := 0.0
@@ -2558,7 +2564,7 @@ func bld_ok(b: Dictionary, at: Vector2) -> bool: return bld_why(b, at) == ""
 
 func bld_why(b: Dictionary, at: Vector2) -> String:
 	var r := bld_rect(b, at)
-	if area_of(at) != "farm" or r.position.x < 80.0 or r.end.x > TWALL.position.x - 20.0 or r.position.y < 560.0 or r.end.y > BAND_Y0 - 40.0: return "Too near the edge of the farm"
+	if area_of(at) != "farm" or r.position.x < 80.0 or r.end.x > FARM_X1 - 20.0 or r.position.y < 560.0 or r.end.y > BAND_Y0 - 40.0: return "Too near the edge of the farm"
 	if r.grow(24).has_point(P.pos): return "You're standing there"
 	for o in BUILD:
 		if o == b: continue
@@ -2696,8 +2702,8 @@ func machine_menu(i: int) -> void:
 		return false)
 
 # forageables: a few seasonal finds appear every morning in the wilds, the meadow and the east glade
-const FORAGE_ZONES := [Rect2(2748, 380, 700, 780), Rect2(1300, 440, 400, 300), Rect2(2290, 1824, 1280, 1223), Rect2(80, 360, 120, 900)]
-const BUSHES := [Vector2(1760, 520), Vector2(2808, 1150), Vector2(3388, 420), Vector2(3292, 3190), Vector2(140, 900)]
+const FORAGE_ZONES := [Rect2(3500, 380, 900, 780), Rect2(1300, 440, 400, 300), Rect2(2290, 1824, 1280, 1223), Rect2(80, 360, 120, 900)]
+const BUSHES := [Vector2(1760, 520), Vector2(2808, 1150), Vector2(3580, 470), Vector2(3292, 3190), Vector2(140, 900)]
 
 func forage_zones() -> Array:
 	var out: Array = FORAGE_ZONES.duplicate()
@@ -2970,7 +2976,7 @@ func cinder_road_d(p: Vector2) -> float:
 
 func area_of(p: Vector2) -> String:
 	if p.y >= BAND_Y0: return "village"
-	return "temple" if p.x >= TWALL.end.x else "farm"
+	return "temple" if p.x >= TMAP.position.x - 200.0 else "farm"
 
 func cross_temple(into: bool) -> void:
 	travel(cross_temple_now.bind(into), "right" if into else "left")
@@ -3206,8 +3212,8 @@ const GLADE_BANK := Vector2(690, 330)
 # Twelve places in the valley with something under them, in the same order as G.OSECRETS.
 # You will never find these by walking over them: your companion smells one out per day.
 const OSPOTS := [
-	Vector2(940, 330), Vector2(1550, 560), Vector2(3048, 700), Vector2(3600, 2190),
-	Vector2(3158, 1160), Vector2(900, 3900), Vector2(1540, 4010), Vector2(300, 3480),
+	Vector2(940, 330), Vector2(1550, 560), Vector2(3048, 700) + TO, Vector2(3600, 2190),
+	Vector2(3158, 1160) + TO, Vector2(900, 3900), Vector2(1540, 4010), Vector2(300, 3480),
 	Vector2(2900, 2860), Vector2(3872, 4410), Vector2(4172, 4430), Vector2(1180, 4270)]   # v0.55: the harbour's two on Lantern Quay, the gate's at the new gate
 
 
@@ -4021,7 +4027,7 @@ func audit_room(rn: String) -> Array:
 
 func audit_reach() -> Dictionary:
 	var step := 16.0
-	var cols: int = int(W / step) + 1
+	var cols: int = int(WX / step) + 1
 	var rows: int = int(H / step) + 1
 	var seen := PackedByteArray(); seen.resize(cols * rows)
 	var q: Array = []
@@ -5198,7 +5204,9 @@ func menu_pick(i: int) -> void:
 
 # ---------------------------------------------------------------- cutscenes
 var roll: Array = []      # credits on their way up the screen (a "roll" step)
+var cs_from := Vector2.ZERO      # a scene somewhere else: where you really are while it's on
 func run_cs(steps: Array) -> void:
+	if cs_from != Vector2.ZERO: P.pos = cs_from; cs_from = Vector2.ZERO
 	cs = steps; cs_i = -1; mode = "cs"; cam_over = true; cam_pos = P.pos
 	cs_next()
 
@@ -5302,7 +5310,7 @@ func start_intro() -> void:
 		{"t": "pan", "to": FARM_GATE + Vector2(0, 60), "d": 3.2},
 		{"t": "say", "who": "Elder Ashe", "text": "Lanternrest's south, down the forest road. Small place. We'll all have opinions about you by Thursday."},
 		{"t": "pan", "to": TGATE_F + Vector2(-60, -40), "d": 3.2},
-		{"t": "say", "who": "Elder Ashe", "text": "East, past the stone gate, there's an old temple. Some evenings it hums. I've never liked the tune."},
+		{"t": "say", "who": "Elder Ashe", "text": "East, over the river, there's an old temple. Some evenings it hums. I've never liked the tune."},
 		{"t": "say", "who": "", "text": "He says it the way people say things they'd rather you didn't ask about."},
 		{"t": "say", "who": "Elder Ashe", "text": "Go and listen to it when you've the nerve. Nothing in this valley makes much sense until you do."},
 		{"t": "say", "who": "Elder Ashe", "text": "Not tonight, though. Turn a bit of that field first. Something in the ground beats something in your head."},
@@ -5310,7 +5318,7 @@ func start_intro() -> void:
 	])
 
 # ---- hidden "Lantern Trail": three glints scattered across the farm, the temple and the village; the last pays out and lights the mine
-const TRAIL := [Vector2(160, 380), Vector2(3008, 1150), Vector2(2992, 3315)]
+const TRAIL := [Vector2(160, 380), Vector2(3008, 1150) + TO, Vector2(2992, 3315)]
 const TRAIL_TXT := [
 	"A mossy stone half-buried in the grass, a tiny lantern carved on it. Words round the rim: 'The first light hid where the old circles hum. Look to the temple's southern edge.'",
 	"A cracked paving slab with a lantern scratched into it. 'The second light sleeps where the pond meets the town. Look to the village's far south-east.'",
@@ -5371,7 +5379,7 @@ const TUT_STEPS := [
 	["Break the ground", "Stand on open grass with the Hoe out and hold Interact ({interact} on a pad). Forty years of nothing comes up easier than you'd think."],
 	["Get something in", "Your seeds sit on the hotbar too: pick a packet, then Interact on the soil you turned."],
 	["Go and be seen", "South through the gate to Lanternrest. Talk to anyone (Interact). They'll have opinions either way, so you may as well pick which."],
-	["Listen to the hum", "East, past the stone gate, to the Lost Temple. Find the Ember circle and stand in it. Ashe won't say more than that."]]
+	["Listen to the hum", "East, over the farm's river bridge and down the temple road, to the Lost Temple. Find the Ember circle and stand in it. Ashe won't say more than that."]]
 
 func tut_start() -> void:
 	tut = 0; G.s.tut = "running"; tut_pos = P.pos; tut_tool = tool_now(); tut_n = G.s.plots.size()
@@ -5436,15 +5444,17 @@ func awaken(i: int) -> void:
 		steps.append_array([
 			{"t": "say", "who": "Elder Ashe (far off)", "text": "That was the first answer in a hundred years. The Descent gate below the village will open for you now."},
 			# cut away to the gate itself tearing open, instead of just being told about it
-			{"t": "pan", "to": GATE + Vector2(0, -160), "d": 2.6},
-			{"t": "wait", "d": 0.3},
+			{"t": "flash", "d": 0.35},
+			{"t": "call", "f": func(): cs_from = P.pos; P.pos = GATE + Vector2(0, 40); cam_pos = GATE + Vector2(0, -160)},
+			{"t": "wait", "d": 0.8},
 			{"t": "call", "f": func(): shake(7.0); fx_burst(GATE + Vector2(-70, -20), Color("d8b05a"), 16, 90.0, 70.0); fx_burst(GATE + Vector2(70, -20), Color("d8b05a"), 16, 90.0, 70.0); Sfx.play("boom", 1.0)},
 			{"t": "flash", "d": 0.5},
 			{"t": "wait", "d": 0.5},
 			{"t": "call", "f": func(): fx_burst(GATE, Color(0.6, 0.75, 1.0), 20, 50.0, 110.0)},
 			{"t": "wait", "d": 1.1},
 			{"t": "say", "who": "Elder Ashe (far off)", "text": "Four guardians keep the floors: Aldric, Veyra, Thornmother and Vazgul. Go when you are ready, and come back to the lamps."},
-			{"t": "pan", "to": ret, "d": 2.2},
+			{"t": "flash", "d": 0.35},
+			{"t": "call", "f": func(): P.pos = cs_from; cs_from = Vector2.ZERO; cam_pos = ret},
 			{"t": "title", "text": "Chapter 1 complete|The Descent is open", "d": 4.5},
 		])
 	else:
@@ -5456,10 +5466,10 @@ func awaken(i: int) -> void:
 const CHAPTERS := {
 	2: {"title": "Chapter 2: The Drowned Totem", "done": "Chapter 2 complete|The Tide circle is waking", "gold": 150,
 		"lines": ["Aldric is quiet at last. The door he held for a hundred years has finally been allowed to close.",
-			"Something drowned in the Cellars let go of a name as you passed. It was the Tide's. Go to the circle south of the Ember one, at the east edge of the meadow, and let the water answer."]},
+			"Something drowned in the Cellars let go of a name as you passed. It was the Tide's. Go to the circle east of the Ember one, and let the water answer."]},
 	3: {"title": "Chapter 3: The Gale Road", "done": "Chapter 3 complete|The Gale circle is waking", "gold": 200,
 		"lines": ["Veyra's pride burned out in front of you. What was left was only a woman who wanted to be asked to stay.",
-			"The wind has changed. It comes down off the pass and it is looking for somebody to carry. The Gale circle sits east of the Tide one. Go and hold still for it."]},
+			"The wind has changed. It comes down off the pass and it is looking for somebody to carry. The Gale circle sits south of the Tide one. Go and hold still for it."]},
 	4: {"title": "Chapter 4: The Stone Heart", "done": "Chapter 4 complete|The Stone circle is waking", "gold": 250,
 		"lines": ["Thornmother keeps her seed. You leave it with her, and the Rootvault breathes out for the first time since the Calling.",
 			"Under the farm something very old turns over in its sleep. The last circle, Stone, is the slowest to wake. Go to it and be patient."]},
@@ -5676,7 +5686,7 @@ func chunk_tick() -> void:
 	season_art()
 	_chunk_frame += 1
 	chunk_use = false
-	if not chunk_on or room != "" or cam == null or Art.audit_on: return
+	if not chunk_on or room != "" or cam == null or Art.audit_on or area_of(P.pos) == "temple": return      # (the temple is one baked picture)
 	var fs: float = get_viewport().get_final_transform().get_scale().x if get_viewport() != null else 1.0
 	chunk_scale = clampf(snappedf(fs, 0.25), 1.0, 2.0)
 	var sig := ground_sig()
@@ -5753,7 +5763,6 @@ func draw_chunk(n: CanvasItem, r: Rect2) -> void:
 	draw_gardens(vis)
 	draw_door_stones(vis)
 	var ar: String = area_of(P.pos)
-	if ar == "temple": draw_temple_floor(vis)
 	draw_ground_detail(vis)
 	if side_of(P.pos.y) == 0:
 		draw_range(vis)
@@ -5761,7 +5770,6 @@ func draw_chunk(n: CanvasItem, r: Rect2) -> void:
 		draw_treeline(vis)
 	var none: Array = []
 	for reg in forest_regs.get(ar, {}).values(): draw_forest(reg[0], vis, reg[1], reg[2], none)
-	if ar == "farm" or ar == "temple": draw_temple_wall_tiles(vis)
 	lx_harbour(vis, none)
 	cv = self; chunk_pass = false
 	if perf_on:
@@ -5914,6 +5922,7 @@ func cam_for(focus: Vector2) -> Vector2:
 	if room == "pass": return Vector2(clampf(focus.x, 640.0, PASS_W - 640.0), clampf(focus.y, 360.0, PASS_H - 360.0))
 	if ZONES.has(room): return vx_cam(focus)
 	if room != "": return Vector2(640, 360)
+	if focus.x > TMAP.position.x - 200.0: return Vector2(clampf(focus.x, TMAP.position.x + 640.0, TMAP.end.x - 640.0), clampf(focus.y, 360.0, TMAP.end.y - 360.0))
 	var xmax: float = W - 640.0
 	return Vector2(clampf(focus.x, 640.0, xmax), clampf(focus.y, 360.0, H - 360.0))
 
@@ -6822,6 +6831,7 @@ func draw_summary(o: Vector2, f: Font) -> void:
 const LQ_LABEL := Vector2(4400, 4270)
 var map_sub := 0      # 0 places, 1 people (LT / RT)
 func map_at() -> Vector2: return room_out if room != "" else P.pos      # where the map says you are
+func map_pt(p: Vector2) -> Vector2: return TGATE_F + Vector2(176, 0) if p.x > W else p      # the temple is off the picture: anything there is shown at the end of its road
 func draw_map(o: Vector2, f: Font) -> void:
 	# fit the whole valley plus its two legend lines inside the 720px screen: at the old fixed 0.2
 	# the map ran 30px off the bottom and the legend was never visible at all
@@ -6839,7 +6849,7 @@ func draw_map(o: Vector2, f: Font) -> void:
 	# spot that is clear of every label already placed (Help Wanted used to print straight over Smithy)
 	var placed: Array = []
 	var lab := func(p: Vector2, s: String, c: Color):
-		var dp: Vector2 = mr.position + p * sc
+		var dp: Vector2 = mr.position + map_pt(p) * sc
 		draw_circle(dp, 5, Color(0, 0, 0, 0.7)); draw_circle(dp, 4, c)
 		var tw: float = Art.tw(f, s, 12) + 4.0
 		var cands: Array = [Vector2(-tw * 0.5, -22), Vector2(-tw * 0.5, 6), Vector2(8, -8), Vector2(-tw - 8.0, -8), Vector2(-tw * 0.5, -36), Vector2(-tw * 0.5, 20)]
@@ -6868,13 +6878,13 @@ func draw_map(o: Vector2, f: Font) -> void:
 	lab.call(GLADE_DOOR, "Greenwood Glade", Color("8ad06a"))
 	lab.call(LQ_LABEL, "Lantern Quay", Color("6ab0d0"))
 	lab.call(MUSEUM_DOOR, "Curator's Hall", Art.UI_INK)
-	lab.call(Vector2(3640, 790), "Lost Temple", Color("c0a0e0"))
+	lab.call(CIRCLES[0], "Lost Temple", Color("c0a0e0"))
 	lab.call(Vector2(4060, 2690), "Brookside", Color("8ad06a"))
 	vx_map_labels(lab)
 	# secrets: a dug one is marked for good, today's scent pulses so you know where to take the dog
 	var scent: int = G.opet_scent()
 	for oi in OSPOTS.size():
-		var op: Vector2 = mr.position + OSPOTS[oi] * sc
+		var op: Vector2 = mr.position + map_pt(OSPOTS[oi]) * sc
 		if G.osecret_found(String(G.OSECRETS[oi].id)):
 			draw_arc(op, 5, 0, TAU, 12, Color("c8a048"), 2.0)
 			draw_line(op + Vector2(-3, -3), op + Vector2(3, 3), Color("c8a048"), 1.5)
@@ -6883,12 +6893,13 @@ func draw_map(o: Vector2, f: Font) -> void:
 			var sp2: float = 6.0 + 3.0 * sin(float(Time.get_ticks_msec()) / 180.0)
 			draw_arc(op, sp2, 0, TAU, 16, Color("ffd06a"), 2.0)
 	for i in 4:
-		draw_arc(mr.position + CIRCLES[i] * sc, 12, 0, TAU, 16, EL_COL[i % 4] if G.s.runes[i] else Color(1, 1, 1, 0.35), 2.0)
+		var ca: Vector2 = mr.position + map_pt(CIRCLES[i]) * sc + Vector2(14 + 13 * i, 0)
+		draw_circle(ca, 5, Color(0, 0, 0, 0.6)); draw_circle(ca, 4, EL_COL[i % 4] if G.s.runes[i] else Color(1, 1, 1, 0.25))
 	var gp := objective_pos()
 	if gp.x >= 0.0:
 		var pulse: float = 8.0 + 3.0 * sin(float(Time.get_ticks_msec()) / 160.0)
-		draw_arc(mr.position + gp * sc, pulse, 0, TAU, 16, Art.UI_BRASS, 3.0)
-	var pp: Vector2 = map_at()
+		draw_arc(mr.position + map_pt(gp) * sc, pulse, 0, TAU, 16, Art.UI_BRASS, 3.0)
+	var pp: Vector2 = map_pt(map_at())
 	draw_circle(mr.position + pp * sc, 6, Color.WHITE); draw_circle(mr.position + pp * sc, 4, Color("e0384a"))
 	Art.ds(self, f, Vector2(o.x + 40.0, mr.end.y + 32), "You (red)   Goal (brass ring)   Rune circles glow when awake   Dug-up secret (gold cross)   %s / %s: who's where" % [Inp.pname("row_prev"), Inp.pname("row_next")], HORIZONTAL_ALIGNMENT_CENTER, 1200.0, 14, Art.UI_MUTED)
 	var sline: String = "Secrets turned over: %d of %d." % [G.secrets_found(), G.secrets_total()]
@@ -7177,7 +7188,7 @@ func draw_ground_detail(vis: Rect2) -> void:
 	for gx in range(x0, x0 + 32):
 		for gy in range(y0, y0 + 20):
 			var p := Vector2(float(gx) * 48.0 + hash_f(gx, gy) * 46.0, float(gy) * 48.0 + hash_f(gy, gx + 7) * 46.0)
-			if p.y < 338.0 or p.y >= CINDER_Y0 or not vis.has_point(p) or Rect2(536, 366, 560, 120).has_point(p) or (p.x > 2560.0 and p.y < 1300.0 and (p.x > TWALL.position.x or absf(p.y - 780.0) < 150.0)): continue      # nothing grows on the terrace wall
+			if p.y < 338.0 or p.y >= CINDER_Y0 or not vis.has_point(p) or Rect2(536, 366, 560, 120).has_point(p) or (p.x > FARM_X1 and p.y < BAND_Y0): continue      # nothing grows on the terrace wall
 			if on_cliff_face(p): continue
 			var cell := Vector2i(int(p.x / 32.0), int(p.y / 32.0))
 			if is_dirt(cell) or G.s.plots.has(G.plot_key(Vector2i(int((p.x - PL.x) / PS), int((p.y - PL.y) / PS)))): continue
@@ -7236,7 +7247,6 @@ func draw_terrain(vis: Rect2) -> void:
 	cv.draw_rect(Rect2(0, 220, W, 90), Color("56524c"))
 	cv.draw_rect(Rect2(200, 340, 1100, 840), Color("6a9a44"))
 	cv.draw_rect(Rect2(1300, 440, 400, 330), Color("7aae52"))
-	cv.draw_rect(Rect2(2728, 340, 760, 860), Color("4a7a38"))
 	cv.draw_rect(Rect2(300, 1844, 2952, 1736), Color("6a9a44"))
 	# real ground tiles
 	var tx0 := int(floor(vis.position.x / 32.0))
@@ -7254,9 +7264,6 @@ func draw_terrain(vis: Rect2) -> void:
 			if dirt:
 				nm = "sd%d" % (int(hv2 * 10.0) % 4)
 				tint = Color(1.05, 0.86, 0.76) if road_cells.has(cell) else Color(0.98, 0.8, 0.68)
-			elif area_of(cp) != "temple":
-				var wk: float = _zone_k(Rect2(2728, 340, 760, 860), cp) if cp.y < BAND_Y0 else 0.0
-				if wk > 0.0: tint *= Color.WHITE.lerp(Color(0.84, 0.94, 0.86), wk)
 			if cp.y < 300 or cp.y >= CINDER_Y0: continue
 			if tint == Color.WHITE: Art.piece_tl(cv, nm, Vector2(tx * 32.0, ty * 32.0), Vector2(32, 32))
 			else: _tile_tint(nm, Vector2(tx * 32.0, ty * 32.0), tint)
@@ -7270,9 +7277,9 @@ func draw_terrain(vis: Rect2) -> void:
 
 # the mountain meets the lawn behind a scattered treeline, so the join is never a bare straight edge
 func draw_treeline(vis: Rect2) -> void:
-	for i in 54:
+	for i in 94:
 		var bx := 20.0 + float(i) * 48.0 + hash_f(i, 9) * 44.0
-		if absf(bx - 1280.0) < 400.0: continue
+		if absf(bx - 1280.0) < 400.0 or absf(bx - 3372.0) < 150.0: continue
 		var hb := hash_f(i, 4)
 		var by := 288.0 + hb * 30.0
 		if not vis.has_point(Vector2(bx, by)): continue
@@ -7305,7 +7312,9 @@ func draw_world(o: Vector2, f: Font) -> void:
 	perf_last = Time.get_ticks_usec()
 	var vis := Rect2(o - Vector2(80, 80), Vector2(1440, 880))
 	view_o = o
-	if chunk_use:
+	var in_t: bool = area_of(P.pos) == "temple"
+	if in_t: draw_temple_floor(vis)
+	elif chunk_use:
 		draw_rect(Rect2(0, 0, W, H), [Color("5b8a3c"), Color("5f9a38"), Color("8a7c3a"), Color("c6d4dc")][G.season()])
 		draw_chunks(vis)
 	else: draw_terrain(vis)
@@ -7318,8 +7327,7 @@ func draw_world(o: Vector2, f: Font) -> void:
 	if gs():
 		draw_gardens(vis)
 		draw_door_stones(vis)
-	if area_of(P.pos) == "temple": draw_temple_floor(vis)
-	if gs(): draw_ground_detail(vis)
+	if gs() and not in_t: draw_ground_detail(vis)
 	for pt in G.s.decor:
 		if G.LAY.has(pt.k) and G.LAY[pt.k].has("tile") and vis.has_point(Vector2(pt.x, pt.y)):
 			Art.piece_tl(self, G.LAY[pt.k].tile, Vector2(floor(float(pt.x) / 32.0) * 32.0, floor(float(pt.y) / 32.0) * 32.0), Vector2(32, 32))
@@ -7331,7 +7339,7 @@ func draw_world(o: Vector2, f: Font) -> void:
 		draw_line(seg[0] + Vector2(0, -2), seg[1] + Vector2(0, -2), kl, 2.0)
 	_pm("gardens, door stones, ground detail")
 	# the range, and the foot of the pass
-	var on_farm: bool = side_of(P.pos.y) == 0
+	var on_farm: bool = side_of(P.pos.y) == 0 and not in_t
 	if on_farm:
 		if gs():
 			draw_range(vis)
@@ -7397,7 +7405,7 @@ func draw_world(o: Vector2, f: Font) -> void:
 		ds.append({"y": CIRCLES[i].y - 400.0, "k": "circle", "i": i})   # the shrine floor lies under everything
 		for pk in pil_n(i): ds.append({"y": pillar_pos(CIRCLES[i], pk, pil_n(i)).y + 16.0, "k": "cpil", "i": i, "pk": pk})
 	# village buildings: nothing of Lanternrest is drawn while you are still up on the farm
-	if not on_farm:
+	if side_of(P.pos.y) == 1:
 		Art.piece(self, "cl_well", WELL, 1.0)
 		for fp in FOUNTAINS: draw_fountain(fp)
 		Art.ds(self, f, WELL + Vector2(-50, 53), "Well", HORIZONTAL_ALIGNMENT_CENTER, 100, 14, Color(1, 1, 1, 0.8))
@@ -7423,7 +7431,7 @@ func draw_world(o: Vector2, f: Font) -> void:
 		for pr in CINDER_PROPS: ds.append({"y": pr.at.y, "k": "bld", "b": pr})
 	for t in trees:
 		if vis.has_point(t): ds.append({"y": t.y, "k": "tree", "p": t})
-	ds.append({"y": P.pos.y, "k": "player"})
+	if cs_from == Vector2.ZERO: ds.append({"y": P.pos.y, "k": "player"})
 	if not dani_abed(): ds.append({"y": dani.pos.y, "k": "dani"})
 	for m in wilds: if vis.has_point(m.pos): ds.append({"y": m.pos.y, "k": "wild", "m": m})
 	for id in G.NPCS:
@@ -7847,15 +7855,11 @@ func draw_area_edges(vis: Rect2, f: Font, ds: Array) -> void:
 	if area_of(P.pos) == "farm":
 		draw_forest(Rect2(0, BAND_Y0, W, 520), vis, true, false, ds)
 		draw_gateway(BAND_Y0 + 34.0, true, ds)
-		draw_forest(Rect2(TWALL.position.x, 300, W - TWALL.position.x, BAND_Y0 - 300.0), vis, false, false, ds)
+		draw_forest(Rect2(FARM_X1, 300, W - FARM_X1, BAND_Y0 - 300.0), vis, false, false, ds)
 		draw_temple_wall(vis, f, false, ds)
 		queue_tag(Rect2(FARM_GATE.x + 60.0, BAND_Y0 - 64.0, 190, 22), Vector2(FARM_GATE.x + 60.0, BAND_Y0 - 48.0), "Lanternrest village")
 	elif area_of(P.pos) == "temple":
-		draw_forest(Rect2(0, 300, TWALL.position.x, BAND_Y0 - 300.0), vis, false, false, ds)
-		draw_forest(Rect2(TWALL.position.x, TEMPLE.end.y, W - TWALL.position.x, BAND_Y0 - TEMPLE.end.y), vis, false, false, ds)   # v0.56: wood below the temple
-		draw_forest(Rect2(TEMPLE.end.x, 300, W - TEMPLE.end.x, TEMPLE.end.y - 300.0), vis, false, false, ds)   # v0.57: and east of it
-		draw_forest(Rect2(0, BAND_Y0, W, 520), vis, true, false, ds)
-		draw_temple_wall(vis, f, true, ds)
+		draw_temple_wall(vis, f, true, ds); return
 	else:
 		draw_forest(Rect2(0, BAND_Y0 - 590.0, W, BAND_Y1 - BAND_Y0 + 590.0), vis, false, true, ds)
 		draw_gateway(BAND_Y1 - 6.0, false, ds)
@@ -7871,7 +7875,7 @@ func draw_area_edges(vis: Rect2, f: Font, ds: Array) -> void:
 	draw_forest(Rect2(0, 300, 60, H - 300.0), vis, false, false, ds)
 	draw_forest(Rect2(W - 60.0, 300, 60, BAND_Y0 - 300.0), vis, false, false, ds)
 	if area_of(P.pos) == "village": lx_village_edges(vis, ds)
-	else: draw_forest(Rect2(VIL_W - 60.0, BAND_Y0, W - VIL_W + 60.0, H - BAND_Y0), vis, false, false, ds)
+	else: draw_forest(Rect2(VIL_W - 60.0, BAND_Y0 + 520.0, W - VIL_W + 60.0, H - BAND_Y0 - 520.0), vis, false, false, ds)      # (the farm's own hedge and wall run the whole way along)
 	draw_forest(Rect2(0, CINDER_Y0, CIN_X0 - 90.0, H - CINDER_Y0), vis, false, false, ds)
 	draw_forest(Rect2(CIN_X1 + 90.0, CINDER_Y0, W - CIN_X1 - 90.0, H - CINDER_Y0), vis, false, false, ds)
 	if vis.end.y > 3480.0:
@@ -7921,8 +7925,6 @@ func draw_foothill_live() -> void:
 
 # the Lost Temple is drawn in world_temple.gd
 func draw_temple_floor(_vis: Rect2) -> void: pass
-func draw_temple_floor_still(_vis: Rect2, _tm: Texture2D) -> void: pass
-func draw_temple_wall_tiles(_vis: Rect2) -> void: pass
 func draw_temple_wall(_vis: Rect2, _f: Font, _inside: bool, _ds: Array) -> void: pass
 
 const ROCK_LO := Color(0.66, 0.64, 0.62)

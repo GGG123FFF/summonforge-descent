@@ -225,7 +225,7 @@ func ed_tick(dt: float) -> void:
 	elif ed_rep <= 0.0:
 		ed_run += 1; ed_rep = 0.20 if ed_run == 1 else (0.10 if ed_run < 7 else 0.045)      # a tap is one square; held, it gets going
 		ed_c += Vector2(signf(v.x) if absf(v.x) > 0.4 else 0.0, signf(v.y) if absf(v.y) > 0.4 else 0.0) * 32.0
-	ed_c = ed_c.clamp(Vector2(80, 340), Vector2(W - 80, BAND_Y0 - 30.0))
+	ed_c = ed_c.clamp(Vector2(80, 340), Vector2(FARM_X1 - 40.0, BAND_Y0 - 30.0))
 	ed_c = Vector2(cell_of(ed_c)) * 32.0 + Vector2(16, 16)
 	if not ed_by_mouse: cam_pos = cam_pos.lerp(ed_c + Vector2(0, 70), minf(1.0, dt * 8.0))
 	var sl: Array = ed_slice()
@@ -267,7 +267,7 @@ func ed_cancel_hold() -> bool: return ed_cancel() if not ed_hold.is_empty() or n
 func draw_editor_world(_f: Font) -> void:
 	var vis := Rect2(cam.position - Vector2(640, 360), Vector2(1280, 720))
 	for x in range(int(vis.position.x / 32.0), int(vis.end.x / 32.0) + 1): draw_line(Vector2(x * 32, maxf(340.0, vis.position.y)), Vector2(x * 32, minf(vis.end.y, BAND_Y0 - 24.0)), Color(1, 1, 1, 0.10), 1.0)
-	for y in range(maxi(11, int(vis.position.y / 32.0)), int(minf(vis.end.y, BAND_Y0 - 24.0) / 32.0) + 1): draw_line(Vector2(vis.position.x, y * 32), Vector2(minf(vis.end.x, TWALL.position.x), y * 32), Color(1, 1, 1, 0.10), 1.0)
+	for y in range(maxi(11, int(vis.position.y / 32.0)), int(minf(vis.end.y, BAND_Y0 - 24.0) / 32.0) + 1): draw_line(Vector2(vis.position.x, y * 32), Vector2(minf(vis.end.x, FARM_X1), y * 32), Color(1, 1, 1, 0.10), 1.0)
 
 func ed_ghost(k: String, at: Vector2, tint: Color) -> void:
 	var gi: Dictionary = dinfo(k)

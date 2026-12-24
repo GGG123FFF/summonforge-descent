@@ -689,7 +689,7 @@ func pet_day(news: Array) -> void:
 			s.gold += take
 			news.append("%s left %dg on the doorstep. You decide not to ask." % [p.name, take])
 
-const VERSION := "2.9.1"
+const VERSION := "3.0.0"
 const VERSION_DATE := "23 Dec 2026"
 # mine easter eggs by floor (found in the hidden chambers); EGGS holds what they say and give
 const MINE_EGGS := {2: "duck", 3: "frog", 4: "bell", 5: "ghost", 8: "cat", 9: "bat", 11: "totem", 13: "rock", 17: "bard", 21: "jon", 25: "map", 33: "dev", 42: "answer"}
@@ -2852,13 +2852,13 @@ const OSECRETS := [
 	{"id": "os_scarecrow", "n": "the old scarecrow post", "where": "the farm's north hedge",
 		"text": "A post with no scarecrow on it, and a tin box wired to the back of it. Seeds, kept dry, kept for someone.",
 		"give": {"seeds": "ember", "n": 5}},
-	{"id": "os_pine", "n": "the hollow pine", "where": "the forest, off the east path",
+	{"id": "os_pine", "n": "the hollow pine", "where": "the trees just inside the Lost Temple's gate",
 		"text": "One pine in the forest rings hollow. There is a hole at knee height, and an arm's length in, a wrapped bundle.",
 		"give": {"item": "old_relic"}},
 	{"id": "os_spring", "n": "the cold spring", "where": "the forest, by the water",
 		"text": "Water coming straight up out of the ground, clear and painfully cold. People have been dropping coins in it for a very long time.",
 		"give": {"item": "ancient_coin"}},
-	{"id": "os_boundary", "n": "the boundary stone", "where": "where the forest gives out",
+	{"id": "os_boundary", "n": "the boundary stone", "where": "the Lost Temple, down in its south-west corner",
 		"text": "A boundary stone with two farms' marks on it, one scratched out. Behind it, a slate with a tally and a name.",
 		"give": {"gold": 300, "item": "clay_idol"}},
 	{"id": "os_kiln", "n": "the collapsed kiln", "where": "the cinder flats",
@@ -3231,7 +3231,7 @@ const CART_STOPS := {
 	"farm": {"n": "Hearthfield farm", "pos": Vector2(470, 925)},
 	"village": {"n": "Lanternrest plaza", "pos": Vector2(940, 2560)},
 	"pass": {"n": "Mountain pass", "pos": Vector2(1424, 392)},
-	"temple": {"n": "Temple gate", "pos": Vector2(1760, 900)},
+	"temple": {"n": "the temple road", "pos": Vector2(4290, 910)},
 	"landing": {"n": "Delvers' Landing", "pos": Vector2(1690, 3724)},
 	"quay": {"n": "Lantern Quay", "pos": Vector2(4700, 4170)}}
 const CART_COST_STONE := 30

@@ -124,7 +124,7 @@ Read this first. Find things with `grep -n 'func name' project/*.gd`, then read 
 - Tolly's shack (v0.58): `SHACK` in world_land, `shack_board()` (lx:shack), nodes `sk`/`skb`/`shack`; Tolly's routine starts there.
 - `map57(v)` (world_core) and tools/warp_v057.py carry a v0.56 position to v0.57: south of the wall +736 down (and +992 east past x 2240); river +992 east; Brookside stretched (x 3462 + (x-2470)*1.536); the village's east half stretched x1.887 about the spine at x 1180, all of it stretched x1.786 down. Every hand-placed village thing was then set by hand.
 
-## The v0.56 map (88x48-tile farm)
+## The v0.56 map (88x48-tile farm) - the farm's east end and the temple are out of date, see v3.0
 - The world is 4448 x 4044 px (W, H). The farm runs x 0..2824 (TWALL), y 300..1834 (BAND_Y0). The Lost Temple is TEMPLE (2888, 300, 1560, 990), with a wood under it (solid) down to the band. The band is 1834..1904; everything south of it (village, Brookside, Cinder Stair, harbour) is the v0.55 layout moved down 544 px. East of Brookside (x 3470+) is a solid wood kept for Tidal Cove.
 - `old_map(v)` in world_core turns a v0.55 position into today's (y >= 1265: +544; else x >= 1880: +928). `tools/warp_v056.py` is the script that moved every Vector2/Rect2 literal; run it (with --dry first) over anything written against the old map, such as the village re-layout in `git stash@{0}`. Screen and room coordinates are never touched by it (they sit inside the farm's corner, which did not move); the pass room (PASS_PTS, PASS_H) is the one tall room and was put back by hand.
 - New farm ground (world_land.gd): the east and south fields, `EAST_POND` (fishable, in `duck_d`), the south field lane and the east cart track in `FARM_LANES`, the south-east wood, the copse under the mountain and the wild fruit orchard in `GROVES`. Tillable: about 800 plots (`--measure`); `plot_ground_ok` keeps an 80 px headland along the hedge and the east wood.
@@ -397,3 +397,14 @@ Not ported yet (export skips them): Terrain (tr_*) and Set traps (set_*), the Va
 - State: `s.notes`, `s.lick_day` (offering stone), `s.hall_day` (basin); flags hart_seen, soft_boots, hart_followed, hart_done, guide_full, ht_chest. Story `hart`. Decor `feeder` makes homes of its own (`fa_tables`, first three).
 - Shots: `in_hart-X_Y`, `in_harthall-X_Y` with `--wild=<seconds>` (let them move first), `--notes`, `--guide`; `at_X_Y --feeder`.
 - `map_at()` says where the map's red dot goes: override it for a zone whose way in isn't where it is.
+
+## v3.0: the Lost Temple is its own map, and the farm runs on over the river
+- **Where the temple is**: `TMAP` (5952, 0, 2560, 1792) in world_core, a long way east of the valley (`W` 5440) in the same coordinates. It is still "out of doors": `room == ""`, `area_of(p) == "temple"`. `TO` is how far everything moved from the old place; `WX` is the right-hand edge of everything. Loops over the valley use `W`, loops over all walkable ground use `WX`.
+- In and out: `TGATE_F` (end of the temple road on the farm) and `TGATE_T` (west end of the road in), `cross_temple`. The forecourt is inside the map now, and the gate in its wall is just open.
+- Its ground is one picture for the whole map (`tools/bake_temple.py`, `temple_ground*.png`), drawn by `draw_temple_floor`; the ground chunks are off there. `tm_d(p)` is how far a point is outside anywhere you can walk, and the bake shades the wood by the same shapes: change both together. `tm_make_trees` plants the wood.
+- New there: the masons' yard (`TM_YARD`, `TM_ROUGH`), the still pool (`TM_POOL`: `in_water`, `cast_water`, fish from the "hollow" table, one light per awake circle in `draw_still`).
+- **The map tab**: `map_pt(p)` moves anything off the picture to the end of the temple road. Use it for any new marker.
+- **A scene that cuts elsewhere** (the first circle showing the Descent gate) sets `cs_from` to where you really are and moves P; the hero isn't drawn while it's set, and `run_cs` puts you back.
+- **The farm** runs to `FARM_X1` (4480). World_land has the rest: `UP` is the river through it (own points, `up_*`; `river_d`, `draw_river`, `on_ford` pick by which side of the band you're on), `FBRIDGE`, `FFORD`, the meadow `HAY`, the field barn `FBARN` (`fbarn_menu`: flag `fbarn`, then the farm's own chest and bin) and `OAK_SEAT` (+15 energy a day, `oak_day`).
+- `lane_line` lays slanting lanes wider, so they no longer break into islands.
+- After any change to the land: `tools/bake_map.sh`. One zone as a picture: `tools/sweep_zone.sh`; the temple: `--shot=atlasb --atlasbox=5952,0,2560,1792`. The whole world on one sheet: `tools/world_map.py`.

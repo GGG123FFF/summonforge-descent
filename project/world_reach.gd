@@ -50,7 +50,7 @@ const SH_PILLARS := [[Vector2(500, 960), 0], [Vector2(640, 1000), 3], [Vector2(7
 	[Vector2(1800, 700), 0], [Vector2(490, 400), 3], [Vector2(300, 540), 0], [Vector2(1560, 470), 2], [Vector2(1770, 370), 0]]
 const SH_BUSH := [Vector2(120, 1010), Vector2(260, 1280), Vector2(420, 1200), Vector2(890, 1200), Vector2(1220, 1190), Vector2(1950, 900), Vector2(1700, 1070), Vector2(1920, 1060), Vector2(1510, 370), Vector2(1810, 440), Vector2(240, 430), Vector2(540, 520)]
 const FEN_ARCH := Vector2(500, 256)
-const STAIR_DOOR := Vector2(3618, 1000)      # the drowned stair, between the Lost Temple's lower circles
+const STAIR_DOOR := Vector2(3618, 1000) + TO      # the drowned stair, between the Lost Temple's lower circles
 const CH_STAIR := Vector2(980, 330)
 const CH_VOW := Vector2(640, 380)
 const CH_WALL := Vector2(400, 300)

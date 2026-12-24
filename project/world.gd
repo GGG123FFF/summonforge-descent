@@ -177,7 +177,7 @@ func _setup_shot() -> void:
 			G.s.wx = 0; G.s.day = 17; G.s.time = 11.0; P.pos = Vector2(1000, 760)
 		"temple":
 			G.s.ch1_done = true
-			P.pos = Vector2(3048, 800)
+			P.pos = Vector2(3048, 800) + TO
 		"pillar":
 			G.s.ch1_done = true
 			P.pos = CIRCLES[0] + Vector2(70, -100)
@@ -405,6 +405,15 @@ func _setup_shot() -> void:
 			G.s.time = 12.0; G.s.wx = 0; P.pos = Vector2(370, 660); G.s.ch1_done = true; G.s.day = 20
 			for bk in G.FARM_BUILD_ORDER: G.set_flag(G.build_flag(String(bk)))
 			_build_solids()
+		"atlasz":
+			# dev: --shot=atlasz --zone=<room> --atlasbox=0,0,w,h sweeps a zone, or any one-screen place, with everything open and nobody about
+			G.s.time = 12.0; G.s.wx = 0; G.s.ch1_done = true; G.s.day = 20; G.s.elems = [true, true, true, true]
+			for zf in ["quarry_bridge", "quarry_open", "thorn_open", "thorn_cut", "pass_hoist", "ridge_line", "ridge_ladder", "work_beacon", "hollow_dry", "hollow_stair", "sun_floor", "glass_stair", "quarry_tram", "hart_followed", "cove_boat", "lantern_lit"]: G.set_flag(zf)
+			for za in OS.get_cmdline_user_args():
+				if za.begins_with("--zone="):
+					if za == "--zone=pass": enter_pass()
+					else: enter_room_now(za.substr(7))
+			dlg = []; mode = "play"
 		"obsroom":
 			G.fresh(); G.s.intro = true; G.s.ch1_done = true; G.s.time = 21.0; G.set_flag("obs_done")
 			enter_room("observatory"); P.pos = Vector2(640, 500); P.face = Vector2.UP
@@ -545,16 +554,16 @@ func _setup_shot() -> void:
 		"glade":
 			P.pos = Vector2(3292, 2243)
 		"wilds":
-			G.s.ch1_done = true; G.s.cloud = true; P.pos = Vector2(3128, 1100); P.face = Vector2.RIGHT
-			wilds.clear(); wilds.append({"pos": Vector2(3218, 1090), "hp": 3.0, "mhp": 4.0, "k": "tf_slime_black", "st": "chase", "t": 1.0, "face": Vector2.LEFT, "hurt": 0.0, "kb": Vector2.ZERO, "tgt": Vector2.ZERO})
-			wilds.append({"pos": Vector2(3028, 1250), "hp": 4.0, "mhp": 4.0, "k": "tf_gob_spear", "st": "roam", "t": 3.0, "face": Vector2.RIGHT, "hurt": 0.0, "kb": Vector2.ZERO, "tgt": Vector2(3028, 1250)})
+			G.s.ch1_done = true; G.s.cloud = true; P.pos = Vector2(3128, 1100) + TO; P.face = Vector2.RIGHT
+			wilds.clear(); wilds.append({"pos": Vector2(3218, 1090) + TO, "hp": 3.0, "mhp": 4.0, "k": "tf_slime_black", "st": "chase", "t": 1.0, "face": Vector2.LEFT, "hurt": 0.0, "kb": Vector2.ZERO, "tgt": Vector2.ZERO})
+			wilds.append({"pos": Vector2(3028, 1250) + TO, "hp": 4.0, "mhp": 4.0, "k": "tf_gob_spear", "st": "roam", "t": 3.0, "face": Vector2.RIGHT, "hurt": 0.0, "kb": Vector2.ZERO, "tgt": Vector2(3028, 1250) + TO})
 			w_sw = 0.2; wh = 9
 		"ui_fight":
 			# a finisher landing on one foe while another winds up its tell, just after taking a hit
-			G.s.ch1_done = true; G.s.cloud = true; P.pos = Vector2(3128, 1100); P.face = Vector2.RIGHT
+			G.s.ch1_done = true; G.s.cloud = true; P.pos = Vector2(3128, 1100) + TO; P.face = Vector2.RIGHT
 			wilds.clear()
-			wilds.append({"pos": Vector2(3190, 1096), "hp": 4.0, "mhp": 4.0, "k": "tf_slime_black", "st": "chase", "t": 1.0, "face": Vector2.LEFT, "hurt": 0.0, "kb": Vector2.ZERO, "tgt": Vector2.ZERO})
-			wilds.append({"pos": Vector2(3088, 1160), "hp": 4.0, "mhp": 4.0, "k": "tf_gob_spear", "st": "wind", "t": 0.62, "face": Vector2(0.6, -0.8), "hurt": 0.0, "kb": Vector2.ZERO, "tgt": Vector2.ZERO})
+			wilds.append({"pos": Vector2(3190, 1096) + TO, "hp": 4.0, "mhp": 4.0, "k": "tf_slime_black", "st": "chase", "t": 1.0, "face": Vector2.LEFT, "hurt": 0.0, "kb": Vector2.ZERO, "tgt": Vector2.ZERO})
+			wilds.append({"pos": Vector2(3088, 1160) + TO, "hp": 4.0, "mhp": 4.0, "k": "tf_gob_spear", "st": "wind", "t": 0.62, "face": Vector2(0.6, -0.8), "hurt": 0.0, "kb": Vector2.ZERO, "tgt": Vector2.ZERO})
 			wh = 5; w_combo = 2; w_combo_t = 0.5; w_cd = 0.0
 			wild_swing()
 			w_hurt_fx = 0.42; w_lost = 2; w_lost_t = 0.4; w_stop = 0.0
@@ -570,9 +579,9 @@ func _setup_shot() -> void:
 				start_act("water", tool_wp("can"), func(): pass); act.t = 0.33
 		"ui_bow":
 			# the bow in hand in the wilds, an arrow on its way to a slime
-			G.s.ch1_done = true; P.pos = Vector2(3128, 1100); P.face = Vector2.RIGHT
+			G.s.ch1_done = true; P.pos = Vector2(3128, 1100) + TO; P.face = Vector2.RIGHT
 			wilds.clear()
-			wilds.append({"pos": Vector2(3348, 1100), "hp": 4.0, "mhp": 4.0, "k": "tf_slime_black", "st": "chase", "t": 1.0, "face": Vector2.LEFT, "hurt": 0.0, "kb": Vector2.ZERO, "tgt": Vector2.ZERO})
+			wilds.append({"pos": Vector2(3348, 1100) + TO, "hp": 4.0, "mhp": 4.0, "k": "tf_slime_black", "st": "chase", "t": 1.0, "face": Vector2.LEFT, "hurt": 0.0, "kb": Vector2.ZERO, "tgt": Vector2.ZERO})
 			G.s.hb_row = 1; G.hb_select(0)
 			wild_swing(); w_arrows[0].pos = P.pos + Vector2(110, -12)
 		"ui_tut":
@@ -838,7 +847,7 @@ func m_route(a: Vector2, b: Vector2, box: Rect2) -> float:
 # ---- dev: --perf walks the camera through every zone and times the script work of each frame
 var perf_only: String = ""
 var perf_zones := [["Hartwood temple", Vector2(1280, 1000)], ["Hartwood road", Vector2(1280, 1300)], ["farm house and yard", Vector2(600, 800)], ["farm fields + paddocks", Vector2(1300, 900)], ["east fields, all planted", Vector2(2200, 1100)], ["south fields + wood", Vector2(2000, 1550)], ["Amber Waste, the market", Vector2(900, 800)], ["Amber Waste, the oasis", Vector2(1560, 1240)], ["Hollow Fen (room)", Vector2(640, 520)], ["Old Quarry, the crane", Vector2(1400, 1250)], ["Old Quarry, the lodge", Vector2(2100, 800)], ["Highland Ridge, the fall", Vector2(1530, 700)], ["Highland Ridge, the beacon", Vector2(1960, 440)], ["Sunken Hollow, the court", Vector2(1056, 700)], ["Tidal Cove, low water", Vector2(900, 620)], ["Tidal Cove, high water", Vector2(900, 460)], ["Thornwood, by the oak", Vector2(760, 900)], ["Thornwood, in the trees", Vector2(1130, 1200)], ["village square", Vector2(1240, 2500)], ["Lantern Quay", Vector2(4560, 4330)],
-	["Pond Green", Vector2(2150, 2600)], ["Garden Lane", Vector2(1600, 3160)], ["Brookside", Vector2(4122, 2690)], ["Lost Temple", Vector2(3628, 800)], ["Cinder Stair", Vector2(1280, 3880)],
+	["Pond Green", Vector2(2150, 2600)], ["Garden Lane", Vector2(1600, 3160)], ["Brookside", Vector2(4122, 2690)], ["Lost Temple", Vector2(3628, 830) + TO], ["temple pool", Vector2(7446, 1470)], ["East Bank", Vector2(3800, 1000)], ["river meadow", Vector2(3100, 900)], ["Cinder Stair", Vector2(1280, 3880)],
 	["Gate Court + lava lake", Vector2(1280, 4230)], ["Harbour Road", Vector2(3612, 3880)], ["Lantern Quay", Vector2(3952, 4380)],
 	["village square, rain at night", Vector2(1240, 2500)], ["market (room)", Vector2(640, 450)]]
 var perf_i := 0
@@ -850,7 +859,7 @@ func _perf_setup() -> void:
 	for bk in G.FARM_BUILD_ORDER: G.set_flag(G.build_flag(String(bk)))
 	_build_solids()
 	# v0.56: the worst case - every tillable plot on the 88x48 farm planted
-	for cx in range(-14, 48):
+	for cx in range(-14, 84):
 		for cy in range(-12, 28):
 			var pc := Vector2i(cx, cy)
 			if not (in_old_field(pc) or plot_ground_ok(pc)): continue
@@ -930,7 +939,7 @@ func run_measure() -> void:
 	var tb0 := Time.get_ticks_usec()
 	for bi5 in 2000: blocked(Vector2(200.0 + float(bi5 % 50) * 60.0, 400.0 + float(bi5 / 50) * 70.0))
 	print("MEASURE collision|%d solid rects, %d round colliders|blocked() %.1f us per call" % [solids.size(), rounds.size(), float(Time.get_ticks_usec() - tb0) / 2000.0])
-	var zones := {"farm": Rect2(76, 300, TWALL.position.x - 24.0 - 76.0, BAND_Y0 - 300), "temple": TEMPLE, "village (west of river)": Rect2(76, BAND_Y1, 3275 - 76, 3576 - BAND_Y1),
+	var zones := {"farm": Rect2(76, 300, FARM_X1 - 24.0 - 76.0, BAND_Y0 - 300), "temple": TMAP, "village (west of river)": Rect2(76, BAND_Y1, 3275 - 76, 3576 - BAND_Y1),
 		"brookside": BROOKSIDE, "cinder stair": Rect2(CIN_X0, CINDER_Y0, CIN_X1 - CIN_X0, CIN_END - CINDER_Y0), "harbour road + quay": Rect2(HB_X0, 3576, W - HB_X0, H - 112 - 3576)}
 	var flood_all: Dictionary = m_flood(VIL_GATE + Vector2(0, 40), full)
 	flood_all.merge(m_flood(HOUSE_DOOR + Vector2(0, 40), full))
@@ -944,7 +953,7 @@ func run_measure() -> void:
 		print("MEASURE zone|%s|%dx%d px|%dx%d tiles|walkable %d tiles|across %.1fs x %.1fs" % [zn, int(r.size.x), int(r.size.y), int(r.size.x / 32.0), int(r.size.y / 32.0), walk / 4, r.size.x / SPEED, r.size.y / SPEED])
 	# tillable 48px plots on the farm
 	var tl := 0
-	for cx in range(-14, 48):
+	for cx in range(-14, 84):
 		for cy in range(-12, 28):
 			if plot_ground_ok(Vector2i(cx, cy)): tl += 1
 	print("MEASURE tillable|%d plots of 48px = %d tiles of 32px (%d at 16px)" % [tl, int(tl * 2.25), tl * 9])
@@ -2282,7 +2291,7 @@ func run_tests() -> void:
 	# whole-farm editing and tilling on open grass
 	G.s.farm_mig = 0; var dmig: int = G.s.decor.size()
 	farm_migrate()
-	check("farm props and the field fence become editable decor", G.s.decor.size() > dmig + 40 and int(G.s.farm_mig) == 2)
+	check("farm props and the field fence become editable decor", G.s.decor.size() > dmig + 40 and int(G.s.farm_mig) == 3)
 	farm_migrate()
 	var dmig2: int = G.s.decor.size()
 	check("migration only runs once", G.s.decor.size() == dmig2)
@@ -2385,13 +2394,13 @@ func run_tests() -> void:
 	for wm in wilds:
 		if not WILD.has_point(wm.pos): all_in = false
 	check("six wild monsters roam the eastern wilds", wilds.size() == 6 and all_in)
-	P.pos = Vector2(3028, 1000); P.face = Vector2.RIGHT; wilds.clear()
-	wilds.append({"pos": Vector2(3078, 1000), "hp": 1.0, "mhp": 1.0, "k": "tf_slime_black", "st": "roam", "t": 9.0, "face": Vector2.LEFT, "hurt": 0.0, "kb": Vector2.ZERO, "tgt": Vector2(3078, 1000)})
+	P.pos = Vector2(3028, 1000) + TO; P.face = Vector2.RIGHT; wilds.clear()
+	wilds.append({"pos": Vector2(3078, 1000) + TO, "hp": 1.0, "mhp": 1.0, "k": "tf_slime_black", "st": "roam", "t": 9.0, "face": Vector2.LEFT, "hurt": 0.0, "kb": Vector2.ZERO, "tgt": Vector2(3078, 1000) + TO})
 	var gW: int = G.s.gold
 	w_cd = 0.0; wild_swing()
 	wild_tick(0.016)
 	check("a sword swing slays a foe in front and pays gold", wilds.is_empty() and G.s.gold > gW)
-	wilds.append({"pos": Vector2(3178, 1000), "hp": 3.0, "mhp": 3.0, "k": "tf_slime_black", "st": "roam", "t": 9.0, "face": Vector2.LEFT, "hurt": 0.0, "kb": Vector2.ZERO, "tgt": Vector2(3178, 1000)})
+	wilds.append({"pos": Vector2(3178, 1000) + TO, "hp": 3.0, "mhp": 3.0, "k": "tf_slime_black", "st": "roam", "t": 9.0, "face": Vector2.LEFT, "hurt": 0.0, "kb": Vector2.ZERO, "tgt": Vector2(3178, 1000) + TO})
 	wh = wmax(); w_inv = 0.0
 	var steps := 0
 	while wh == wmax() and steps < 600:
@@ -2401,8 +2410,8 @@ func run_tests() -> void:
 	wild_hurt(wilds[0])
 	check("blacking out sends you home with a gold penalty and full hearts", wh == wmax() and G.s.gold == 900 and P.pos.distance_to(HOUSE_DOOR + Vector2(0, 40)) < 5)
 	# roll and parry
-	P.pos = Vector2(3028, 1000); P.face = Vector2.RIGHT; w_inv = 0.0; wh = wmax(); wilds.clear()
-	var wm: Dictionary = {"pos": Vector2(3068, 1000), "hp": 4.0, "mhp": 4.0, "k": "tf_slime_black", "st": "wind", "t": 0.01, "face": Vector2.LEFT, "hurt": 0.0, "kb": Vector2.ZERO, "tgt": Vector2.ZERO}
+	P.pos = Vector2(3028, 1000) + TO; P.face = Vector2.RIGHT; w_inv = 0.0; wh = wmax(); wilds.clear()
+	var wm: Dictionary = {"pos": Vector2(3068, 1000) + TO, "hp": 4.0, "mhp": 4.0, "k": "tf_slime_black", "st": "wind", "t": 0.01, "face": Vector2.LEFT, "hurt": 0.0, "kb": Vector2.ZERO, "tgt": Vector2.ZERO}
 	wilds.append(wm)
 	w_block = true; w_parry = 0.2
 	wild_tick(0.02)
@@ -2471,7 +2480,7 @@ func run_tests() -> void:
 				var n: Vector2i = cc + d
 				if seen.has(n): continue
 				var wp := Vector2(n.x * step, n.y * step)
-				if wp.x < 0 or wp.y < 0 or wp.x > W or wp.y > H or blocked(wp): continue
+				if wp.x < 0 or wp.y < 0 or wp.x > WX or wp.y > H or blocked(wp): continue
 				seen[n] = true; q.append(n)
 		var must: Dictionary = pair[1]
 		for k in must:
@@ -2713,7 +2722,7 @@ func run_tests() -> void:
 	var spots_ok := true
 	var spots_apart := true
 	for si in OSPOTS.size():
-		if blocked(OSPOTS[si]) or OSPOTS[si].x < 40.0 or OSPOTS[si].x > W - 40.0 or OSPOTS[si].y < 40.0 or OSPOTS[si].y > H - 40.0: spots_ok = false
+		if blocked(OSPOTS[si]) or OSPOTS[si].x < 40.0 or OSPOTS[si].x > WX - 40.0 or OSPOTS[si].y < 40.0 or OSPOTS[si].y > H - 40.0: spots_ok = false
 		for sj in range(si + 1, OSPOTS.size()):
 			if OSPOTS[si].distance_to(OSPOTS[sj]) < 200.0: spots_apart = false
 	check("every valley secret sits on ground you can stand on", spots_ok)
@@ -4957,9 +4966,9 @@ func test_folk() -> void:
 
 func test_feel() -> void:
 	G.fresh(); G.s.ch1_done = true; G.s.intro = true; mode = "play"; room = ""; flying = false; mounted = -1; _build_solids()
-	P.pos = Vector2(3028, 1000); P.face = Vector2.RIGHT; wilds.clear(); pops.clear()
+	P.pos = Vector2(3028, 1000) + TO; P.face = Vector2.RIGHT; wilds.clear(); pops.clear()
 	w_cd = 0.0; w_combo_t = 0.0; w_combo = 0; w_block = false; w_roll = 0.0; w_flurry = 0.0; w_stop = 0.0
-	var fa: Dictionary = wm_make(Vector2(3078, 1000), 20.0)
+	var fa: Dictionary = wm_make(Vector2(3078, 1000) + TO, 20.0)
 	wilds.append(fa)
 	var s0: int = int(Sfx.played.get("slash", 0))
 	var h0: int = int(Sfx.played.get("hit", 0))
@@ -4975,7 +4984,7 @@ func test_feel() -> void:
 	wild_tick(0.12)
 	check("feel: and swung the moment it can be", w_buf <= 0.0 and fa.hp < hp1 and w_combo == 2)
 	var hp2: float = fa.hp
-	w_cd = 0.0; w_stop = 0.0; fa.pos = Vector2(3078, 1000); fa.st = "roam"
+	w_cd = 0.0; w_stop = 0.0; fa.pos = Vector2(3078, 1000) + TO; fa.st = "roam"
 	wild_swing()
 	check("feel: the third swing is a finisher that hits twice as hard", w_combo == 3 and absf((hp2 - fa.hp) - (hp1 - hp2) * 2.0) < 0.01)
 	check("feel: the finisher knocks the foe back harder", fa.kb.length() > 400.0)
@@ -4985,12 +4994,12 @@ func test_feel() -> void:
 	w_cd = 0.3; w_buf = 0.0; wild_swing()
 	check("feel: a press long before the swing is ready is not queued", w_buf <= 0.0)
 	# catching a foe mid-tell staggers it
-	w_cd = 0.0; w_combo_t = 0.0; fa.pos = Vector2(3078, 1000); fa.st = "wind"; fa.t = 0.3; fa.hp = 20.0
+	w_cd = 0.0; w_combo_t = 0.0; fa.pos = Vector2(3078, 1000) + TO; fa.st = "wind"; fa.t = 0.3; fa.hp = 20.0
 	wild_swing()
 	check("feel: hitting a foe mid-tell staggers it for longer and lands harder", fa.st == "rec" and fa.t >= 0.7 and absf((20.0 - fa.hp) - G.dmg_mult() * 1.5) < 0.01)
 	# the bow in the open world: X looses an arrow that flies, lands, and is gone
 	G.s.last_weapon = "bow"; G.hb_select(0)
-	w_cd = 0.0; w_combo_t = 0.0; w_arrows.clear(); fa.pos = Vector2(3328, 1000); fa.st = "roam"; fa.hp = 20.0
+	w_cd = 0.0; w_combo_t = 0.0; w_arrows.clear(); fa.pos = Vector2(3328, 1000) + TO; fa.st = "roam"; fa.hp = 20.0
 	wild_swing()
 	check("bow: with the bow last in hand, X looses an arrow instead of swinging", w_arrows.size() == 1 and fa.hp == 20.0 and w_cd > 0.4)
 	for i in 40: wild_arrows_tick(0.016)
@@ -5018,13 +5027,13 @@ func test_feel() -> void:
 	P.pos = Vector2(900, 700); wh = 4; w_regen = 0.0
 	for i in 70: wild_tick(0.1)
 	check("feel: out of the wilds, hearts come back slowly", wh == 5)
-	P.pos = Vector2(3328, 800); wh = 4; w_regen = 0.0
+	P.pos = Vector2(3328, 800) + TO; wh = 4; w_regen = 0.0
 	for i in 70: wild_tick(0.1)
 	check("feel: but not while you are still in the wilds", wh == 4)
 	wh = wmax()
 	# the kill
-	P.pos = Vector2(3028, 1000); P.face = Vector2.RIGHT; wilds.clear(); pops.clear(); w_cd = 0.0; w_combo_t = 0.0
-	var fc: Dictionary = wm_make(Vector2(3078, 1000), 0.5)
+	P.pos = Vector2(3028, 1000) + TO; P.face = Vector2.RIGHT; wilds.clear(); pops.clear(); w_cd = 0.0; w_combo_t = 0.0
+	var fc: Dictionary = wm_make(Vector2(3078, 1000) + TO, 0.5)
 	wilds.append(fc)
 	var k0: int = int(Sfx.played.get("kill", 0))
 	var gk: int = int(G.s.gold)
@@ -6033,21 +6042,21 @@ func test_cards() -> void:
 func test_temple() -> void:
 	var keep: Dictionary = G.s.duplicate(true)
 	room = ""; mode = "play"
-	for se in ["", "_a", "_w"]: check("temple%s: ground and gate pictures" % se, Art.tex("temple_ground%s.png" % se) != null and Art.tex("temple_gate%s.png" % se) != null)
+	for se in ["", "_a", "_w"]: check("temple%s: its own ground, as big as its map" % se, Art.tex("temple_ground%s.png" % se) != null and Art.tex("temple_ground%s.png" % se).get_size() == TMAP.size)
 	# in and out: where you land, which way you face, and that you can walk off it
 	P.pos = TGATE_F; cross_temple(true)
-	check("temple: you arrive inside the gate, facing in", P.pos == TGATE_T + Vector2(30, 0) and P.face == Vector2.RIGHT and not blocked(P.pos) and not blocked(P.pos + Vector2(40, 0)))
+	check("temple: you arrive at the start of the road, facing in", P.pos == TGATE_T + Vector2(30, 0) and P.face == Vector2.RIGHT and not blocked(P.pos) and not blocked(P.pos + Vector2(40, 0)))
 	P.pos = TGATE_T; cross_temple(false)
-	check("temple: you arrive on the forecourt, facing the farm", P.pos == TGATE_F + Vector2(-30, 0) and P.face == Vector2.LEFT and not blocked(P.pos) and not blocked(P.pos + Vector2(-40, 0)))
+	check("temple: and back at the farm's east edge, facing home", P.pos == TGATE_F + Vector2(-30, 0) and P.face == Vector2.LEFT and not blocked(P.pos) and not blocked(P.pos + Vector2(-40, 0)))
 	var ok: bool = true
-	for x in range(2560, 2800, 20): if blocked(Vector2(x, 800)): ok = false
+	for x in range(6000, 6960, 20): if blocked(Vector2(x, 868)): ok = false; print("road blocked at ", x)
 	check("temple: the road up to the gate is clear", ok)
 	ok = true
-	for x in range(2920, 4260, 20): if blocked(Vector2(x, 880 if absf(float(x) - TM_ALTAR.x) < 70.0 else 808)): ok = false
+	for x in range(6748, 8088, 20): if blocked(Vector2(x, 940 if absf(float(x) - TM_ALTAR.x) < 70.0 else 868)): ok = false
 	check("temple: the avenue is clear from end to end", ok)
 	for i in 4:
 		ok = true
-		for q in range(0, 11): if blocked(CIRCLES[i] + Vector2(26, 0).lerp(Vector2(26, 808.0 - CIRCLES[i].y), float(q) / 10.0)): ok = false
+		for q in range(0, 11): if blocked(CIRCLES[i] + Vector2(26, 0).lerp(Vector2(26, 868.0 - CIRCLES[i].y), float(q) / 10.0)): ok = false
 		check("temple: the way to circle %d is clear" % i, ok)
 	# the gate says how things stand
 	G.s.runes = [false, false, false, false]; G.s.ch1_done = false; G.s.flags.erase("ending")
@@ -6070,10 +6079,47 @@ func test_temple() -> void:
 	if mode == "menu": menu_pick(0)
 	check("hall: say yes and it comes with you", int(G.s.totem) == 2 and mode == "play")
 	P.pos = Vector2(640, 590); interact(find_target()); check("hall: and out again to the steps", room == "" and P.pos.distance_to(TM_HALL_DOOR) < 60.0 and not blocked(P.pos))
-	# the forecourt is nobody's to build on, and what was there is paid for
-	check("temple: you can't build on the forecourt", ed_why(COURT.get_center(), "fence") != "")
-	G.s.farm_mig = 1; G.s.gold = 0; G.s.decor.append({"k": "fern", "x": COURT.get_center().x, "y": COURT.get_center().y}); var nd: int = G.s.decor.size()
-	farm_migrate(); check("temple: things left on the forecourt are paid back, once", G.s.decor.size() == nd - 1 and int(G.s.gold) > 0 and int(G.s.farm_mig) == 2)
+	# v3.0: a map of its own, with a yard and a pool
+	check("temple: it's off the valley, and the map tab knows it", CIRCLES.all(func(c): return TMAP.has_point(c) and area_of(c) == "temple" and map_pt(c).x < W) and TMAP.position.x > W and map_pt(HOUSE_DOOR) == HOUSE_DOOR)
+	check("temple: nothing shows past its edges", cam_for(TGATE_T).x == TMAP.position.x + 640.0 and cam_for(TMAP.end).x == TMAP.end.x - 640.0 and cam_for(Vector2(4400, 800)).x < W)
+	for q in [["the yard", TM_YARD], ["the pool's near side", Vector2(7446, 1470)], ["its far side", Vector2(7380, 1660)]]: check("temple: you can stand at %s" % q[0], not blocked(q[1]))
+	P.pos = Vector2(7360, 1470); check("temple: the pool can be fished, and is water", String(find_target().get("id", "")) == "tm:fish" and in_water(TM_POOL.get_center()) and blocked(TM_POOL.get_center()) and cast_water(TM_POOL.get_center()))
+	interact(find_target()); check("temple: what bites there comes up from the Hollow", String(fs.get("own", "")) == "hollow"); mode = "play"; fs = {}
+	for n in 5: G.s.runes = [n > 0, n > 1, n > 2, n > 3]; interact({"id": "tm:words"}); check("temple: the pool's got words for %d lights" % n, dlg.size() == 3 and String(dlg[2].text) != ""); mode = "play"
+	var ng: int = int(G.s.crops.get("geode", 0))
+	for k in 2: interact({"id": "tm:bench"}); mode = "play"
+	check("temple: the masons' sack is there once", int(G.s.crops.get("geode", 0)) == ng + 2)
+	# the reveal of the gate happens somewhere else, and puts you back
+	P.pos = CIRCLES[0] + Vector2(0, 150); G.s.ch1_done = false; G.s.runes[0] = false; var stood: Vector2 = P.pos; awaken(0); var away := false
+	for i in 4000:
+		cs_tick(0.05)
+		if cs_from != Vector2.ZERO: away = true
+		if mode == "cs" and cs_i < cs.size() and String(cs[cs_i].t) == "say" and cs_t > 0.4: cs_next()
+		if mode != "cs": break
+	check("temple: the Descent's gate is shown to you, and you're back where you stood", away and P.pos == stood and cs_from == Vector2.ZERO and mode == "play")
+	# ---- the farm, as far as the wood
+	check("farm: it runs on over the river", area_of(Vector2(4300, 1000)) == "farm" and plot_ground_ok(Vector2i(int((3000.0 - PL.x) / PS), int((1040.0 - PL.y) / PS))) and ed_why(Vector2(3056, 1072), "fence") == "" and blocked(Vector2(4500, 1200)))
+	ok = true
+	for x in range(2700, 4430, 12): if blocked(Vector2(x, 800)): ok = false; print("temple road blocked at ", x)
+	check("farm: the temple road's clear, bridge and all", ok and not blocked(FBRIDGE.get_center()) and blocked(FBRIDGE.get_center() + Vector2(0, 90)))
+	var bad := ""
+	for l in FARM_LANES:
+		for i in l.size() - 1:
+			for k in 13:
+				var q: Vector2 = Vector2(l[i]).lerp(l[i + 1], float(k) / 12.0)
+				if blocked(q) and not in_water(q) and q.x < FARM_X1 - 30.0 and q.x > 2100.0: bad += str(q)
+	check("farm: nothing stands in the new lanes" + bad, bad == "")
+	var fd: bool = true
+	for q in FFORD: if blocked(q): fd = false
+	check("farm: the stepping stones hold, and the river doesn't", fd and blocked(Vector2(3366, 1580)) and river_d(Vector2(3366, 1580)) < 0.0)
+	P.pos = Vector2(3305, 900); check("farm: you can fish its river", String(find_target().get("id", "")) == "lx:fish")
+	G.s.flags.erase("fbarn"); G.s.gold = 100; check("field barn: it isn't free", not fbarn_open() and not G.flag_get("fbarn"))
+	G.s.gold = 1000; G.s.stone = 99; check("field barn: and then it's yours", fbarn_open() and int(G.s.gold) == 1000 - FBARN_GOLD and G.flag_get("fbarn") and G.stone() < 99)
+	P.pos = FBARN + Vector2(10, 30); check("field barn: you can stand at its door", not blocked(P.pos) and String(find_target().get("id", "")) == "lx:fbarn")
+	interact(find_target()); check("field barn: it opens on your chest and bin", mode == "menu" and menu_items.size() == 3); mode = "play"
+	G.s.erase("oak_day"); G.set_flag("oak_sat"); G.s.en = 10.0
+	for k in 2: interact({"id": "lx:oak"}); mode = "play"
+	check("old oak: a sit does you good once a day", is_equal_approx(float(G.s.en), 25.0))
 	G.s = keep; room = ""; mode = "play"; rebuild_fences(); _build_solids()
 
 # ---------------------------------------------------------------- v2.4: totems

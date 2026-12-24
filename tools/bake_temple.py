@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""Bakes the Lost Temple (v2.3): art/temple_ground.png (summer; _a autumn, _w winter), art/temple_gate.png (the same three:
-the forecourt on the farm's side), art/room_totems.png (the Hall of Totems) and art/temple.png (the lamp hall's front, the
+"""Bakes the Lost Temple (v2.3): art/temple_ground.png (summer; _a autumn, _w winter: the whole map, forecourt and all), art/room_totems.png (the Hall of Totems) and art/temple.png (the lamp hall's front, the
 keepers and stumps in the temple's own stone; tm_* in the atlas).
   python3 -I tools/bake_temple.py <project/art>
 Craftland's paving, turf and rock recoloured, and the same builders' ruins as Sunken Hollow, dry. The shapes have to stay
@@ -55,9 +54,10 @@ def cap(q, x0, y0, x1, y1, seed, w=40):                                         
         if b[3] > b[1] + 1 and b[2] > b[0] + 1: q.rectangle(b, fill=c); q.rectangle([b[0], b[1], b[2], b[1] + 1], fill=L[4])
         p += n
 
-# ================================================================ the temple, from (2824, 300)
-OX, OY, W, H = 2824, 300, 1624, 990
-yy, xx = np.mgrid[0:H, 0:W].astype('float32')
+# ================================================================ the temple's whole map, 2560 x 1792 (v3.0). Everything's
+# measured from the corner of the walled part, which is at (LX, LY) on it
+LX, LY, W, H = 700, 360, 2560, 1792
+yy, xx = np.mgrid[0:H, 0:W].astype('float32'); xx -= LX; yy -= LY
 CIR = [(434, 220), (1154, 220), (1154, 780), (434, 780)]; AX = 794; MID = 508                # the axis and the avenue's middle
 def seg(ax, ay, bx, by):
     vx, vy = bx - ax, by - ay; t = np.clip(((xx - ax) * vx + (yy - ay) * vy) / (vx * vx + vy * vy), 0, 1); return np.hypot(xx - ax - vx * t, yy - ay - vy * t)
@@ -65,16 +65,28 @@ n1, n2, n3 = noise(W, H, 90, 5), noise(W, H, 26, 6), noise(W, H, 8, 7)
 rag = (n2 - .5) * 26 + (n3 - .5) * 14
 solid = np.full((H, W), 1e9, 'float32')                                             # how far outside the paving, in px
 def add(d): global solid; solid = np.minimum(solid, d)
-add(np.maximum(np.abs(yy - MID) - 76, np.maximum(-xx, xx - 1560)))                 # the avenue
+add(np.maximum(np.abs(yy - MID) - 76, np.maximum(-(xx + 90), xx - 1560)))                 # the avenue
 add(np.maximum(np.abs(xx - AX) - 84, np.maximum(150 - yy, yy - 760)))               # the axis, lamp hall to drowned stair
 add(np.maximum(np.abs(xx - AX) - 210, np.maximum(130 - yy, yy - 236)))              # its forecourt
 add(np.hypot(xx - AX, (yy - MID) * 1.12) - 168)                                      # the altar court
 add(np.hypot(xx - 1484, yy - MID) - 128)                                            # the keepers' court
 for cx, cy in CIR:
     add(np.hypot(xx - cx, yy - cy) - 158); add(np.maximum(np.abs(xx - cx) - 46, np.maximum(min(cy, MID) - yy, yy - max(cy, MID))))
+add(np.maximum(np.abs(xx - AX) - 50, np.maximum(700 - yy, yy - 1112)))              # on down to the still pool, and round it
+PX, PY, PW, PH = AX, 1195, 230, 55
+add(np.maximum(np.abs(xx - PX) - PW - 46, np.abs(yy - PY) - PH - 44) + 8)
+add(seg(-720, 500, -470, 516) - 34); add(seg(-470, 516, -270, 508) - 40)              # the road in from the farm
+add(seg(-460, 520, -478, 720) - 26); add(seg(-478, 720, -430, 900) - 26); add(np.hypot((xx + 400) / 1.6, yy - 970) - 84)     # and the masons' yard, off it
+# how far outside anywhere you can walk (tm_d in world_temple.gd): the wood closes in from there
+walk = np.maximum(np.maximum(64 - xx, xx - 1612), np.maximum(78 - yy, yy - 982))
+def wa(d): global walk; walk = np.minimum(walk, d)
+wa(np.maximum(np.maximum(-280 - xx, xx - 80), np.maximum(300 - yy, yy - 584)))
+for q in ((-760, 500, -470, 516), (-470, 516, -270, 508)): wa(seg(*q) - 62)
+for q in ((-460, 520, -478, 720), (-478, 720, -430, 900), (AX, 900, AX, 1080)): wa(seg(*q) - 54)
+wa((np.hypot((xx + 400) / 220, (yy - 970) / 140) - 1) * 140); wa((np.hypot((xx - AX) / 440, (yy - 1195) / 180) - 1) * 180)
 def bake(sea):
     mo = MOSS[sea]; g = fill(W, H, grass * 6 + ([] if sea == '_w' else speck), mo, 2)
-    paint(g, n1 > .58, mo[1][1], .22); old = (n1 * .6 + n2 * .4 > .60) & (solid > 14); st = fill(W, H, pave, STONE, 3)
+    paint(g, n1 > .58, mo[1][1], .22); old = (n1 * .6 + n2 * .4 > .60) & (solid > 14) & (walk < 30); st = fill(W, H, pave, STONE, 3)
     g[old] = (st * .80 + np.array(mo[1][1]) * .20)[old]; paint(g, edge(old), mo[0][1], .5)       # slabs still showing through
     pm = solid + rag * .8 < 0; pa = fill(W, H, pave, PALE, 4); g[pm] = pa[pm]
     paint(g, edge(pm, 2), L[0], .75); paint(g, dn(pm, 4) & ~pm, (20, 16, 30), .38)
@@ -92,10 +104,16 @@ def bake(sea):
         ch = np.minimum(ch, np.minimum(seg(cx, cy + (112 if cy < MID else -112), cx, y), seg(cx, y, e, y)))
     paint(g, (ch < 7) & (solid < 4), L[3], .85); paint(g, (ch < 5) & (solid < 4), CARVE, .95)
     # shade: dark towards the edges of the wood, lighter down the middle
-    v = np.clip(np.minimum(yy - 60, H - yy) / 150, 0, 1) * np.clip((W - xx) / 130, 0, 1); g[..., :3] *= (.72 + .28 * v)[..., None]
-    im = Image.fromarray(np.dstack([g.clip(0, 255), np.full((H, W), 255.0)]).astype('uint8')); q = ImageDraw.Draw(im)
+    v = np.clip(1 - (walk + 30 + (n2 - .5) * 40) / 130, 0, 1); v = np.round(v * 7) / 7; g[..., :3] *= (.46 + .54 * v)[..., None]
+    # the still pool: a dressed rim, two steps down, and dark water
+    ex = np.maximum(np.abs(xx - PX) - PW, np.abs(yy - PY) - PH); nt = (np.round(xx / 40) * 40 - xx)
+    paint(g, ex < 16, L[0]); paint(g, ex < 13, L[3]); paint(g, (ex < 13) & (np.abs(nt) < 2), L[1]); paint(g, (ex > 9) & (ex < 13) & (yy < PY), L[4]); paint(g, ex < 2, L[1]); paint(g, ex < -4, L[0])
+    wt = ex < -6; dp = np.clip((-ex - 6) / 44, 0, 1) + (n2 - .5) * .3 + (n3 - .5) * .12; dp = np.floor(np.clip(dp, 0, .99) * 5).astype(int)
+    ice = [(150, 176, 206), (166, 192, 218), (182, 206, 228), (196, 216, 236), (208, 226, 242)]; deep = [(58, 98, 112), (44, 82, 100), (34, 66, 88), (26, 52, 76), (20, 42, 64)]
+    g[wt, :3] = np.array(ice if sea == '_w' else deep, 'float32')[dp[wt]]
+    im = Image.fromarray(np.dstack([g.clip(0, 255), np.full((H, W), 255.0)]).astype('uint8')); big = im; im = big.crop((LX, LY, LX + 1624, LY + 990)); q = ImageDraw.Draw(im); w0, h0 = im.size
     # the north wall, standing at three heights; the hall's front covers the middle of it
-    for x0, x1, t in ((0, 190, 0), (190, 330, 22), (330, 560, 0), (560, 1030, 0), (1030, 1200, 0), (1200, 1330, 30), (1330, 1500, 8), (1500, W, 34)):
+    for x0, x1, t in ((0, 190, 0), (190, 330, 22), (330, 560, 0), (560, 1030, 0), (1030, 1200, 0), (1200, 1330, 30), (1330, 1500, 8), (1500, w0, 34)):
         if t: im.paste(Image.new('RGBA', (x1 - x0, t), tuple(mo[1][1]) + (255,)), (x0, 0)); q.rectangle([x0, 0, x1, t], fill=tuple(int(c * .7) for c in mo[1][1]))
         cap(q, x0, t, x1, t + 14, x0 + 3); blocks(q, x0, t + 14, x1, 84, x0 % 7 + 1, mo)
     a = np.asarray(im).astype('float32').copy()
@@ -106,11 +124,11 @@ def bake(sea):
         for i in range(4):
             x = AX + s * (250 + i * 26); q.rectangle([x - 7, 40, x + 7, 60], fill=CARVE); q.rectangle([x - 3, 34, x + 3, 40], fill=CARVE); q.rectangle([x - 4, 46, x + 4, 56], fill=L[3])
     # the west wall, with the gate through it
-    for y0, y1 in ((0, 420), (596, H)): cap(q, 8, y0, 56, y1, y0 + 9, 44); q.rectangle([56, y0, 63, y1], fill=(24, 20, 34)); q.rectangle([0, y0, 7, y1], fill=(24, 20, 34))
+    for y0, y1 in ((0, 420), (596, h0)): cap(q, 8, y0, 56, y1, y0 + 9, 44); q.rectangle([56, y0, 63, y1], fill=(24, 20, 34)); q.rectangle([0, y0, 7, y1], fill=(24, 20, 34))
     blocks(q, 8, 406, 56, 436, 4, mo)
-    im.convert('RGB').quantize(255, method=Image.MEDIANCUT, dither=Image.NONE).save(A + '/temple_ground%s.png' % sea)
+    big.paste(im, (LX, LY))
 
-    # ============================================================ the forecourt, from (2548, 620), clear where the lawn is
+    # ============================================================ the forecourt, outside the gate
     w, h = 416, 420; Y, X = np.mgrid[0:h, 0:w].astype('float32'); k1, k2 = noise(w, h, 24, 8), noise(w, h, 8, 9)
     g = fill(w, h, pave, PALE, 6); d = np.maximum(np.abs(Y - 180) - 62, 26 - X); m = d + (k1 - .5) * 30 + (k2 - .5) * 12 < 0
     far = X > 276; m &= ~far | (np.abs(Y - 180) < 62); al = np.where(m, 255, 0).astype('float32')
@@ -127,7 +145,8 @@ def bake(sea):
     for (yb, xa, xb) in ((118, 14, 330), (272, 70, 330)):
         for i in range(9):
             s = a[yb + 2 * i:yb + 2 * i + 2, xa:xb]; o = s[..., 3:4] / 255.0; kk = .46 * (1 - i / 9); s[..., :3] = np.where(o > 0, s[..., :3] * (1 - kk), np.array((18, 22, 30))); s[..., 3] = np.maximum(s[..., 3], int(255 * kk))
-    Image.fromarray(a).save(A + '/temple_gate%s.png' % sea)
+    big.alpha_composite(Image.fromarray(a).crop((0, 0, 276, 420)), (LX - 276, LY + 320))
+    big.convert('RGB').quantize(255, method=Image.MEDIANCUT, dither=Image.NONE).save(A + '/temple_ground%s.png' % sea)
 for s in ('', '_a', '_w'): bake(s)
 
 # ================================================================ the Hall of Totems (one screen; the floor is 280..1000 x 300..590)
@@ -160,6 +179,9 @@ def dry(im, k=1.0):
     a = np.asarray(im).astype('float32').copy(); r, g, b = a[..., 0], a[..., 1], a[..., 2]; l = lum(a); leaf = (g > r * 1.22) & (g > b * 1.18)
     a[..., :3] = np.where(leaf[..., None], a[..., :3] * np.array((.86, .9, .8)), ramp(l * .92 * k, PALE)); return Image.fromarray(a.clip(0, 255).astype('uint8'))
 spr = {'tm_hall': dry(pc('sh_temple'), .84), 'tm_keep0': dry(pc('sh_stat0')), 'tm_keep1': dry(pc('sh_stat1')), 'tm_keep2': dry(pc('sh_stat2')), 'tm_lamp': dry(pc('sh_lamp'), 1.25)}
+u = np.asarray(spr['tm_keep2']).copy(); cy = u.shape[0] - 84                                    # the one they never finished: knees and a plinth, and a rough top
+for x in range(u.shape[1]): h = cy + (x // 4 * 7) % 11; u[:h, x, 3] = 0; u[h:h + 3, x, :3] = np.minimum(255, u[h:h + 3, x, :3] * 1.15)
+spr['tm_rough'] = Image.fromarray(u[cy:])
 for i in range(5): spr['tm_pil%d' % i] = dry(pc('sh_pil%d' % i))
 hall = np.asarray(spr['tm_hall']).copy(); print('hall', hall.shape)
 wd = max(i.width for i in spr.values()) + 4; tot = [i for i in spr if i != 'tm_hall']; sh = Image.new('RGBA', (900, spr['tm_hall'].height + 210)); sh.paste(spr['tm_hall'], (0, 0)); x = 0; rect = {'tm_hall': [0, 0, *spr['tm_hall'].size]}; y = spr['tm_hall'].height + 2
