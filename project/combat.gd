@@ -169,7 +169,7 @@ func _ready() -> void:
 			if dv.size() > 1 and dv[1] == "swing":      # low on the floor, scrolled down, halfway through a blow
 				var low: Rect2 = groom[0]
 				for gr2 in groom: if (gr2 as Rect2).get_center().y > low.get_center().y: low = gr2
-				P.pos = low.get_center(); seen.fill(0); seen_t = Vector2i(-99, -99); mine_reveal()
+				P.pos = low.get_center(); seen.fill(0); near.fill(0); seen_t = Vector2i(-99, -99); mine_reveal()
 				enemies.clear(); P.face = Vector2.RIGHT; P.swing_t = 99.0; P.swing_a = 0.0; P.swing_step = 1; P["swing_k"] = "sword"
 			cam_o = cam_target()
 			frames = 10
@@ -618,7 +618,7 @@ func gen_mine(lr: RandomNumberGenerator, big: Array) -> void:
 	gen_on = true
 	grid.resize(GW * GH); grid.fill(1)
 	groom.clear(); sroom.clear(); chests.clear(); carts.clear(); shrooms.clear(); eggs.clear(); stairs = Vector2.ZERO
-	seen.resize(GW * GH); seen.fill(0); seen_t = Vector2i(-99, -99); mm_img = null; mm_tex = null
+	seen.resize(GW * GH); seen.fill(0); near = seen.duplicate(); seen_t = Vector2i(-99, -99); mm_img = null; mm_tex = null
 	var rects: Array = []
 	var want := 32 + mini(ffloor / 6, 6)
 	for _try in 2400:
@@ -896,7 +896,7 @@ func mine_reveal() -> void:
 			var x := t.x + dx; var y := t.y + dy
 			if x < 0 or y < 0 or x >= GW or y >= GH: continue
 			if seen[y * GW + x] == 1: continue
-			seen[y * GW + x] = 1
+			seen[y * GW + x] = 1; near_add(x, y)
 			mm_img.set_pixel(x, y, Color(0.62, 0.58, 0.52, 0.95) if not tile_wall(x, y) else Color(0.16, 0.15, 0.2, 0.9))
 			mm_dirty = true
 
@@ -1057,21 +1057,25 @@ func mine_descend_now() -> void:
 	say("Floor %d" % ffloor, 2.5)
 	if ffloor % 5 == 0: say("Floor %d. Checkpoint: you can start from here next time." % ffloor, 3.5)
 
+var fog_im: Image; var fog_tx: ImageTexture; var fog_key := []
 func mine_fog() -> void:
-	# unexplored tiles are black, explored ones fade at the edge of your lantern
-	var wx0: int = maxi(0, int((cam_o.x - ARENA.position.x) / GT) - 1)
-	var wy0: int = maxi(0, int((cam_o.y - ARENA.position.y) / GT) - 1)
-	var pt := tile_of(P.pos)
-	for ty in range(wy0, mini(GH, wy0 + 26)):
-		for tx in range(wx0, mini(GW, wx0 + 44)):
-			var wr := Rect2(ARENA.position + Vector2(tx, ty) * GT, Vector2(GT, GT))
-			# (a wall's face is two cells high: once its foot is seen, so is the top of it)
-			if seen[ty * GW + tx] == 0 and not (fmode == "mine" and ty + 2 < GH and seen[(ty + 1) * GW + tx] != 0 and tile_wall(tx, ty) and tile_wall(tx, ty + 1) and not tile_wall(tx, ty + 2)):
-				draw_rect(wr, Color("030308"))
-			else:
-				var d: float = Vector2(tx - pt.x, ty - pt.y).length()
-				var a: float = clampf((d - 6.0) / 10.0, 0.0, 0.62)
-				if a > 0.02: draw_rect(wr, Color(0.01, 0.01, 0.04, a))
+	# unexplored ground is black, explored ground fades at the edge of your lantern. Worked out a value to a cell for the part on
+	# the screen, whenever you cross into a new one, and stretched: so the edge of the light is soft (v3.6; it went in square steps)
+	var pt := tile_of(P.pos); var wx0: int = int(floor((cam_o.x - ARENA.position.x) / GT)) - 2; var wy0: int = int(floor((cam_o.y - ARENA.position.y) / GT)) - 2
+	var k := [pt, wx0, wy0, hash(seen), hash(grid)]
+	if k != fog_key or fog_tx == null:
+		fog_key = k; var by := PackedByteArray(); by.resize(46 * 28 * 2); var n := 0
+		for ty in range(wy0, wy0 + 28):
+			for tx in range(wx0, wx0 + 46):
+				var a: float = 1.0
+				# (a wall's face is two cells high: once its foot is seen, so is the top of it)
+				if tx >= 0 and ty >= 0 and tx < GW and ty < GH and (seen[ty * GW + tx] != 0 or (ty + 2 < GH and seen[(ty + 1) * GW + tx] != 0 and tile_wall(tx, ty) and tile_wall(tx, ty + 1) and not tile_wall(tx, ty + 2))):
+					a = clampf((Vector2(tx - pt.x, ty - pt.y).length() - 6.0) / 10.0, 0.0, 0.62)
+				by[n] = 255; by[n + 1] = int(a * 255.0); n += 2
+		fog_im = Image.create_from_data(46, 28, false, Image.FORMAT_LA8, by); fog_im.resize(46 * 8, 28 * 8, Image.INTERPOLATE_BILINEAR)
+		if fog_tx == null: fog_tx = ImageTexture.create_from_image(fog_im)
+		else: fog_tx.update(fog_im)
+	draw_texture_rect(fog_tx, Rect2(ARENA.position + Vector2(wx0, wy0) * GT, Vector2(46, 28) * GT), false, Color(0.012, 0.012, 0.03))
 
 func draw_mine_things() -> void:
 	draw_themes()
@@ -1711,10 +1715,28 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT: Tr.finish()
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and state == "play" and not soak and not test_mode and not shot_mode: paused = true; psel = 0
 
+# dev: add --sweep to --deepshot, --mineshot, --fl or --land for the whole floor as shot_sw_X_Y.png, lit all over and with nothing
+# on top (tools/sweep_floor.sh puts them together)
+var swp_n := -1
+var t_dr := 0.0; var t_n := 0.0
+func sweep_step() -> void:
+	paused = true; msg_t = 0.0; seen.fill(1); near.fill(1)
+	var nx: int = int(ceil((ARENA.end.x + 60.0) / 1280.0)); var ny: int = int(ceil((ARENA.end.y + 60.0) / 720.0))
+	if frames % 4 == 0 and swp_n >= 0:
+		get_viewport().get_texture().get_image().save_png("res://shot_sw_%d_%d.png" % [int(cam_o.x), int(cam_o.y)])
+		if swp_n + 1 >= nx * ny: get_tree().quit(0); return
+	if frames % 4 == 0: swp_n += 1
+	cam_o = Vector2(minf(float(swp_n % nx) * 1280.0, maxf(0.0, ARENA.end.x + 60.0 - 1280.0)), minf(float(swp_n / nx) * 720.0, maxf(0.0, ARENA.end.y + 60.0 - 720.0))); queue_redraw()
+
 func _process(delta: float) -> void:
 	if soak: soak_tick()
 	if shot_mode:
 		frames += 1
+		if "--sweep" in OS.get_cmdline_user_args(): sweep_step(); return
+		if "--time" in OS.get_cmdline_user_args():      # (dev: what the ground and the dark cost to draw)
+			queue_redraw(); fog_key = [] if frames % 2 == 0 else fog_key
+			if frames == 200: print("TIME ground+dark: %.2f ms a frame of script, %.2f all told" % [t_dr / maxf(1.0, t_n), Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0]); get_tree().quit(0)
+			return
 		if frames == 20:
 			get_viewport().get_texture().get_image().save_png("res://shot.png")
 			get_tree().quit(0)
@@ -2122,7 +2144,7 @@ func cam_target() -> Vector2:
 	return Vector2(clampf(P.pos.x - 640.0, 0.0, maxf(0.0, ARENA.end.x + 60.0 - 1280.0)), clampf(P.pos.y - 360.0, 0.0, maxf(0.0, ARENA.end.y + 60.0 - 720.0)))
 
 func _draw() -> void:
-	cam_o = cam_o.lerp(cam_target(), 0.25) if cam_o.distance_to(cam_target()) < 400.0 else cam_target()
+	if swp_n < 0: cam_o = cam_o.lerp(cam_target(), 0.25) if cam_o.distance_to(cam_target()) < 400.0 else cam_target()
 	var off := Vector2.ZERO
 	if shake > 0.0 and Save.shake_on():
 		off = Vector2(rng.randf_range(-1, 1), rng.randf_range(-1, 1)) * shake * 24.0
@@ -2136,8 +2158,10 @@ func _draw() -> void:
 	var look: int = land_look()
 	if look < 0: draw_rect(ARENA, ground)
 	var hall: bool = fmode == "descent" and not gen_on
-	if look >= 0: draw_ground2(look)
+	var t0us := Time.get_ticks_usec()
 	if hall: draw_guardian_room()
+	elif look >= 0: draw_ground2(look)
+	t_dr += float(Time.get_ticks_usec() - t0us) / 1000.0; t_n += 1.0
 	if USE_ART and not hall and not gen_on and look < 0:
 		var cx := int(ARENA.position.x + 32.0 * floorf(maxf(0.0, cam_o.x - ARENA.position.x) / 32.0))
 		while cx < minf(ARENA.end.x, cam_o.x + 1320.0):
@@ -2150,44 +2174,6 @@ func _draw() -> void:
 				cy += 32
 			cx += 32
 		if fmode == "descent": draw_rect(ARENA, G.realm(ffloor).wash)
-	if gen_on and look < 0:
-		var key := dg_key()
-		var top: Color = DG_TOP.get(key, Color("1d1612"))
-		var t0: Texture2D = Art.tex("dgt0.png")
-		var t1: Texture2D = Art.tex("dgt1.png")
-		var wx0: int = maxi(0, int((cam_o.x - ARENA.position.x) / GT) - 1)
-		var wy0: int = maxi(0, int((cam_o.y - ARENA.position.y) / GT) - 1)
-		for ty in range(wy0, mini(GH, wy0 + 26)):
-			for tx in range(wx0, mini(GW, wx0 + 44)):
-				var wr := Rect2(ARENA.position + Vector2(tx, ty) * GT, Vector2(GT, GT))
-				var wall := tile_wall(tx, ty)
-				if wall and not dg_face(tx, ty):
-					draw_rect(wr, top); continue
-				var h := _dh(tx, ty)
-				var sx := 0
-				var tex: Texture2D = t0
-				if key == "st":
-					var k := ""
-					if wall:
-						var r := _dh(ty * 5 + 1, tx * 3)
-						k = "wt" if r < 0.05 else ("wb" if r < 0.09 else ("ww" if r < 0.12 else ("wa" if r < 0.15 else "w%d" % (int(r * 977.0) % 4))))
-					else:
-						k = "fc0" if h < 0.04 else ("fc1" if h < 0.065 else ("fm" if h < 0.1 else ("fb" if h < 0.115 else "f%d" % (int(h * 977.0) % 4))))
-					sx = int(DGPOS0[k])
-				else:
-					tex = t1
-					var m: Dictionary = DGM[key]
-					if wall:
-						var r2 := _dh(tx >> 1, ty * 3 + 1) if m.b else _dh(ty * 5 + 1, tx * 3)
-						var arr: Array = m.RW if (m.RW.size() > 0 and r2 < 0.14) else m.W
-						sx = int(arr[int(r2 * 977.0) % arr.size()]) + ((tx & 1) * 32 if m.b else 0)
-					else:
-						var arr2: Array = m.RF if (m.RF.size() > 0 and h < 0.05) else m.F
-						sx = int(arr2[int(h * 977.0) % arr2.size()])
-				if tex != null: draw_texture_rect_region(tex, wr, Rect2(sx, 0, 32, 32))
-				else: draw_rect(wr, top if wall else ground)
-				if not wall and tile_wall(tx, ty - 1): draw_rect(Rect2(wr.position, Vector2(GT, 10)), Color(0, 0, 0, 0.28))
-				if wall and not tile_wall(tx, ty + 1): draw_rect(Rect2(wr.position.x, wr.end.y - 3, GT, 3), Color(0, 0, 0, 0.35))
 	if look < 0:
 		for pl in plateaus:
 			draw_rect(pl, Color(1, 1, 1, 0.16)); draw_rect(Rect2(pl.position.x, pl.end.y - 10, pl.size.x, 10), Color(0, 0, 0, 0.4))
@@ -2249,10 +2235,10 @@ func _draw() -> void:
 			"beam": draw_line(f.pos, f.to, Color(f.col, 0.8 * (1.0 - k)), 5.0 * (1.0 - k) + 1.0)
 			"ring":
 				draw_arc(f.pos, f.r * (0.3 + 0.7 * k), 0.0, TAU, 24, Color(f.col, (1.0 - k) * 0.9), 3.0 * (1.0 - k) + 1.0)
-	if cave() and seen.size() == GW * GH: mine_fog()
+	if cave() and seen.size() == GW * GH and swp_n < 0: t0us = Time.get_ticks_usec(); mine_fog(); t_dr += float(Time.get_ticks_usec() - t0us) / 1000.0
 	draw_set_transform(Vector2.ZERO)
 	Art.base_xf = Transform2D.IDENTITY
-	draw_hud()
+	if swp_n < 0: draw_hud()
 
 
 
@@ -2290,7 +2276,7 @@ func gen_descent(lr: RandomNumberGenerator, big: Array) -> void:
 	gen_on = true
 	grid.resize(GW * GH); grid.fill(1)
 	groom.clear(); sroom.clear(); chests.clear(); carts.clear(); shrooms.clear(); eggs.clear(); crates.clear(); gates.clear()
-	seen.resize(GW * GH); seen.fill(0); seen_t = Vector2i(-99, -99); mm_img = null; mm_tex = null
+	seen.resize(GW * GH); seen.fill(0); near = seen.duplicate(); seen_t = Vector2i(-99, -99); mm_img = null; mm_tex = null
 	deep_kind = DEEP_KINDS[(ffloor - 1) % DEEP_KINDS.size()]
 	var rects: Array = []
 	var pockets: Array = []     # side rooms for ore and treasure (part of rects)
@@ -2530,51 +2516,20 @@ func draw_deep_hud() -> void:
 			draw_colored_polygon(pts, Color("7aff9a"))
 			draw_polyline(PackedVector2Array([pts[0], pts[1], pts[2], pts[0]]), Color(0, 0, 0, 0.6), 2.0)
 
-# ---- web dungeon tilesets: Cinder Stair sheet (dgt0) and the realm mosaic (dgt1)
-const DGPOS0 := {"f0": 0, "f1": 32, "f2": 64, "f3": 96, "fc0": 128, "fc1": 160, "fm": 192, "fb": 224, "w0": 256, "w1": 288, "w2": 320, "w3": 352, "wt": 384, "wb": 416, "ww": 448, "wa": 480}
-const DGM := {"dr": {"F": [0, 32, 64, 96], "RF": [128, 160, 192, 224], "W": [256, 288, 320, 352], "RW": [384, 416, 448, 480], "b": false},
-	"ro": {"F": [512, 544, 576, 608, 640], "RF": [672, 704, 736], "W": [768, 800, 832, 864], "RW": [896, 928, 960, 992], "b": false},
-	"em": {"F": [1024, 1056, 1088, 1120, 1152, 1184], "RF": [1216, 1248], "W": [1280, 1312, 1344, 1376], "RW": [1408, 1440, 1472, 1504], "b": false},
-	"ec": {"F": [1536, 1568, 1600, 1632], "RF": [1664], "W": [1696, 1760], "RW": [1824, 1888], "b": true},
-	"ic": {"F": [1952, 1984, 2016, 2048], "RF": [], "W": [2080], "RW": [2144, 2208], "b": true},
-	"ar": {"F": [2272, 2304, 2336, 2368, 2400, 2432], "RF": [], "W": [2464, 2528], "RW": [2592, 2656], "b": true},
-	"sg": {"F": [2720, 2752, 2784, 2816], "RF": [], "W": [2848, 2880, 2912, 2944], "RW": [2976, 3008, 3040, 3072], "b": false}}
-const DG_TOP := {"st": Color("1d1612"), "dr": Color("0b1a1c"), "ro": Color("150f08"), "em": Color("120a09"), "ec": Color("0b0912"), "ic": Color("0c1822"), "sg": Color("0a1816"), "ar": Color("0a0c1c")}
-
 func dg_key() -> String:
 	if fmode == "descent": return ["st", "dr", "ro", "em", "ic", "sg", "ar", "ec"][((maxi(ffloor, 1) - 1) / 5) % 8]
 	if fmode == "land": return ["ic", "em", "ro", "st", "ro"][clampi(ffloor, 0, 4)]
 	return "st"
 
-# a wall cell shows its stone face when any neighbour is floor; deeper rock is drawn as the realm's dark top colour
-func dg_face(tx: int, ty: int) -> bool:
-	for dy in [-1, 0, 1]:
-		for dx in [-1, 0, 1]:
-			var x: int = tx + dx; var y: int = ty + dy
-			if x >= 0 and y >= 0 and x < GW and y < GH and not tile_wall(x, y): return true
-	return false
-
 func _dh(a: int, b: int) -> float:
 	return float(((a * 73856093) ^ (b * 19349663)) & 0xffff) / 65535.0
-
-# the realm's own floor and wall tiles, for a room that isn't made of cells: the guardians' (v2.7)
-func dg_tile(key: String, tx: int, ty: int, wall: bool) -> Array:
-	var h := _dh(tx, ty); var r := _dh(ty * 5 + 1, tx * 3)
-	if key == "st":
-		if wall: return ["dgt0.png", int(DGPOS0["w%d" % (int(r * 977.0) % 4)])]
-		return ["dgt0.png", int(DGPOS0["fc0" if h < 0.04 else ("fc1" if h < 0.065 else "f%d" % (int(h * 977.0) % 4))])]
-	var m: Dictionary = DGM[key]
-	if wall:
-		if m.b: r = _dh(tx >> 1, ty * 3 + 1)
-		return ["dgt1.png", int(m.W[int(r * 977.0) % m.W.size()]) + ((tx & 1) * 32 if m.b else 0)]
-	var a: Array = m.RF if (m.RF.size() > 0 and h < 0.03) else (m.F if h > 0.90 else (m.F as Array).slice(0, 2))      # the quiet ones mostly: this is a floor to fight on
-	return ["dgt1.png", int(a[int(h * 977.0) % a.size()])]
 
 # the ground of the Old Mine and the outer lands (v2.8): lands.png from tools/bake_lands.py, a row for each of LOOKS
 const LOOKS := ["mine1", "mine2", "mine3", "frost", "dunes", "fen", "peaks", "quarry"]
 func land_look() -> int:
 	if fmode == "land": return 3 + clampi(ffloor, 0, 4)
 	if fmode == "mine": return 2 if ffloor >= 20 else (1 if ffloor >= 10 else 0)
+	if fmode == "descent": return 8 + (maxi(ffloor, 1) - 1) / 5 % 8      # (v3.6: descent.png, a row for each of dg_key)
 	return -1
 
 # a cell is rock: outside the grid all of it is, and a room with no grid is open right to its edges
@@ -2603,32 +2558,49 @@ func lg_lay() -> void:
 			lg_bits[n] = b; n += 1
 
 func draw_ground2(look: int) -> void:
-	var t: Texture2D = Art.tex("lands.png"); var o := ARENA.position; var v: float = float(look) * 128.0
+	var t: Texture2D = Art.tex("lands.png" if look < 8 else "descent.png"); var o := ARENA.position; var v: float = float(look % 8) * 128.0
 	var x0 := int(floor((cam_o.x - o.x) / GT)) - 1; var y0 := int(floor((cam_o.y - o.y) / GT)) - 1; var deepc := Color(0.62, 0.62, 0.68) if fmode == "land" else Color(0.42, 0.42, 0.46)
 	lg_lay()
-	var w := GW + 8; var mine: bool = fmode == "mine" and seen.size() == GW * GH
+	# (the Descent, v3.6: no small floor at the start of a row; its floors are 256 square, from x 448, so nothing comes round again in one room)
+	var de: bool = look >= 8; var u0: float = 0.0 if de else 128.0; var fo := Vector2(448.0 + float(look % 2) * 256.0, float((look - 8) / 2) * 256.0) if de else Vector2(0, v); var fm: int = 15 if de else 7
+	var w := GW + 8; var mine: bool = fmode in ["mine", "descent"] and gen_on and seen.size() == GW * GH
 	for ty in range(y0, y0 + 26):
 		for tx in range(x0, x0 + 43):
 			var b: int = 1
 			if tx >= -4 and ty >= -4 and tx < GW + 4 and ty < GH + 4: b = lg_bits[(ty + 4) * w + tx + 4]
 			if mine:      # only dark past the edge of the mine, or where nobody's been
 				if tx < 0 or ty < 0 or tx >= GW or ty >= GH: continue
-				if seen[ty * GW + tx] == 0 and b & 7 != 5: continue
+				if near[ty * GW + tx] == 0: continue
 			var wr := Rect2(o + Vector2(tx, ty) * GT, Vector2(GT, GT)); var sx: float = (tx & 7) * 16.0; var sy: float = (ty & 7) * 16.0
 			if b & 1:
-				if b & 2: draw_texture_rect_region(t, wr, Rect2(256.0 + sx, v + 12.0, 16, 16)); continue
-				draw_texture_rect_region(t, wr, Rect2(128.0 + sx, v + sy, 16, 16), Color.WHITE if b & 8 else deepc)
-				if b & 4: draw_texture_rect_region(t, Rect2(wr.position + Vector2(0, 8), Vector2(GT, 24)), Rect2(256.0 + sx, v, 16, 12))
+				if b & 2: draw_texture_rect_region(t, wr, Rect2(u0 + 128.0 + sx, v + 12.0, 16, 16)); continue
+				draw_texture_rect_region(t, wr, Rect2(u0 + sx, v + sy, 16, 16), Color.WHITE if b & 8 else deepc)
+				if b & 4: draw_texture_rect_region(t, Rect2(wr.position + Vector2(0, 8), Vector2(GT, 24)), Rect2(u0 + 128.0 + sx, v, 16, 12))
 				continue
-			draw_texture_rect_region(t, wr, Rect2(sx, v + sy, 16, 16))
+			draw_texture_rect_region(t, wr, Rect2(fo + Vector2(tx & fm, ty & fm) * 16.0, Vector2(16, 16)))
 			if b == 0: continue
 			var h: float = float(int(_dh(tx, ty) * 977.0) % 4) * 16.0
 			if b & 2: draw_rect(Rect2(wr.position, Vector2(GT, 6)), Color(0, 0, 0, 0.42)); draw_rect(Rect2(wr.position + Vector2(0, 6), Vector2(GT, 6)), Color(0, 0, 0, 0.20))
-			if b & 4: draw_texture_rect_region(t, wr, Rect2(384.0 + h, v, 16, 16))
-			if b & 8: draw_texture_rect_region(t, wr, Rect2(448.0 + h, v, 16, 16))
-			if b & 16: draw_texture_rect_region(t, wr, Rect2(384.0 + h, v + 16.0, 16, 16))
-			if b & 32: draw_texture_rect_region(t, wr, Rect2(480, v + 16.0, 16, 16))
-			if b & 64: draw_texture_rect_region(t, wr, Rect2(496, v + 16.0, 16, 16))
+			if b & 4: draw_texture_rect_region(t, wr, Rect2(u0 + 256.0 + h, v, 16, 16))
+			if b & 8: draw_texture_rect_region(t, wr, Rect2(u0 + 320.0 + h, v, 16, 16))
+			if b & 16: draw_texture_rect_region(t, wr, Rect2(u0 + 256.0 + h, v + 16.0, 16, 16))
+			if b & 32: draw_texture_rect_region(t, wr, Rect2(u0 + 352.0, v + 16.0, 16, 16))
+			if b & 64: draw_texture_rect_region(t, wr, Rect2(u0 + 368.0, v + 16.0, 16, 16))
+	if de:
+		# a seal cut into the floor of any room big enough to want one, and what's collected in the corners
+		if gen_on:
+			for gr in groom:
+				var c: Vector2 = (gr as Rect2).get_center()
+				if minf(gr.size.x, gr.size.y) < 430.0 or tile_wall(tile_of(c).x, tile_of(c).y): continue
+				draw_seal(look, c, 0.85)
+		for ty in range(maxi(0, y0), mini(GH, y0 + 26)):
+			for tx in range(maxi(0, x0), mini(GW, x0 + 43)):
+				var b: int = lg_bits[(ty + 4) * w + tx + 4]
+				if b & 1 or b & 14 == 0 or (mine and seen[ty * GW + tx] == 0): continue
+				var h: float = _dh(tx * 3 + 1, ty * 5 + 2)
+				if h > 0.13: continue
+				var k: int = int(h * 9973.0) % 6
+				draw_texture_rect_region(t, Rect2(o + Vector2(tx, ty) * GT + Vector2(-16.0 + (14.0 if b & 4 else 0.0) - (14.0 if b & 8 else 0.0), -14.0), Vector2(64, 48)), Rect2(384.0 + float(k % 2) * 32.0, v + float(k / 2) * 24.0, 32, 24))
 	# high ground: its own step of rock all round it, lit along the lip
 	for pl in plateaus:
 		draw_rect(pl, Color(1.0, 1.0, 0.95, 0.10))
@@ -2639,6 +2611,15 @@ func draw_ground2(look: int) -> void:
 			if e > o.x + 8.0 and e < ARENA.end.x - 8.0: draw_rect(Rect2(e, pl.position.y, 4, pl.size.y - 24.0), Color(0, 0, 0, 0.45)); draw_rect(Rect2(e - 2.0, pl.position.y, 2, pl.size.y - 24.0), Color(1, 1, 1, 0.35))
 	for g in ledges: land_face(t, g, v); draw_rect(Rect2(g.position.x, g.end.y, g.size.x, 8), Color(0, 0, 0, 0.35)); draw_rect(Rect2(g.position.x, g.end.y - 2.0, g.size.x, 2), Color(0, 0, 0, 0.5))
 
+func draw_seal(look: int, c: Vector2, a: float) -> void:
+	draw_texture_rect_region(Art.tex("descent.png"), Rect2(c - Vector2(192, 192), Vector2(384, 384)), Rect2(960.0 + float(look % 2) * 192.0, float((look - 8) / 2) * 192.0, 192, 192), Color(1, 1, 1, a))
+
+# what's been seen, and a cell more all round: the dark has to have something to fade out over (mine_reveal adds to it as you go)
+var near := PackedByteArray()
+func near_add(tx: int, ty: int) -> void:
+	for y in range(maxi(0, ty - 2), mini(GH, ty + 2)):
+		for x in range(maxi(0, tx - 1), mini(GW, tx + 2)): near[y * GW + x] = 1
+
 # a strip of wall face to fit a rect, from its top down
 func land_face(t: Texture2D, r: Rect2, v: float) -> void:
 	var x := r.position.x; var hh: float = minf(56.0, r.size.y)
@@ -2647,31 +2628,12 @@ func land_face(t: Texture2D, r: Rect2, v: float) -> void:
 		draw_texture_rect_region(t, Rect2(x, r.position.y, w, hh), Rect2(256.0 + u * 0.5, v, w * 0.5, hh * 0.5)); x += w
 
 func draw_guardian_room() -> void:
-	var key := dg_key(); var o := ARENA.position
-	draw_rect(ARENA.grow(700), DG_TOP.get(key, Color("1d1612")))
-	var nx := int(ceil(ARENA.size.x / 32.0)); var ny := int(ceil(ARENA.size.y / 32.0))
-	for ty in range(-2, ny + 2):
-		for tx in range(-2, nx + 2):
-			var at := o + Vector2(tx, ty) * 32.0
-			var wall: bool = tx < 0 or ty < 0 or at.x >= ARENA.end.x - 1.0 or at.y >= ARENA.end.y - 1.0
-			var q: Array = dg_tile(key, tx + 90, ty + 40, wall); var t: Texture2D = Art.tex(q[0])
-			var sz := Vector2(32, 32)
-			if not wall: sz = Vector2(minf(32.0, ARENA.end.x - at.x), minf(32.0, ARENA.end.y - at.y))
-			elif tx >= nx or ty >= ny or tx < 0 or ty < 0: at = Vector2(ARENA.end.x + float(tx - nx) * 32.0 if tx >= nx else at.x, ARENA.end.y + float(ty - ny) * 32.0 if ty >= ny else at.y)
-			if t != null: draw_texture_rect_region(t, Rect2(at, sz), Rect2(q[1], 0, sz.x, sz.y))
-	var dim: float = {"ec": 0.34, "ic": 0.20, "sg": 0.22, "dr": 0.12}.get(key, 0.0)
-	if dim > 0.0: draw_rect(ARENA, Color(0.03, 0.02, 0.07, dim))
+	var o := ARENA.position; draw_ground2(land_look())
 	# the walls stand over the floor: shadow under the top one, and down the left
 	for i in 3: draw_rect(Rect2(o, Vector2(ARENA.size.x, 22.0 - float(i) * 7.0)), Color(0, 0, 0, 0.16)); draw_rect(Rect2(o, Vector2(14.0 - float(i) * 4.0, ARENA.size.y)), Color(0, 0, 0, 0.12))
 	draw_rect(Rect2(o - Vector2(0, 4), Vector2(ARENA.size.x, 4)), Color(0, 0, 0, 0.45)); draw_rect(Rect2(o.x, ARENA.end.y, ARENA.size.x, 4), Color(1, 1, 1, 0.10))
-	# the ring it was set to guard, cut into the floor in its own colour
-	var c: Color = EL_COL[int(boss_info.get("el", 0))]; var m := ARENA.get_center(); var up: float = 0.55 + 0.2 * sin(float(Time.get_ticks_msec()) / 700.0)
-	for rr in [[206.0, 5.0], [186.0, 2.0], [118.0, 3.0]]: draw_arc(m, rr[0] + 2.0, 0, TAU, 72, Color(0, 0, 0, 0.35), rr[1] + 2.0); draw_arc(m, rr[0], 0, TAU, 72, Color(c, up * 0.6), rr[1])
-	for i in 16:
-		var a: float = float(i) * TAU / 16.0; var v := Vector2.from_angle(a)
-		if i % 4 == 0: draw_line(m + v * 122.0, m + v * 184.0, Color(c, up * 0.5), 3.0)
-		var g := m + v.rotated(TAU / 32.0) * 152.0
-		draw_polyline(PackedVector2Array([g + v * 9.0, g + v.orthogonal() * 7.0, g - v * 9.0, g - v.orthogonal() * 7.0, g + v * 9.0]), Color(c, up * 0.6), 2.0)
+	# the seal it was set to guard, waking and settling (faint: the warnings on the floor have to be the brightest thing there)
+	draw_seal(land_look(), ARENA.get_center(), 0.42 + 0.12 * sin(float(Time.get_ticks_msec()) / 700.0))
 
 # an arrow, a spirit's card, or whatever's coming the other way
 func draw_shot(p: Dictionary) -> void:
@@ -2805,8 +2767,8 @@ func draw_minimap() -> void:
 	if not gen_on or GW <= 40 or mm_img == null: return
 	if mm_tex == null: mm_tex = ImageTexture.create_from_image(mm_img); mm_dirty = false
 	elif mm_dirty: mm_tex.update(mm_img); mm_dirty = false
-	var mr := Rect2(1268.0 - float(GW) * MM, 64, float(GW) * MM, float(GH) * MM)
-	draw_rect(mr.grow(3), Color(0, 0, 0, 0.65))
+	var mr := Rect2(1268.0 - float(GW) * MM, 82, float(GW) * MM, float(GH) * MM)
+	Art.panel(self, mr.grow(9), 0.92, false)
 	draw_texture_rect(mm_tex, mr, false)
 	var k: float = MM / GT
 	for e in enemies:
@@ -2875,7 +2837,7 @@ func draw_hud() -> void:
 		if elem_ok(i): ne += 1
 	if ne > 0:
 		# the elements sit under the hearts, clear of the hotbar along the bottom
-		Art.panel(self, Rect2(12, 62, 64 + ne * 40 + 300, 46), 0.86, false)
+		Art.panel(self, Rect2(12, 62, 46 + ne * 40 + Art.tw(f, "%s: %s" % [EL_NAME[elem], EL_FX[elem]], 16), 46), 0.86, false)
 		var k := 0
 		for i in 4:
 			if not elem_ok(i): continue
@@ -2900,8 +2862,8 @@ func draw_hud() -> void:
 	if msg_t > 0.0:
 		var mw: float = minf(Art.tw(f, msg, 22) + 48.0, 1100.0)
 		var ma: float = clampf(msg_t * 3.0, 0.0, 1.0)
-		Art.panel(self, Rect2(640 - mw * 0.5, 84, mw, 44), 0.9 * ma)
-		Art.ds(self, f, Vector2(640 - mw * 0.5, 114), msg, HORIZONTAL_ALIGNMENT_CENTER, mw, 22, Color(Art.UI_INK, ma))
+		Art.panel(self, Rect2(640 - mw * 0.5, 114, mw, 44), 0.9 * ma)
+		Art.ds(self, f, Vector2(640 - mw * 0.5, 144), msg, HORIZONTAL_ALIGNMENT_CENTER, mw, 22, Color(Art.UI_INK, ma))
 	if state != "play": draw_results()
 	if paused: draw_pause()
 
@@ -3479,8 +3441,28 @@ func run_tests() -> void:
 	for li in G.LANDS.size(): fmode = "land"; ffloor = li; if LOOKS[land_look()] != String(G.LANDS[li].id): lands_ok = false
 	fmode = "descent"; var dl: int = land_look(); fmode = fm0; ffloor = ff0
 	lg_key = []; lg_lay(); check("the ground is worked out once for a grid", lg_bits.size() == (GW + 8) * (GH + 8) and lg_key.size() == 5)
-	check("three mine depths and five lands, each its own look, the Descent keeps its own", seen_l.size() == 8 and lands_ok and dl == -1)
-	G.start_fight("mine", 3); _reset()
+	check("three mine depths and five lands, each its own look, the Descent keeps its own", seen_l.size() == 8 and lands_ok and dl >= 8)
+	# v3.6: the eight realms of the Descent have ground of their own too
+	var dt: Texture2D = Art.tex("descent.png"); var dset := {}; var dkey := true
+	fmode = "descent"
+	for i in 40: ffloor = i + 1; dset[land_look()] = true; dkey = dkey and ["st", "dr", "ro", "em", "ic", "sg", "ar", "ec"][land_look() - 8] == dg_key()
+	fmode = fm0; ffloor = ff0
+	check("eight realms, eight kinds of ground, in the order the floors go", dset.size() == 8 and dkey and dt.get_size() == Vector2(1344, 1024))
+	var pink := 0; var holes := 0
+	for tq in [dt, lt]:
+		var im: Image = tq.get_image()
+		if im.is_compressed(): im.decompress()
+		for y in range(0, im.get_height(), 2):
+			for x in range(0, im.get_width(), 2):
+				var pc := im.get_pixel(x, y)
+				if pc.a > 0.5 and pc.r > 0.9 and pc.b > 0.9 and pc.g < 0.2: pink += 1
+				if tq == dt and x >= 448 and x < 960 and pc.a < 1.0: holes += 1
+	check("no unpainted squares anywhere in the dungeon's ground", pink == 0 and holes == 0)
+	G.start_fight("mine", 3); _reset(); seen_t = Vector2i(-99, -99); mine_reveal(); var nr := true; var nw := 0
+	for i in self.seen.size():
+		if self.seen[i] != 0 and near[i] == 0: nr = false
+		if near[i] != 0 and self.seen[i] == 0: nw += 1
+	check("the ground goes a cell past what's been seen, for the dark to fade over", nr and nw > 0 and near.size() == self.seen.size())
 	rocks[0].hp = 1.0; hit_rock(rocks[0], 1.0)
 	check("breaking a rock gives ore", ore_got >= 1)
 	G.s.creative = true

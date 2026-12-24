@@ -1417,7 +1417,7 @@ func find_target() -> Dictionary:
 		var bid: String = String(bb.get("id", ""))
 		if (bid == "barn" or bid == "stable") and bld_up(bb):
 			list.append({"id": "door:" + bid, "pos": bat(bb) + Vector2(0, 30), "r": 70.0, "label": "Go into the %s" % ROOMS[bid].n})
-	if G.fest_key() != "": list.append({"id": "vesper", "pos": FEST_POS + Vector2(140, 30), "r": 70.0, "label": "Vesper the travelling merchant"})
+	if G.fest_key() != "": list.append({"id": "vesper", "pos": FEST_POS + Vector2(92, 30), "r": 70.0, "label": "Vesper the travelling merchant"})
 	if G.fest_key() != "": list.append({"id": "fest", "pos": FEST_POS, "r": 90.0, "label": "%s stall%s" % [G.FEST[G.fest_key()].n, " (done)" if G.fest_done() else ""]})
 	for bi in BRAZIERS.size():
 		list.append({"id": "braz:%d" % bi, "pos": BRAZIERS[bi] + Vector2(0, 36), "r": 70.0, "label": ("The %s brazier burns" % G.EL_NAME[bi]) if G.braz_lit(bi) else ("Light the %s brazier" % G.EL_NAME[bi] if G.s.elems[bi] else "A cold brazier (wake the %s circle)" % G.EL_NAME[bi])})
@@ -4102,9 +4102,9 @@ func draw_festival() -> void:
 	if not Rect2(cam.position - Vector2(760, 440), Vector2(1520, 880)).has_point(FEST_POS): return
 	Art.piece(self, "a9_stall", FEST_POS + Vector2(0, 20), 1.6)
 	var f2: Font = ThemeDB.fallback_font
-	Art.person(self, "hl_F121", FEST_POS + Vector2(140, 38), Vector2.LEFT, false, float(Time.get_ticks_msec()))
-	Art.ds(self, f2, FEST_POS + Vector2(100, -10), "Vesper", HORIZONTAL_ALIGNMENT_CENTER, 80, 11, Color(1, 1, 1, 0.85))
-	Art.ds(self, f2, FEST_POS + Vector2(-110, -70), String(G.FEST[G.fest_key()].n), HORIZONTAL_ALIGNMENT_CENTER, 220, 16, Color("ffe08a"))
+	Art.person(self, "hl_F121", FEST_POS + Vector2(92, 38), Vector2.LEFT, false, float(Time.get_ticks_msec()))
+	Art.ds(self, f2, FEST_POS + Vector2(52, -10), "Vesper", HORIZONTAL_ALIGNMENT_CENTER, 80, 11, Color(1, 1, 1, 0.85))
+	Art.otext(self, f2, FEST_POS + Vector2(0, -92), String(G.FEST[G.fest_key()].n), 16, Color("ffe08a"), 220.0)
 
 func draw_glade_gate() -> void:
 	if not Rect2(cam.position - Vector2(760, 440), Vector2(1520, 880)).has_point(GLADE_DOOR): return
@@ -4803,15 +4803,15 @@ func kitchen_menu() -> void:
 			for it in d.need: need += "%d %s, " % [int(d.need[it]), G.item_name(it).to_lower()]
 			need = need.trim_suffix(", ").strip_edges()
 			if not G.dish_unlocked(k):
-				shut.append({"label": "%s - learned at %s" % [d.n, G.dish_why(k)], "id": "x"})
+				shut.append({"label": "%s  (learned at %s)" % [d.n, G.dish_why(k)], "id": "__x:" + k})
 			elif not G.dish_can_cook(k):
-				short.append({"label": "%s  (%s) - short of something" % [d.n, need], "id": "x"})
+				short.append({"label": "%s  short  (%s)" % [d.n, need], "id": "__s:" + k})
 			else:
-				ready.append({"label": "Cook %s  (%s) +%d energy" % [d.n, need, int(d.en)], "id": "c:" + k})
+				ready.append({"label": "%s  +%d energy  (%s)" % [d.n, int(d.en), need], "id": "c:" + k})
 		out.append_array(ready); out.append_array(short); out.append_array(shut)
 		out.append({"label": "Craft sprinkler  3 ore, 40g", "id": "sprinkler"})
 		out.append({"label": "Craft animal feed x10  (2 turnips)", "id": "feed"})
-		out.append({"label": "Craft a mine cart  (4 ore, 80g)  have %d" % int(G.s.get("cart_items", 0)), "id": "mcart"})
+		out.append({"label": "Craft a mine cart  4 ore, 80g  (have %d)" % int(G.s.get("cart_items", 0)), "id": "mcart"})
 		return out, func(i):
 		if i.begins_with("c:"): toast(G.dish_cook(i.substr(2)), 1.8)
 		elif i == "sprinkler":
@@ -4824,7 +4824,8 @@ func kitchen_menu() -> void:
 		elif i == "mcart":
 			if G.s.ore >= 4 and G.s.gold >= 80: G.s.ore -= 4; G.s.gold -= 80; G.s.cart_items = int(G.s.get("cart_items", 0)) + 1; toast("Crafted a mine cart. In the mine press C to place it.", 2.5)
 			else: toast("Needs 4 ore and 80g.", 1.4)
-		elif i == "x": toast("Get to know them better to learn that recipe.", 1.8))
+		elif i.begins_with("__s:"): toast("You're short of something for that.", 1.8)
+		elif i.begins_with("__x:"): toast("Get to know them better to learn that recipe.", 1.8))
 
 func shop_menu() -> void:
 	var shi: Array = [{"label": "Buy seeds", "id": "seeds"}, {"label": "Animals and feed", "id": "animals"}, {"label": "Summonforge card packs  %dg" % Cl.PACK_COST, "id": "packs"}]
@@ -4889,9 +4890,9 @@ func shop_seeds() -> void:
 	var current_season := G.season()
 	for c in G.CROP_ORDER:
 		if current_season in G.CROPS[c].se:
-			its.append({"label": "%s seeds  %dg   (have %d)" % [c, G.seed_cost(c), int(G.s.seeds.get(c, 0))], "id": c})
+			its.append({"label": "%s seeds  %dg   (have %d)" % [String(c).capitalize(), G.seed_cost(c), int(G.s.seeds.get(c, 0))], "id": c})
 		else:
-			its.append({"label": "%s seeds  %dg  (out of season)" % [c, G.seed_cost(c)], "id": "__oos_" + c})
+			its.append({"label": "%s seeds  %dg  (out of season)" % [String(c).capitalize(), G.seed_cost(c)], "id": "__oos_" + c})
 	its.append({"label": "Scarecrow  %dg   (have %d)" % [G.SCARE_COST, int(G.s.seeds.get("scarecrow", 0))], "id": "scarecrow"})
 	its.append({"label": "Sprinkler  150g + 1 ore   (have %d)" % int(G.s.seeds.get("sprinkler", 0)), "id": "sprinkler"})
 	its.append({"label": "Crab pot  %dg   (have %d)" % [G.POT_COST, int(G.s.seeds.get("crab_pot", 0))], "id": "crab_pot"})
@@ -4946,7 +4947,7 @@ func shop_seeds() -> void:
 			G.s.gold -= G.seed_cost(c); G.inv_add("seeds", c)
 			menu_title = "Marta's stall   Gold: %d" % G.s.gold
 			for it in menu_items:
-				if it.id == c: it.label = "%s seeds  %dg   (have %d)" % [c, G.seed_cost(c), int(G.s.seeds.get(c, 0))]
+				if it.id == c: it.label = "%s seeds  %dg   (have %d)" % [String(c).capitalize(), G.seed_cost(c), int(G.s.seeds.get(c, 0))]
 			toast("Bought 1 %s seed." % c, 1.0)
 		else:
 			toast("Not enough gold.", 1.2)
@@ -4955,16 +4956,16 @@ func shop_seeds() -> void:
 # what Brann is paying for ore right now, as the day's sales push down his price
 func ore_rate_note() -> String:
 	var sold: int = G.ore_sold_today()
-	if sold < 10: return "30g each for %d more today, then 15g" % (10 - sold)
-	if sold < 20: return "15g each for %d more today, then 5g" % (20 - sold)
+	if sold < 10: return "30g each for %d more, then 15g" % (10 - sold)
+	if sold < 20: return "15g each for %d more, then 5g" % (20 - sold)
 	return "5g each: Brann's full up today"
 
 func smith_menu() -> void:
 	var fc: int = 300 * (int(G.s.forge) + 1)
 	var pc: int = 250 * (int(G.s.plate) + 1)
 	var its: Array = [
-		{"label": "Sell ore: %d for %dg   (%s)" % [G.s.ore, G.ore_value(int(G.s.ore)), ore_rate_note()], "id": "ore"},
-		{"label": "Sell bars: %d for %dg   (a bar counts as 3 ore)" % [int(G.s.get("bars", 0)), G.bar_value(int(G.s.get("bars", 0)))], "id": "bars"},
+		{"label": "Sell %d ore  %dg   (%s)" % [G.s.ore, G.ore_value(int(G.s.ore)), ore_rate_note()], "id": "ore"},
+		{"label": "Sell %d bars  %dg   (3 ore each)" % [int(G.s.get("bars", 0)), G.bar_value(int(G.s.get("bars", 0)))], "id": "bars"},
 		{"label": "Buy 10 stone  %dg   (have %d)" % [10 * G.STONE_PRICE, G.stone()], "id": "stone10"},
 		{"label": "Buy 50 stone  %dg" % [50 * G.STONE_PRICE], "id": "stone50"},
 		{"label": ("Whetstone +5%% damage  %dg  (rank %d/5)" % [fc, G.s.forge]) if G.s.forge < 5 else "Whetstone (max)", "id": "forge"},
@@ -5018,7 +5019,7 @@ func mount_mult() -> float:
 	if mounted < 0 or mounted >= G.s.herd.size(): return 1.0
 	return float(G.ANIMALS[G.s.herd[mounted].k].get("ride", 1.0))
 
-const FEST_POS := Vector2(1400, 2560)   # v0.57: the east half of the Square
+const FEST_POS := Vector2(1090, 2570)   # v3.6: the west half of the Square (it stood right on top of the daily stall)
 const RUINS_POS := Vector2(6340, 4180)    # cut into the ravine's west wall, off the Gate Court (240px+ from the gate)
 const GLADE_DOOR := Vector2(230, 900)
 const ORCHARD_DOOR := Vector2(240, 1140)
@@ -6317,7 +6318,7 @@ func bag_items() -> Array:
 		if k.begins_with("roe_"): icon = "f_i_roe"
 		elif k.begins_with("aged_roe_"): icon = "f_i_aroe"
 		out.append({"n": G.item_name(k), "c": n2, "icon": icon, "sub": "", "id": k})
-	if int(G.s.ore) > 0: out.append({"n": "Ore", "c": int(G.s.ore), "icon": "", "sub": "", "ore": true})
+	if int(G.s.ore) > 0: out.append({"n": "Ore", "c": int(G.s.ore), "icon": "th_ore", "sub": "", "ore": true})
 	if G.stone() > 0: out.append({"n": "Stone", "c": G.stone(), "icon": "g_m_stone", "sub": "", "stone": true})
 	if int(G.s.feed) > 0: out.append({"n": "Animal feed", "c": int(G.s.feed), "icon": "tf_feed", "sub": "", "feed": true})
 	for it in out: it["cat"] = item_cat(it)
@@ -6531,7 +6532,7 @@ func draw_bag(o: Vector2, f: Font) -> void:
 	if G.pack_open() < 40:
 		var lr0: Rect2 = inv_rect(30)
 		var lrr := Rect2(o + lr0.position + Vector2(2 * INV_P, 16), Vector2(6 * INV_P - 6, 28))
-		draw_rect(lrr, Color(0.05, 0.08, 0.08, 0.9)); draw_rect(lrr, Color(Art.UI_BRASS, 0.6), false, 1.5)
+		Art.panel(self, lrr.grow(3), 1.0, false)
 		Art.ds(self, f, lrr.position + Vector2(0, 19), "Row 4 locked  ·  Marta at the general store sells it for %dg" % G.ROW4_COST, HORIZONTAL_ALIGNMENT_CENTER, lrr.size.x, 13, Art.UI_INK)
 	# trash and sort
 	var tr := Rect2(o + inv_rect(INV_TRASH).position, inv_rect(INV_TRASH).size)
@@ -6698,7 +6699,7 @@ func pg_icon(f: Font, it: Dictionary, c: Vector2, sc: float) -> void:
 	var tint := Color(1, 1, 1, 0.35) if bool(it.get("dim", false)) else Color.WHITE
 	if String(it.get("animal", "")) != "":
 		Art.animal(self, String(it.animal), c + Vector2(0, 18.0 * sc), Vector2.DOWN, false, 0.0, float(it.get("asc", 2.0)) * sc * 0.55, tint)
-	elif bool(it.get("ore", false)):
+	elif bool(it.get("ore", false)) and String(it.get("icon", "")) == "":
 		var pts := PackedVector2Array()
 		for q in [Vector2(0, -15), Vector2(14, -5), Vector2(10, 15), Vector2(-10, 15), Vector2(-14, -5)]: pts.append(c + q * sc * 0.9)
 		draw_colored_polygon(pts, Color("8a96a8") * tint)
@@ -6803,8 +6804,8 @@ func draw_social(o: Vector2, f: Font) -> void:
 		if bd > 0: Art.ds(self, f, r.position + Vector2(270, 26), "Birthday %s %d" % [G.SEASONS[(bd - 1) / G.SEASON_DAYS], (bd - 1) % G.SEASON_DAYS + 1], HORIZONTAL_ALIGNMENT_RIGHT, 146, 13, Art.UI_MUTED)
 		var h: int = G.hearts(id)
 		for k in 10:
-			var hc := r.position + Vector2(90 + k * 20, 42)
-			draw_circle(hc, 7, Color(0.15, 0.05, 0.05)); if k < h: draw_circle(hc, 6, Color("e0384a"))
+			var hc := r.position + Vector2(91 + k * 21, 41)
+			Art.heart(self, hc, 6.5, 2 if k < h else 0)
 		var wh: String = npc_whereabouts(id) if npc_at(id) != "work" else String(AT_WORK.get(id, "in"))
 		Art.ds(self, f, r.position + Vector2(82, 66), wh.substr(0, 1).to_upper() + wh.substr(1), HORIZONTAL_ALIGNMENT_LEFT, 334, 14, Art.UI_INK)
 		var tk: bool = G.s.talked.get(id, false)
@@ -6849,8 +6850,8 @@ func draw_summary(o: Vector2, f: Font) -> void:
 	else:
 		for k in ship.keys().slice(0, 9):
 			var v: Array = ship[k]
-			var ic: String = "f_i_" + k if Art.atlas.has("f_i_" + k) else (G.FORAGE[k].icon if G.FORAGE.has(k) else "")
-			if ic != "": Art.piece(self, ic, o + Vector2(300, y + 12), 0.9)
+			var ic: Array = G.item_icon(k)
+			Art.piece_tl(self, String(ic[0]), o + Vector2(287, y - 13), Vector2(27, 27), ic[1])
 			hs(f, o, Vector2(330, y + 6), "%s  x%d" % [G.item_name(k), int(v[0])], 17, Art.UI_INK)
 			hs(f, o, Vector2(700, y + 6), "%dg" % int(v[1]), 17, Art.UI_BRASS, HORIZONTAL_ALIGNMENT_RIGHT, 280.0)
 			y += 32.0
@@ -8348,6 +8349,47 @@ func menu_cols() -> int:
 func menu_rows() -> int:
 	return (menu_items.size() + menu_cols() - 1) / menu_cols()
 
+# ---- a menu of things (v3.6): a shop, a kitchen, a gift. Each row has its picture and its name on the left and its price and count on the
+# right, instead of one line of words in the middle. A label is "name  price  (note)": two spaces end the name, a bracket starts the note
+const MENU_WORDS := ["no", "done", "close", "back", "next", "prev", "talk", "leave"]
+const MENU_PIC := {"bars": "g_m_ironbar", "stone10": "g_m_stone", "stone50": "g_m_stone", "ore": "th_ore", "forge": "th_whet", "plate": "th_plates", "pack_row": "th_pack", "feed": "th_feed", "mcart": "th_cart"}      # (tools/bake_icons.py)
+func menu_icon(it: Dictionary) -> Array:
+	if it.has("icon"): return it.icon
+	var id: String = String(it.get("id", "")).trim_prefix("__oos_")
+	if id.contains(":"): id = id.get_slice(":", id.get_slice_count(":") - 1)
+	var ic: Array = ["", Color.WHITE]
+	if id in ["hoe", "can", "sickle", "axe", "pick", "rod", "shovel", "net"]: ic = G.pack_icon("t:" + id)
+	elif id in ["sword", "bow", "spear", "hammer"]: ic = G.pack_icon("w:" + id)
+	elif id in ["sprinkler", "scarecrow", "crab_pot"] or G.FERTILIZERS.has(id): ic = G.pack_icon("s:" + id)
+	elif MENU_PIC.has(id): ic = [MENU_PIC[id], Color.WHITE]
+	elif G.DISHES.has(id): ic = G.item_icon("dish_" + id)
+	elif id != "": ic = G.item_icon(id)
+	return ic if Art.atlas.has(String(ic[0])) else ["", Color.WHITE]
+
+func menu_is_list() -> bool:
+	var n := 0
+	for it in menu_items: if String(menu_icon(it)[0]) != "": n += 1
+	return n >= 2 or (n == 1 and menu_items.size() <= 3)
+
+# [name, price, note]
+func menu_parts(l: String) -> Array:
+	var note := ""; var b: int = l.rfind("(")
+	if b > 0 and l.ends_with(")"): note = l.substr(b + 1, l.length() - b - 2); l = l.substr(0, b).strip_edges()
+	var k: int = l.find("  "); var price := ""
+	if k > 0: price = l.substr(k).strip_edges(); l = l.substr(0, k)
+	return [l.substr(0, 1).to_upper() + l.substr(1), price, note.substr(0, 1).to_upper() + note.substr(1)]
+
+func menu_row(f: Font, r: Rect2, i: int, sz: int) -> void:
+	var p: Array = menu_parts(String(menu_items[i].label)); var on: bool = i == menu_sel; var ic: Array = menu_icon(menu_items[i]); var off: bool = String(menu_items[i].id).begins_with("__")
+	var h: float = minf(30.0, r.size.y - 8.0); var y: float = r.position.y + r.size.y * 0.5 + float(sz) * 0.34; var x0: float = r.position.x + 16.0 + h + 10.0; var x1: float = r.end.x - 16.0
+	if String(ic[0]) != "": Art.piece_tl(self, String(ic[0]), Vector2(r.position.x + 14.0, r.position.y + (r.size.y - h) * 0.5 - 1.0), Vector2(h, h), Color(ic[1], 0.5) if off else ic[1])
+	var ns: int = maxi(12, sz - 3)
+	while sz > 12 and Art.tw(f, p[0], sz) + Art.tw(f, p[1], sz) + Art.tw(f, p[2], ns) + 28.0 > x1 - x0: sz -= 1; ns = maxi(11, mini(ns, sz - 1))
+	var ink: Color = Art.UI_BRASS_INK if on else (Art.UI_MUTED if off else Art.UI_INK)
+	Art.ds(self, f, Vector2(x0, y), p[0], HORIZONTAL_ALIGNMENT_LEFT, -1, sz, ink)
+	if p[2] != "": Art.ds(self, f, Vector2(x1 - 300.0, y), p[2], HORIZONTAL_ALIGNMENT_RIGHT, 300.0, ns, Art.UI_BRASS_INK if on else Art.UI_MUTED); x1 -= maxf(Art.tw(f, p[2], ns), 52.0) + 14.0
+	if p[1] != "": Art.ds(self, f, Vector2(x1 - 300.0, y), p[1], HORIZONTAL_ALIGNMENT_RIGHT, 300.0, sz, ink if on or off else Art.UI_BRASS)
+
 var menu_dy := 0.0      # how far down a short question sits, when what it's about is behind it
 func menu_rect(i: int) -> Rect2:
 	var mp: float = menu_pitch()
@@ -8471,12 +8513,14 @@ func draw_hud(o: Vector2, f: Font) -> void:
 		var mts: int = 20
 		while mts > 13 and Art.tw(f, menu_title, mts) > mpr.size.x - 36.0: mts -= 1
 		hs(f, o, Vector2(mpr.position.x, mpr.position.y + 40.0), menu_title, mts, Art.UI_BRASS, HORIZONTAL_ALIGNMENT_CENTER, mpr.size.x)
+		var m_list: bool = menu_is_list()
 		for i in menu_items.size():
 			var mp: float = menu_pitch()
 			var mr: Rect2 = menu_rect(i)
 			var r := Rect2(o + mr.position, mr.size)
 			Art.button(self, r, i == menu_sel)
 			var lsz: int = 18 if mp >= 46.0 else (17 if mp >= 40.0 else 15)
+			if m_list and String(menu_items[i].id).trim_prefix("__") not in MENU_WORDS: menu_row(f, r, i, lsz); continue
 			while lsz > 12 and Art.tw(f, String(menu_items[i].label), lsz) > mr.size.x - 16.0: lsz -= 1
 			Art.ds(self, f, r.position + Vector2(0, mp * 0.58), menu_items[i].label, HORIZONTAL_ALIGNMENT_CENTER, mr.size.x, lsz, Art.UI_BRASS_INK if i == menu_sel else Art.UI_INK)
 		if menu_cols() > 1:
@@ -8505,6 +8549,21 @@ func draw_hud(o: Vector2, f: Font) -> void:
 	if fade > 0.0:
 		draw_rect(Rect2(o, Vector2(1280, 720)), Color(0, 0, 0, fade))
 
+# the picture of whoever a line belongs to, by their full name, their first name or their id ("" for a notebook or a stone)
+const WHO_FOLK := {"dani": "npc_dani", "sefa": "npc_sefa", "haddo": "npc_haddo", "nell": "hl_F312", "nessa": "hl_F223", "garrick": "hl_M421", "vesper": "hl_F121"}
+var who_memo := {}
+func who_sheet(who: String) -> String:
+	if who == "": return ""
+	if who_memo.has(who): return who_memo[who]
+	var w: String = who.to_lower(); var out := ""
+	for id in G.NPCS:
+		var n: String = String(G.NPCS[id].n).to_lower()
+		if w == String(id) or w == n or n.begins_with(w + " ") or w.begins_with(String(id) + " ") or w.begins_with(String(id) + ","): out = G.npc_sheet(id); break
+	if out == "": out = String(WHO_FOLK.get(w.get_slice(" ", 0).trim_suffix(","), ""))
+	if out != "" and Art.tex("chars/%s.png" % out) == null: out = ""
+	who_memo[who] = out
+	return out
+
 func draw_dialogue(o: Vector2, f: Font) -> void:
 	var by := 520.0 if mode == "dlg" else 500.0
 	Art.panel(self, Rect2(o + Vector2(100, by), Vector2(1080, 170)), 0.95)
@@ -8513,7 +8572,13 @@ func draw_dialogue(o: Vector2, f: Font) -> void:
 		Art.tag(self, Rect2(o + Vector2(120, by - 18), Vector2(300, 32)))
 		Art.ds(self, f, o + Vector2(120, by + 6), who, HORIZONTAL_ALIGNMENT_CENTER, 300, 18, Art.UI_BRASS_INK)
 	var t := dlg_text().substr(0, int(dlg_c))
-	draw_multiline_string(f, o + Vector2(130, by + 46), t, HORIZONTAL_ALIGNMENT_LEFT, 1020, Art.para_sz(f, dlg_text(), HORIZONTAL_ALIGNMENT_LEFT, 1020, 20, 4), 5, Art.UI_INK)      # sized by the whole line, so it doesn't shrink as it types
+	# who's talking, up close (v3.6)
+	var tx := 130.0; var sh: String = who_sheet(who)
+	if sh != "":
+		var pr := Rect2(o + Vector2(120, by + 24), Vector2(132, 132)); tx = 274.0
+		Art.panel(self, pr, 1.0, false); draw_rect(pr.grow(-8), Color("20332e")); draw_rect(Rect2(pr.position + Vector2(8, 100), Vector2(116, 24)), Color("182823"))
+		draw_texture_rect_region(Art.tex("chars/%s.png" % sh), Rect2(pr.position + Vector2(12, 12), Vector2(108, 108)), Rect2(7, 128 + 5, 18, 18))
+	draw_multiline_string(f, o + Vector2(tx, by + 46), t, HORIZONTAL_ALIGNMENT_LEFT, 1150.0 - tx, Art.para_sz(f, dlg_text(), HORIZONTAL_ALIGNMENT_LEFT, 1150.0 - tx, 20, 4), 5, Art.UI_INK)      # sized by the whole line, so it doesn't shrink as it types
 	if int(dlg_c) >= dlg_text().length():
 		Art.ds(self, f, o + Vector2(960, by + 160), (Inp.glyph("interact") + "  next  >") if Inp.pad_last else "E / Enter / click  >", HORIZONTAL_ALIGNMENT_RIGHT, 200, 14, Color("f2b64a"))
 

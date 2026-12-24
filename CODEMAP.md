@@ -387,7 +387,7 @@ Not ported yet (export skips them): Terrain (tr_*) and Set traps (set_*), the Va
 ## v2.8: the caves, the sea and the ground you fight on
 - **Cave rooms**: `CAVES` and `cave_back()` in world_core.gd draw `art/cave_<room>.png` (640x360, at two to one) for the camp, sea cave, waterfall cave, choir, carvers' room and vault (`vault_b` until its floor is mended). Baked by `tools/bake_caves.py`; things you use are still drawn over the picture by the room's own code.
 - **The cove's sea**: `draw_cove_sea()` in world_cove.gd. `sea_lay()` works out, a column at a time, how far down each distance in `SEA_D` from the shore is reached, and only again when the tide has moved. Pictures `sea_deep.png`, `sea_edge.png` from `tools/bake_sea.py`.
-- **The Old Mine and the outer lands**: `draw_ground2(look)` in combat.gd lays `art/lands.png`, a row for each of `LOOKS` (mine1, mine2 from floor 10, mine3 from floor 20, then the five lands in `G.LANDS` order), from `tools/bake_lands.py`. `land_look()` picks the row, -1 for the Descent, the arena and the practice yard. Rock now fills the screen where there was black. A wall's face is two cells high, so `mine_fog()` shows the top of it with its foot. Nothing about what is solid changed.
+- **The Old Mine and the outer lands**: `draw_ground2(look)` in combat.gd (v3.6: the Descent too, see the end) lays `art/lands.png`, a row for each of `LOOKS` (mine1, mine2 from floor 10, mine3 from floor 20, then the five lands in `G.LANDS` order), from `tools/bake_lands.py`. `land_look()` picks the row, -1 for the Descent, the arena and the practice yard. Rock now fills the screen where there was black. A wall's face is two cells high, so `mine_fog()` shows the top of it with its foot. Nothing about what is solid changed.
 - `--mineshot=N` takes a floor number. `cl_mine.png` stays: its rocks and ore are atlas pieces and three bake tools read it.
 
 ## v2.9: the Hartwood, and wild things
@@ -458,3 +458,13 @@ Not ported yet (export skips them): Terrain (tr_*) and Set traps (set_*), the Va
 - Vale: `vl_make_trees` stands the wood round it (nothing tall where a crown would hang over ground you use), `VL_THINGS` the set dressing. Acre: `AC_THINGS`. Underwood: `UW_THINGS`, `UW_ROOTS`. Temple: `tm_lawn` is the grass by the pool.
 - Fringe bushes are `sh_bush` (has autumn and winter art), not g_n_fibre2. Fen mist: two sheets, jittered, so it can't line up in rows.
 - v3.5.2 did the older places the same way. `jit(i, s)` (world_core) is the scatter to use for things laid in a line: `hash_f` with only one number moving climbs in steps. `HILL_WEST`, `QUAY_SCRUB` (world_land), `CV_TUMBLE` (world_cove) are the edges it added.
+
+## v3.6: the Descent's own ground, and the menus
+- **Ground**: `land_look()` is 0-2 the mine, 3-7 the lands (`LOOKS`, lands.png), 8-15 the Descent's realms in `dg_key()` order (descent.png). Both come from `python3 -I tools/bake_lands.py project/art`. A row of descent.png is 128 high: rock top x 0, face x 128, edges x 256, litter x 384 (six of 32x24); then the floors, 256 square, two to a row from x 448, and the seals, 192 square, from x 960. The old web tiles (dgt0/dgt1) are gone.
+- Every room of the Descent, a guardian's too, goes through `draw_ground2`. `draw_seal` puts the realm's seal in halls 430 px or more each way, and under a guardian (kept faint: the warnings must be the brightest thing on the floor).
+- **The dark**: `mine_fog` works out a value to a cell for the part on the screen and stretches it, so the lantern's edge is soft. `near` is `seen` and a cell more all round (`near_add`): the ground is drawn that far so the dark has something to fade over.
+- Dev: `GODOT=<engine> tools/sweep_floor.sh out.png 0.5 --deepshot=N` is a whole floor as one picture; `combat.tscn -- --deepshot=N --time` prints what the ground and the dark cost.
+- **Menus**: a menu with two or more pictures in it draws as a list (`menu_is_list`, `menu_row`): picture, name, price, note. The label is still one string, "name  price  (note)": two spaces end the name, a bracket starts the note. `menu_icon` works the picture out from the id; ids starting "__" are greyed. `MENU_WORDS` are the ids that stay plain.
+- `who_sheet(who)` finds the face to put beside a line. New folk outside `G.NPCS` go in `WHO_FOLK`.
+- Pictures for things no art pack has: `python3 -I tools/bake_icons.py project/art` -> things.png (`th_*`, `f_i_fert_*`, `f_i_crab_pot`, `f_i_geode`).
+- Tests: `test_menus` (world), the "eight realms" group (combat).

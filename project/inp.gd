@@ -357,7 +357,7 @@ func draw_controls(ci: CanvasItem, r: Rect2) -> void:
 	Art.panel(ci, r, 0.97)
 	Art.ds(ci, f, r.position + Vector2(0, 40), "CONTROLS", HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 22, Art.UI_BRASS)
 	for i in PAGE.size():
-		var y := r.position.y + 84.0 + i * 36.0
+		var y := r.position.y + 78.0 + i * minf(36.0, (r.size.y - 150.0) / float(PAGE.size() - 1))
 		Art.ds(ci, f, Vector2(r.position.x + 40, y), PAGE[i][0], HORIZONTAL_ALIGNMENT_LEFT, 360, 17, Art.UI_INK)
 		Art.ds(ci, f, Vector2(r.position.x + 400, y), binding_text(PAGE[i][1]), HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 440, 17, Art.UI_MUTED)
 	Art.ds(ci, f, Vector2(r.position.x, r.end.y - 50), "Cloudwing: M / %s     Hold left click or touch to walk toward the pointer" % pname("lock"), HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 15, Art.UI_MUTED)

@@ -2158,7 +2158,7 @@ func run_tests() -> void:
 	check("prize table rises with hits", G.fair_prize(2) < G.fair_prize(3) and G.fair_prize(3) < G.fair_prize(5) and G.fair_prize(1) == 0)
 	# travelling merchant
 	G.s.day = G.FEST_DAY; G.s.gold = 1000; G.inv_add("crops", "pearl", 2); G.inv_add("crops", "carp", 1)
-	P.pos = FEST_POS + Vector2(140, 40)
+	P.pos = FEST_POS + Vector2(92, 40)
 	check("Vesper appears on fair days", G.fest_key() != "" and find_target().get("id", "") == "vesper")
 	var vg: int = int(G.s.gold)
 	check("Vesper pays 150% for pearls and ignores other fish", G.vesper_sell_all().contains("%dg" % (int(round(300.0 * 1.5)) * 2)) and G.s.gold == vg + 900 and G.crops_of("carp") == 1)
@@ -2484,6 +2484,7 @@ func run_tests() -> void:
 	test_out_land()
 	test_fen()
 	test_acre()
+	test_menus()
 	test_polish()
 	test_totems()
 	# v2.1: the farm's end of the pass is a way up, not a mine
@@ -6167,6 +6168,18 @@ func test_temple() -> void:
 	G.s = keep; room = ""; mode = "play"; rebuild_fences(); _build_solids()
 
 # ---------------------------------------------------------------- v3.5.1: the polish audit, so what it found can't creep back
+func test_menus() -> void:      # v3.6
+	mode = "play"; shop_seeds()
+	check("a shop is a list: every row for sale has a picture", menu_is_list() and menu_items.all(func(it): return String(it.id) in MENU_WORDS or String(menu_icon(it)[0]) != ""))
+	check("a row splits into its name, its price and its note", menu_parts("Turnip seeds  6g   (have 6)") == ["Turnip seeds", "6g", "Have 6"] and menu_parts("Talk") == ["Talk", "", ""] and menu_parts("Yes  (4g)") == ["Yes", "", "4g"])
+	mode = "play"; smith_menu()
+	check("so has the forge", menu_items.all(func(it): return String(it.id) in MENU_WORDS or String(menu_icon(it)[0]) != ""))
+	mode = "play"; open_menu("t", [{"label": "Talk", "id": "talk"}, {"label": "Give a gift", "id": "gift"}, {"label": "Leave", "id": "no"}], func(_c): return false)
+	check("a menu of things to say stays as it was", not menu_is_list()); mode = "play"
+	check("everything you can buy has a picture in the bag", ["fert_basic", "fert_quality", "fert_deluxe", "fert_retain", "crab_pot"].all(func(k): return Art.atlas.has(String(G.pack_icon("s:" + k)[0]))) and Art.atlas.has(String(G.item_icon("geode")[0])))
+	check("a face beside the words, whichever way the name's written, and none for a stone", G.NPCS.keys().all(func(id): return who_sheet(String(G.NPCS[id].n)) == G.npc_sheet(id) and who_sheet(id) == G.npc_sheet(id)) and who_sheet("Tolly") != "" and who_sheet("Nell") != "" and who_sheet("Dani") != "" and who_sheet("The stone") == "" and who_sheet("") == "")
+	check("the festival's stall is clear of the daily one", FEST_POS.distance_to(STALL_POS) > 220.0 and SQUARE.has_point(FEST_POS))
+
 func test_polish() -> void:
 	var keep: Dictionary = G.s.duplicate(true); G.fresh(); G.s.intro = true; G.s.ch1_done = true; G.s.time = 12.0; room = ""; mode = "play"
 	for lf in ["land1", "land2", "land3", "land4", "vale_seen"]: G.set_flag(lf)

@@ -369,7 +369,7 @@ func vx_room_ds(ds: Array) -> void:
 		if G.show_today(): ds.append({"y": PA_RING.y - PA_RING_R.y + 6.0, "k": "vx", "w": "bree"})
 	for ci in scene_cast.size(): ds.append({"y": Vector2(scene_cast[ci][1]).y, "k": "vx", "w": "cast", "i": ci})
 
-const TROPHY_X := [360.0, 610.0, 700.0, 940.0]
+const TROPHY_X := [330.0, 440.0, 638.0, 940.0]      # (clear of the clock, both windows and the stove)
 func vx_draw_ds(e: Dictionary, _f: Font, tms: float) -> void:
 	match String(e.get("w", "")):
 		"sight": draw_sight()
