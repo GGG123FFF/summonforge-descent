@@ -1,4 +1,4 @@
-extends "res://world_year.gd"
+extends "res://world_make.gd"
 # The overworld's test layer. world_core.gd holds the game itself (data, logic, drawing, HUD); this file
 # extends it with the screenshot presets (--shot=<name>) and the self-test (--selftest).
 # The scene attaches THIS script, so the game runs through here - core calls run_tests()/_setup_shot()
@@ -98,6 +98,18 @@ func _setup_shot() -> void:
 		if shot == "end_w": G.finale_fire = false; stage_clear(); G.s.time = 11.0; wedding_cs(); cs_i = 1; title_s = ""; cs_next()
 		return
 	if shot == "seedlate": G.s.day = 12; G.s.gold = 400; G.s.intro = true; G.s.ch1_done = true; enter_room("market"); shop_seeds(); return      # dev: the seed list two days before summer
+	if shot.begins_with("mk_"):      # dev: --shot=mk_<alts|work|mix|bow|newt|crew|reed>
+		G.s.ch1_done = true; G.s.intro = true; G.s.hero_name = "Jon"; G.s.wx = 0; room = ""; G.s.day = 20; G.s.time = 11.0; G.s.gold = 2000; G.s.ore = 20; G.stone_add(100); npc_init(); var mq: String = shot.substr(3); P.pos = npc_pos("fenn") + Vector2(46, 10)
+		match mq:
+			"alts": St.st()["obs"] = {"st": 1, "t0": 1, "n": 0}; story_talk("fenn")
+			"work": hand = {"id": "work", "k": 1, "h": St.STORIES.obs.stages[1].alts[1].work}; hand_go(); fs.cur = 0.4
+			"mix": P.pos = npc_pos("wren") + Vector2(46, 10); mix = {"id": "leg_dawn", "i": 0, "miss": 0}; mix_ask()
+			"bow": G.s["pk"] = {"bow": "both"}; G.set_flag("lass_afloat"); St.st()["skerry"] = {"st": 4, "t0": 1, "n": 0, "done": true}; G.s.time = 21.5; P.pos = Vector2(4652, 4560)
+			"newt": G.s["pk"] = {"newt": "stay"}; St.st()["lamps"] = {"st": 5, "t0": 1, "n": 0, "done": true}; P.pos = QUAY_HALL + Vector2(150, 50)
+			"crew": G.s["pk"] = {"newt": "crew"}; St.st()["lamps"] = {"st": 5, "t0": 1, "n": 0, "done": true}; for fl8 in ["fen_punt", "fen_seen", "fen_house", "fen_l1", "fen_l2", "fen_l3", "fen_l4", "fen_l5", "fen_l6"]: G.set_flag(fl8)
+			"reed": G.s["pk"] = {"spring": "reed"}; G.set_flag("hotspring"); room = "glade"; P.pos = HS_POS + Vector2(0, 90)
+		if mq == "crew": room = "fen"; P.pos = Vector2(1930, 720)
+		cam_pos = P.pos; cam.position = cam_for(P.pos); return
 	if shot.begins_with("yr_"):      # dev: --shot=yr_<oak0|oak4|meet|pair|stump|home|tale_ID|own|lamp|go|gust|found|back>
 		G.s.ch1_done = true; G.s.intro = true; G.s.hero_name = "Jon"; G.s.wx = 0; room = ""; var yq: String = shot.substr(3); var au: bool = yq.left(3) in ["oak", "mee", "pai", "stu"]
 		G.s.day = G.SEASON_DAYS * (2 if au else 3) + 4; G.s.time = 16.0 if au else 19.5; npc_init()
@@ -2587,6 +2599,7 @@ func run_tests() -> void:
 	test_fortnight()
 	test_fests()
 	test_year()
+	test_make()
 	test_polish()
 	test_totems()
 	# v2.1: the farm's end of the pass is a way up, not a mine
@@ -3346,7 +3359,7 @@ func test_valley() -> void:
 	G.s.day += 1; G.stray_hay(); G.s.day += 1; G.stray_hay()
 	check("v44: three days of hay and she trusts you", St.stage_i("stray") == 2 and int(G.s.feed) == 2)
 	G.s.gold = 1000; G.s.ore = 10
-	story_talk("bree"); mode = "play"
+	story_talk("bree"); menu_pick(0); mode = "play"; dlg = []; dlg_done = Callable()
 	check("v44: paying for the fence starts a day's wait", St.stage_i("stray") == 3 and int(G.s.ore) == 7)
 	G.new_day()
 	check("v44: next morning, bring the stray home", stray_stage() == "stray_home")
@@ -6391,6 +6404,49 @@ func tale_play(pick: int) -> int:
 		else: cs_t = 99.0; cs_tick(0.016)
 	return asked
 
+func test_make() -> void:      # v4.2: the jobs, the baits, and what comes of the new questions
+	var stock := func(): G.fresh(); G.s.intro = true; G.s.ch1_done = true; room = ""; mode = "play"; G.s.time = 9.0; G.s.en = 90.0; G.s.gold = 3000; G.s.ore = 40; G.stone_add(200); hand = {}; mix = {}; for n in G.NPCS: G.s.friend[n] = 60
+	var jobs := 0
+	for id in St.ORDER:
+		for st in St.STORIES[id].stages.size():
+			var sg: Dictionary = St.STORIES[id].stages[st]
+			var ws: Array = ([[-1, sg]] if sg.has("work") else []) + range(sg.get("alts", []).size()).filter(func(k): return sg.alts[k].has("work")).map(func(k): return [k, sg.alts[k]])
+			for w in ws:
+				jobs += 1; stock.call(); for it in w[1].get("items", {}): G.inv_add("crops", String(it), 20)
+				St.st()[id] = {"st": st, "t0": 1, "n": 0}; only_story(id); var nm := "%s.%d" % [id, st]; check("work: %s has its words" % nm, w[1].work.say.size() == 3 and String(w[1].work.fin) != "")
+				var o0: int = int(G.s.ore); var g0: int = int(G.s.gold); G.s.en = 5.0; mode = "play"; story_talk(String(sg.npc)); if mode == "menu": menu_pick(int(w[0]))
+				check("work: %s, not when you're worn out" % nm, St.stage_i(id) == st and hand.is_empty()); G.s.en = 90.0; mode = "play"; story_talk(String(sg.npc))
+				if int(w[0]) >= 0: check("work: %s is a choice" % nm, mode == "menu" and menu_items.size() == sg.alts.size() + 1); menu_pick(int(w[0]))
+				tale_play_to_menu(); check("work: %s, the bar" % nm, mode == "fish"); fish_end(); check("work: %s, walk off and nothing's spent" % nm, St.stage_i(id) == st and int(G.s.ore) == o0 and int(G.s.gold) == g0 and hand.is_empty())
+				mode = "play"; story_talk(String(sg.npc)); if mode == "menu": menu_pick(int(w[0]))
+				for k in 3: tale_play_to_menu(); fs.cur = fs.zone; fair_press()
+				tale_play_to_menu(); if mode == "menu": menu_pick(0)
+				tale_play_to_menu()
+				check("work: %s moves on, and it's paid for" % nm, St.stage_i(id) == st + 1 and int(G.s.ore) == o0 - int(w[1].get("ore", 0)) and int(G.s.gold) == g0 - int(w[1].get("gold", 0)) and float(G.s.time) == 11.0 and float(G.s.en) < 90.0)
+				if int(w[0]) >= 0: check("work: %s, it's remembered" % nm, pk(String(sg.pk)) == String(w[1].id))
+	check("work: there are five of them (%d)" % jobs, jobs == 5)
+	# the fence still leads to the gate
+	stock.call(); St.st()["stray"] = {"st": 2, "t0": 1, "n": 0}; story_talk("bree"); menu_pick(0); tale_play_to_menu(); check("fence: then she asks about the gate", mode == "menu" and String(G.s.get("pk_ask", "")) == "gate"); menu_pick(0); play_out()
+	# the baits
+	for sid in MIX:
+		check("bait: %s has three things and a reason for each wrong one" % sid, MIX[sid].parts.size() == 3 and MIX[sid].no.size() == 2 and not MIX[sid].no.has(MIX[sid].parts[0][0]))
+		for good in [true, false]:
+			stock.call(); var br: Dictionary = St.STORIES[sid].stages[1]; for it in br.items: G.inv_add("crops", String(it), 5)
+			var lk: String = String(br.give.keys()[0]).trim_prefix("bait_"); G.s.day = G.SEASON_DAYS * int(G.LEGENDS[lk].se) + 3; St.st()[sid] = {"st": 1, "t0": 1, "n": 0}; only_story(sid); story_talk(String(br.npc)); tale_play_to_menu()
+			check("bait: %s, you're handed the bowl" % sid, mode == "menu" and menu_items.size() == 3 and G.crops_of("bait_" + lk) == 1)
+			if not good: menu_pick(0 if String(menu_items[0].id) != "mx_" + String(MIX[sid].parts[0][0]) else 1); tale_play_to_menu(); check("bait: %s, wrong only means again" % sid, mode == "menu" and menu_items.size() == 3)
+			for want in 2: for q in menu_items.size(): if String(menu_items[q].id) == "mx_" + String(MIX[sid].parts[want][0]): menu_pick(q); tale_play_to_menu(); break
+			check("bait: %s, done (%s)" % [sid, good], mode == "play" and mix.is_empty() and G.flag_get("mix_" + sid) == good and mixed_for(String(G.LEGENDS[lk].water)) == good and St.stage_i(sid) == 2)
+	# and what comes of the rest
+	stock.call(); G.s["pk"] = {"basket": "saucer", "stone": "room", "dark": "me", "bow": "both"}; St.st()["price"] = {"st": 6, "t0": 1, "n": 0}; price_scene(); check("basket: it's in the basket", dlg.any(func(l): return String(l.text).contains("saucer")) and String(dlg[0].text).contains("big basket")); play_out(); check("basket: and they still make it up", St.status("price") == "done")
+	for b in ["flour", "dates", ""]: G.s.pk.basket = b; price_scene(); check("basket: %s reads right" % b, dlg.size() >= 10 and not String(dlg[0].text).contains("%s") and dlg.any(func(l): return String(l.text) == "Half price.")); mode = "play"; dlg = []; dlg_done = Callable()
+	for nw in ["fen", "crew", "stay"]:
+		G.s.pk["newt"] = nw; St.st()["lamps"] = {"st": 5, "t0": 1, "n": 0, "done": true}; G.set_flag("fen_punt"); room = "" if nw == "stay" else "fen"; mode = "play"; P.pos = Vector2(1960, 700); var np := newt_at(); check("newt: he's somewhere (%s)" % nw, np != Vector2.INF)
+		var got := false
+		for r in [20.0, 32.0, 42.0]: for a in 12: P.pos = np + Vector2.from_angle(float(a) * TAU / 12.0) * r; if not got and not (vx_blocked(P.pos) if room == "fen" else out_blocked(P.pos)) and String(find_target().get("id", "")) == "mk:newt": got = true
+		if nw != "crew": check("newt: you can say hello (%s)" % nw, got); interact({"id": "mk:newt"})
+	G.fresh(); room = ""; mode = "play"; npc_init(); _build_solids()
+
 func test_year() -> void:      # v4.1: the wood, the tales, the white night, the letters
 	G.fresh(); G.s.intro = true; G.s.ch1_done = true; room = ""; mode = "play"; G.s.wx = 0; Tr.instant = true
 	for n in G.NPCS: G.s.friend[n] = 60
@@ -6469,6 +6525,8 @@ func test_year() -> void:      # v4.1: the wood, the tales, the white night, the
 	print("BALANCE year: %d of the last 28 days have something of their own" % big.size()); check("year: autumn and winter aren't leftovers (%d of 28)" % big.size(), big.size() >= 18)
 	G.fresh(); room = ""; mode = "play"; npc_init(); _build_solids()
 
+func only_story(id: String) -> void:      # so nobody's got anything else to ask you first
+	for o in St.ORDER: if o != id: St.st()[o] = {"st": 99, "t0": 1, "n": 0, "done": true}
 func cs_step() -> void:
 	if String(cs[cs_i].t) == "say": cs_next()
 	else: cs_t = 99.0; cs_tick(0.016)
@@ -6580,8 +6638,10 @@ func test_picks() -> void:      # v3.8: storylines that ask you something
 				check("pick: obs, %s: then you look" % ans, mode == "panel" and panel_kind == "stars" and G.stars_seen() == 1 and St.status("obs") == "done"); mode = "play"; panel_kind = ""; room = ""
 				check("pick: obs is asked once", pk("obs") == ans)
 			else:
-				var sid2: String = String(PICKS[p].story); G.set_flag("land_quarry"); G.set_flag("vault_floor"); G.set_flag("vault_roof"); G.set_flag("vault_door"); G.s.gold = 900; G.s.ore = 20
-				St.st()[sid2] = {"st": int(PICKS[p].st), "t0": 1, "n": 0}; story_talk(String(St.stage(sid2).npc)); check("pick: %s: a question comes with it" % p, String(G.s.get("pk_ask", "")) == p); tale_play(q)
+				var sid2: String = String(PICKS[p].story); G.set_flag("land_quarry"); G.set_flag("vault_floor"); G.set_flag("vault_roof"); G.set_flag("vault_door"); G.s.gold = 900; G.s.ore = 20; G.stone_add(200); for it7 in ["date", "watercress", "lampglass", "driftwood"]: G.inv_add("crops", it7, 9)
+				St.st()[sid2] = {"st": int(PICKS[p].st), "t0": 1, "n": 0}; only_story(sid2); story_talk(String(St.stage(sid2).npc))
+				if mode == "menu": menu_pick(0); tale_play_to_menu()      # (how it's paid for comes first)
+				check("pick: %s: a question comes with it" % p, String(G.s.get("pk_ask", "")) == p); tale_play(q)
 				check("pick: %s, %s" % [p, ans], pk(p) == ans and mode == "play" and not G.s.has("pk_ask"))
 			check("pick: %s, %s is answered and put away" % [p, ans], pk(p) == ans and not G.s.has("pk_ask") and mode == "play")
 			if PICK_TOLD.has(p):

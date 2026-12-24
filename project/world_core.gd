@@ -3535,10 +3535,16 @@ func draw_hot_spring(tms: float) -> void:
 		Art.piece(self, "dp_bones", HS_POS + Vector2(-14, 26), 1.2)
 		Art.piece(self, "dp_bones", HS_POS + Vector2(26, 34), 0.9)
 		return
+	if G.pk("spring") == "reed":      # his teacher's way: clay, and reeds that took
+		for rk in 11:
+			var rb: float = float(rk) / 11.0 * TAU + 0.35
+			if sin(rb) > 0.55: continue      # (you have to be able to get in)
+			Art.piece(self, "a13_reedL" if rk % 3 == 0 else "a13_reedS", HS_POS + Vector2(cos(rb) * 62.0, sin(rb) * 50.0 + 18.0), 0.9 + 0.15 * hash_f(rk, 4))
 	# Wick's lining: a ring of dressed stones round the rim
-	for rk in 12:
-		var ra: float = float(rk) / 12.0 * TAU + 0.2
-		Art.piece(self, ["e2_rock1", "e2_rock2", "e2_rock3"][rk % 3], HS_POS + Vector2(cos(ra) * 60.0, sin(ra) * 54.0 + 12.0), 0.9, Color(0.86, 0.84, 0.80))
+	else:
+		for rk in 12:
+			var ra: float = float(rk) / 12.0 * TAU + 0.2
+			Art.piece(self, ["e2_rock1", "e2_rock2", "e2_rock3"][rk % 3], HS_POS + Vector2(cos(ra) * 60.0, sin(ra) * 54.0 + 12.0), 0.9, Color(0.86, 0.84, 0.80))
 	# steam: soft puffs rising and drifting, more of it in the cold
 	var n: int = 14 if G.season() == 3 else 9
 	for k in n:

@@ -36,7 +36,8 @@ Read this first. Find things with `grep -n 'func name' project/*.gd`, then read 
 | world_tale.gd | v3.7: the main story told to your face: guardians' goodbyes (`FAREWELL`, `chapter_check`), circles waking (`awaken`, the four puzzles), Quiet Hearth suppers (`C2_SAY`), lending a hand (`hand_*`). Extends world_under | 265 |
 | world_pick.gd | v3.8: storylines that ask you something (`PICKS`, `PICK_TOLD`), and what there is to show for it. Extends world_tale; world_fest.gd extends this | 178 |
 | world_fest.gd | v4.0: the four big festivals as things you do, and the first morning of each season. Extends world_pick; world_year.gd extends this | 385 |
-| world_year.gd | v4.1: autumn and winter: the oak and who shares a stove (`lodge`), a story a night at the inn (`TALES`), the white night on the pass (`wn_*`). Extends world_fest; world.gd extends this | 410 |
+| world_year.gd | v4.1: autumn and winter: the oak and who shares a stove (`lodge`), a story a night at the inn (`TALES`), the white night on the pass (`wn_*`). Extends world_fest; world_make.gd extends this | 410 |
+| world_make.gd | v4.2: storyline steps you do instead of pay for: jobs (`work_go`), making the four baits (`MIX`), the boat's light, the newt. Extends world_year; world.gd extends this | 114 |
 | world.gd | test layer ONLY: extends world_fen (then world_town, world_hart, world_wild, world_temple, world_pass, world_edit, world_ear, world_shed, world_waste, world_dig, world_works, world_reach, world_end, world_quay, world_folk, world_cove, world_wood, world_valley, world_land, world_core). `_setup_shot()` presets (--shot=name) and `run_tests()` (--selftest, ~2100 checks in one function; use unique local names). The scene attaches this file. | 2232 |
 | g.gd | autoload G: save state `G.s`, all data tables (crops, fish, dishes, pets, villagers, heart events, achievements), economy rules | 2761 |
 | combat.gd | combat scene (Descent floors, bosses) + its own --selftest | 2442 |
@@ -517,3 +518,12 @@ Not ported yet (export skips them): Terrain (tr_*) and Set traps (set_*), the Va
 - **The white night**: `wn_due()` (winter, from the 8th, 5pm to 10pm, not the 11th), `wn_tick` (warmth, gusts, the barking), `MP_LAMPS` are where it's warm. It's drawn at the end of `draw_pass`. Losing isn't failing: flag `wn_lost`, same ending, different words. The clock stands still while it's on.
 - `place_mail` rows can have a fifth thing: which way has to be open first. New storylines are offered one a morning.
 - Pictures: `--shot=yr_<oak0|oak4|meet|pair|stump|door|home|tale_ID|own|lamp|go|gust|found|back>`.
+
+## v4.2: making it instead of fetching it (world_make.gd)
+- A "bring" stage, or one of its `alts`, can have `"work": {do, say x3, fin}`: three goes at the timing bar, 2 hours, 8 energy, and only then is it paid for (`work_go` > `hand_next` > `work_paid`). Walk off halfway and nothing's spent. `"pk"` on a stage with `alts` is the name the answer is kept under (`bridge`, `fence`, `spring`, `dome`, `rope`).
+- `pick_after(sid, stage)` asks a PICKS question when the step was paid for from a menu.
+- `MIX[story]`: the baits. `parts` in the right order, `no` = why not yet. Right first go sets `mix_<story>`: that fish's wait is halved (`mixed_for`).
+- New PICKS: `basket` (Marta, read by `price_scene`), `dark` (Wick, `wick_night`), `stone` (Pip, `wk:names`), `bow` (Tolly, `draw_lamp_glows`), `newt` (Odo, `newt_at`).
+- Still plain on purpose: the last of the planking (seat), hanging the bell, and Tolly's boat (sheet). They're followed by something.
+- `only_story(id)` in the tests puts every other storyline away first.
+- Pictures: `--shot=mk_<alts|work|mix|bow|newt|crew|reed>`.

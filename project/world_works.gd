@@ -117,7 +117,7 @@ func works_interact(id: String) -> bool:
 				{"who": "", "text": "(Full energy. +3 friendship with everybody.)"}])
 			G.save(); return true
 		"wk:names":
-			var l: Array = [{"who": "The stone", "text": "Two hundred and six names, in Brann's square letters and Fenn's spelling. ALDRIC. VEYRA, AND ALL HER COMPANY. A woman who only gave her name as THORN."}, {"who": "The stone", "text": "And along the bottom: ALL PRESENT."}]
+			var l: Array = [{"who": "The stone", "text": "Two hundred and six names, in Brann's square letters and Fenn's spelling. ALDRIC. VEYRA, AND ALL HER COMPANY. A woman who only gave her name as THORN."}, {"who": "The stone", "text": {"step": "And along the bottom, a bit smaller: MIND THE STEP.", "room": "And along the bottom there's a strip nobody's touched, as deep as your hand. There's a chisel lying on it, in case."}.get(G.pk("stone"), "And along the bottom: ALL PRESENT.")}]
 			if names_up(): l.append({"who": "Guildmaster Pip", "text": "The dog's in there and all. Third row. Don't tell Fenn, I had Brann slip it in."})
 			say_lines(l, func():
 				var t: String = St.bump("names_read")
@@ -221,7 +221,7 @@ func wick_night() -> void:
 	if room != "hollow": return
 	wick_here = true
 	P.pos = WICK_AT + Vector2(70, 0); P.face = Vector2.LEFT; cam.position = cam_for(P.pos)
-	say_lines([{"who": "", "text": "You hear him before you see him. He's singing, very quietly, about a badger."}, {"who": "Wick", "text": "Oh, thank goodness. I've been here an hour. Something plopped."},
+	say_lines([{"who": "", "text": {"song": "You hear him before you see him. It's the badger song. He's stopped at the end of a line, and he's waiting. So you sing the next one.", "lamps": "There's a row of little lamps, all the way in from the steps. He's at the far end of them, holding the last one.", "me": "He's standing right at the edge with his eyes shut. \"Is that you?\" he says. \"Good. I'm terrified. How are you?\""}.get(G.pk("dark"), "You hear him before you see him. He's singing, very quietly, about a badger.")}, {"who": "Wick", "text": "Oh, thank goodness. I've been here an hour. Something plopped."},
 		{"who": "Wick", "text": "No, stay there. Look. Don't look at me, look at the water."}, {"who": "", "text": "It's just gone ten somewhere. All along the edge of the court the lilies are opening, one and then another and then too many to count, and every one of them's lit from the inside."},
 		{"who": "Wick", "text": "..."}, {"who": "Wick", "text": "You'd never see that in the day, would you. You'd never know. You'd walk straight past it and think, that's a leaf."},
 		{"who": "Wick", "text": "I'm still scared, by the way. It's just not the main thing."}], func():

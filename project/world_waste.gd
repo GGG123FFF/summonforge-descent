@@ -441,9 +441,10 @@ func noon_interact(id: String) -> bool:
 func price_waiting() -> bool: return St.status("price") == "active" and String(St.stage("price").get("key", "")) == "price_eve" and float(G.s.time) >= 17.0 and float(G.s.time) < 22.0
 
 func price_scene() -> void:
-	say_lines([{"who": "", "text": "Marta's got her good hat on. She's holding four dates in a clean cloth, and she's stopped with her toes exactly where the grass stops."},
+	say_lines([{"who": "", "text": "Marta's got her good hat on. %s, and she's stopped with her toes exactly where the grass stops." % ("She's got the big basket on her arm" if G.pk("basket") in ["flour", "saucer"] else "She's holding four dates in a clean cloth")},
 		{"who": "", "text": "It's a long time before anybody comes. Then somebody does, walking down the middle of the road with her sleeves rolled up."},
-		{"who": "Sefa", "text": "You've got old."}, {"who": "Marta", "text": "You've got thin. I've brought dates."}, {"who": "Sefa", "text": "I LIVE where dates come from, Marta."}, {"who": "Marta", "text": "...Well, I didn't know what else to bring."},
+		{"who": "Sefa", "text": "You've got old."}, {"who": "Marta", "text": "You've got thin. I've brought dates."}, {"who": "Sefa", "text": "I LIVE where dates come from, Marta."}, ] + {"flour": [{"who": "Marta", "text": "There's a bag of flour under them."}, {"who": "", "text": "Sefa puts her hand in the basket. She leaves it there for quite a long time."}],
+			"saucer": [{"who": "Marta", "text": "There's a saucer under them."}, {"who": "Sefa", "text": "What do I want with a... You weighed things on THIS?"}, {"who": "Marta", "text": "Eleven years. It comes out a bit heavy. Nobody's ever complained."}]}.get(G.pk("basket"), [{"who": "Marta", "text": "...Well, I didn't know what else to bring."}]) + [
 		{"who": "", "text": "Sefa takes two. She looks at them, and gives one back."}, {"who": "Sefa", "text": "Half price."}, {"who": "Marta", "text": "No. No, have it. That's what you said, isn't it? Give it him."},
 		{"who": "", "text": "You were asked to stand near the back. You go a bit further back than that."}], func():
 			var t: String = St.bump("price_eve")

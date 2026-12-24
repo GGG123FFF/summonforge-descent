@@ -21,6 +21,31 @@ const PICKS := {
 			{"id": "you", "label": "\"You first.\"", "say": [["Fenn", "No. No, it's your stone, it's your money, I couldn't..."], ["", "He bends down. He doesn't move for so long that you wonder if he's all right."], ["Fenn", "She used to say they were closer than Brookside. I thought it was a joke."], ["Fenn", "Go on. Quick. She's moving. You've to keep turning the little wheel. I'd forgotten the little wheel."]]},
 			{"id": "me", "label": "Look first, and tell him what you see", "say": [["", "You tell him. There's a big one, and it isn't white, it's more the colour of a lamp in somebody's window. There's a little one tucked in beside it."], ["Fenn", "There's two?"], ["Fenn", "It's down as one. In the book. She's got it down as one, with a question mark."], ["", "He finds a pencil. He rubs out the question mark, and it takes him three goes."]]},
 			{"id": "out", "label": "\"Come outside a minute first.\"", "say": [["", "You both stand on the hill. It takes a while for your eyes to come round. Then it's all there, right down to the hedges."], ["Fenn", "I've been so worried about the glass. I'd forgotten you can just look up."], ["Fenn", "All right. All right, I'm ready. After you. No. Both. You do the left eye."]]}]},
+	"basket": {"story": "price", "st": 5, "pre": [["Marta", "Four dates in a cloth looks like somebody's lunch."], ["", "She's got the big basket down. The dates are in one corner of it, looking sorry for themselves."]],
+		"ask": "What else goes in Marta's basket?", "opt": [
+			{"id": "flour", "label": "\"A bag of flour\"", "say": [["Marta", "That's not funny."], ["", "She goes and gets one."], ["Marta", "I'm charging her full price for it. ...I'm not. Don't write that down."]]},
+			{"id": "saucer", "label": "\"The saucer you've been weighing with\"", "say": [["Marta", "It's got a chip in it. It's eleven years of saucer."], ["Marta", "She'll know what it is. She'll know exactly what it is. Oh, that's a rotten thing to do to somebody. Yes. Put it in."]]},
+			{"id": "dates", "label": "\"Only the dates\"", "say": [["Marta", "Only the dates. No, you're right. You don't want to frighten her."], ["", "She puts the big basket back, and gets out a clean cloth."]]}]},
+	"dark": {"story": "lilies", "st": 1, "pre": [["Wick", "I've been working out how to do it. The going down there. I've made a list."], ["", "He shows you. Number one is GO. There isn't a number two."]],
+		"ask": "What would help Wick, in the dark?", "opt": [
+			{"id": "song", "label": "\"Teach me the badger song\"", "say": [["Wick", "It's got eleven verses. The badger doesn't come in till the fourth."], ["", "You learn three. It's harder than it sounds. There's a bit where you have to do the badger."]]},
+			{"id": "lamps", "label": "\"Leave a light on behind you, every few steps\"", "say": [["Wick", "So there's a way back that's... oh. Oh, that's clever. I only ever look at the bit in front."], ["", "He writes it down. Number two: LAMPS. He looks a lot better already."]]},
+			{"id": "me", "label": "\"I'm frightened of it as well\"", "say": [["Wick", "YOU are? You go down there for FUN."], ["", "You tell him about the stairs, and the bit where your own lamp starts to go."], ["Wick", "...Right. Well. That's both of us, then. That's quite different, isn't it, when it's both."]]}]},
+	"stone": {"story": "names", "st": 1, "pre": [["Pip", "There's a gap at the bottom. Brann says there's always a gap at the bottom, and you've to put something in it, or it looks as if you ran out of people."]],
+		"ask": "What goes along the bottom of the stone?", "opt": [
+			{"id": "present", "label": "ALL PRESENT", "say": [["Pip", "That's what you say. At the end of the count, when it comes out right."], ["Pip", "I've only ever got to say it about small numbers."]]},
+			{"id": "step", "label": "MIND THE STEP", "say": [["", "Pip laughs so suddenly that the dog gets up."], ["Pip", "There IS a step. They'd have... oh, they'd have loved that. Somebody'd have said it at the time. Somebody definitely said it at the time."]]},
+			{"id": "room", "label": "\"Nothing. Leave room.\"", "say": [["Pip", "For more?"], ["", "For anybody who got missed, you say."], ["Pip", "...I'll tell him to leave it rough. You can always cut it later. You can't put stone back."]]}]},
+	"bow": {"story": "skerry", "st": 1, "pre": [["Tolly", "There's two bits of glass here, and I've only the one lamp. What d'you reckon?"], ["", "He holds them up to his eyes, one each. It makes him look like a very worried owl."]],
+		"ask": "What colour's the light on Tolly's boat?", "opt": [
+			{"id": "amber", "label": "Amber, like a window", "say": [["Tolly", "So it looks as if somebody's in. Yeah. Yeah, that's the one."]]},
+			{"id": "green", "label": "Green, so Odo knows it's him", "say": [["Tolly", "He'd see that from his bed. He's got the bed by the window. He says it's for the air."]]},
+			{"id": "both", "label": "One of each", "say": [["Tolly", "One each side? She'd look like she's winking."], ["Tolly", "...I'm doing it. I'm doing it now. Don't tell him."]]}]},
+	"newt": {"story": "lamps", "st": 4, "pre": [["Odo the Harbour Master", "There's still the matter of the newt."], ["", "The bucket's on his desk. He's put a stone in it, to stand on, and turned it round so the newt can see the sea."]],
+		"ask": "What about the newt?", "opt": [
+			{"id": "fen", "label": "\"Take him home\"", "say": [["Odo the Harbour Master", "Aye. He'll want his own bed. I'll walk him back."], ["Odo the Harbour Master", "I'll take him as far as the second lamp. He'd like to see it lit. That's not a thing you see every day, if you're a newt."]]},
+			{"id": "stay", "label": "\"He can stop with you\"", "say": [["Odo the Harbour Master", "What, here? In the office?"], ["Odo the Harbour Master", "He'd need a job."], ["", "The next time you look, there's a cork in the bucket, for a chair, and a very small hat."]]},
+			{"id": "crew", "label": "\"He was on that punt first\"", "say": [["Odo the Harbour Master", "He was, you know. She's more his than she is ours."], ["Odo the Harbour Master", "Right. He's crew. He gets a ninth."]]}]},
 	"fish_dawnkoi": {"story": "", "st": -1, "pre": [["", "She's on the grass by the pond, and the sun's coming up on her. She's exactly the colour Wren said."], ["", "She isn't struggling. She's just getting her breath back, the same as you."]],
 		"ask": "The Dawn koi. Nobody's watching.", "opt": [
 			{"id": "wall", "label": "Take her home for the wall", "say": [["", "You wrap her in your coat, colour and all."]]},
@@ -42,6 +67,20 @@ const PICKS := {
 const PICK_TOLD := {
 	"obs": ["fenn", {"you": [["Fenn", "I've written it up. \"First light, by F.\" Then I sat there. Then I put, \"and friend.\""]], "me": [["Fenn", "I've put you in the book. It's a double star, and you're the authority. There'll be letters. There won't. But there could be."]],
 		"out": [["Fenn", "I go and stand outside now, before. Five minutes. Marta asked if I was locked out."]]}],
+	"basket": ["marta", {"flour": [["Marta Reed", "She's made bread with it. She sent me the heel, by the salt cart. It took four days to get here. You could've shod a horse with it."], ["", "It's on the shelf behind the till. She's not selling it."]],
+		"saucer": [["Marta Reed", "She's sent the saucer back. She's mended the chip. With GLASS. You can see right through it."], ["Marta Reed", "I've gone back to weighing the sugar with it. Only the sugar."]],
+		"dates": [["Marta Reed", "She planted the stones. Both of hers. She says one's come up, and it's got a lean on it, and she's named it after me."]]}],
+	"dark": ["wick", {"song": [["Wick", "I got called out, Tuesday, two in the morning. I'd got as far as verse six, and somebody joined in. From a window. They did the BADGER."]],
+		"lamps": [["Wick", "I've put a lamp on every corner between my door and yours. In case you ever need me in the night. Well. In case I ever need me."]],
+		"me": [["Wick", "I told Bree. That I'm scared of it. She said, \"Oh, me too!\" She said it so loud that Brann came out. And he said, \"Hm.\" He said it in a me-too sort of way."]]}],
+	"stone": ["pip", {"present": [["Guildmaster Pip", "People read it out loud. All of it, some of them. And when they get to the bottom they say it a bit louder. Everybody does. I don't think they know."]],
+		"step": [["Guildmaster Pip", "Somebody tripped. Reading it. They were laughing so much they'd to sit down, and then they weren't laughing, and then they were again. I've never been so pleased with a stone."]],
+		"room": [["Guildmaster Pip", "We've used a bit already. A lady walked up from down the coast with a name on a piece of paper. She'd had it since she was six. Brann did it while she waited."], ["Guildmaster Pip", "Two hundred and seven."]]}],
+	"bow": ["odo", {"amber": [["Odo the Harbour Master", "Have you seen her, coming in? You'd swear somebody'd left a kitchen out there."]],
+		"green": [["Odo the Harbour Master", "I woke up, and there's a green light going across the ceiling. Very slowly. And I thought, oh, he's back. And I went back to sleep. I haven't done that in nine years."]],
+		"both": [["Odo the Harbour Master", "It's against every regulation there is. I've looked them all up. I've had to write a new one."]]}],
+	"newt": ["odo", {"fen": [["Odo the Harbour Master", "I got as far as the FIFTH lamp. He was that keen to get home, I didn't like to stop."]], "stay": [["Odo the Harbour Master", "He's on nights. He's very good. Never once called in sick."]],
+		"crew": [["Odo the Harbour Master", "I had him down as cabin boy. He's made mate. It was him or the frog, and the frog's got no manners."]]}],
 	"fish_dawnkoi": ["wren", {"wall": [["Wren", "Is she really that colour? In the house? I'll come and see her. I'll take my hat off."]], "free": [["Wren", "You had her, and you put her back."], ["", "She doesn't say anything else. But there's a jar of honey in your bag when you get home, and you didn't buy it."]]}],
 	"fish_lionmane": ["odo", {"wall": [["Odo the Harbour Master", "They've ALL been to look. Every one of them. I've had an apology in writing. It's framed."]], "free": [["Odo the Harbour Master", "You had him on the boards. I saw. I didn't see."],
 		["Odo the Harbour Master", "They still don't believe me. I went in there last night, and they were all laughing, and I just had my drink. It was the best drink I've ever had."]]}],
@@ -105,7 +144,7 @@ func story_talk(id: String) -> void:
 	var alts: Array = St.stage(sid).get("alts", []) if sid != "" and St.status(sid) == "active" else []
 	if not alts.is_empty() and String(St.stage(sid).do) == "bring":
 		var its: Array = []
-		for k in alts.size(): its.append({"label": "%s  (%s)" % [String(alts[k].label), St.bring_text(alts[k])], "id": str(k) if St.can_bring(alts[k]) else "__%d" % k})
+		for k in alts.size(): its.append({"label": "%s  (%s)" % [String(alts[k].label), ", ".join([St.bring_text(alts[k]), "8 energy" if alts[k].has("work") else ""].filter(func(w): return w != ""))], "id": str(k) if St.can_bring(alts[k]) else "__%d" % k})
 		its.append({"label": "Not yet", "id": "no"})
 		open_menu(String(St.stage(sid).ask), its, func(c):
 			if String(c).is_valid_int(): bridge_paid(id, sid, int(String(c)))
@@ -114,11 +153,15 @@ func story_talk(id: String) -> void:
 	super(id)
 	if sid == "" or St.stage_i(sid) == was: return
 	for p in PICKS: if String(PICKS[p].story) == sid and int(PICKS[p].st) == was and pk(p) == "": G.s["pk_ask"] = p; dlg_done = pick_start.bind(p)
+func pick_after(sid: String, was: int) -> void:      # the same, when it was paid for from a menu
+	for p in PICKS: if String(PICKS[p].story) == sid and int(PICKS[p].st) == was and pk(p) == "": pick_start(p); return
 
 func bridge_paid(npc: String, sid: String, k: int) -> void:
-	var a: Dictionary = St.stage(sid).alts[k]; var r: Dictionary = St.npc_act(npc, sid, k)
+	var key: String = String(St.stage(sid).get("pk", sid)); var a: Dictionary = St.stage(sid).alts[k]; var was: int = St.stage_i(sid); var r: Dictionary = St.npc_act(npc, sid, k)
 	if not G.s.has("pk"): G.s["pk"] = {}
-	G.s.pk["bridge"] = String(a.id); G.save(); tell(r.lines, func(): if String(r.toast) != "": toast(String(r.toast), 4.0))
+	G.s.pk[key] = String(a.id); G.save(); tell(r.lines, func():
+		if String(r.toast) != "": toast(String(r.toast), 4.0)
+		pick_after(sid, was))
 
 func obs_interact(id: String) -> bool:
 	if id == "ob:scope" and G.night_now() and pk("obs") == "" and G.stars_seen() == 0: pick_start("obs"); return true

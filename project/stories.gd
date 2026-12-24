@@ -48,6 +48,10 @@ const STORIES := {
 					["Bree", "Leave her a bit of hay by the old post, a few days running. Don't chase her. Let her decide."]]},
 			{"t": "Leave hay at the pasture post on 3 different days.", "do": "count", "key": "stray_hay", "goal": 3},
 			{"t": "Bring Bree 250g and 3 ore to mend the pasture fence, so the stray has somewhere safe to stay.", "do": "bring", "npc": "bree", "gold": 250, "ore": 3,
+				"ask": "Bree's walked round the gap in the fence twice, in case it's got smaller.", "pk": "fence", "alts": [
+					{"id": "buy", "label": "Send for rails", "gold": 250, "ore": 3, "lines": [["Bree", "She's been sleeping by your post. That's as good as a yes from a goat."], ["Bree", "New rails, new hinges, and she'll not wander back to the fell. Give it a day to set."]]},
+					{"id": "make", "label": "Cut them together", "ore": 3, "lines": [["Bree", "It's a FENCE. We made a fence! It leans a bit. I love that it leans."], ["Bree", "Give it a day to settle. She's already been to look. She's chewed the end."]],
+						"work": {"do": "SAWING THE RAILS", "say": [["Bree", "You push, I pull. No, I push. No. Hang on."], ["Bree", "There's somebody watching us, behind the wall. She's got ears."], ["Bree", "Last one! Don't cheer. She'll think it's about her."]], "fin": "Nine rails. No two of them the same length. A goat walks out, looks them over one by one, and goes away again to think."}}],
 				"lines": [["Bree", "She's been sleeping by your post. That's as good as a yes from a goat."],
 					["Bree", "Right. New rails, new hinges, and she'll not wander back to the fell. Give it a day to set."]]},
 			{"t": "Give the fence a day to set. Or lend Bree a hand.", "do": "wait", "days": 1,
@@ -64,7 +68,7 @@ const STORIES := {
 					["Brann", "Bridge came down in a storm before I was apprenticed. Nobody's been over since, except whatever made its bed in the seam."],
 					["Brann", "Stone and iron. Bring me the iron and my lads will throw a bridge back over in a day."]]},
 			{"t": "Bring Brann what he needs for the bridge: 400g and 10 ore for iron and planks, or 200g and 60 stone for an arch.", "do": "bring", "npc": "brann", "gold": 400, "ore": 10,
-				"ask": "Brann's drawn two bridges on the back of a horseshoe box.", "alts": [
+				"ask": "Brann's drawn two bridges on the back of a horseshoe box.", "pk": "bridge", "alts": [
 					{"id": "iron", "label": "Iron and planks", "gold": 400, "ore": 10, "lines": [["Brann", "Iron. Good. It'll sing a bit, in the wind. I don't mind that."], ["Brann", "We'll be up there at first light."]]},
 					{"id": "stone", "label": "A stone arch", "gold": 200, "stone": 60, "lines": [["Brann", "The arch. That's my grandfather's. That's his actual drawing. I only copied it out."], ["", "He folds the box up small and puts it inside his shirt."], ["Brann", "We'll be up there at first light. Before first light."]]}],
 				"lines": [["Brann", "That's the stuff. We'll be up there at first light."]]},
@@ -164,6 +168,10 @@ const STORIES := {
 					["Wick", "My teacher took her goats there when they were poorly. Then a hard winter cracked the rocks, and the spring choked."],
 					["Wick", "It wants lining again. Stone, a lot of it, and some coin for the lime. Bring me those and I'll do the rest."]]},
 			{"t": "Bring Wick 50 stone and 500g to line the spring.", "do": "bring", "npc": "wick", "gold": 500, "stone": 50,
+				"ask": "There are two ways to line a spring. Wick's got a drawing of one, and he remembers the other.", "pk": "spring", "alts": [
+					{"id": "stone", "label": "Dressed stone", "gold": 500, "stone": 50, "lines": [["Wick", "Good, square stones. Brann's, by the look of them. Don't tell him I said they were good."], ["Wick", "Give me a day. Don't come and watch. I talk to the water while I work, and I'd rather nobody heard."]]},
+					{"id": "reed", "label": "Reeds and clay, his teacher's way", "stone": 15, "items": {"reedmace": 3}, "lines": [["Wick", "She'd have checked it with her elbow. Like a bath. ...Yes. That's right. That's how it felt."], ["Wick", "It wants a day to take. I'll sit with it. I don't need to. I'd just like to."]],
+						"work": {"do": "TREADING THE CLAY", "say": [["Wick", "Boots off. You have to be able to feel it. She was very firm about that."], ["Wick", "I used to do this bit holding on to a goat."], ["Wick", "Press the reeds in while it's soft. Heads up. They'll root. They're not dead, they're only waiting."]], "fin": "You're both grey to the knees. The water's coming up between your toes, and it's warm."}}],
 				"lines": [["Wick", "Good, square stones. Brann's, by the look of them. Don't tell him I said they were good."],
 					["Wick", "Give me a day. Don't come and watch. I talk to the water while I work and I'd rather nobody heard."]]},
 			{"t": "Wick is opening the spring. Give it a day.", "do": "wait", "days": 1},
@@ -179,6 +187,10 @@ const STORIES := {
 					["Fenn", "My teacher built it. She said a valley that only looks down at its soil forgets there's anything above it."],
 					["Fenn", "The dome's seized and half the glass is cracked. I've had the key for eleven years and not the nerve, or the money."]]},
 			{"t": "Bring Fenn 800g and 40 stone to mend the dome.", "do": "bring", "npc": "fenn", "gold": 800, "stone": 40,
+				"ask": "Fenn's got the ladder out. He's holding on to it, and he's not on it.", "pk": "dome", "alts": [
+					{"id": "pay", "label": "Send Brann's lads up", "gold": 800, "stone": 40, "lines": [["Fenn", "That's... that's actually enough. Brann can do the stonework and I'll do the glass myself. I've been practising on jam jars."], ["Fenn", "Give me two days. Then come up after dark. Not before. The first look should be a proper one."]]},
+					{"id": "climb", "label": "Go up it yourself", "gold": 300, "stone": 40, "lines": [["Fenn", "You're down. Good. I had my eyes shut from about the fourth rung."], ["Fenn", "I'll do the glass. I've been practising on jam jars. Give me two days, and then come up after dark. Not before. The first look should be a proper one."]],
+						"work": {"do": "SETTING THE STONES", "say": [["Fenn", "I've got the ladder. I've got it. Don't look down, you'll see my face."], ["Fenn", "There ought to be a date up there, on the inside. She scratched it in with a nail."], ["Fenn", "It's there? What does it say? ...No. That's my birthday. That's not when she built it. That's my BIRTHDAY."]], "fin": "The last stone goes in. When you've climbed down, he's still holding the ladder."}}],
 				"lines": [["Fenn", "That's... that's actually enough. Brann can do the stonework and I'll do the glass myself. I've been practising on jam jars."],
 					["Fenn", "Give me two days. Then come up after dark. Not before. The first look should be a proper one."]]},
 			{"t": "Fenn is mending the dome. Give it two days. Or lend Fenn a hand.", "do": "wait", "days": 2,
@@ -240,6 +252,7 @@ const STORIES := {
 				"lines": [["", "You tell him. The page for that night has four names on it, all in different hands. They'd gone up in his place, all of them, one after another, and put him down as present."],
 					["Brann", "..."], ["Brann", "All four."], ["Brann", "Right. That basket wants doing again, and it wants doing properly. Bring me the silver."]]},
 			{"t": "Bring Brann 4 skysilver and 6 ore.", "do": "bring", "npc": "brann", "ore": 6, "items": {"skysilver": 4},
+				"work": {"do": "FINDING THE NOTE", "say": [["Brann", "It's no use looking at it. You've to listen. Hit it there."], ["Brann", "Flat. Hear that? It's sulking. Again, nearer the rim."], ["Brann", "Closer. He used to say it'd tell you when it was happy. I thought he was having me on."]], "fin": "It rings. It goes on ringing after you've both stopped. Brann doesn't put his hand on it to quiet it, the way he usually would."},
 				"lines": [["Brann", "It sings when you hit it. Hear that? He'd have liked that."], ["Brann", "Two days. Don't help."]]},
 			{"t": "Brann is at the forge. Give him two days.", "do": "wait", "days": 2},
 			{"t": "See what Brann's made.", "do": "talk", "npc": "brann",
@@ -272,7 +285,7 @@ const STORIES := {
 					"fin": "It says WIL. You take your time over it. Brann blows the dust out of the letters, and goes on to the next."}},
 			{"t": "Read the stone at Delvers' Landing.", "do": "count", "key": "names_read", "goal": 1}],
 		"reward": {"friend": {"pip": 25, "fenn": 15}, "flag": "names_done",
-			"text": "There's a stone at Delvers' Landing with two hundred and six names on it. At the bottom it says: all present."}},
+			"text": "There's a stone at Delvers' Landing with two hundred and six names on it, and along the bottom there's what you asked for."}},
 	"eighth": {"n": "The Eighth Stone", "who": "wren", "sys": "The standing stones", "hearts": 3, "day": 8, "need": "stones_found",
 		"blurb": "You've been to the standing stones. Did you notice there's a gap? The bees have. They won't fly through it. They go round.",
 		"stages": [
@@ -323,6 +336,10 @@ const STORIES := {
 					["Fenn", "One bell will set off another, if they were cast to match. You'd never hear it by day. Ring ours after dark, and then go and stand by the river."]]},
 			{"t": "After dark (from 7pm), ring the bell in Lower Town. Then walk the river and listen: it's louder the closer you get.", "do": "flag", "flag": "bell_found"},
 			{"t": "Tell Tolly there's a bell in the river. Take him 200g for rope and chain.", "do": "bring", "npc": "tolly", "gold": 200,
+				"ask": "Tolly wants about sixty foot of something that won't break.", "pk": "rope", "alts": [
+					{"id": "buy", "label": "Rope and chain, from the quay", "gold": 200, "lines": [["Tolly", "Under the town wall? I've been down there. I've been down there for a BOOT. I thought it was a rock. I stood on it."], ["Tolly", "I'll get a chain on her tonight. Then it's just pulling, and I know who's good at pulling. Come tomorrow, in the light, and bring your gloves."]]},
+					{"id": "plait", "label": "Plait it, out of what's in the shack", "lines": [["Tolly", "Under the town wall, though! I've been down there for a BOOT. I stood on it."], ["Tolly", "That'll hold. That'd hold a house. I'll get it round her tonight. Come tomorrow, in the light, and bring your gloves."]],
+						"work": {"do": "PLAITING THE ROPE", "say": [["Tolly", "Over, under, and swear. You don't have to swear. It helps."], ["Tolly", "That blue bit's off the Marrow Lass. No, put it in. It was a good rope. It wasn't the rope's fault."], ["Tolly", "Pull that end. Pull it! There. That's three ropes that couldn't, and now it's one that can."]], "fin": "It's sixty foot long and six different colours. Tolly coils it up as if it were a cat."}}],
 				"lines": [["Tolly", "Under the town wall? I've been down there. I've been down there for a BOOT. I thought it was a rock. I stood on it."],
 					["Tolly", "I'll get a chain on her tonight. Then it's just pulling, and I know who's good at pulling. Come tomorrow, in the light, and bring your gloves."]]},
 			{"t": "Tolly's getting a chain on it. Give him the night.", "do": "wait", "days": 1},
@@ -586,7 +603,7 @@ func npc_option(npc: String) -> Dictionary:
 		if sg.has("hand") and String(sg.hand.npc) == npc: lend = {"id": id, "label": "Story: lend a hand"}      # only if they've nothing else to say
 		if sg.is_empty() or String(sg.get("npc", "")) != npc: continue
 		if String(sg.do) == "talk": return {"id": id, "label": "Story: %s" % d.n}
-		if String(sg.do) == "bring": return {"id": id, "label": "Story: hand over %s" % bring_text(sg)}
+		if String(sg.do) == "bring": return {"id": id, "label": "Story: hand over %s" % bring_text(sg) if not sg.has("alts") else "Story: %s" % d.n}
 	return lend
 
 func bring_text(sg: Dictionary) -> String:
