@@ -694,7 +694,7 @@ func pet_day(news: Array) -> void:
 			s.gold += take
 			news.append("%s left %dg on the doorstep. You decide not to ask." % [p.name, take])
 
-const VERSION := "3.7.0"
+const VERSION := "3.8.0"
 const VERSION_DATE := "24 Dec 2026"
 # mine easter eggs by floor (found in the hidden chambers); EGGS holds what they say and give
 const MINE_EGGS := {2: "duck", 3: "frog", 4: "bell", 5: "ghost", 8: "cat", 9: "bat", 11: "totem", 13: "rock", 17: "bard", 21: "jon", 25: "map", 33: "dev", 42: "answer"}
@@ -1074,13 +1074,17 @@ func home_today(id: String) -> bool:
 # a letter apiece about the two places off the edge of the map, unless you've already found them
 func place_mail() -> void:
 	if not s.has("mail"): return
-	for m in [[3, "cards_told", "marta", "I've a box of Summonforge packs in, if you play. Three cards in each, and never one you've got already. Beat any of us across a table and you win one of ours. They all go in your card book: it's in your pause menu."],
+	for m in [[2, "fished", "tolly", "There's a pond on your farm and I've not seen a line in it. Rod out, face the water, and wait for the tug. Don't snatch. Everybody snatches."],
+		[5, "mined", "brann", "There's a mine up the mountain pass, top of your farm. Take a pick. The first few floors are only rocks and bad manners. Come up when you're tired, not after."],
+		[7, "inn_seen", "wick", "Nell does a supper at the Last Lamp, in Lower Town. It's hot, it's thirty gold, and everybody's in there by dark. You look like somebody who forgets to eat. I'd know."],
+		[3, "cards_told", "marta", "I've a box of Summonforge packs in, if you play. Three cards in each, and never one you've got already. Beat any of us across a table and you win one of ours. They all go in your card book: it's in your pause menu."],
 		[4, "thorn_seen", "wren", "If you've an hour, walk out through the stone arch at the bottom corner of your farm. That's Thornwood. I lost some pages of my notebook in there, and I'd be glad of them."],
 		[6, "hart_seen", "bree", "Go up the mountain pass and turn LEFT at the bottom, where there's a post. That's the old drovers' road. It goes to the Hartwood. There are deer!! Walk slowly. If you hold your breath you can hear them chewing."],
 		[8, "cove_seen", "odo", "There are steps down to a beach past the lighthouse, at the east end of the quay. Go at low water, %s, or you'll only see the half of it." % LOW_TEXT]]:
 		if int(s.day) < int(m[0]) or flag_get("mail_" + String(m[1])): continue
 		set_flag("mail_" + String(m[1]))
-		if not flag_get(String(m[1])): s.mail.append({"who": String(NPCS[m[2]].n), "text": String(m[3])})
+		if flag_get(String(m[1])) or (m[1] == "fished" and stat("fish") > 0) or (m[1] == "mined" and int(s.mine_best) > 0): continue
+		s.mail.append({"who": String(NPCS[m[2]].n), "text": String(m[3])})
 
 # the letter that says the door is open, once
 func home_mail(id: String) -> void:
@@ -4174,11 +4178,16 @@ func leg_bite(water: String, r: RandomNumberGenerator) -> String:
 	return ""
 
 # a legend on the bank: the first is mounted in the house, later ones go in the bag
-func leg_landed(k: String) -> String:
+func pk(id: String) -> String: return String((s.get("pk", {}) as Dictionary).get(id, ""))      # what you chose (world_pick.gd)
+func freed_in(water: String) -> bool: return LEGENDS.keys().any(func(k): return String(LEGENDS[k].water) == water and flag_get("freed_" + k))
+func leg_landed(k: String, free: bool = false) -> String:
 	var hunting: bool = leg_hunting(k)
 	if hunting: inv_take("crops", "bait_" + k)
 	var out: String
-	if not flag_get("trophy_" + k):
+	if free or flag_get("freed_" + k):
+		out = "It's the same one. You have a look at each other, and you put it back."
+		if free: set_flag("freed_" + k); out = "Back where it lives."
+	elif not flag_get("trophy_" + k):
 		set_flag("trophy_" + k)
 		out = "You'll have it mounted on the wall at home."
 	else:
@@ -4580,7 +4589,7 @@ func sleep_k() -> float: return clampf(1.0 - (float(s.time) - 24.0) * 0.25, 0.5,
 # Passing out costs you: a tenth of your purse for being carried home (nothing if you were home) and half your energy.
 const COLLAPSE_MAX_FEE := 500
 func collapse(home: bool = false) -> int:
-	var fee: int = 0 if home else clampi(int(s.gold) / 10, 0, COLLAPSE_MAX_FEE)
+	var fee: int = 0 if home or pk("vault") == "next" else clampi(int(s.gold) / 10, 0, COLLAPSE_MAX_FEE)
 	s.gold -= fee
 	s["collapsed"] = true
 	new_day(false, home)

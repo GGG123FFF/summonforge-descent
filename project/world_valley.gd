@@ -956,7 +956,7 @@ func journal_book_cells() -> Array:
 			for si in G.FISH[fk].se: sn.append(String(G.SEASONS[int(si)]).to_lower())
 			hint = "Not caught yet. In season: %s." % ", ".join(sn)
 		logc.append({"n": G.item_name(String(fk)) if cgot else "???", "c": int(cr.get("n", 0)) if cgot else -1, "icon": "f_i_" + String(fk), "dim": not cgot,
-			"lines": (["Caught %d. Biggest: %dcm." % [int(cr.n), int(cr.best)], ("Sells for %dg.%s" % [G.item_sell(String(fk)), "   A pale one, too." if G.s.get("pale", {}).has(String(fk)) else ""]) if not leg else ("Mounted at home." if G.flag_get("trophy_" + String(fk)) else "")] if cgot else [hint])})
+			"lines": (["Caught %d. Biggest: %dcm." % [int(cr.n), int(cr.best)], ("Sells for %dg.%s" % [G.item_sell(String(fk)), "   A pale one, too." if G.s.get("pale", {}).has(String(fk)) else ""]) if not leg else ("Mounted at home." if G.flag_get("trophy_" + String(fk)) else "Let go." if G.flag_get("freed_" + String(fk)) else "")] if cgot else [hint])})
 	books.append({"head": "Tolly's catch log  (%d/%d)" % [G.fish_caught(), G.FISH.size()], "cells": logc})
 	var herb: Array = []
 	for st in G.HERB_SETS:

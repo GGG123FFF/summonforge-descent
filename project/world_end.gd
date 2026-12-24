@@ -67,7 +67,7 @@ func start_intro() -> void:
 	var step: Vector2 = HOUSE_DOOR + Vector2(4, 48); var by: Vector2 = HOUSE_DOOR + Vector2(4, 128); var view: Vector2 = HOUSE_DOOR + Vector2(60, 44)
 	run_cs([
 		{"t": "title", "text": "logo|Chapter 1: A Bad Roof and Eleven Acres", "d": 5.0},
-		{"t": "say", "who": "", "text": "The deed came in a brown envelope with a key taped inside. Eleven acres, a house with a bad roof, and a field nobody's turned in forty years."},
+		{"t": "say", "who": "", "text": "The deed came in a brown envelope with a key taped inside. Eleven acres, a house with a bad roof, and a field nobody's turned in fifty years."},
 		{"t": "walk", "from": OP_UP[0], "to": OP_UP[1], "d": 1.9, "cam": true},
 		{"t": "walk", "from": OP_UP[1], "to": OP_UP[2], "d": 2.0, "cam": true},
 		{"t": "dark", "to": 1.0, "d": 1.0},

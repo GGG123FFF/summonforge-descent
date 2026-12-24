@@ -1904,7 +1904,7 @@ func collapse_now() -> void:
 	var home: bool = room == "house"
 	var fee: int = G.collapse(home)
 	wake_up()
-	if not test_mode: toast("You nodded off at 2 AM. You wake up with half your energy." if home else "You passed out at 2 AM. Being carried home cost you %dg." % fee, 4.5)
+	if not test_mode: toast("You nodded off at 2 AM. You wake up with half your energy." if home else "You passed out at 2 AM. Being carried home cost you %dg." % fee if fee > 0 else "You passed out at 2 AM. The Guild fetched you home on the good stretcher.", 4.5)
 
 func sleep_now() -> void:
 	G.new_day()
@@ -3395,6 +3395,7 @@ func vx_npc_away(_id: String) -> bool: return false
 func vx_npc_items(_id: String, _its: Array) -> void: pass
 func vx_npc_pick(_id: String, _c: String) -> bool: return false
 func vx_tick(_dt: float) -> void: pass
+func leg_caught(_k: String) -> bool: return false      # world_pick.gd
 func vx_glide(_dt: float) -> void: mode = "play"      # carried along a line: the ridge's ladder and sledge
 func vx_scene_enter(_r: String) -> void: pass
 func vx_draw_trough() -> void: pass
@@ -5160,6 +5161,8 @@ func fish_press() -> void:
 					var rtag: String = "  New record!" if rec else ""
 					if G.is_leg(nm):
 						G.xp_add("fish", 60)
+						if leg_caught(nm):
+							fish_end("You landed the %s! %dcm.%s" % [G.item_name(nm), cm, rtag]); start_act("catch", "rcatch1", Callable()); return
 						var lmsg: String = G.leg_landed(nm)
 						got("%s, %dcm" % [G.item_name(nm), cm], Color(1.0, 0.86, 0.45))
 						fish_end("You landed the %s! %dcm.%s  %s" % [G.item_name(nm), cm, rtag, lmsg])
@@ -5193,15 +5196,16 @@ func fish_tick(dt: float) -> void:
 
 func finale_ready() -> bool: return int(G.s.bosses) >= 4 and int(G.s.chapter) >= 6 and not G.flag_get("ending")
 
+const FAREWELL_NAME := ["Aldric", "Veyra", "Thornmother", "Vazgul"]
 func objective() -> String:
 	if not G.s.intro: return ""
-	if not G.s.ch1_done: return "Find the Ember circle in the wilds east of the farm, and listen to it."
+	if not G.s.ch1_done: return "Something's humming in the Lost Temple, east of the farm. Go and stand in the Ember circle."
 	var b: int = G.s.bosses
 	if int(G.s.chapter) >= 3 and int(G.s.chapter) <= 5 and not G.s.elems[int(G.s.chapter) - 2]:
 		return "The %s circle is waking in the Lost Temple, east of the farm. Go and stand in it." % G.EL_NAME[int(G.s.chapter) - 2]
 	if finale_ready(): return "Come home to the lamps. Everyone will be by the well in Lanternrest after dark."
 	if b >= 4: return "Every guardian has fallen. Farm, mine, make friends, or go deeper."
-	return "Descent: floor %d next. %s waits on floor %d. Farm, mine and talk to villagers on the way." % [int(G.s.descent_best) + 1, G.BOSSES[b].n, 5 * (b + 1)]
+	return "The Descent, below the village: floor %d next. %s is still at %s post on floor %d." % [int(G.s.descent_best) + 1, String(FAREWELL_NAME[b]), "her" if b == 1 or b == 2 else "his", 5 * (b + 1)]
 
 # ---------------------------------------------------------------- dialogue / menu
 func say_lines(lines: Array, done: Callable = Callable()) -> void:
@@ -5409,13 +5413,16 @@ var tut_tool := ""
 const TUT_STEPS := [
 	["Walk the place", "WASD, the arrow keys or the left stick. Have a look round before you decide what you've bought."],
 	["Pick up a tool", "{slot_prev} and {slot_next} (the mouse wheel, or 1 to 0) step along your hotbar, or click it. Anything but Auto will do."],
-	["Break the ground", "Stand on open grass with the Hoe out and hold Interact ({interact} on a pad). Forty years of nothing comes up easier than you'd think."],
+	["Break the ground", "Stand on open grass with the Hoe out and hold Interact ({interact} on a pad). Fifty years of nothing comes up easier than you'd think."],
 	["Get something in", "Your seeds sit on the hotbar too: pick a packet, then Interact on the soil you turned."],
+	["Give it a drink", "Watering can out, and Interact on what you've planted. Every day, unless it rains. Nothing grows dry."],
 	["Go and be seen", "South through the gate to Lanternrest. Talk to anyone (Interact). They'll have opinions either way, so you may as well pick which."],
+	["Call it a day", "Walk onto your bed when you've had enough. Sleep puts your energy back, saves your place, and lets things grow."],
 	["Listen to the hum", "East, over the farm's river bridge and down the temple road, to the Lost Temple. Find the Ember circle and stand in it. Ashe won't say more than that."]]
 
 func tut_start() -> void:
 	tut = 0; G.s.tut = "running"; tut_pos = P.pos; tut_tool = tool_now(); tut_n = G.s.plots.size()
+	G.s["tut_i"] = 0; G.s["tut_d"] = int(G.s.day)
 
 func tut_skip() -> void:
 	if tut < 0: return
@@ -5430,14 +5437,21 @@ func tut_step_done() -> bool:
 			for k in G.s.plots:
 				if String(G.s.plots[k].get("crop", "")) != "": return true
 			return false
-		4: return not G.s.talked.is_empty()
-		5: return bool(G.s.get("ch1_done", false))
+		4:
+			for k in G.s.plots:
+				if String(G.s.plots[k].get("crop", "")) != "" and bool(G.s.plots[k].get("wet", false)): return true
+			return int(G.s.day) > int(G.s.get("tut_d", 1))      # (they've slept on it: too late to say so)
+		5: return not G.s.talked.is_empty()
+		6: return int(G.s.day) > int(G.s.get("tut_d", 1))
+		7: return bool(G.s.get("ch1_done", false))
 	return false
 
 func tut_tick() -> void:
+	if tut < 0 and String(G.s.get("tut", "")) == "running" and int(G.s.get("tut_i", 0)) > 0:      # you stopped for tea halfway through
+		tut = int(G.s.tut_i); tut_pos = P.pos; tut_tool = tool_now(); tut_n = G.s.plots.size()
 	if tut < 0 or mode != "play": return
 	if tut_step_done():
-		tut += 1
+		tut += 1; G.s["tut_i"] = tut
 		if tut >= TUT_STEPS.size():
 			tut = -1; G.s.tut = "done"; toast("That is the lot. The rest you will pick up as you go.", 3.0)
 		else: toast("Done! Next: %s" % TUT_STEPS[tut][0], 1.8)

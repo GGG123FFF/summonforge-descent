@@ -57,6 +57,7 @@ func holds(tag: String, id: String, where: String) -> bool:
 		"acre": return G.flag_get("land4")
 		"fest": return G.fest_key() != ""
 		"night": return G.is_dark()
+	if tag.begins_with("pk_"): return G.pk(tag.substr(3, tag.rfind("_") - 3)) == tag.substr(tag.rfind("_") + 1)      # something you chose: pk_<question>_<answer>
 	return false
 
 const LINES := {
@@ -89,6 +90,9 @@ const LINES := {
 		["beacon", "You can see it from the back step. I took my tea out and just stood there till it went cold."],
 		["works", "You've gone and got the whole valley mending things. You used to leave a tap dripping for a month."]],
 	"marta": [
+		["pk_vault_home", "An envelope came for my aunt. She's been gone nine years. I've bought a kettle with it. She always wanted a better kettle."],
+		["pk_bridge_stone", "I went up to look at your bridge. I took sandwiches. You don't go and look at a bridge, do you? I stayed an hour."],
+		["pk_gate_open", "There was a goat in the shop. It had a look at the turnips, and left. I think it was checking my prices."],
 		["fen", "I sold a man wicks, when I was a girl. He bought six, every month, and then he didn't. I kept his jar. It's still got six in it."],
 		["acre", "Four more fields. I've ordered more seed. I've ordered a second shelf to put the seed on."],
 		["bell", "That second bell. I had flour to my elbows and I stopped to listen, and the bread was better for it. Explain that."],
@@ -147,6 +151,9 @@ const LINES := {
 		["fest", "Nobody's to buy anything sensible today. That's an order from a shopkeeper."],
 		["storm h4", "Shop's shut to everyone but you. Sit there. Hold this. It's a cat."]],
 	"brann": [
+		["pk_bridge_stone", "I go over that bridge on my way to things that aren't that way."],
+		["pk_bridge_iron", "That bridge hums when the wind's in the west. I tuned it. I didn't mean to, but I'm saying I did."],
+		["pk_vault_next", "I made the poles for that stretcher. I made them a bit long. Some of you are tall."],
 		["fen", "That tower in the fen's good work. Round, so the water's got nothing to lean on. I'd have liked to meet whoever did it. I'd have had notes."],
 		["acre", "I heard you, breaking those boulders. Fourteen, was it? I was counting. You hit the ninth one wrong."],
 		["bell", "Six bolts in that frame. I put in eight. It's been in the river once."],
@@ -202,6 +209,8 @@ const LINES := {
 		["vow", "You went down there with one hand tied behind your back on purpose? Come here. Let me look at that armour."],
 		["fest", "I made the skittles. They're iron. We've lost a few people's shins."]],
 	"wick": [
+		["pk_vault_next", "They've got me a stretcher. A proper one. I lay down on it to test it, and slept till four."],
+		["pk_vault_home", "My patient in the end bed had an envelope come, for her mother. She's had it under the pillow all week. She hasn't opened it. It's helping."],
 		["fen", "I'm named after what's in a lamp, did you know? My mam thought it'd be lucky. I've never told anyone I was scared of the fen."],
 		["acre", "My gran said the Long Acre was shut because it kept growing. The field, not the crops. I think she was joking. She didn't laugh, though."],
 		["bell", "I tried to paint what it sounds like when the other one answers. It came out as a door. I'm keeping it."],
@@ -256,6 +265,7 @@ const LINES := {
 		["vow", "Please tell me that's not your blood. Please tell me it isn't anybody's."],
 		["night", "You're up late. So am I. I won't tell if you don't."]],
 	"tolly": [
+		["pk_fish_millqueen_free", "I saw her this morning. She saw me. We left it at that."],
 		["fen", "Odo went in the fen. ODO. He came back with mud to the knee and he was whistling."],
 		["acre", "You DRAINED it? There was a pike in there. There was a pike in there with a NAME."],
 		["bell", "I STOOD on that bell. Twice, I think. I said \"mind out\" to it."],
@@ -310,6 +320,7 @@ const LINES := {
 		["beacon", "You can get a line on it from the water. Beacon over the lighthouse, and you're dead on for home. Nobody's been able to do that since before me."],
 		["snow", "I don't mind snow. It's only sea that's got lost."]],
 	"ashe": [
+		["pk_vault_shelf", "I went up to see Pip's shelf. I knew all eleven of them. I said good afternoon. You feel daft, and then you don't."],
 		["fen", "I kept the lamps in here and he kept them in there. We used to nod, across the way. I ought to have gone and looked."],
 		["acre", "That gate was shut the year I was born. The slate said twenty-five even then. I believe the number was a compromise."],
 		["bell", "I go down of an evening and hold the rope. I don't ring it. I just hold it."],
@@ -365,6 +376,7 @@ const LINES := {
 		["vow", "The vow stone. We used to dare each other. I once swore to go a week without talking. It was the longest afternoon of my life."],
 		["works", "There used to be a word for this, everybody turning out to mend a thing that wasn't theirs. I think the word was just 'Tuesday'."]],
 	"fenn": [
+		["pk_obs_you", "I've worn out the little wheel. Brann's making me another little wheel."],
 		["fen", "Seven lamps and a tower! It's on the oldest map I've got. It says HERE YOU CAN STOP WORRYING. I thought that was a place name."],
 		["acre", "I've had the glass on your new fields. From up here you can see the furrows from the last time, under yours. They line up."],
 		["bell", "He told me the year! He came in and stood by the geodes with his hat on and told me. I've written it down. I put \"cold hands\". It seemed like the important part."],
@@ -418,6 +430,8 @@ const LINES := {
 		["skerry", "A bell off the Marrow Lass? Is it dated? No. You're right. Leave it where it is. ...Is it dated, though?"],
 		["rain", "I like the rain. It's the sound of absolutely nobody visiting a museum. Come in, come in."]],
 	"bree": [
+		["pk_gate_latch", "She's got her chin on the gate. She's not trying it. She's only making sure it's still shut."],
+		["pk_gate_open", "She was out all night again. She's got a look on her. I put the kettle on, as if she were one of mine."],
 		["fen", "There's a hare on the far island. How did he get there? Did he use the boards? Did he LOOK BOTH WAYS?"],
 		["acre", "There's a hole in your thorn field with a ladder in it and I have NOT been down it. I looked. Looking isn't down."],
 		["bell", "When the bells go the cows all look the same way. It's not towards the bells. I'm looking into it."],
@@ -471,6 +485,7 @@ const LINES := {
 		["after spring", "Eleven lambs. No bad ones. My dad used to say you'd get a spring like that once, and you'd know."],
 		["fest", "I've entered the goat in everything. She doesn't know. It'd go to her head."]],
 	"odo": [
+		["pk_fish_lionmane_free", "He comes up under the lights, about nine. I don't tell anybody. I've told you. That's different."],
 		["fen", "\"Fen Light, showing.\" I've inked it in. I went over it twice."],
 		["acre", "\"Long Acre, under plough.\" Haven't had to write that before. Had to look up how to spell plough."],
 		["bell", "One bell's a time. Two bells is a bearing. I've marked it on the chart, for anybody coming home in fog."],
@@ -524,6 +539,7 @@ const LINES := {
 		["works", "I don't hold with fuss. But I went and had a look at it, and then I went back and had another one."],
 		["storm", "Everything's tied down. I went round twice. Then I went round once more for you."]],
 	"wren": [
+		["pk_fish_dawnkoi_free", "I still get up for her. First light. It's nicer now. I'm not checking any more. I'm only visiting."],
 		["fen", "Bogbean honey. It's nearly black, and it tastes the way that place smells, and I can't stop eating it."],
 		["acre", "All that new ground, and it hums. Put your ear on it. It isn't bees. I'd know."],
 		["bell", "The bees go quiet for the second bell. Not the first. They've heard the first."],
@@ -577,6 +593,9 @@ const LINES := {
 		["night", "Shh. They're asleep. You can hear it if you put your ear just there."],
 		["after autumn", "I've stopped telling them the bad news first. There hasn't been any."]],
 	"pip": [
+		["pk_vault_home", "One of them came in and signed on. Somebody's granddaughter. She said, what's the pay like? I said, reliable."],
+		["pk_vault_shelf", "It's Friday. I've unlocked it. I know. I know nobody's coming. I've put a chair out."],
+		["pk_vault_next", "You've not needed the stretcher. Good. I'd like it to go its whole life without being needed."],
 		["fen", "Took the short way back from the Descent, past the fen. You can see your feet now. I'd got used to guessing."],
 		["acre", "More farm! And you still come down the Descent. If I had that much farm I'd never go anywhere."],
 		["bell", "I pulled on that rope and all. My form says \"recovered: one bell\". Under \"reward\" I've put \"see Ashe's face\"."],

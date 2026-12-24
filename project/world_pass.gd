@@ -261,7 +261,8 @@ func draw_pass(f: Font) -> void:
 	for i in 3:
 		var pr: float = fposmod(t * 30.0 + float(i) * 40.0, 120.0)
 		draw_arc(MP_POOL + Vector2(0, -50), 50.0 + pr, 0.25, PI - 0.25, 20, Color(1, 1, 1, 0.28 * (1.0 - pr / 120.0)), 2.0)
-	Art.piece(self, "mp_bridge" if G.quarry_open() else "mp_broken", Vector2(MP_BECK, 1106), 1.0)
+	if G.quarry_open() and G.pk("bridge") == "stone": Art.piece(self, "hr_bridge", Vector2(MP_BECK, 1136), 0.7)
+	else: Art.piece(self, "mp_bridge" if G.quarry_open() else "mp_broken", Vector2(MP_BECK, 1106), 1.0)
 	# the hoist's rope, and the ladder
 	draw_line(MP_HOIST_TOP + Vector2(0, -92), MP_HOIST + Vector2(0, -92), Color(0.16, 0.14, 0.16, 0.75), 2.0)
 	Art.piece(self, "hr_ladder", Vector2(MP_LADDER, 648), 1.0)

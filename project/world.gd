@@ -1,4 +1,4 @@
-extends "res://world_tale.gd"
+extends "res://world_pick.gd"
 # The overworld's test layer. world_core.gd holds the game itself (data, logic, drawing, HUD); this file
 # extends it with the screenshot presets (--shot=<name>) and the self-test (--selftest).
 # The scene attaches THIS script, so the game runs through here - core calls run_tests()/_setup_shot()
@@ -96,6 +96,23 @@ func _setup_shot() -> void:
 		if shot == "end_9":
 			for k in cs.size(): if cs[k].t == "roll": cs_i = k - 1; title_s = ""; dlg = []; cs_next(); cs_t = 11.0; break
 		if shot == "end_w": G.finale_fire = false; stage_clear(); G.s.time = 11.0; wedding_cs(); cs_i = 1; title_s = ""; cs_next()
+		return
+	if shot.begins_with("pick_"):
+		# dev: --shot=pick_<question> (the menu), pick_kid, pick_shelf|home|next (the vault), pick_arch (the stone bridge)
+		G.s.ch1_done = true; G.s.intro = true; G.s.day = 20; G.s.hero_name = "Jon"; G.s.time = 12.0; var pn: String = shot.substr(5)
+		if PICKS.has(pn):
+			if pn == "obs": enter_room("observatory"); G.s.time = 22.0; P.pos = OB_SCOPE + Vector2(0, 50)
+			elif pn == "gate": P.pos = npc_pos("bree")
+			elif pn == "fish_dawnkoi": P.pos = POND + Vector2(0, -140); G.s.day = 5; G.s.time = 7.0
+			elif pn == "vault": enter_room("guild")
+			elif pn == "fish_lionmane": enter_room("harbour"); G.s.time = 19.0; P.pos = Vector2(640, 430)
+			elif pn == "fish_frostfin": enter_room("pasture"); G.s.day = 85; P.pos = PA_POND + Vector2(-60, 90)
+			pick_menu(pn)
+		elif pn == "kid": G.s["pk"] = {"gate": "open"}; G.set_flag("kid_met"); St.st()["stray"] = {"st": 5, "t0": 3, "n": 0, "done": true}; enter_room("pasture"); P.pos = KID_AT + Vector2(-50, 30)
+		elif pn == "arch": G.s["pk"] = {"bridge": "stone"}; G.set_flag("quarry_open"); G.set_flag("quarry_bridge"); enter_pass(); P.pos = Vector2(MP_BECK - 100, 1090); cam.position = cam_for(P.pos)
+		else:
+			G.s["pk"] = {"vault": pn}; for vw in ["floor", "roof", "door", "done"]: G.set_flag("vault_" + vw)
+			enter_room("vault"); P.pos = Vector2(896, 420)
 		return
 	if shot.begins_with("tale_"):
 		# dev: --shot=tale_0_a (Aldric's first line), tale_0_q (the question), tale_0_s (what he says back), tale_0_e (Ashe after), tale_0_t (the next title);
@@ -1816,6 +1833,11 @@ func run_tests() -> void:
 	check("tutorial advances when you do the step", tut == 1)
 	tut_skip()
 	check("tutorial can be skipped", tut == -1 and G.s.tut == "skipped")
+	tut_start(); tut = 4; G.s["tut_i"] = 4; tut = -1; mode = "play"; tut_tick(); check("tutorial: it's still there after a break", tut == 4)
+	G.s.plots["900,900"] = {"crop": "turnip", "age": 0, "wet": true, "fert": ""}; tut_tick(); check("tutorial: watering counts", tut == 5); G.s.plots.erase("900,900")
+	G.s.talked = {"marta": true}; tut_tick(); check("tutorial: then somebody to talk to, then bed", tut == 6); G.s.day += 1; tut_tick(); check("tutorial: a night's sleep counts", tut == 7); G.s.day -= 1; tut_skip()
+	var ml0: Array = G.s.mail.duplicate(); var dy0: int = int(G.s.day); G.s.mail = []; for md in [2, 5, 7]: G.s.day = md; G.s.flags.erase("mail_" + String({2: "fished", 5: "mined", 7: "inn_seen"}[md])); G.place_mail()
+	check("first week: letters for the empty mornings", G.s.mail.size() >= 1 and G.s.mail.any(func(l): return String(l.text).contains("supper"))); G.s.mail = ml0; G.s.day = dy0
 	G.fresh(); G.s.crops = {"potato": 1, "turnip": 1, "egg": 1, "pumpkin": 1}; G.s.friend["marta"] = 0
 	check("a starter dish needs no friendship", G.dish_unlocked("stew") and G.dish_can_cook("stew"))
 	check("a friend's recipe is locked until hearts", not G.dish_unlocked("pie"))
@@ -2512,6 +2534,7 @@ func run_tests() -> void:
 	test_acre()
 	test_menus()
 	test_tale()
+	test_picks()
 	test_polish()
 	test_totems()
 	# v2.1: the farm's end of the pass is a way up, not a mine
@@ -3303,7 +3326,7 @@ func test_valley() -> void:
 	check("v44: the quarry is shut before Brann's bridge", not G.quarry_open())
 	story_talk("brann"); mode = "play"
 	G.s.gold = 1000; G.s.ore = 20
-	story_talk("brann"); mode = "play"
+	story_talk("brann"); menu_pick(0); mode = "play"
 	check("v44: the bridge is paid for and building", St.stage_i("quarry") == 2 and int(G.s.ore) == 10 and not G.quarry_open())
 	G.new_day()
 	check("v44: next day the bridge is up", G.quarry_open())
@@ -3877,6 +3900,7 @@ func test_fish_round() -> void:
 	var guard := 0
 	while mode == "fish" and guard < 10:
 		guard += 1; fs.cur = fs.zone; fish_press()
+	vx_tick(0.01); check("dawn koi: landed, and you're asked", G.s.get("pk_ask", "") == "fish_dawnkoi" and St.status("leg_dawn") == "active"); tale_play(0)
 	check("dawn koi: landed, the bait is used and the hunt is done", St.status("leg_dawn") == "done" and G.crops_of("bait_dawnkoi") == 0)
 	check("dawn koi: the first one is a trophy, not stock", G.flag_get("trophy_dawnkoi") and G.crops_of("dawnkoi") == 0 and G.trophies() == ["dawnkoi"])
 	check("dawn koi: it's in the catch log with a size", int(G.catch_rec("dawnkoi").get("n", 0)) == 1 and int(G.catch_rec("dawnkoi").best) > 30)
@@ -4424,7 +4448,7 @@ func test_observatory() -> void:
 	mode = "play"; G.s.time = 22.0
 	var cat0: float = 0.0
 	for vp in G.valley_parts(): if String(vp.n) == "Fenn's catalogue": cat0 = float(vp.have)
-	interact(room_target())
+	interact(room_target()); tale_play(0)
 	check("observatory: at night the telescope shows this season's constellation", mode == "panel" and panel_kind == "stars" and star_new and G.stars_seen() == 1)
 	check("observatory: and the story is done", St.status("obs") == "done" and G.flag_get("obs_done"))
 	var cat1: float = 0.0
@@ -6210,6 +6234,46 @@ func tale_play(pick: int) -> int:
 		elif cs[cs_i].t == "say": cs_next()
 		else: cs_t = 99.0; cs_tick(0.016)
 	return asked
+
+func test_picks() -> void:      # v3.8: storylines that ask you something
+	for p in PICKS:
+		for q in PICKS[p].opt.size():
+			G.fresh(); mode = "play"; room = ""; G.s.intro = true; G.s.ch1_done = true; P.pos = Vector2(1000, 760); for n in G.NPCS: G.s.friend[n] = 60
+			var ans: String = String(PICKS[p].opt[q].id)
+			if p.begins_with("fish_"):
+				var k: String = p.trim_prefix("fish_"); var sid: String = String(G.LEGENDS[k].story); G.s.day = G.SEASON_DAYS * int(G.LEGENDS[k].se) + 5
+				St.st()[sid] = {"st": 2, "t0": 1, "n": 0}; G.inv_add("crops", "bait_" + k, 1)
+				check("pick: %s asks" % k, leg_caught(k)); act = {}; vx_tick(0.01); check("pick: %s waits for you" % k, St.status(sid) == "active" and mode == "dlg")
+				tale_play(q); check("pick: %s, %s: the hunt's done either way" % [k, ans], St.status(sid) == "done" and G.crops_of("bait_" + k) == 0 and G.trophies().has(k) == (ans == "wall") and G.flag_get("freed_" + k) == (ans == "free"))
+				check("pick: %s isn't asked twice" % k, not leg_caught(k) and G.crops_of(k) == 0)
+				if ans == "free": G.leg_landed(k); check("pick: %s goes back every time, and helps" % k, G.crops_of(k) == 0 and not G.trophies().has(k) and G.freed_in(String(G.LEGENDS[k].water)) and St.done_text(sid) != String(St.STORIES[sid].reward.text))
+			elif p == "obs":
+				G.s.time = 22.0; St.st()["obs"] = {"st": 4, "t0": 1, "n": 0}; room = "observatory"; obs_interact("ob:scope"); tale_play(q)
+				check("pick: obs, %s: then you look" % ans, mode == "panel" and panel_kind == "stars" and G.stars_seen() == 1 and St.status("obs") == "done"); mode = "play"; panel_kind = ""; room = ""
+				check("pick: obs is asked once", pk("obs") == ans)
+			else:
+				var sid2: String = String(PICKS[p].story); G.set_flag("land_quarry"); G.set_flag("vault_floor"); G.set_flag("vault_roof"); G.set_flag("vault_door"); G.s.gold = 900; G.s.ore = 20
+				St.st()[sid2] = {"st": int(PICKS[p].st), "t0": 1, "n": 0}; story_talk(String(St.stage(sid2).npc)); check("pick: %s: a question comes with it" % p, String(G.s.get("pk_ask", "")) == p); tale_play(q)
+				check("pick: %s, %s" % [p, ans], pk(p) == ans and mode == "play" and not G.s.has("pk_ask"))
+			check("pick: %s, %s is answered and put away" % [p, ans], pk(p) == ans and not G.s.has("pk_ask") and mode == "play")
+			if PICK_TOLD.has(p):
+				check("pick: %s, %s: they've something to say" % [p, ans], PICK_TOLD[p][1].has(ans)); G.set_flag("fw_wick"); npc_talk(String(PICK_TOLD[p][0])); check("pick: %s, %s: and they say it once" % [p, ans], G.flag_get("told_" + p)); tale_play(0)
+	# backing out only means being asked again
+	G.fresh(); mode = "play"; room = ""; pick_start("gate"); mode = "play"; dlg = []; vx_tick(0.01); check("pick: walk away and it's still there", mode == "menu"); menu_pick(1); tale_play(0); check("pick: until you answer", pk("gate") == "open")
+	# the kid
+	St.st()["stray"] = {"st": 5, "t0": 3, "n": 0, "done": true}; G.s.day = 5; check("pick: no kid yet", not kid_here()); G.s.day = 8; check("pick: then there's a kid", kid_here())
+	enter_room("pasture"); tale_play(0); check("pick: you meet it, and can stand by it", G.flag_get("kid_met") and not room_blocked(KID_AT + Vector2(0, 26)) and String(vx_room_target(KID_AT + Vector2(0, 26)).get("id", "")) == "pk:kid"); mode = "play"
+	G.s.pk["vault"] = "shelf"; G.set_flag("vault_done"); for w in ["floor", "roof", "door"]: G.set_flag("vault_" + w)
+	enter_room("vault"); check("pick: the shelf can be read", not room_blocked(Vector2(896, 410)) and String(vx_room_target(Vector2(896, 410)).get("id", "")) == "pk:pay"); mode = "play"; room = ""
+	# two bridges
+	for a in 2:
+		G.fresh(); G.s.friend["brann"] = 60; G.s.day = 9; G.s.gold = 1000; G.s.ore = 20; G.s.stone = 100; mode = "play"; St.st()["quarry"] = {"st": 1, "t0": 1, "n": 0}
+		story_talk("brann"); check("pick: Brann has two drawings", mode == "menu" and menu_items.size() == 3); menu_pick(a); tale_play(0)
+		check("pick: bridge %d is paid for and begun" % a, St.stage_i("quarry") == 2 and pk("bridge") == ["iron", "stone"][a] and int(G.s.gold) == [600, 800][a] and int(G.s.ore) == [10, 20][a] and G.stone() == [100, 40][a])
+	G.fresh(); G.s.gold = 0; G.s.stone = 0; G.s.ore = 0; St.st()["quarry"] = {"st": 1, "t0": 1, "n": 0}; story_talk("brann"); check("pick: you can't pay with nothing", String(menu_items[0].id).begins_with("__") and String(menu_items[1].id).begins_with("__")); mode = "play"
+	G.fresh(); G.s.gold = 5000; G.s["pk"] = {"vault": "next"}; check("pick: the Guild's stretcher costs nothing", G.collapse() == 0 and int(G.s.gold) == 5000)
+	check("pick: every line about a choice is about a real one", Fk.LINES.values().all(func(ls): return ls.all(func(l): return not String(l[0]).begins_with("pk_") or String(l[0]).begins_with("pk_bridge") or PICKS[String(l[0]).substr(3, String(l[0]).rfind("_") - 3)].opt.any(func(o): return String(l[0]).ends_with("_" + String(o.id))))))
+	G.fresh(); mode = "play"; room = ""; G.s.intro = true; G.s.ch1_done = true; P.pos = Vector2(1000, 760)
 
 func test_tale() -> void:      # v3.7: the story, told to your face
 	G.fresh(); mode = "play"; room = ""; G.s.intro = true; G.s.ch1_done = true; G.s.chapter = 2; G.s.bosses = 1; P.pos = Vector2(1000, 760)

@@ -63,7 +63,10 @@ const STORIES := {
 				"lines": [["Brann", "My grandfather cut stone up there. The good seam, the one that runs gold when it's wet."],
 					["Brann", "Bridge came down in a storm before I was apprenticed. Nobody's been over since, except whatever made its bed in the seam."],
 					["Brann", "Stone and iron. Bring me the iron and my lads will throw a bridge back over in a day."]]},
-			{"t": "Bring Brann 400g and 10 ore for the new bridge.", "do": "bring", "npc": "brann", "gold": 400, "ore": 10,
+			{"t": "Bring Brann what he needs for the bridge: 400g and 10 ore for iron and planks, or 200g and 60 stone for an arch.", "do": "bring", "npc": "brann", "gold": 400, "ore": 10,
+				"ask": "Brann's drawn two bridges on the back of a horseshoe box.", "alts": [
+					{"id": "iron", "label": "Iron and planks", "gold": 400, "ore": 10, "lines": [["Brann", "Iron. Good. It'll sing a bit, in the wind. I don't mind that."], ["Brann", "We'll be up there at first light."]]},
+					{"id": "stone", "label": "A stone arch", "gold": 200, "stone": 60, "lines": [["Brann", "The arch. That's my grandfather's. That's his actual drawing. I only copied it out."], ["", "He folds the box up small and puts it inside his shirt."], ["Brann", "We'll be up there at first light. Before first light."]]}],
 				"lines": [["Brann", "That's the stuff. We'll be up there at first light."]]},
 			{"t": "Brann's crew is rebuilding the quarry bridge. Give it a day. Or lend Brann a hand.", "do": "wait", "days": 1,
 				"hand": {"npc": "brann", "do": "DRIVING THE PEGS", "say": [["Brann", "Peg. Mallet. Mind the drop."], ["Brann", "My first master used to say, build it as if you'll have to walk back over it cross."], ["Brann", "Now jump on it. ...Go on. I'm not going to."]],
@@ -102,7 +105,8 @@ const STORIES := {
 					["Wren", "Fish the pond in spring with that in your bag. She bites once. Don't waste it."]]},
 			{"t": "Fish the village pond in spring with the blossom dough in your bag.", "do": "count", "key": "leg_dawnkoi", "goal": 1}],
 		"reward": {"gold": 300, "friend": {"wren": 20},
-			"text": "The Dawn koi is mounted on your wall at home. Now and then, each spring, she rises in the village pond again."}},
+			"text": "The Dawn koi is mounted on your wall at home. Now and then, each spring, she rises in the village pond again.", "fish": "dawnkoi",
+			"free": "You let the Dawn koi go. Things bite sooner in the village pond, and now and then, each spring, she comes up to see who it is."}},
 	"leg_lion": {"n": "The Lionmane", "who": "odo", "sys": "Fishing", "hearts": 3, "day": 1, "se": 1,
 		"blurb": "Odo has seen a fish with a mane like a lion's under the harbour lights on summer evenings. Nobody at the harbour believes him.",
 		"stages": [
@@ -113,7 +117,8 @@ const STORIES := {
 					["Odo", "Mind the spines when you land it. And you will land it. I've decided."]]},
 			{"t": "Fish from the pier in summer with Odo's chum in your bag.", "do": "count", "key": "leg_lionmane", "goal": 1}],
 		"reward": {"gold": 400, "friend": {"odo": 20},
-			"text": "The Lionmane is mounted in your house, spines and all. Odo tells everyone he found it first."}},
+			"text": "The Lionmane is mounted in your house, spines and all. Odo tells everyone he found it first.", "fish": "lionmane",
+			"free": "You let the Lionmane go. Things bite sooner off the pier. Odo's the only other person who knows, and he's bursting."}},
 	"leg_queen": {"n": "The Millpond Queen", "who": "tolly", "sys": "Fishing", "hearts": 3, "day": 1, "se": 2, "need": "mirror_done",
 		"blurb": "The locket wasn't the only thing in the millpond. Tolly says something much older than the mirror carp lives under the mill wheel.",
 		"stages": [
@@ -124,7 +129,8 @@ const STORIES := {
 					["Tolly", "Autumn, the millpond, early. She comes up when the leaves are on the water."]]},
 			{"t": "Fish the millpond in autumn with Gran's paste in your bag.", "do": "count", "key": "leg_millqueen", "goal": 1}],
 		"reward": {"gold": 500, "friend": {"tolly": 20},
-			"text": "The Millpond queen is mounted in your house. Tolly came round to look at her and didn't say anything for a long time."}},
+			"text": "The Millpond queen is mounted in your house. Tolly came round to look at her and didn't say anything for a long time.", "fish": "millqueen",
+			"free": "You let the Millpond queen go, the way Gran did. Things bite sooner in the millpond."}},
 	"leg_frost": {"n": "The Frostfin", "who": "wick", "sys": "Fishing", "hearts": 2, "day": 1, "se": 3,
 		"blurb": "Wick says the millpond keeps one fish awake all winter, and that it only ever bites through the ice.",
 		"stages": [
@@ -135,7 +141,8 @@ const STORIES := {
 					["Wick", "Fish the ice hole before the thaw. It won't wait for spring."]]},
 			{"t": "Fish the ice hole in winter with Wick's frost lure in your bag.", "do": "count", "key": "leg_frostfin", "goal": 1}],
 		"reward": {"gold": 450, "friend": {"wick": 20},
-			"text": "The Frostfin is mounted in your house. Its scales stay cold to the touch, even by the fire."}},
+			"text": "The Frostfin is mounted in your house. Its scales stay cold to the touch, even by the fire.", "fish": "frostfin",
+			"free": "You let the Frostfin go. Things bite sooner in the millpond, and somebody's awake all winter."}},
 	# Phase 5 (v0.50): two late storylines, each a new place inside an old one
 	"vault": {"n": "The Guild Strongroom", "who": "pip", "sys": "Adventure", "hearts": 3, "day": 1, "need": "pip_vault_rumour",
 		"blurb": "Pip's map ends at the old workings in the quarry. Somewhere behind the thing that sleeps there is the guild's lost strongroom.",
@@ -484,7 +491,12 @@ func finish(id: String) -> String:
 	if rw.has("flag"): G.set_flag(String(rw.flag))
 	if String(rw.get("herd", "")) == "goat": add_stray()
 	G.stat_add("stories")
-	return "Storyline complete: %s. %s" % [STORIES[id].n, String(rw.text)]
+	return "Storyline complete: %s. %s" % [STORIES[id].n, done_text(id)]
+
+# (a legend you let go isn't on your wall)
+func done_text(id: String) -> String:
+	var rw: Dictionary = STORIES[id].reward
+	return String(rw.free) if rw.has("free") and G.flag_get("freed_" + String(rw.fish)) else String(rw.text)
 
 # Thistle: a goat that has already decided you're hers, so she gives gold-quality milk from day one
 func add_stray() -> void:
@@ -573,7 +585,7 @@ func can_bring(sg: Dictionary) -> bool:
 	return true
 
 # runs the villager side of a storyline: returns {"lines": [[who, text]...], "toast": String}
-func npc_act(npc: String, id: String) -> Dictionary:
+func npc_act(npc: String, id: String, alt: int = -1) -> Dictionary:      # alt: which of the stage's `alts`, two ways to pay for a thing
 	var d: Dictionary = STORIES[id]
 	if status(id) == "ready":
 		start(id)
@@ -593,6 +605,7 @@ func npc_act(npc: String, id: String) -> Dictionary:
 		var fin := advance(id)
 		return {"lines": lines, "toast": fin if fin != "" else "%s: %s" % [d.n, String(stage(id).get("t", ""))]}
 	if String(sg.do) == "bring":
+		if alt >= 0: sg = (sg.alts as Array)[alt]
 		if not can_bring(sg):
 			return {"lines": [[String(G.NPCS[npc].n), "Not yet. I'll need %s." % bring_text(sg)]], "toast": ""}
 		G.s.gold = int(G.s.gold) - int(sg.get("gold", 0))
@@ -620,7 +633,7 @@ func journal() -> Dictionary:
 				elif String(sg.do) == "wait": prog = "  (%d day%s)" % [maxi(0, int(rec(id).t0) + int(sg.days) - int(G.s.day)), "" if int(sg.days) == 1 else "s"]
 				act.append({"id": id, "n": d.n, "sys": d.sys, "t": String(sg.t) + prog, "step": "Step %d of %d" % [stage_i(id) + 1, (d.stages as Array).size()]})
 			"ready": ready.append({"id": id, "n": d.n, "sys": d.sys, "t": "%s has something to ask you." % String(G.NPCS[d.who].n)})
-			"done": done.append({"id": id, "n": d.n, "sys": d.sys, "t": String(d.reward.text)})
+			"done": done.append({"id": id, "n": d.n, "sys": d.sys, "t": done_text(id)})
 			"locked":
 				var need := "Get to know %s (%d heart%s)." % [String(G.NPCS[d.who].n), int(d.hearts), "" if int(d.hearts) == 1 else "s"]
 				if d.has("need") and not G.flag_get(String(d.need)): need = "Finish %s first." % String(STORIES[String(d.need).replace("_done", "")].n) if STORIES.has(String(d.need).replace("_done", "")) else need
