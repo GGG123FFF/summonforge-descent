@@ -1420,7 +1420,7 @@ func find_target() -> Dictionary:
 		if (bid == "barn" or bid == "stable") and bld_up(bb):
 			list.append({"id": "door:" + bid, "pos": bat(bb) + Vector2(0, 30), "r": 70.0, "label": "Go into the %s" % ROOMS[bid].n})
 	if G.fest_key() != "": list.append({"id": "vesper", "pos": FEST_POS + Vector2(92, 30), "r": 70.0, "label": "Vesper the travelling merchant"})
-	if G.fest_key() != "": list.append({"id": "fest", "pos": FEST_POS, "r": 90.0, "label": "%s stall%s" % [G.FEST[G.fest_key()].n, " (done)" if G.fest_done() else ""]})
+	if G.fest_key() != "": list.append({"id": "fest", "pos": fest_at(), "r": 90.0, "label": "%s stall%s" % [G.FEST[G.fest_key()].n, " (done)" if G.fest_done() else ""]})
 	for bi in BRAZIERS.size():
 		list.append({"id": "braz:%d" % bi, "pos": BRAZIERS[bi] + Vector2(0, 36), "r": 70.0, "label": ("The %s brazier burns" % G.EL_NAME[bi]) if G.braz_lit(bi) else ("Light the %s brazier" % G.EL_NAME[bi] if G.s.elems[bi] else "A cold brazier (wake the %s circle)" % G.EL_NAME[bi])})
 	list.append({"id": "ruins", "pos": RUINS_POS, "r": 80.0, "label": "Sealed stone door" if not G.flag_get("c3_done") else "The Forge Ruins vault"})
@@ -4100,6 +4100,7 @@ func audit_reach() -> Dictionary:
 		if not ok: bad.append("%s at %s" % [k, p])
 	return {"bad": bad, "cells": q.size()}
 
+func fest_at() -> Vector2: return FEST_POS      # world_fest.gd
 func draw_festival() -> void:
 	if G.fest_key() == "": return
 	if not Rect2(cam.position - Vector2(760, 440), Vector2(1520, 880)).has_point(FEST_POS): return
@@ -4107,7 +4108,7 @@ func draw_festival() -> void:
 	var f2: Font = ThemeDB.fallback_font
 	Art.person(self, "hl_F121", FEST_POS + Vector2(92, 38), Vector2.LEFT, false, float(Time.get_ticks_msec()))
 	Art.ds(self, f2, FEST_POS + Vector2(52, -10), "Vesper", HORIZONTAL_ALIGNMENT_CENTER, 80, 11, Color(1, 1, 1, 0.85))
-	Art.otext(self, f2, FEST_POS + Vector2(0, -92), String(G.FEST[G.fest_key()].n), 16, Color("ffe08a"), 220.0)
+	if G.fest_key() != "derby": Art.otext(self, f2, FEST_POS + Vector2(0, -92), String(G.FEST[G.fest_key()].n), 16, Color("ffe08a"), 220.0)
 
 func draw_glade_gate() -> void:
 	if not Rect2(cam.position - Vector2(760, 440), Vector2(1520, 880)).has_point(GLADE_DOOR): return

@@ -34,7 +34,8 @@ Read this first. Find things with `grep -n 'func name' project/*.gd`, then read 
 | world_acre.gd | v3.5: more farm. The Long Acre (`AC*`, in the old wood east of the farm) and the Winterless (`VL_*`, area "vale", `VMAP`). Extends world_fen | 302 |
 | world_under.gd | v3.5: the Underwood (`UW_*`), the mushroom caves, zone "under". Extends world_acre | 194 |
 | world_tale.gd | v3.7: the main story told to your face: guardians' goodbyes (`FAREWELL`, `chapter_check`), circles waking (`awaken`, the four puzzles), Quiet Hearth suppers (`C2_SAY`), lending a hand (`hand_*`). Extends world_under | 265 |
-| world_pick.gd | v3.8: storylines that ask you something (`PICKS`, `PICK_TOLD`), and what there is to show for it. Extends world_tale; world.gd extends this | 178 |
+| world_pick.gd | v3.8: storylines that ask you something (`PICKS`, `PICK_TOLD`), and what there is to show for it. Extends world_tale; world_fest.gd extends this | 178 |
+| world_fest.gd | v4.0: the four big festivals as things you do, and the first morning of each season. Extends world_pick; world.gd extends this | 385 |
 | world.gd | test layer ONLY: extends world_fen (then world_town, world_hart, world_wild, world_temple, world_pass, world_edit, world_ear, world_shed, world_waste, world_dig, world_works, world_reach, world_end, world_quay, world_folk, world_cove, world_wood, world_valley, world_land, world_core). `_setup_shot()` presets (--shot=name) and `run_tests()` (--selftest, ~2100 checks in one function; use unique local names). The scene attaches this file. | 2232 |
 | g.gd | autoload G: save state `G.s`, all data tables (crops, fish, dishes, pets, villagers, heart events, achievements), economy rules | 2761 |
 | combat.gd | combat scene (Descent floors, bosses) + its own --selftest | 2442 |
@@ -498,3 +499,11 @@ Not ported yet (export skips them): Terrain (tr_*) and Set traps (set_*), the Va
 - **The season turning**: `G.too_late(crop)` (seed list, and as you plant), `G.doomed()` (the last morning's news), Marta's letter two days ahead.
 - **Letters**: `place_mail` has one for most days up to 13, each only if you haven't been. `day_mail` clears yesterday's weather, luck and birthday notes.
 - Dev: `--shot=seedlate`.
+
+## v4.0: the year (world_fest.gd)
+- `fe` is the festival you're in the middle of (`k` = plant / derby / harvest / lantern), empty otherwise. `fe_on()`, `fest_at()` (where to go: the derby's board is by the pond), `fest_open()` (9am to 8pm, Lantern Night 6pm to midnight). Wandering off ends it without using it up.
+- On the 11th everyone turns out (`npc_goal_at`), so tests that want ordinary routes shouldn't use a day 11. It never rains (`G.roll_weather`; winter's gets snow).
+- Target ids start `ft:`. (`fe:` is the Hollow Fen's.)
+- Seed Swap: `SWAP` clues, `swap_give`; what you got right grows in the bed by the well (`G.s.fe_bed`) until autumn. Derby: 90 s, `derby_tick` reads `G.catches_n` / `G.catch_cm`. Harvest Fair: `fair_marks` scores three things for three judges; ribbon in `G.s.ribbon`. Lantern Night: `fe_follow` keeps the line behind you, `fe_lans` is where every lantern is, `lan` draws one; the name is kept in `G.s.lan_name`.
+- `season_turn()` plays once on the first morning of a season (`TURN`, `G.s.turned`).
+- Pictures: `--shot=fest_<plant|derby|harvest|lantern>_<see|go|end>`, `--shot=turn_<0-3>_<say|title>`.

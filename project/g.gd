@@ -699,7 +699,7 @@ func pet_day(news: Array) -> void:
 			s.gold += take
 			news.append("%s left %dg on the doorstep. You decide not to ask." % [p.name, take])
 
-const VERSION := "3.9.0"
+const VERSION := "4.0.0"
 const VERSION_DATE := "24 Dec 2026"
 # mine easter eggs by floor (found in the hidden chambers); EGGS holds what they say and give
 const MINE_EGGS := {2: "duck", 3: "frog", 4: "bell", 5: "ghost", 8: "cat", 9: "bat", 11: "totem", 13: "rock", 17: "bard", 21: "jon", 25: "map", 33: "dev", 42: "answer"}
@@ -937,6 +937,7 @@ func roll_weather() -> int:
 	var r := RandomNumberGenerator.new()
 	r.seed = int(s.day) * 7919 + 13
 	var x := r.randf()
+	if day_of_season() == FEST_DAY: return 0 if season() != 3 else 3      # it never rains on a festival, and Lantern Night always has snow
 	match season():
 		0: return 1 if x < 0.28 else 0
 		1: return 2 if x < 0.12 else (1 if x < 0.2 else 0)
@@ -2435,7 +2436,7 @@ const MISSIONS := [
 	{"id": "m_pet", "n": "A Friend at Heel", "d": "Something at the stable has decided it's yours. Go and ask Bree which.", "kind": "stat", "key": "companions", "goal": 1, "gold": 120, "need": "ch1"},
 	{"id": "m_glade", "n": "Greenwood Glade", "d": "Wren goes into the trees west of your farm, and comes out smelling of honey. Find out where.", "kind": "flag", "key": "glade_found", "gold": 100, "need": "ch1"},
 	{"id": "m_honey", "n": "Bee Friend", "d": "Wren says bees can tell if you're only there for the honey. Bring in 10.", "kind": "stat", "key": "honey", "goal": 10, "gold": 300, "need": "ch1"},
-	{"id": "m_fest", "n": "Festival Goer", "d": "There's one on the 4th of every season, in the Square, and they always save you a place. Go to 4 festivals.", "kind": "stat", "key": "festivals", "goal": 4, "gold": 400, "need": "ch1"},
+	{"id": "m_fest", "n": "Festival Goer", "d": "There's one on the 11th of every season, and they always save you a place. Go to 4 festivals.", "kind": "stat", "key": "festivals", "goal": 4, "gold": 400, "need": "ch1"},
 	{"id": "m_c3a", "n": "Ashes Underfoot", "d": "The burnt road below the village is where they all walked down. Nobody uses it. Walk it.", "kind": "flag", "key": "cinder_seen", "gold": 150, "need": "ch1"},
 	{"id": "m_c3b", "n": "Four Flames", "d": "There are four dead braziers on the Cinder Stair, one for each circle. Light them.", "kind": "stat", "key": "braziers", "goal": 4, "gold": 500, "need": "ch1"},
 	{"id": "m_c3c", "n": "The Forge Ruins", "d": "There's a door above the Descent gate, and it's been sealed from the outside. Open it.", "kind": "flag", "key": "c3_done", "gold": 800, "need": "ch1"},
@@ -4164,8 +4165,12 @@ func catch_rec(id: String) -> Dictionary:
 	return s.get("catch", {}).get(id, {})
 
 # notes a catch in Tolly's log; true when it beats a record you already held
+var catches_n := 0      # since anybody last cleared it (the Derby does), and how long the last one was
+var catch_cm := 0
+func crop_base(k: String) -> String: return k.trim_suffix("_s").trim_suffix("_g")
 func catch_note(id: String, cm: int) -> bool:
 	if not FISH.has(id): return false
+	catches_n += 1; catch_cm = cm
 	if not s.has("catch"): s["catch"] = {}
 	var r: Dictionary = s.catch.get(id, {"n": 0, "best": 0})
 	var rec: bool = int(r.n) > 0 and cm > int(r.best)
@@ -4734,7 +4739,7 @@ func new_day(slept_well: bool = true, home: bool = false) -> void:
 	if sf > 0: news.append("The silo filled the troughs at dawn: %d animal%s fed." % [sf, "" if sf == 1 else "s"])
 	pet_day(news)
 	if not ev_today().is_empty(): news.append("%s today: %s." % [ev_today().n, ev_today().where])
-	if fest_key() != "": news.append("Today is the %s! Find the stall on the village plaza." % FEST[fest_key()].n)
+	if fest_key() != "": news.append("Today is the %s! %s." % [FEST[fest_key()].n, {"plant": "Everybody's in the Square, from 9am till 8pm", "derby": "Everybody's at Pond Green, from 9am till 8pm", "harvest": "Bring three things to the Square, 9am till 8pm", "lantern": "Be in the Square after 6pm"}[fest_key()]])
 	if day_of_season() == SEASON_DAYS and doomed() > 0: news.append("The last day of %s. %d of your crops won't see %s: pick what's ripe." % [season_name().to_lower(), doomed(), String(SEASONS[(season() + 1) % 4]).to_lower()])
 	St.day_tick(news)
 	s.talked = {}; s.gifted = {}; s.gave = {}

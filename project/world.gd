@@ -1,4 +1,4 @@
-extends "res://world_pick.gd"
+extends "res://world_fest.gd"
 # The overworld's test layer. world_core.gd holds the game itself (data, logic, drawing, HUD); this file
 # extends it with the screenshot presets (--shot=<name>) and the self-test (--selftest).
 # The scene attaches THIS script, so the game runs through here - core calls run_tests()/_setup_shot()
@@ -98,6 +98,32 @@ func _setup_shot() -> void:
 		if shot == "end_w": G.finale_fire = false; stage_clear(); G.s.time = 11.0; wedding_cs(); cs_i = 1; title_s = ""; cs_next()
 		return
 	if shot == "seedlate": G.s.day = 12; G.s.gold = 400; G.s.intro = true; G.s.ch1_done = true; enter_room("market"); shop_seeds(); return      # dev: the seed list two days before summer
+	if shot.begins_with("turn_"):      # dev: --shot=turn_<0-3>_<say|title>
+		G.s.ch1_done = true; G.s.intro = true; G.s.hero_name = "Jon"; var tq: PackedStringArray = shot.split("_"); G.s.day = G.SEASON_DAYS * int(tq[1]) + 1 + (G.YEAR_DAYS if tq[1] == "0" else 0); G.s.time = 6.5; G.s.wx = 0
+		season_turn(); cs[1].f.call(); fade_to = 0.0; fade = 0.0; P.pos = HOUSE_DOOR + Vector2(60, 90); cam_pos = HOUSE_DOOR + Vector2(60, 90); cam.position = cam_pos
+		for k9 in cs.size(): if String(cs[k9].t) == tq[2]: cs_i = k9 - 1; cs_next(); break
+		if tq[2] == "title": cs_t = 0.0; cs[cs_i].d = 60.0
+		return
+	if shot.begins_with("fest_"):
+		# dev: --shot=fest_<plant|derby|harvest|lantern>_<see|go|end>; turn (a new season's first morning, a picture a step isn't needed)
+		G.s.ch1_done = true; G.s.intro = true; G.s.hero_name = "Jon"; var fq: PackedStringArray = shot.split("_"); var fi0: int = ["plant", "derby", "harvest", "lantern"].find(fq[1])
+		G.s.day = G.SEASON_DAYS * fi0 + G.FEST_DAY; G.s.time = 19.5 if fq[1] == "lantern" else 11.0; G.s.wx = G.roll_weather(); room = ""; _build_solids(); npc_init()
+		P.pos = fest_at() + Vector2(60, 70); cam.position = cam_for(P.pos)
+		for it0 in ["pumpkin", "carp", "berry", "grapes"]: G.inv_add("crops", it0, 2)
+		if fq[2] == "see": return
+		if fq[1] == "plant" and fq[2] == "end": G.s["fe_bed"] = {"day": G.s.day, "n": 4}; G.s.day += 9; _build_solids(); P.pos = FE_BED.get_center() + Vector2(0, 70); cam.position = cam_for(P.pos); return
+		fest_start(); mode = "play"; dlg = []; cam.position = cam_for(P.pos); cam_pos = P.pos
+		match fq[1]:
+			"derby": fe.t = 52.0; fe.you = 141; fe.riv = {"tolly": 168, "odo": 90, "pip": 24}; fe.pip = "ask"
+			"harvest": fe.put = ["pumpkin", "carp", "berry"]; if fq[2] == "end": fair_judge(); tale_play_to_menu()
+			"lantern":
+				fe.name = "gone"; fe.st = "walk"
+				for i0 in 90: fe.trail.append(FE_C + Vector2(110 + i0 * 8.0, 90 + sin(float(i0) / 9.0) * 14.0))
+				P.pos = fe.trail[-1]; if fq[2] == "go": fe.trail = fe.trail.slice(0, 40); P.pos = fe.trail[-1]
+				for i1 in 400: fe_follow(0.03)
+				cam.position = cam_for(P.pos); cam_pos = P.pos
+				if fq[2] == "end": P.pos = POND + Vector2(-150, -140); lan_end(); fe["t0"] = Time.get_ticks_msec() - 6000; cs = []; mode = "play"; fe.st = "pond"; cam_pos = POND; cam.position = POND
+		return
 	if shot.begins_with("pick_"):
 		# dev: --shot=pick_<question> (the menu), pick_kid, pick_shelf|home|next (the vault), pick_arch (the stone bridge)
 		G.s.ch1_done = true; G.s.intro = true; G.s.day = 20; G.s.hero_name = "Jon"; G.s.time = 12.0; var pn: String = shot.substr(5)
@@ -1731,14 +1757,14 @@ func run_tests() -> void:
 	check("rain sends villagers home, Tolly keeps fishing", npc_goal("marta") == "door_m" and npc_goal("tolly") == "pond")
 	G.s.wx = 0; G.s.day = 10
 	check("Marta's day off changes her route and closes the market", is_rest_day("marta") and not shop_open("market") and npc_goal("marta") != npc_goal("brann"))
-	G.s.day = 11
+	G.s.day = 12
 	check("other days she works", not is_rest_day("marta") and shop_open("market"))
-	G.s.wx = 1; G.s.day = 11; G.s.time = 11.0; npcs.clear(); npc_init(); npcs["marta"].pos = NODES["door_m"]
+	G.s.wx = 1; G.s.day = 12; G.s.time = 11.0; npcs.clear(); npc_init(); npcs["marta"].pos = NODES["door_m"]
 	check("a sheltering villager is out of sight", not npc_here("marta") and npc_here("tolly"))
-	G.s.wx = 0; G.s.day = 11; G.s.time = 10.0; npcs.clear(); npc_init(); npc_greeted.clear(); npc_bub.clear()
+	G.s.wx = 0; G.s.day = 12; G.s.time = 10.0; npcs.clear(); npc_init(); npc_greeted.clear(); npc_bub.clear()
 	G.s.friend["ashe"] = 30; room = ""; P.pos = npcs["ashe"].pos + Vector2(60, 0)
 	npc_tick(0.1)
-	check("friends greet you once a day", npc_bub.has("ashe") and int(npc_greeted["ashe"]) == 11)
+	check("friends greet you once a day", npc_bub.has("ashe") and int(npc_greeted["ashe"]) == 12)
 	check("gift tastes resolve per villager", G.gift_taste("tolly", "salmon") == "love" and G.gift_taste("tolly", "perch") == "like" and G.gift_taste("tolly", "wool") == "hate" and G.gift_taste("brann", "jam_pumpkin") == "hate" and G.gift_taste("marta", "jam_pumpkin") == "love" and G.gift_taste("marta", "sword") == "neutral")
 	G.s.day = 3; G.s.friend["tolly"] = 20; G.s.gifted = {}; G.s.crops["salmon"] = 2; G.s.crops["wool"] = 1
 	npc_give("tolly", "salmon")
@@ -2537,6 +2563,7 @@ func run_tests() -> void:
 	test_tale()
 	test_picks()
 	test_fortnight()
+	test_fests()
 	test_polish()
 	test_totems()
 	# v2.1: the farm's end of the pass is a way up, not a mine
@@ -5057,7 +5084,7 @@ func test_folk() -> void:
 	close_menu(); mode = "play"
 	G.s.day = 13; G.s.time = 12.5; npc_init(); G.s.en = 20.0; gather_join(); mode = "play"
 	check("folk: the picnic feeds you", float(G.s.en) >= 60.0)
-	G.s.day = 11; G.s.time = 10.0; G.s.wx = 1; npc_init()
+	G.s.day = 4; G.s.time = 10.0; G.s.wx = 1; npc_init()
 	check("folk: rain calls it off", Fk.gather_now().is_empty() and not npc_here("wren"))
 	G.s.wx = 0
 	check("Dani is drawn on the same sheet and at the same size as everyone else", Art.tex("chars/npc_dani.png") != null and Art.tex("chars/npc_dani.png").get_width() == Art.tex("chars/npc_marta.png").get_width() and not FileAccess.file_exists("res://art/dani_sheet.png"))
@@ -6288,6 +6315,9 @@ func fortnight(style: int, days: int = 14, say: bool = true) -> Array:
 		G.new_day()
 	G.pack_unbounded = true; return log
 
+func tale_play_to_menu() -> void:
+	var n := 0
+	while mode == "dlg" and n < 60: n += 1; dlg_i = dlg.size(); mode = "play"; var cb := dlg_done; dlg_done = Callable(); if cb.is_valid(): cb.call()
 func tale_play(pick: int) -> int:
 	var n := 0; var asked := 0
 	while n < 4000 and (mode == "cs" or mode == "menu" or mode == "dlg"):
@@ -6299,6 +6329,56 @@ func tale_play(pick: int) -> int:
 		elif cs[cs_i].t == "say": cs_next()
 		else: cs_t = 99.0; cs_tick(0.016)
 	return asked
+
+func test_fests() -> void:      # v4.0: the four festivals
+	for i in 4:
+		var k: String = ["plant", "derby", "harvest", "lantern"][i]
+		G.fresh(); G.s.intro = true; G.s.ch1_done = true; mode = "play"; room = ""; fe = {}; dlg = []; G.s.day = G.SEASON_DAYS * i + G.FEST_DAY; G.s.wx = G.roll_weather(); G.s.time = 8.0 if i < 3 else 15.0; _build_solids(); npc_init()
+		check("fest %s: the weather's kind" % k, int(G.s.wx) == (3 if i == 3 else 0)); check("fest %s: you can stand where it starts" % k, not blocked(fest_at() + Vector2(0, 44)))
+		P.pos = fest_at() + Vector2(0, 44); interact(find_target()); check("fest %s: not before it opens" % k, not fe_on() and not G.fest_done()); mode = "play"
+		G.s.time = 11.0 if i < 3 else 19.0; var g0: int = int(G.s.gold); check("fest %s: it's there to join" % k, String(find_target().get("label", "")).begins_with("Join in"))
+		if k == "harvest": interact(find_target()); check("fest harvest: three things or nothing", not fe_on()); tale_play(0); for it in ["pumpkin", "carp", "berry"]: G.inv_add("crops", it, 1)
+		P.pos = fest_at() + Vector2(0, 44); interact(find_target()); check("fest %s: and it starts, with everybody there" % k, fe_on() and stage_on and npcs.size() == G.NPCS.size())
+		var stuck: Array = npcs.keys().filter(func(n): return out_blocked(npcs[n].pos)); check("fest %s: nobody's standing in anything (%s)" % [k, ", ".join(stuck)], stuck.is_empty() and not blocked(P.pos))
+		match k:
+			"plant":
+				for j in 4:
+					tale_play(0); var want: String = String(fe.who[j]) if j < 3 else ("marta" if String(fe.who[3]) != "marta" else "brann")
+					var reach: bool = false; for a in 16: if not blocked(npcs[want].pos + Vector2.from_angle(float(a) * TAU / 16.0) * 40.0): reach = true
+					check("fest plant: you can get to %s" % want, reach); P.pos = npcs[want].pos + Vector2(0, 6); var tg: Dictionary = find_target(); check("fest plant: and it's %s you'd give it to" % want, String(tg.get("id", "")) == "ft:" + want); interact(tg)
+				check("fest plant: three out of four", int(fe.get("ok", 0)) == 3); tale_play(0)
+				check("fest plant: seeds home, and a bed by the well", G.fest_done() and int(G.s.seeds.get("pumpkin", 0)) == 2 and int(G.s.fe_bed.n) == 3 and not bed_here().is_empty()); G.s.day = 29; check("fest plant: it's over by autumn", bed_here().is_empty())
+			"derby":
+				tale_play(0); G.s.en = 0.0; var casts := 0; var lim := 0
+				while fe_on() and String(fe.get("st", "")) != "end" and lim < 6000:
+					lim += 1
+					if mode == "play" and act.is_empty():
+						derby_tick(0.05); if not fe_on() or String(fe.get("st", "")) == "end": break
+						if String(fe.pip) == "ask": P.pos = npcs.pip.pos + Vector2(30, 0); if String(find_target().get("id", "")) == "ft:pip": interact(find_target())
+						P.pos = POND + Vector2(0, -150); for r in 8: if out_blocked(P.pos): P.pos += Vector2(0, -12)
+						if float(fe.t) > 0.0 and String(find_target().get("id", "")) == "ft:cast": interact(find_target()); casts += 1
+					elif mode == "fish":
+						fish_tick(0.05)
+						if mode == "fish" and String(fs.get("phase", "")) == "bite": fish_press()
+						elif mode == "fish" and String(fs.get("phase", "")) == "reel": fs.cur = fs.zone; fish_press()
+					else: act = {}; if mode != "play": tale_play(0)
+				check("fest derby: you can fish it with no energy (%d casts)" % casts, casts >= 6 and float(G.s.en) == 0.0); check("fest derby: they all catch something, and Pip gets pulled out", int(fe.riv.tolly) > 100 and int(fe.riv.odo) > 60 and String(fe.pip) == "held")
+				var y0: int = int(fe.you); tale_play(0); check("fest derby: a fair fisher's in with a shout (%dcm)" % y0, y0 > 120); check("fest derby: a prize", G.fest_done() and int(G.s.gold) - g0 >= 80)
+			"harvest":
+				check("fest harvest: all sorts is worth more than three the same", fair_marks(["pumpkin", "carp", "berry"])[2] == 5 and fair_marks(["turnip", "potato", "carrot"])[2] == 1 and fair_marks(["turnip", "potato", "carrot"])[1] == 5)
+				tale_play(0); check("fest harvest: a prize, a ribbon, and you keep your things", G.fest_done() and int(G.s.gold) - g0 in [100, 250, 500] and String(G.s.ribbon.at) == "door" and G.crop_total() == 3)
+			"lantern":
+				tale_play(0); check("fest lantern: you lead, they follow", String(fe.st) == "walk"); G.s.en = 5.0; var from: Vector2 = P.pos; var way := PackedVector2Array([P.pos, Vector2(1480, 2510), Vector2(1820, 2510), Vector2(1930, 2570), POND + Vector2(-190, -110)]); var seg := 0; var gd := 0
+				while String(fe.get("st", "")) == "walk" and seg < 4 and gd < 4000:
+					gd += 1; P.pos = P.pos.move_toward(way[seg + 1], 10.0); if P.pos.distance_to(way[seg + 1]) < 1.0: seg += 1
+					fe_follow(0.05)
+				check("fest lantern: to the pond, all of them", fe_on() and String(fe.st) == "pond" and from.distance_to(P.pos) > 400.0); tale_play(0); check("fest lantern: and a night's strength", G.fest_done() and float(G.s.en) >= float(G.max_en()) - 0.1)
+		check("fest %s: over, and everybody goes home" % k, not fe_on() and not stage_on and mode == "play"); fest_start(); check("fest %s: once" % k, not fe_on())
+	# wander off
+	G.fresh(); G.s.intro = true; G.s.ch1_done = true; mode = "play"; room = ""; G.s.day = G.FEST_DAY; G.s.time = 11.0; npc_init(); P.pos = FEST_POS + Vector2(0, 44); fest_start(); tale_play(9); mode = "play"; dlg = []; P.pos = FARM_GATE; play_tick(0.016); check("fest: walk away and it'll keep", not fe_on() and not G.fest_done())
+	# the turn of the season
+	G.s.day = 15; G.s.time = 6.5; room = "house"; P.pos = Vector2(640, 520); season_turn(); tale_play(0); check("season: a look at the farm, and back in the house", room == "house" and mode == "play" and P.pos == Vector2(640, 520) and int(G.s.turned) == 15 and cs_from == Vector2.ZERO)
+	G.fresh(); mode = "play"; room = ""; G.s.intro = true; G.s.ch1_done = true; P.pos = Vector2(1000, 760); _build_solids(); npc_init()
 
 func test_fortnight() -> void:      # v3.9: the first two weeks, three ways of playing them
 	var ends: Array = []
