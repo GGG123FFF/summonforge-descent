@@ -32,7 +32,8 @@ Read this first. Find things with `grep -n 'func name' project/*.gd`, then read 
 | world_town.gd | v3.1: Lower Town: the Last Lamp (room "inn"), the Bell House, the tailor, three doors to knock at. Extends world_hart | 215 |
 | world_fen.gd | v3.4: the Hollow Fen as a zone (`FE_*`): the lamp road, wisps, mist, the lamp house, the punt. Extends world_town | 300 |
 | world_acre.gd | v3.5: more farm. The Long Acre (`AC*`, in the old wood east of the farm) and the Winterless (`VL_*`, area "vale", `VMAP`). Extends world_fen | 302 |
-| world_under.gd | v3.5: the Underwood (`UW_*`), the mushroom caves, zone "under". Extends world_acre; world.gd extends this | 194 |
+| world_under.gd | v3.5: the Underwood (`UW_*`), the mushroom caves, zone "under". Extends world_acre | 194 |
+| world_tale.gd | v3.7: the main story told to your face: guardians' goodbyes (`FAREWELL`, `chapter_check`), circles waking (`awaken`, the four puzzles), Quiet Hearth suppers (`C2_SAY`), lending a hand (`hand_*`). Extends world_under; world.gd extends this | 265 |
 | world.gd | test layer ONLY: extends world_fen (then world_town, world_hart, world_wild, world_temple, world_pass, world_edit, world_ear, world_shed, world_waste, world_dig, world_works, world_reach, world_end, world_quay, world_folk, world_cove, world_wood, world_valley, world_land, world_core). `_setup_shot()` presets (--shot=name) and `run_tests()` (--selftest, ~2100 checks in one function; use unique local names). The scene attaches this file. | 2232 |
 | g.gd | autoload G: save state `G.s`, all data tables (crops, fish, dishes, pets, villagers, heart events, achievements), economy rules | 2761 |
 | combat.gd | combat scene (Descent floors, bosses) + its own --selftest | 2442 |
@@ -470,3 +471,13 @@ Not ported yet (export skips them): Terrain (tr_*) and Set traps (set_*), the Va
 - Tests: `test_menus` (world), the "eight realms" group (combat).
 - v3.6.1: the mine's and the lands' floors are 256 square too, from x 512 of lands.png. `tools/bake_road.py` paints five of the Long Road's pictures (camp, caravan, well, mirror, sharp) and `tools/bake_rims.py` puts a thin light rim round card creatures too dark to read: run both, in that order, after export_cards.py / modes_export.py. A card's tag ("Fights", "Next turn") sits under its name. The stones in the circles' puzzle are `pz_off<el>` / `pz_on<el>` (bake_icons.py), drawn by `draw_circle_pillar`, sorted under your feet.
 - v3.6.2: the opening is `start_intro` in world_end.gd (`op` = who's about and what's lit; `opening_done` runs whether it's seen or skipped, and puts the clock back to 7am). New cutscene steps in `cs_tick`: "walk" (`cs_place`) and "dark"; a title of "logo|words" shows the game's logo. `--shot=intro` takes one picture a step (shot_intro_NN.png). `--clean` hides everything written on the screen, `--noflag=a,b` takes flags off an atlasz sweep: both for pictures to show people (tools/world_map.py).
+
+## v3.7: the story, told to your face (world_tale.gd)
+- **A guardian's goodbye**: `chapter_check()` pays and moves the chapter on at once, queues the guardian in `fw_q`, and `farewell()` -> `farewell_ask()` (a menu) -> `farewell_said()` -> `farewell_done()` plays it. Drawn in `draw_hud` while `fw >= 0`; `quiet` hides the clock and the dimming behind a question. Answers are kept in `G.s.fw` ("k0".."k3") and read with `fw_did(i)`: `ending_guests()`, `TOLD` (Wick, Brann) and the marigold by your door use them.
+- A chapter's title is now the promise at its start: `FAREWELL[i].next`.
+- **Circles**: `puzzle_tick` is Ember in order, Tide backwards, Gale within `GALE_T` a stone, Stone standing `STONE_T`. `puzzle_want()` is the next stone.
+- **Lending a hand**: a "wait" stage in stories.gd with a `"hand"` ({npc, do, say x3, fin}) puts "Story: lend a hand" on that villager. Three timing jobs, two hours, 8 energy, and the wait's over. Wick's spring, Brann's forge and Tolly's chain have none on purpose.
+- **Missions**: `d` is the hook, `G.MISSION_END` is what's said when you claim it (`mission_paid`).
+- The timing games (`fs.fair`) no longer draw a fishing rod.
+- Fifty years: every date in the story counts from the Calling, fifty years ago. A test looks for "hundred years".
+- Dev: `--shot=tale_<guardian>_<a|q|s|e|t>`, `tale_hand`, `tale_give`, `tale_gate`, `tale_door`. Tests: `test_tale`, `tale_play(answer)`.

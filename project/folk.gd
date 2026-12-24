@@ -284,7 +284,7 @@ const LINES := {
 		["evening out", "Evening bite's on. You can stay if you don't talk to it."],
 		["morning", "You're up. Good. The fish have been at it for hours."],
 		["h4", "My gran could tip a trout out of the river by hand. Said it tickled the both of them."],
-		["h4", "Captain Veyra had a laugh you could hear underwater. I still listen for it, some days."],
+		["h4", "Gran said Captain Veyra had a laugh you could hear underwater. I still listen for it, some days."],
 		["h6", "There's two floats on my hook at home. One's the lad's. He'd have liked you. He liked a hat."],
 		["h8", "I went out past my waist this week. First time since. I thought about who I'd tell, and here you are."],
 		["home", "It's one room and it leaks, but it leaks towards the pond."],

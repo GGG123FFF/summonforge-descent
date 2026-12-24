@@ -284,7 +284,7 @@ func altar_lines() -> Array:
 	var l: Array = [{"who": "", "text": "%s in the stone, and the stone's warm where it comes in. %s" % [["", "One channel's running with light", "Two channels are running with light", "Three channels are running with light", "All four are running with light"][n], "Nothing's asking for anything, for once." if n == 4 else "The rest are dark."]}]
 	var w: int = tm_waking()
 	if w > 0: l.append({"who": "", "text": "The %s channel keeps nearly catching. It's as if it's trying to remember how." % G.EL_NAME[w]})
-	elif n < 4: l.append({"who": "", "text": "%s has the next one's name down there. He'll have to be asked." % ["Aldric", "Aldric", "Veyra", "Thornmother"][n] if n != 3 else "Thornmother has the last one's name down there. She'll have to be asked."})
+	elif n < 4: l.append({"who": "", "text": "%s's got the next one's name down there. %s'll have to be asked." % [["Aldric", "Aldric", "Veyra"][n], "She" if n == 2 else "He"] if n != 3 else "Thornmother has the last one's name down there. She'll have to be asked."})
 	return l
 
 func keeper_lines() -> Array:

@@ -714,7 +714,7 @@ func draw_me(feet: Vector2, tms: float) -> void:
 		else:
 			Art.hero_act(self, sh, feet, P.face, int(act.blk), fr, String(act.wp))
 		return
-	if mode == "fish" and not fs.is_empty():
+	if mode == "fish" and not fs.is_empty() and not fs.get("fair", false):      # (the timing games have no rod in them)
 		match String(fs.phase):
 			"wait":
 				if float(fs.t) < 0.9:
@@ -4506,10 +4506,13 @@ func c2_feast() -> void:
 	for nid in G.NPCS: G.add_friend(nid, 30)
 	G.s.gold += 400
 	G.save()
-	say_lines([{"who": "Elder Ashe", "text": "Tables in the square. Lanterns on every post. Marta brought pie, Wick brought soup, and for once Brann set the hammer down."},
-		{"who": "Tolly", "text": "I haven't sat at a table this full since before the water took the harbour. Thank you."},
-		{"who": "Wick", "text": "We were all keeping the hearth lit alone. It is easier together."},
-		{"who": "", "text": "(The whole village is closer for it. +30 friendship with everyone, +400g from the feast fund.)"}])
+	say_lines([{"who": "", "text": "Somebody's pushed all the tables in the village together. None of them match. There's a gap in the middle that everybody's pretending is on purpose."},
+		{"who": "Marta Reed", "text": "Pie's this end. And don't let Wick tell you he's eaten."},
+		{"who": "Wick", "text": "I HAVE eaten. I've started writing it down."},
+		{"who": "Tolly the Diver", "text": "Who's that chair for?"},
+		{"who": "Elder Ashe", "text": "Lay a table properly and there's always one over."},
+		{"who": "", "text": "Brann's already pulled it up to the table. He puts a plate at it. Nobody says who for, and everybody passes it the potatoes."},
+		{"who": "", "text": "(Everyone's a bit closer. +30 friendship with the whole village, and +400g from the feast fund.)"}])
 
 const NOTE_ITEMS := ["shop", "smith", "raise", "ring", "charge", "mend", "cloud", "herb"]    # what still runs on trust when they're out
 func npc_menu(id: String, away: bool = false) -> void:
@@ -4729,7 +4732,7 @@ func npc_give(id: String, item: String) -> void:
 	if G.c2_open() and G.C2_DISH.get(id, "") != "" and item == "dish_" + String(G.C2_DISH[id]) and G.hearts(id) >= 3 and not G.flag_get("c2_" + id):
 		G.s.flags["c2_" + id] = true
 		G.add_friend(id, 20)
-		toast("Quiet Hearth: %s's story is complete (%d of 5)." % [n.n, G.C2_DISH.keys().filter(func(k): return G.flag_get("c2_" + k)).size()], 3.0)
+		toast("The Quiet Hearth: %d of 5" % G.C2_DISH.keys().filter(func(k): return G.flag_get("c2_" + k)).size(), 3.0)
 	var ln: Array = GIFT_LINES[t]
 	var line: String = ln[(item.length() + G.hearts(id)) % ln.size()]
 	if G.is_bday(id): line = "It is my birthday and you remembered! " + line
@@ -4755,6 +4758,7 @@ func paged_menu(title: String, items_fn: Callable, act: Callable, page: int = 0)
 		if i == "__next": call_deferred("paged_menu", title, items_fn, act, page + 1); return false
 		if i == "__prev": call_deferred("paged_menu", title, items_fn, act, page - 1); return false
 		act.call(i)
+		if mode == "dlg": return false      # it had something to say first
 		call_deferred("paged_menu", title, items_fn, act, page)
 		return false)
 
@@ -5448,85 +5452,9 @@ func draw_tutorial(o: Vector2, f: Font) -> void:
 	Art.button(self, sk, false)
 	Art.ds(self, f, sk.position + Vector2(0, 21), "Skip tutorial  (%s)" % (Inp.pname("elem") if Inp.pad_last else "K"), HORIZONTAL_ALIGNMENT_CENTER, sk.size.x, 14, Art.UI_INK)
 
-func awaken(i: int) -> void:
-	var first: bool = not G.s.ch1_done
-	G.s.runes[i] = true
-	G.s.elems[i] = true
-	if first: G.s.elem_sel = i
-	var en: String = G.EL_NAME[i]
-	var col: Color = EL_COL[i]
-	var c: Vector2 = CIRCLES[i]
-	var ret: Vector2 = cam_pos
-	var steps: Array = [
-		# the pillars catch light one after another, building to the moment the circle actually answers
-		{"t": "pan", "to": c, "d": 1.0},
-		{"t": "call", "f": func(): for k in pil_n(i): fx_burst(pillar_pos(c, k, pil_n(i)), col, 4, 30.0, 20.0)},
-		{"t": "wait", "d": 0.5},
-		{"t": "call", "f": func(): fx_burst(c, col, 26, 130.0, 90.0); shake(5.0); Sfx.play("levelup", 2.0)},
-		{"t": "flash", "d": 1.0},
-		{"t": "call", "f": func(): fx_burst(c, col, 14, 60.0, 50.0)},
-		{"t": "say", "who": "", "text": "The pillars answer in order. %s runs up your arm like warm water, and the last unburnt thread glows in your palm." % en},
-		{"t": "say", "who": "", "text": "%s is awake. Pick it with %s in a fight. Foes weak to it take more damage." % [en, Inp.pname("elem") if Inp.pad_last else Inp.glyph("elem")]},
-	]
-	if first:
-		G.s.ch1_done = true; G.s.chapter = 2
-		steps.append_array([
-			{"t": "say", "who": "Elder Ashe (far off)", "text": "That was the first answer in a hundred years. The Descent gate below the village will open for you now."},
-			# cut away to the gate itself tearing open, instead of just being told about it
-			{"t": "flash", "d": 0.35},
-			{"t": "call", "f": func(): cs_from = P.pos; P.pos = GATE + Vector2(0, 40); cam_pos = GATE + Vector2(0, -160)},
-			{"t": "wait", "d": 0.8},
-			{"t": "call", "f": func(): shake(7.0); fx_burst(GATE + Vector2(-70, -20), Color("d8b05a"), 16, 90.0, 70.0); fx_burst(GATE + Vector2(70, -20), Color("d8b05a"), 16, 90.0, 70.0); Sfx.play("boom", 1.0)},
-			{"t": "flash", "d": 0.5},
-			{"t": "wait", "d": 0.5},
-			{"t": "call", "f": func(): fx_burst(GATE, Color(0.6, 0.75, 1.0), 20, 50.0, 110.0)},
-			{"t": "wait", "d": 1.1},
-			{"t": "say", "who": "Elder Ashe (far off)", "text": "Four guardians keep the floors: Aldric, Veyra, Thornmother and Vazgul. Go when you are ready, and come back to the lamps."},
-			{"t": "flash", "d": 0.35},
-			{"t": "call", "f": func(): P.pos = cs_from; cs_from = Vector2.ZERO; cam_pos = ret},
-			{"t": "title", "text": "Chapter 1 complete|The Descent is open", "d": 4.5},
-		])
-	else:
-		steps.append({"t": "say", "who": "", "text": "Another circle answers. That makes %d of 4 awake." % G.s.elems.count(true)})
-	G.save()
-	run_cs(steps)
-
-# chapters 2-4 close when a guardian falls (chapter 5 is the ending); each hands you the next element circle
-const CHAPTERS := {
-	2: {"title": "Chapter 2: The Drowned Totem", "done": "Chapter 2 complete|The Tide circle is waking", "gold": 150,
-		"lines": ["Aldric is quiet at last. The door he held for a hundred years has finally been allowed to close.",
-			"Something drowned in the Cellars let go of a name as you passed. It was the Tide's. Go to the circle east of the Ember one, and let the water answer."]},
-	3: {"title": "Chapter 3: The Gale Road", "done": "Chapter 3 complete|The Gale circle is waking", "gold": 200,
-		"lines": ["Veyra's pride burned out in front of you. What was left was only a woman who wanted to be asked to stay.",
-			"The wind has changed. It comes down off the pass and it is looking for somebody to carry. The Gale circle sits south of the Tide one. Go and hold still for it."]},
-	4: {"title": "Chapter 4: The Stone Heart", "done": "Chapter 4 complete|The Stone circle is waking", "gold": 250,
-		"lines": ["Thornmother keeps her seed. You leave it with her, and the Rootvault breathes out for the first time since the Calling.",
-			"Under the farm something very old turns over in its sleep. The last circle, Stone, is the slowest to wake. Go to it and be patient."]},
-}
-
-func chapter_check() -> bool:
-	var steps: Array = []
-	var did := false
-	while int(G.s.chapter) >= 2 and int(G.s.chapter) <= 4 and int(G.s.bosses) >= int(G.s.chapter) - 1:
-		var ci: int = int(G.s.chapter)
-		var ch: Dictionary = CHAPTERS[ci]
-		steps.append({"t": "title", "text": ch.title, "d": 3.0})
-		for ln in ch.lines: steps.append({"t": "say", "who": "Elder Ashe (far off)", "text": ln})
-		steps.append({"t": "say", "who": "", "text": "Chapter %d reward: +%d gold." % [ci, ch.gold]})
-		steps.append({"t": "title", "text": ch.done, "d": 3.5})
-		G.s.gold += int(ch.gold)
-		G.s.chapter = ci + 1
-		did = true
-	if int(G.s.bosses) >= 4 and int(G.s.chapter) == 5:
-		G.s.chapter = 6; did = true
-		steps.append_array([{"t": "title", "text": "Chapter 5: The Last Calling", "d": 3.0},
-			{"t": "say", "who": "", "text": "Vazgul lets go of the hammer. The Forge goes on glowing for a while, the way a stove does after supper, and then it doesn't."},
-			{"t": "say", "who": "Elder Ashe (far off)", "text": "That's all four of them home. Now you. Come back to the lamps. We'll be by the well after dark, every one of us."}])
-	if did:
-		G.save()
-		run_cs(steps)
-	return did
-
+func awaken(_i: int) -> void: pass      # world_tale.gd
+func chapter_check() -> bool: return false      # world_tale.gd
+func ending_guests() -> Array: return ["", ""]      # world_tale.gd
 func start_ending() -> void: pass      # world_end.gd
 
 # ---------------------------------------------------------------- rune puzzle
@@ -6134,6 +6062,12 @@ func options_menu() -> void:
 			"b": call_deferred("pause_menu")
 		return false)
 
+# what it was for, and then what it paid
+func mission_paid(id: String) -> void:
+	var paid: String = G.mission_claim(id); var e: Array = G.MISSION_END.get(id, []); G.save()
+	if e.is_empty(): toast(paid, 3.0); return
+	say_lines([{"who": String(e[0]), "text": String(e[1])}, {"who": "", "text": "(%s)" % paid}], func(): call_deferred("missions_menu"))
+
 func missions_menu() -> void:
 	paged_menu("Missions   (%d ready to claim)" % G.missions_ready(), func():
 		var out: Array = [{"label": "Journal: what should I do next?", "id": "j"}]
@@ -6150,7 +6084,7 @@ func missions_menu() -> void:
 		else:
 			for m in G.MISSIONS:
 				if m.id != i: continue
-				if G.mission_done(m) and not G.mission_claimed(i): toast(G.mission_claim(i), 3.0); G.save()
+				if G.mission_done(m) and not G.mission_claimed(i): mission_paid(String(i))
 				else:
 					var pr: Array = G.mission_prog(m)
 					toast("%s (%d/%d)" % [m.d, int(pr[0]), int(pr[1])], 3.5))
@@ -8382,6 +8316,7 @@ func menu_row(f: Font, r: Rect2, i: int, sz: int) -> void:
 	if p[2] != "": Art.ds(self, f, Vector2(x1 - 300.0, y), p[2], HORIZONTAL_ALIGNMENT_RIGHT, 300.0, ns, Art.UI_BRASS_INK if on else Art.UI_MUTED); x1 -= maxf(Art.tw(f, p[2], ns), 52.0) + 14.0
 	if p[1] != "": Art.ds(self, f, Vector2(x1 - 300.0, y), p[1], HORIZONTAL_ALIGNMENT_RIGHT, 300.0, sz, ink if on or off else Art.UI_BRASS)
 
+var quiet := false       # a question in the middle of a scene: no clock, no purse, nothing dimmed
 var menu_dy := 0.0      # how far down a short question sits, when what it's about is behind it
 func menu_rect(i: int) -> Rect2:
 	var mp: float = menu_pitch()
@@ -8433,7 +8368,7 @@ func draw_goal_arrow(o: Vector2, f: Font) -> void:
 var photo: bool = "--clean" in OS.get_cmdline_user_args()
 func draw_hud(o: Vector2, f: Font) -> void:
 	if photo: return      # (dev: --clean, a picture with nothing written over it)
-	if mode != "cs":
+	if mode != "cs" and not quiet:
 		draw_pops(f)
 		# hit: a red wash in from the edges; nearly out of hearts: a slow red pulse until you heal
 		var va: float = clampf(w_hurt_fx / 0.5, 0.0, 1.0)
@@ -8501,7 +8436,7 @@ func draw_hud(o: Vector2, f: Font) -> void:
 	if mode == "dlg" or (mode == "cs" and cs_i >= 0 and cs_i < cs.size() and cs[cs_i].t == "say"):
 		draw_dialogue(o, f)
 	if mode == "menu":
-		draw_rect(Rect2(o, Vector2(1280, 720)), Color(0, 0, 0, 0.45))
+		if not quiet: draw_rect(Rect2(o, Vector2(1280, 720)), Color(0, 0, 0, 0.45))
 		var mpr: Rect2 = menu_panel()
 		Art.panel(self, Rect2(o + mpr.position, mpr.size), 0.97)
 		var mts: int = 20

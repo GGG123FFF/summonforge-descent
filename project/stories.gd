@@ -50,7 +50,9 @@ const STORIES := {
 			{"t": "Bring Bree 250g and 3 ore to mend the pasture fence, so the stray has somewhere safe to stay.", "do": "bring", "npc": "bree", "gold": 250, "ore": 3,
 				"lines": [["Bree", "She's been sleeping by your post. That's as good as a yes from a goat."],
 					["Bree", "Right. New rails, new hinges, and she'll not wander back to the fell. Give it a day to set."]]},
-			{"t": "Give the fence a day to set.", "do": "wait", "days": 1},
+			{"t": "Give the fence a day to set. Or lend Bree a hand.", "do": "wait", "days": 1,
+				"hand": {"npc": "bree", "do": "HOLDING THE POST", "say": [["Bree", "Hold that upright. No. Upright. That's a lean."], ["Bree", "She's watching us. Behind the wall. Don't look."], ["Bree", "You looked."]],
+					"fin": "The last rail goes in with an hour of light to spare. There's a goat standing on the wrong side of it, inspecting the work."}},
 			{"t": "Go to Thistledown Pasture and bring the stray home.", "do": "count", "key": "stray_home", "goal": 1}],
 		"reward": {"gold": 0, "friend": {"bree": 20}, "flag": "stray_kept", "herd": "goat",
 			"text": "Thistle the goat joins your herd, already devoted to you. Well-loved animals give finer produce."}},
@@ -63,7 +65,9 @@ const STORIES := {
 					["Brann", "Stone and iron. Bring me the iron and my lads will throw a bridge back over in a day."]]},
 			{"t": "Bring Brann 400g and 10 ore for the new bridge.", "do": "bring", "npc": "brann", "gold": 400, "ore": 10,
 				"lines": [["Brann", "That's the stuff. We'll be up there at first light."]]},
-			{"t": "Brann's crew is rebuilding the quarry bridge. Give it a day.", "do": "wait", "days": 1},
+			{"t": "Brann's crew is rebuilding the quarry bridge. Give it a day. Or lend Brann a hand.", "do": "wait", "days": 1,
+				"hand": {"npc": "brann", "do": "DRIVING THE PEGS", "say": [["Brann", "Peg. Mallet. Mind the drop."], ["Brann", "My first master used to say, build it as if you'll have to walk back over it cross."], ["Brann", "Now jump on it. ...Go on. I'm not going to."]],
+					"fin": "You jump on it. It holds. Brann nods, the way other people cheer."}},
 			{"t": "Cross the new bridge into the Old Quarry, off the mountain pass.", "do": "visit", "room": "quarry"},
 			{"t": "Something sleeps in the old seam. Wake it, and put it back to sleep.", "do": "flag", "flag": "land_quarry"},
 			{"t": "Tell Brann the seam is clear.", "do": "talk", "npc": "brann",
@@ -170,7 +174,9 @@ const STORIES := {
 			{"t": "Bring Fenn 800g and 40 stone to mend the dome.", "do": "bring", "npc": "fenn", "gold": 800, "stone": 40,
 				"lines": [["Fenn", "That's... that's actually enough. Brann can do the stonework and I'll do the glass myself. I've been practising on jam jars."],
 					["Fenn", "Give me two days. Then come up after dark. Not before. The first look should be a proper one."]]},
-			{"t": "Fenn is mending the dome. Give it two days.", "do": "wait", "days": 2},
+			{"t": "Fenn is mending the dome. Give it two days. Or lend Fenn a hand.", "do": "wait", "days": 2,
+				"hand": {"npc": "fenn", "do": "PASSING UP THE GLASS", "say": [["Fenn", "That pane's called Dorothy. I've been practising on her. Both hands, please."], ["Fenn", "I've not looked. I've put a tea towel over the end of it, so I wouldn't."], ["Fenn", "If I drop this one, we'll say no more about it, and I'll move to the coast."]],
+					"fin": "He doesn't drop it. The dome turns, all the way round, with a noise like somebody waking up. \"After dark,\" says Fenn. \"Not before.\""}},
 			{"t": "Go into Fenn's observatory on the hill.", "do": "visit", "room": "observatory"},
 			{"t": "Come back after dark (8pm to 4am) and look through the great telescope.", "do": "count", "key": "stargaze", "goal": 1}],
 		"reward": {"friend": {"fenn": 25}, "flag": "obs_done",
@@ -190,7 +196,9 @@ const STORIES := {
 			{"t": "Ask Marta about sailcloth.", "do": "talk", "npc": "marta",
 				"lines": [["Marta", "He thinks I haven't seen him looking at it. I cut it to size two winters ago."],
 					["Marta", "Take it. Tell him it was going spare. And tell him the red stripe's not negotiable."]]},
-			{"t": "Odo is rigging her. Give him two days.", "do": "wait", "days": 2},
+			{"t": "Odo is rigging her. Give him two days. Or lend Odo a hand.", "do": "wait", "days": 2,
+				"hand": {"npc": "odo", "do": "HAULING THE LINES", "say": [["Odo", "Haul. And hold. You've done this before. No? Well. You pull like you mean it."], ["Odo", "He used to sing, for this bit. Tolly. Terrible voice. You could've caulked a boat with it."], ["Odo", "I've put two cushions in. I had two cushions. That's all that is."]],
+					"fin": "The red stripe goes up the mast and fills. Odo looks at it for so long that you make the last rope off yourself."}},
 			{"t": "Tell Tolly there's a seat in a boat with his name on it.", "do": "talk", "npc": "tolly",
 				"lines": [["Tolly", "No."], ["Tolly", "...Is it on the left? I always sat on the left."],
 					["Tolly", "I'm not saying I'll get in. I'm saying I'll come and look at the seat."],
@@ -252,7 +260,9 @@ const STORIES := {
 				"lines": [["Pip", "That'll do it. Brann'll cut it. He's offered. He offered by picking up a chisel."], ["Pip", "I need Fenn, for the spelling. Will you ask? If I ask, he'll want to show me a pot."]]},
 			{"t": "Ask Fenn to check the names.", "do": "talk", "npc": "fenn",
 				"lines": [["Fenn", "Two hundred and six. Yes. I've got them all. I've had them all for years. I used to read them out sometimes, when there was nobody in, so that somebody had."], ["Fenn", "I'll take it round myself. Tell him I shan't mention any pots."]]},
-			{"t": "The stone is being cut. Give them two days.", "do": "wait", "days": 2},
+			{"t": "The stone is being cut. Give them two days. Or lend Brann a hand.", "do": "wait", "days": 2,
+				"hand": {"npc": "brann", "do": "CUTTING THE LETTERS", "say": [["Brann", "Follow the chalk. If you slip, it's a comma."], ["Brann", "Fenn reads them out. I cut. He's not made a joke since the P's."], ["Brann", "You do this one. It's only short."]],
+					"fin": "It says WIL. You take your time over it. Brann blows the dust out of the letters, and goes on to the next."}},
 			{"t": "Read the stone at Delvers' Landing.", "do": "count", "key": "names_read", "goal": 1}],
 		"reward": {"friend": {"pip": 25, "fenn": 15}, "flag": "names_done",
 			"text": "There's a stone at Delvers' Landing with two hundred and six names on it. At the bottom it says: all present."}},
@@ -266,7 +276,9 @@ const STORIES := {
 			{"t": "Find where the stones were cut. High in the Old Quarry (over Brann's bridge, off the mountain pass), behind a fallen block.", "do": "flag", "flag": "carver_open"},
 			{"t": "The eighth stone was never finished. Finish it at the banker bench in the Old Quarry: 3 good taps out of 5.", "do": "flag", "flag": "eighth_cut"},
 			{"t": "Ask Garrick, the quarry foreman, to have it hauled to Brookside (8am to 6pm).", "do": "flag", "flag": "eighth_haul"},
-			{"t": "Eight men, two horses and the long way round. Give them a day.", "do": "wait", "days": 1},
+			{"t": "Eight men, two horses and the long way round. Give them a day. Or lend Garrick a hand.", "do": "wait", "days": 1,
+				"hand": {"npc": "garrick", "do": "ON THE ROPES", "say": [["Garrick", "On three. Not on two, Dennis."], ["Garrick", "My lads say the horses went quiet, coming past the ring. I said, it's you lot that wants to go quiet."], ["Garrick", "Bit left. Bit more. That's her."]],
+					"fin": "It goes into the ground as if the hole had been waiting. Nobody says anything clever. One of the horses sits down."}},
 			{"t": "Go to the standing stones in Brookside after dark (7pm or later).", "do": "count", "key": "eighth_night", "goal": 1}],
 		"reward": {"friend": {"wren": 30, "brann": 10}, "flag": "eighth_done",
 			"text": "Garrick cuts a wheel with eight spokes by your peg in the lodge: the masons' mark. Every quarry face gives you one more stone. And the ring's warm at night now."}},
@@ -319,7 +331,9 @@ const STORIES := {
 				"lines": [["Brann", "All that time in a river, and there's not a crack in it. Whoever cast that could cast."],
 					["Brann", "It's not going in the Bell House. There's only the one hook. And the stone says what it says. It wants to be by the water, where you'd have to listen for it."],
 					["Brann", "Ashe came by. He wants to do the rope himself. I've told him he can hold it as long as he likes."]]},
-			{"t": "Brann's hanging the bell by the lower bridge. Give it a day.", "do": "wait", "days": 1},
+			{"t": "Brann's hanging the bell by the lower bridge. Give it a day. Or lend Brann a hand.", "do": "wait", "days": 1,
+				"hand": {"npc": "brann", "do": "ON THE PULLEY", "say": [["Brann", "Take the weight. Slowly. She's waited this long."], ["Brann", "Ashe is doing the rope. He's tied it four times. Let him."], ["Brann", "Don't let it ring. Hand flat on it. Not yet. That's for tonight."]],
+					"fin": "It hangs. You can feel it wanting to, all the way up your arm. Ashe says he'll just stay and see to the knot."}},
 			{"t": "Ring the bell in Lower Town, and listen.", "do": "flag", "flag": "bell_answered"}],
 		"reward": {"friend": {"fenn": 20, "ashe": 20, "tolly": 10}, "flag": "bell_home",
 			"text": "The first bell hangs by the lower bridge. Ring the Bell House, once a day, and the other one answers, and everybody stops to listen (+1 friendship with everyone)."}},
@@ -384,7 +398,9 @@ const STORIES := {
 			{"t": "Bring Tolly 3 driftwood and 2 lampglass, to make her tight and give her a light.", "do": "bring", "npc": "tolly", "items": {"driftwood": 3, "lampglass": 2},
 				"lines": [["Tolly", "That'll do her. I've got the pitch on. The whole shack stinks of it. It's wonderful."],
 					["Tolly", "Give me a day. Then come first thing, before anybody's about. Odo's coming. I didn't ask him. He just said, 'What time?'"]]},
-			{"t": "Tolly's caulking her. Give him a day.", "do": "wait", "days": 1},
+			{"t": "Tolly's caulking her. Give him a day. Or lend Tolly a hand.", "do": "wait", "days": 1,
+				"hand": {"npc": "tolly", "do": "CAULKING THE SEAMS", "say": [["Tolly", "Push it in till it squeaks. That's how he used to do it. He'd do the squeak himself, if it didn't."], ["Tolly", "I thought it'd be worse, this. Being in here."], ["Tolly", "There. You missed a bit. No, leave it. He always missed a bit."]],
+					"fin": "She's tight. Tolly wipes his hands on his trousers, and then on yours. \"First thing,\" he says. \"Before anybody's about.\""}},
 			{"t": "Be at the old boathouse first thing (5am to 10am).", "do": "count", "key": "tom_launch", "goal": 1}],
 		"reward": {"friend": {"tolly": 30, "odo": 10}, "flag": "tom_done",
 			"text": "The boathouse is open, and Tolly says to use it. There's always a tin of bait on the bench: a bite comes quicker for the day. And he's told you where to look: a slightly wider catch zone, for good."}},
@@ -528,15 +544,17 @@ func day_tick(news: Array) -> void:
 # ---------------------------------------------------------------- villagers
 # what this villager has for you right now: an offer to start, or a stage that's theirs to close
 func npc_option(npc: String) -> Dictionary:
+	var lend := {}
 	for id in ORDER:
 		var d: Dictionary = STORIES[id]
 		if status(id) == "ready" and String(d.who) == npc:
 			return {"id": id, "label": "Story: %s  (new)" % d.n}
 		var sg := stage(id)
+		if sg.has("hand") and String(sg.hand.npc) == npc: lend = {"id": id, "label": "Story: lend a hand"}      # only if they've nothing else to say
 		if sg.is_empty() or String(sg.get("npc", "")) != npc: continue
 		if String(sg.do) == "talk": return {"id": id, "label": "Story: %s" % d.n}
 		if String(sg.do) == "bring": return {"id": id, "label": "Story: hand over %s" % bring_text(sg)}
-	return {}
+	return lend
 
 func bring_text(sg: Dictionary) -> String:
 	var parts: Array = []

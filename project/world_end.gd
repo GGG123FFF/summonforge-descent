@@ -138,16 +138,17 @@ func start_ending() -> void:
 		{"t": "title", "text": "Lanternrest|After dark", "d": 3.0},
 		says("", "They've lit every lamp in the village. Somebody's put one in your window as well. You can just see it, up past the wall."),
 		says("Elder Ashe", "Sit, if you like. This is shorter than people expect."),
-		says("Elder Ashe", "Somebody rang the bell. That's the part I leave out. We were frightened of being forgotten, and we'd built a thing that couldn't forget, and one of us rang it."),
-		says("Elder Ashe", "It took everyone who answered and it kept them. As cards. Aldric, holding his door. Veyra and her ship. A woman with a seed in her fist. It thought that was what we'd asked for."),
-		says("Elder Ashe", "And there was one card with no number on it, and nobody could make it do anything, so I put it in my coat. That was fifty years ago."),
+		says("Elder Ashe", "I leave a bit out, when I tell it. Nobody came and took them. We rang the bell. We asked."),
+		says("", "Nobody looks at anybody. The fire shifts."),
+		says("Elder Ashe", "We didn't want to be forgotten. So it kept everyone who answered. It's all it knew how to do."),
+		says("Elder Ashe", "There was one left over, with no number on it. I was nineteen. I put it in my coat, and I thought, I'll tell somebody in the morning."),
 		says("", "He takes it out. It isn't a picture of anything. It's warm, and the thread in your palm leans towards it like a plant to a window."),
 		says("Elder Ashe", "It was never a card. It's the way out. All it ever wanted was somebody who'd been to the bottom and still wanted to come home."),
 		says("Wick", "I drew that once. I drew what it felt like. I thought I'd made it up."),
 		says("Brann the Smith", "Well. Light it, then."),
 		says("Marta Reed", "Not before he's said who's doing it. You can't just light a thing like that. There should be a bit of ceremony. I've brought a pie."),
 	]
-	if G.flag_get("lantern_lit"): st.insert(9, says("Odo the Harbour Master", "It'll want a lamp. A proper one. I've brought the harbour's. She can spare it for a night."))
+	if G.flag_get("lantern_lit"): st.insert(10, says("Odo the Harbour Master", "It'll want a lamp. A proper one. I've brought the harbour's. She can spare it for a night."))
 	if G.flag_get("lass_afloat"): st.append(says("Tolly the Diver", "I came by boat. I just want that noted."))
 	cs_on_done = func(): finale_step = "choose"
 	run_cs(st)
@@ -178,7 +179,8 @@ func finale_two(who: String) -> void:
 		says("", "Every lamp in Lanternrest goes up at once, and then every lamp in the valley, and for a moment, a long way down, so do the ones that went out fifty years ago."),
 		{"t": "call", "f": func():
 			for k in 4: fx_burst(c + Vector2(cos(float(k) * TAU / 4.0), sin(float(k) * TAU / 4.0) * 0.6) * 90.0, EL_COL[k], 16, 90.0, 70.0)},
-		says("", "They come up the Cinder Stair in no hurry. A king with his hands empty. A captain, and a whole ship's company behind her. A woman who stops to look at the turnips."),
+		says("", String(ending_guests()[0])),
+		says("", String(ending_guests()[1])),
 		says("", "None of them stay. That was never what it was for. But each of them, going by, puts a hand on the well, the way you'd touch a doorframe on your way out."),
 		says("Fenn the Curator", "I'm not going to write this one down. I don't think I'd get it right."),
 		says("Bree the Stablekeeper", "The dog's wagging. She knows every one of them."),

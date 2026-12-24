@@ -1,4 +1,4 @@
-extends "res://world_under.gd"
+extends "res://world_tale.gd"
 # The overworld's test layer. world_core.gd holds the game itself (data, logic, drawing, HUD); this file
 # extends it with the screenshot presets (--shot=<name>) and the self-test (--selftest).
 # The scene attaches THIS script, so the game runs through here - core calls run_tests()/_setup_shot()
@@ -96,6 +96,31 @@ func _setup_shot() -> void:
 		if shot == "end_9":
 			for k in cs.size(): if cs[k].t == "roll": cs_i = k - 1; title_s = ""; dlg = []; cs_next(); cs_t = 11.0; break
 		if shot == "end_w": G.finale_fire = false; stage_clear(); G.s.time = 11.0; wedding_cs(); cs_i = 1; title_s = ""; cs_next()
+		return
+	if shot.begins_with("tale_"):
+		# dev: --shot=tale_0_a (Aldric's first line), tale_0_q (the question), tale_0_s (what he says back), tale_0_e (Ashe after), tale_0_t (the next title);
+		# tale_hand, tale_give, tale_gate (the first circle), tale_door (the marigold)
+		G.s.ch1_done = true; G.s.intro = true; G.s.day = 20; G.s.hero_name = "Jon"; G.s.time = 11.0; room = ""
+		var tb: PackedStringArray = shot.split("_")
+		match tb[1]:
+			"hand": P.pos = npc_pos("bree"); St.st()["stray"] = {"st": 3, "t0": 20, "n": 0}; hand = {"id": "stray", "k": 1, "h": St.stage("stray").hand}; hand_go(); fs.cur = 0.5
+			"give": tell(C2_SAY.wick); dlg_i = 3; dlg_c = 999.0
+			"door": G.s["fw"] = {"k2": "plant"}; P.pos = HOUSE_DOOR + Vector2(40, 60)
+			"gate":
+				G.s.ch1_done = false; G.s.chapter = 1; P.pos = CIRCLES[0]; awaken(0)
+				while not (cs[cs_i].t == "say" and String(cs[cs_i].text).begins_with("There's four")): cs_t = 99.0; cs_tick(0.016) if cs[cs_i].t != "say" else cs_next()
+				fade = 0.0; dlg_c = 999.0
+			_:
+				P.pos = GATE + Vector2(0, 40); G.s.time = 19.0; G.s.bosses = int(tb[1]) + 1; G.s.chapter = int(tb[1]) + 2; chapter_check()
+				var tw := func(f: Callable):
+					var gg := 0
+					while mode == "cs" and gg < 900 and not f.call(): gg += 1; cs_t = 99.0; cs_tick(0.016) if cs[cs_i].t != "say" else cs_next()
+				tw.call(func(): return cs[cs_i].t == "say" and tb[2] == "a" and String(cs[cs_i].who) != "")
+				if tb[2] != "a": menu_pick(0) if tb[2] != "q" else null
+				if tb[2] == "s": tw.call(func(): return cs[cs_i].t == "say" and String(cs[cs_i].who) != "")
+				if tb[2] == "e": tw.call(func(): return cs[cs_i].t == "say" and String(cs[cs_i].who) == "Elder Ashe")
+				if tb[2] == "t": tw.call(func(): return cs[cs_i].t == "title")
+				fade = 0.0; dlg_c = 999.0
 		return
 	if shot.begins_with("fk_"):
 		# dev: --shot=fk_DAY_HHMM_X_Y puts the villagers where that hour finds them; whoever's near is mid-conversation
@@ -2486,6 +2511,7 @@ func run_tests() -> void:
 	test_fen()
 	test_acre()
 	test_menus()
+	test_tale()
 	test_polish()
 	test_totems()
 	# v2.1: the farm's end of the pass is a way up, not a mine
@@ -2594,17 +2620,17 @@ func run_tests() -> void:
 	check("no chapter ends before a guardian falls", not chapter_check() and G.s.chapter == 2)
 	G.s.bosses = 1; var gold_c: int = int(G.s.gold)
 	check("beating Aldric ends chapter 2", chapter_check() and G.s.chapter == 3 and int(G.s.gold) == gold_c + 150 and mode == "cs")
-	run_cs([]); mode = "play"
+	tale_play(0)
 	P.pos = TGATE_T + Vector2(60, 0)
 	check("Tide circle now offered, goal points at it", objective_pos() == CIRCLES[1])
 	P.pos = Vector2(1000, 760)
 	check("from the farm the goal points at the temple gate", objective_pos() == TGATE_F)
 	check("Gale circle still silent in chapter 3", int(G.s.chapter) < 2 + 2)
-	G.s.bosses = 3; chapter_check(); run_cs([]); mode = "play"
+	G.s.bosses = 3; chapter_check(); tale_play(1)
 	check("two guardians at once close chapters 3 and 4", G.s.chapter == 5)
 	G.s.elems[3] = true; G.s.bosses = 4; chapter_check()
 	check("all four guardians set the finale", G.s.chapter == 6)
-	run_cs([]); mode = "play"
+	tale_play(2)
 	# story cutscenes run start to finish
 	G.fresh(); mode = "play"; start_intro()
 	var g2 := 0
@@ -6172,6 +6198,77 @@ func test_temple() -> void:
 	G.s = keep; room = ""; mode = "play"; rebuild_fences(); _build_solids()
 
 # ---------------------------------------------------------------- v3.5.1: the polish audit, so what it found can't creep back
+# play whatever scene's on to its end, always taking the same answer
+func tale_play(pick: int) -> int:
+	var n := 0; var asked := 0
+	while n < 4000 and (mode == "cs" or mode == "menu" or mode == "dlg"):
+		n += 1
+		if mode == "menu": asked += 1; menu_pick(mini(pick, menu_items.size() - 1))
+		elif mode == "dlg":
+			dlg_i += 1
+			if dlg_i >= dlg.size(): mode = "play"; var cb := dlg_done; dlg_done = Callable(); if cb.is_valid(): cb.call()
+		elif cs[cs_i].t == "say": cs_next()
+		else: cs_t = 99.0; cs_tick(0.016)
+	return asked
+
+func test_tale() -> void:      # v3.7: the story, told to your face
+	G.fresh(); mode = "play"; room = ""; G.s.intro = true; G.s.ch1_done = true; G.s.chapter = 2; G.s.bosses = 1; P.pos = Vector2(1000, 760)
+	for i in 4:
+		for q in 3:
+			G.s["fw"] = {}; G.s.chapter = i + 2; G.s.bosses = i + 1; var at: Vector2 = P.pos
+			chapter_check(); var asked: int = tale_play(q)
+			check("tale: guardian %d, answer %d: asked once, kept, and you're back" % [i, q], asked == 1 and fw_did(i) == String(FAREWELL[i].opt[q].id) and G.s.chapter == i + 3 and mode == "play" and fw == -1 and fade_to == 0.0 and P.pos == at and op.is_empty())
+			check("tale: and they remember it on the way home", ending_guests()[0 if i < 2 else 1].length() > 60)
+	G.s["fw"] = {}; G.s.chapter = 2; G.s.bosses = 4; chapter_check()
+	check("tale: four at once are four goodbyes", tale_play(0) == 4 and G.s.chapter == 6 and (G.s.fw as Dictionary).size() == 4)
+	G.s.erase("fw"); check("tale: old saves with no goodbyes still end", fw_did(0) == "" and String(ending_guests()[1]).contains("turnips"))
+	G.s["fw"] = {"k0": "leak", "k3": "tongs"}; G.s.flags.erase("fw_wick"); G.s.flags.erase("fw_tongs")
+	npc_talk("wick"); check("tale: Wick has the bowl", String(dlg[1].text).contains("bowl") or String(dlg[1].text).contains("BOWL") or String(dlg[1].text).contains("GOT")); tale_play(0)
+	npc_talk("brann"); check("tale: Brann gets the tongs", String(dlg[0].text).contains("dad")); tale_play(0)
+	npc_talk("wick"); check("tale: and it's said once", G.flag_get("fw_wick") and not String(dlg[0].text).contains("grandad")); mode = "play"
+	# the four circles
+	for i in 4:
+		G.s.runes[i] = false; G.s.elems[i] = false; start_puzzle(i); P.pos = CIRCLES[i]; puzzle.phase = "input"; puzzle.ok = 0; puzzle.on = -1
+		var stones: Array = (puzzle.order as Array).duplicate(); if i == 1: stones.reverse()
+		var c: Vector2 = CIRCLES[i]; var n: int = pil_n(i)
+		if i == 1: P.pos = pillar_pos(c, int(puzzle.order[0]), n); puzzle_tick(0.05); check("tale: the Tide won't go forwards", puzzle.phase == "show"); puzzle.phase = "input"; puzzle.on = -1; P.pos = c; puzzle_tick(0.05)
+		if i == 2: P.pos = pillar_pos(c, int(stones[0]), n); puzzle_tick(0.05); P.pos = c; for k in 70: if not puzzle.is_empty() and puzzle.phase == "input": puzzle_tick(0.05)
+		if i == 2: check("tale: the Gale won't wait", puzzle.phase == "show"); puzzle.phase = "input"; puzzle.on = -1; puzzle.gap = 0.0
+		if i == 3: P.pos = pillar_pos(c, int(stones[0]), n); puzzle_tick(0.05); check("tale: the Stone wants you to stand", int(puzzle.ok) == 0); P.pos = c; puzzle_tick(0.05)
+		for k in n:
+			P.pos = pillar_pos(c, int(stones[k]), n)
+			for t in (30 if i == 3 else 1): if not puzzle.is_empty(): puzzle_tick(0.05)
+			if not puzzle.is_empty(): P.pos = c; puzzle_tick(0.05)
+		check("tale: circle %d wakes its own way" % i, G.s.elems[i] and puzzle.is_empty() and mode == "cs"); tale_play(0)
+	# the hearth
+	for id in G.C2_DISH:
+		G.s.friend[id] = 60; G.s.gifted.erase(id); G.s.flags.erase("c2_" + id); G.s.ch1_done = true; G.inv_add("crops", "dish_" + String(G.C2_DISH[id])); npc_give(id, "dish_" + String(G.C2_DISH[id]))
+		check("tale: %s's supper is a scene" % id, G.flag_get("c2_" + id) and dlg.size() == C2_SAY[id].size() and String(dlg[0].text) == String(C2_SAY[id][0][1])); mode = "play"
+	# a hand
+	for id in St.ORDER:
+		var sg: Array = St.STORIES[id].stages
+		for k in sg.size():
+			if not sg[k].has("hand"): continue
+			G.s.story = {}; G.s.time = 10.0; G.s.en = 100.0; St.st()[id] = {"st": k, "t0": int(G.s.day), "n": 0}; var who: String = String(sg[k].hand.npc)
+			check("tale: %s asks for a hand" % id, String(St.npc_option(who).get("id", "")) == id)
+			story_talk(who); var g := 0
+			while g < 60 and (mode == "dlg" or mode == "fish") and not hand.is_empty():
+				g += 1
+				if mode == "dlg": tale_play(0)
+				if mode == "fish": fs.cur = fs.zone; fair_press()
+			tale_play(0)
+			check("tale: %s: three jobs and the wait's over" % id, St.stage_i(id) == k + 1 and is_equal_approx(float(G.s.time), 12.0) and mode == "play" and hand.is_empty())
+	St.st()["stray"] = {"st": 3, "t0": int(G.s.day), "n": 0}; story_talk("bree"); tale_play(0); fish_end("You reel in the line.")
+	check("tale: you can walk off, and she'll wait", mode == "play" and hand.is_empty() and St.stage_i("stray") == 3 and fs.is_empty())
+	# missions say something
+	G.s["stat"] = {"harvest": 12}; G.s["mclaim"] = {}; mission_paid("m_harvest")
+	check("tale: a mission ends with somebody", mode == "dlg" and String(dlg[1].text).contains("80")); mode = "play"; dlg_done = Callable()
+	check("tale: every ending belongs to a mission", G.MISSION_END.keys().all(func(k): return not G.mission_by(k).is_empty()) and G.MISSION_END.size() >= 40)
+	var bad := ""
+	for f in ["g.gd", "stories.gd", "world_tale.gd", "world_end.gd", "scenes.gd"]: if FileAccess.get_file_as_string("res://" + f).contains("hundred years"): bad += f
+	check("tale: it was fifty years ago, everywhere", bad == "")
+	G.fresh(); mode = "play"; room = ""; G.s.intro = true; G.s.ch1_done = true; hand = {}; P.pos = Vector2(1000, 760)
+
 func test_menus() -> void:      # v3.6
 	mode = "play"; shop_seeds()
 	check("a shop is a list: every row for sale has a picture", menu_is_list() and menu_items.all(func(it): return String(it.id) in MENU_WORDS or String(menu_icon(it)[0]) != ""))
