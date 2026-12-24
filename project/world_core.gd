@@ -7746,6 +7746,7 @@ func draw_forest(r: Rect2, vis: Rect2, hedge_top: bool, hedge_bot: bool, ds: Arr
 	if chunk_pass: return
 	draw_forest_trees(r, cr, hedge_top, lane, lane_y0, lane_y1, ds)
 
+const SHADE_RIM := [Vector2(32, 0), Vector2(-32, 0), Vector2(0, 32), Vector2(0, -32), Vector2(64, 0), Vector2(-64, 0), Vector2(0, 64), Vector2(0, -64), Vector2(96, 0), Vector2(-96, 0), Vector2(0, 96), Vector2(0, -96), Vector2(48, 48), Vector2(-48, 48), Vector2(48, -48), Vector2(-48, -48)]
 func draw_forest_floor(r: Rect2, cr: Rect2, hedge_top: bool, hedge_bot: bool, lane: bool, lane_y0: float, lane_y1: float) -> void:
 	# forest floor: shaded grass and undergrowth under the trees (no flat dark fill showing through the gaps)
 	for fty in range(int(floor(cr.position.y / 32.0)), int(ceil(cr.end.y / 32.0))):
@@ -7758,6 +7759,10 @@ func draw_forest_floor(r: Rect2, cr: Rect2, hedge_top: bool, hedge_bot: bool, la
 			if r.position.x > 8.0: fe = minf(fe, fat.x + 16.0 - r.position.x)
 			if r.end.x < W - 8.0: fe = minf(fe, r.end.x - fat.x - 16.0)
 			var fk: float = clampf((fe - 40.0) / 80.0, 0.0, 1.0)
+			# and from any clearing cut into it, or the shade stops dead in a square corner
+			if fk > 0.0:
+				for q in SHADE_RIM: if forest_floor_hole(fat + Vector2(16, 16) + Vector2(q)): fk = minf(fk, Vector2(q).length() / 130.0 - 0.2)
+				fk = maxf(fk, 0.0)
 			_tile_tint("gr0" if fh < 0.6 else "gr%d" % (1 + int(fh * 10.0) % 4), fat, turf_tint(ftx, fty) * Color.WHITE.lerp(Color(0.6, 0.74, 0.58), fk))
 			if G.season() == 3: cv.draw_rect(Rect2(fat, Vector2(32, 32)), Color(0.93, 0.96, 1.0).lerp(Color(0.78, 0.85, 0.94), fk) * Color(1, 1, 1, 0.82 + vnoise(float(ftx) / 6.0 + 5.0, float(fty) / 6.0 + 9.0) * 0.12))
 			if fh > 0.78: Art.piece(cv, "cl_tuft" if fh > 0.9 else "cl_tuftg", fat + Vector2(16, 28), 0.8, Color(0.7, 0.85, 0.7))
@@ -8375,9 +8380,9 @@ func draw_goal_arrow(o: Vector2, f: Font) -> void:
 	if at.y > 520.0 and absf(at.x - 640.0) < 440.0: at.y = 520.0
 	var pulse: float = 1.0 + 0.12 * sin(float(Time.get_ticks_msec()) / 180.0)
 	var tip := at + d * 18.0 * pulse
+	draw_colored_polygon(PackedVector2Array([o + tip + d * 6.0, o + at - d * 3.0 + d.orthogonal() * 17.0, o + at - d * 3.0 - d.orthogonal() * 17.0]), Art.UI_BRASS_INK)
 	draw_colored_polygon(PackedVector2Array([o + tip, o + at + d.orthogonal() * 12.0, o + at - d.orthogonal() * 12.0]), Art.UI_BRASS)
-	draw_circle(o + at - d * 10.0, 7, Art.UI_BRASS_INK)
-	hs(f, o, at - d * 34.0 + Vector2(-40, 5), "%dm" % int(P.pos.distance_to(gp) / 32.0), 13, Art.UI_BRASS, HORIZONTAL_ALIGNMENT_CENTER, 80.0)
+	Art.otext(self, f, o + at - d * 30.0 + Vector2(0, 5), "%dm" % int(P.pos.distance_to(gp) / 32.0), 15, Color("ffe08a"), 80.0)
 
 func draw_hud(o: Vector2, f: Font) -> void:
 	if mode != "cs":

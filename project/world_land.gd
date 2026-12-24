@@ -1049,6 +1049,8 @@ func harbour_walk(p: Vector2) -> bool:
 	if quay_wall_blocks(p): return false
 	if LOWER_WAY.has_point(p): return true
 	if harbour_road_d(p) < 44.0: return true
+	# v3.2: the grass between the road and the river. It always looked like you could walk on it
+	if p.y < 4180.0 and p.x > 3440.0 + (p.y - 3640.0) * 0.18 and harbour_road_d(p) < 124.0 and river_d(p) < 84.0: return true
 	if PIER.has_point(p) or JETTY.has_point(p): return true
 	if on_shore(p) and p.y < sea_y(p.x) - 10.0: return true
 	return false
@@ -1102,9 +1104,16 @@ func harbour_floor(cr: Rect2) -> void:
 			var k: float = vnoise(float(tx) / 9.0, float(ty) / 9.0) * 0.72 + vnoise(float(tx) / 3.0 + 31.0, float(ty) / 3.0 + 17.0) * 0.28
 			var base: Color = GRASS_LO.lerp(GRASS_HI, k)
 			_tile_tint("gr0" if hv < 0.6 else "gr%d" % (1 + int(hv * 10.0) % 4), at, Color(base.r * st.r, base.g * st.g, base.b * st.b))
-			if win: cv.draw_rect(Rect2(at, Vector2(32, 32)), Color(0.93, 0.96, 1.0, 0.72 + vnoise(float(tx) / 6.0 + 5.0, float(ty) / 6.0 + 9.0) * 0.20))
+			if win: cv.draw_rect(Rect2(at, Vector2(32, 32)), Color(0.93, 0.96, 1.0, 0.82 + vnoise(float(tx) / 6.0 + 5.0, float(ty) / 6.0 + 9.0) * 0.12))
 			elif c.y < PROM.position.y and hash_f(tx + 61, ty + 29) > 0.80:
 				draw_tuft(c + Vector2(hv * 20.0 - 10.0, 10), "cl_tuftg" if hv > 0.5 else "cl_tuft", 0.55 + hv * 0.3, Color(0.9, 1.0, 0.84) if G.season() < 2 else Color(1.0, 0.9, 0.66))
+	# the river's banks go back on top: the turf's laid in squares, and used to bite steps out of them
+	var bank: Rect2 = cr.intersection(Rect2(3300, 3560, 420, 800))
+	if bank.has_area():
+		land_init()
+		if _river_ns.is_empty(): _river_ns = _strip_normals(river_pts)
+		var segs := _river_segs(bank)
+		_river_band(segs, _river_ns, 13.0, Color(0.33, 0.28, 0.18)); _river_band(segs, _river_ns, 6.0, Color(0.52, 0.46, 0.33)); _river_band(segs, _river_ns, 0.0, Color(0.14, 0.31, 0.38))
 	var sr := Rect2(SAND_AT, Vector2(1952, 256))
 	if cr.intersects(sr):
 		var t := Art.tex("quay_sand.png")

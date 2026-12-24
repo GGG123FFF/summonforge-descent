@@ -7,6 +7,7 @@ extends "res://world_hart.gd"
 #     The Bell House   ring it, once a day
 #     The tailor       change how you look
 #     Three cottages   knock
+#     The first bell   (v3.2) a storyline, St "bell": ring the second after dark, walk the river towards the one that answers
 const INN_DOOR := Vector2(1640, 3902)
 const BELL_DOOR := Vector2(960, 3896)
 const TAILOR_DOOR := Vector2(2038, 3894)
@@ -21,10 +22,19 @@ const KNOCKS := [[Vector2(420, 3900), "The blue door", ["\"If it's about the hen
 	[Vector2(660, 3900), "The green door", ["\"Is it the coal? ...You're not the coal.\"", "\"I'd ask you in but I've just done the floor.\"", "Nobody answers. A curtain moves, and then a cat looks at you from underneath it.", "\"You're the one from the farm! I had one of your turnips. It was a turnip, all right.\""], "It's dark, and somebody inside's snoring like a saw."],
 	[Vector2(2420, 3900), "The cottage by the allotments", ["\"Take a marrow. Please. I've got eleven.\" You get away without one.", "\"Slugs,\" says the old man, before you've said a word. \"Slugs,\" you agree.", "He's round the back. You can hear him being polite to a bean.", "\"My wife planted that rose. It does what it likes. So did she.\""], "The lamp's out. There's a pair of muddy boots on the step, side by side."]]
 # [flag or "", what Nell's heard while it isn't done]
-const RUMOURS := [["fbarn", "\"That red barn over your river. It was never empty, you know. They locked it with the good hinges still on.\""], ["tm_bench", "\"There were masons up at the temple once. Left in the middle of a morning. Left their tools, and what was under the bench.\""],
+const RUMOURS := [["bell_rung", "\"Go and ring the bell, if you haven't. The Bell House, along the street. Read the stone by the door while you're there.\""], ["bell_home", "\"My gran said the first bell never stopped. It just went where you'd have to be quiet to hear it. Ask Fenn. He's asked everybody else.\""],
+	["fbarn", "\"That red barn over your river. It was never empty, you know. They locked it with the good hinges still on.\""], ["tm_bench", "\"There were masons up at the temple once. Left in the middle of a morning. Left their tools, and what was under the bench.\""],
 	["hart_seen", "\"You can get to the pass through Thornwood, if you've an axe. Nobody goes. There's a wood in between that likes being left alone.\""], ["hall_seen", "\"The door up at the temple's got no handle. My gran said it opens when you've woken something, and not before.\""],
 	["oak_sat", "\"There's a seat under the big oak on your far bank. My mam and dad did their courting on it. Sit on the left, the right's got a nail.\""], ["cove_seen", "\"When the tide's right out you can walk further along that beach than you'd think. Watch the clock.\""], ["ridge_seen", "\"Goats' road off the top of the pass. If it's blowing, it's not the goats' fault.\""]]
 var town_sip := 0
+# ---- the first bell (St "bell"). Ring the second after dark and the one in the river answers, every few seconds till you've
+# found it: it's a sound that gets louder, a line that says which way, and rings on the water, so any one of the three will do
+const BELL_POOL := Vector2(3440, 3640)
+const BELL_BANK := Vector2(3506, 3640)      # where you'd stand, on the east side
+const BELL_FRAME := Vector2(3268, 3884)     # where it's hung again, by the lower bridge
+const HAULERS := {"tolly": Vector2(3512, 3630), "brann": Vector2(3542, 3644), "pip": Vector2(3570, 3658), "bree": Vector2(3598, 3672)}
+var lis_t := 0.0
+var lis_band := -1
 
 func town_door(r: String) -> Vector2: return INN_DOOR + Vector2(0, 22) if r == "inn" else Vector2.ZERO
 func door_out(r: String) -> Vector2: return town_door(r) if r == "inn" else super(r)
@@ -45,6 +55,11 @@ func inn_guests() -> Array: return G.NPCS.keys().filter(func(k): return npc_at(k
 # ---- out of doors
 func vx_world_targets(list: Array, pp: Vector2) -> void:
 	super(list, pp)
+	# (at your feet, because "Fish the river" is, and the nearest thing wins)
+	if pp.distance_to(BELL_BANK) < 74.0:
+		if listening(): list.append({"id": "tn:under", "pos": pp, "r": 40.0, "label": "Something's ringing under there"})
+		elif bell_haul_on(): list.append({"id": "tn:haul", "pos": pp, "r": 40.0, "label": "Take hold of the rope"})
+	if bell_hung() and pp.distance_to(BELL_FRAME) < 90.0: list.append({"id": "tn:first", "pos": BELL_FRAME + Vector2(0, 6), "r": 58.0, "label": "The first bell"})
 	if pp.y < 3700.0 or pp.y > 4100.0 or pp.x > 3000.0: return
 	if pp.distance_to(INN_DOOR) < 160.0:
 		var n: int = inn_guests().size()
@@ -59,21 +74,111 @@ func vx_world_interact(id: String) -> bool:
 		"tn:inn": enter_room("inn")
 		"tn:look": look_menu()
 		"tn:bell": ring_bell()
+		"tn:under": find_bell()
+		"tn:haul": haul_bell()
+		"tn:first": say_lines([{"who": "", "text": "LANTERNREST. THIS IS THE ONE THAT CALLS YOU HOME."}, {"who": "", "text": "The rope's new, and somebody's bound the end of it in wool, so it's warm to hold."}])
 		_:
 			var k: Array = KNOCKS[int(id.substr(4))]
 			Sfx.play("move", -2.0)
 			say_lines([{"who": String(k[1]), "text": String(k[3]) if G.is_dark() else String(k[2][int(G.s.day) % (k[2] as Array).size()])}])
 	return true
 
+func bell_wants(flag: String) -> bool: return String(St.stage("bell").get("flag", "")) == flag
+func bell_hung() -> bool: return G.flag_get("bell_home") or bell_wants("bell_answered")
+func listening() -> bool: return bell_wants("bell_found") and int(G.s.get("lis_day", -1)) == int(G.s.day)
+func bell_haul_on() -> bool: return bell_wants("bell_up") and float(G.s.time) >= 8.0 and float(G.s.time) < 18.0
+
 func ring_bell() -> void:
+	if bell_wants("bell_found") and not listening():
+		if not G.is_dark(): toast("There's too much going on to hear anything answer. After dark, Fenn said.", 3.0); return
+		G.s["lis_day"] = int(G.s.day); G.s["bell_day"] = int(G.s.day); lis_t = 2.2; lis_band = -1; Sfx.play("bell"); shake(1.5)
+		say_lines([{"who": "", "text": "You ring it. You hold your breath, and it dies away over the roofs."}, {"who": "", "text": "And there's another one. Lower, and a long way off, and wet."}, {"who": "", "text": "(Walk towards it. It gets louder the closer you are.)"}]); return
+	if bell_wants("bell_answered"):
+		G.s["bell_day"] = int(G.s.day); Sfx.play("bell"); shake(1.5); G.set_flag("bell_answered")
+		say_lines([{"who": "", "text": "You ring it. You listen."}, {"who": "", "text": "It answers. It isn't an echo. It's lower than that, and it takes its time."},
+			{"who": "", "text": "All along Low Street the doors are opening. Nobody says anything. Somebody's come out with a spoon in their hand."}, {"who": "", "text": "Down by the bridge there's an old man with his hand on a rope, holding on."}], func():
+				for t in St.refresh(): toast(t, 5.5)
+				G.save())
+		Sfx.soon("bell_low", 1.6); return
 	if int(G.s.get("bell_day", -1)) == int(G.s.day): toast("Once a day's plenty. People set their dinners by it.", 2.0); return
 	G.s["bell_day"] = int(G.s.day); Sfx.play("bell"); shake(1.5)
+	if G.flag_get("bell_home"):
+		Sfx.soon("bell_low", 1.6)
+		for id in G.NPCS: G.add_friend(id, 1)
+		toast("It rings, and the other one answers from the river. (+1 friendship with everyone)", 3.4); G.save(); return
 	for id in G.NPCS: if npc_here(id) and P.pos.distance_to(npc_pos(id)) < 700.0: npc_bub[id] = {"s": "Was that the bell?", "t": 2.6}
 	if G.flag_get("bell_rung"): toast("It goes out over the roofs, and comes back off the mountain a good while after.", 3.0); return
 	G.set_flag("bell_rung")
 	say_lines([{"who": "", "text": "The rope's worn thin at the height of a hand, and thinner still a foot below that, where the children get it."},
 		{"who": "", "text": "This is the second bell. They lost the first one in the river, bringing it over the ford. There's a line cut in the stone by the door: LISTEN FOR THE OTHER."},
 		{"who": "", "text": "You ring it. You listen. It's only an echo. It's nearly certainly only an echo."}])
+
+func way_to(p: Vector2) -> String:
+	var d: Vector2 = p - P.pos; var s_: Array = []
+	if absf(d.y) > absf(d.x) * 0.4: s_.append("south" if d.y > 0.0 else "north")
+	if absf(d.x) > absf(d.y) * 0.4: s_.append("east" if d.x > 0.0 else "west")
+	return " and ".join(s_)
+
+func vx_tick(dt: float) -> void:
+	super(dt)
+	if haul_wait and mode == "play": haul_wait = false; haul_end("pull"); return
+	if mode != "play" or room != "" or not listening() or area_of(P.pos) != "village": return
+	lis_t -= dt
+	if lis_t > 0.0: return
+	lis_t = 5.0
+	var d: float = P.pos.distance_to(BELL_BANK)
+	Sfx.play("bell_low", lerpf(2.0, -24.0, clampf(d / 2400.0, 0.0, 1.0)), 0.0)
+	var b: int = 0 if d > 1700.0 else 1 if d > 900.0 else 2 if d > 260.0 else 3
+	if b == lis_band: return
+	toast(["Very faint, off to the %s.", "A bell, to the %s. It's clearer from here.", "It's close. You can feel it in your teeth. Just %s of you.", "It's right here, under the water.%s"][b] % (way_to(BELL_BANK) if b < 3 else ""), 3.4)
+	lis_band = b
+
+func find_bell() -> void:
+	say_lines([{"who": "", "text": "You lie down on the bank and put your hand in. The water's shaking. There's something down there, round, and as big as a barrel."},
+		{"who": "", "text": "You knock on it, three times, because you'd feel rude not to. It hums back up your arm as far as the elbow."}], func():
+			G.set_flag("bell_found"); Sfx.play("bell_low", 0.0, 0.0)
+			for t in St.refresh(): toast(t, 5.0)
+			G.save())
+
+# everybody on the rope
+func haul_bell() -> void:
+	travel(func():
+		stage_on = true; G.staging = true; npc_init()
+		for k in HAULERS: npcs[k] = {"pos": HAULERS[k], "goal": "wellS", "at": "wellS", "path": [], "face": Vector2.LEFT, "moving": false, "mate": "", "spot": HAULERS[k], "spot_at": "wellS", "hold": 9.0}
+		npc_bub.clear(); chat = {}; P.pos = Vector2(3514, 3690); P.face = Vector2.LEFT; P.moving = false
+		cam_pos = P.pos; cam.position = cam_for(P.pos)
+		cs_on_done = func(): call_deferred("haul_choice")
+		run_cs([says("Tolly the Diver", "She's chained. She's on her side, with her mouth full of gravel. I know how she feels."), says("Brann the Smith", "Then we pull. All of us, same time."),
+			says("Bree the Stablekeeper", "On three? Or after three?"), says("", "Nobody answers. It turns out everybody's been wondering that their whole lives.")]), "iris", false)
+
+var haul_wait := false      # (backing out of the menu counts as "just pull": see vx_tick)
+func haul_choice() -> void:
+	open_menu("Everybody's looking at you", [{"label": "On three", "id": "on"}, {"label": "After three", "id": "after"}, {"label": "Just pull", "id": "pull"}], func(c):
+		haul_wait = false; call_deferred("haul_end", String(c)); return false)
+	haul_wait = true
+
+func haul_end(c: String) -> void:
+	var l: Array = {"on": [says("", "\"One. Two. THREE!\" Four people pull. Pip pulls on four, and it's Pip that does it.")], "after": [says("", "\"One. Two. Three.\" Brann's already pulled. Brann's sitting down. The other four pull."), says("Brann the Smith", "I'm all right.")],
+		"pull": [says("", "You don't count at all. You just lean, and one after another they lean as well, and nobody's ever sure who started it.")]}[c]
+	cs_on_done = func(): travel(haul_done, "iris", false)
+	run_cs(l + [{"t": "call", "f": func(): shake(3.0); Sfx.play("splash"); Sfx.soon("bell_low", 0.5); G.set_flag("bell_out")}, {"t": "wait", "d": 1.2},
+		says("", "It comes up the bank with half the river still inside it, and it rings, once, by itself, when the air gets in."), says("Guildmaster Pip", "There's writing on it."),
+		says("", "Bree wipes the mud off with her sleeve. LANTERNREST. THIS IS THE ONE THAT CALLS YOU HOME."), says("Tolly the Diver", "Somebody'll want to tell Ashe."), says("Brann the Smith", "He knows. He was up by the wall. He went off when it rang.")])
+
+func haul_done() -> void:
+	stage_on = false; G.staging = false; npc_init(); G.set_flag("bell_out"); G.set_flag("bell_up")
+	G.s.time = maxf(float(G.s.time), minf(float(G.s.time) + 1.0, 18.0))
+	for t in St.refresh(): toast(t, 4.5)
+	G.save()
+
+func vx_world_ds(ds: Array, vis: Rect2) -> void:
+	super(ds, vis)
+	if listening() and vis.grow(120).has_point(BELL_POOL): ds.append({"y": BELL_POOL.y - 399.0, "k": "vx", "w": "bellrip"})
+	if (stage_on and bell_wants("bell_up")) and not G.flag_get("bell_out"): ds.append({"y": BELL_BANK.y + 8.0, "k": "vx", "w": "bellrope"})
+	if G.flag_get("bell_out") and not bell_hung() and vis.grow(120).has_point(BELL_BANK): ds.append({"y": BELL_BANK.y + 6.0, "k": "vx", "w": "firstbell", "p": BELL_BANK + Vector2(-6, 6)})
+	if bell_hung() and vis.grow(120).has_point(BELL_FRAME): ds.append({"y": BELL_FRAME.y, "k": "vx", "w": "bellframe"})
+
+func lx_blocked(p: Vector2) -> bool: return super(p) or (Rect2(BELL_FRAME + Vector2(-48, -14), Vector2(96, 14)).has_point(p) and bell_hung())
 
 # ---- in the Last Lamp
 func vx_room_target(pp: Vector2) -> Dictionary:
@@ -150,6 +255,19 @@ func vx_room_ds(ds: Array) -> void:
 
 func vx_draw_ds(e: Dictionary, f: Font, tms: float) -> void:
 	match String(e.get("w", "")):
+		"bellrip":
+			for k in 3:
+				var ph: float = fposmod(tms / 2600.0 + float(k) / 3.0, 1.0)
+				draw_set_transform(BELL_POOL, 0.0, Vector2(1.0, 0.6)); draw_arc(Vector2.ZERO, 5.0 + ph * 30.0, 0, TAU, 24, Color(1.0, 0.95, 0.75, 1.0 - ph), 3.0)
+			draw_set_transform(Vector2.ZERO)
+		"firstbell": Art.piece(self, "tn_bell", e.p, 1.0)
+		"bellframe":
+			draw_set_transform(BELL_FRAME + Vector2(0, -2), 0.0, Vector2(1.0, 0.16)); draw_circle(Vector2.ZERO, 50.0, Color(0, 0, 0, 0.22)); draw_set_transform(Vector2.ZERO)
+			Art.piece(self, "tn_frame", BELL_FRAME, 1.0)
+		"bellrope":
+			var pt := PackedVector2Array([BELL_POOL])
+			for k in HAULERS: pt.append(HAULERS[k] + Vector2(-6, -12))
+			pt.append(pt[4] + Vector2(22, 10)); draw_polyline(pt, Color("3a2a1c"), 4.0); draw_polyline(pt, Color("c8a878"), 2.0)
 		"nell": Art.person(self, "hl_F312", NELL + Vector2(0, 8), (P.pos - NELL).normalized() if P.pos.distance_to(NELL) < 160.0 else Vector2.DOWN, false, tms)
 		"guest":
 			var p: Vector2 = e.p
@@ -163,6 +281,7 @@ func vx_map_labels(lab: Callable) -> void:
 
 func audit_points() -> Dictionary:
 	var pts: Dictionary = super()
+	pts["the river under the town wall"] = BELL_BANK; pts["the first bell"] = BELL_FRAME + Vector2(0, 22)
 	pts["the Last Lamp"] = INN_DOOR + Vector2(0, 22); pts["the Bell House"] = BELL_DOOR + Vector2(0, 24); pts["the tailor's"] = TAILOR_DOOR + Vector2(0, 24); pts["the Cinder Gate"] = CGATE_V; pts["Founders' Green"] = Vector2(760, 4320); pts["the lower bridge"] = LBRIDGE.get_center()
 	for i in KNOCKS.size(): pts["cottage %d" % i] = Vector2(KNOCKS[i][0]) + Vector2(0, 24)
 	return pts

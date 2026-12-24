@@ -417,3 +417,11 @@ Not ported yet (export skips them): Terrain (tr_*) and Set traps (set_*), the Va
 - `bell_day`, flags inn_seen, bell_rung.
 - The farming-year balance test now seeds the global random numbers: it used to wander by 700g from run to run.
 
+
+## v3.2: the first bell
+- **Story `bell`** ("Listen for the Other", stories.gd): Fenn, 2 hearts, needs flag `bell_rung`. The playing of it is in world_town.gd. Ring the Bell House after 7pm (`lis_day` = that day; `listening()`), then `vx_tick` has the lost bell answer every 5 s: `bell_low` by distance to `BELL_BANK`, a line saying which way when the distance band changes, and rings on `BELL_POOL`. Then Tolly (200g), a night, the haul (8am-6pm: `haul_bell` > `haul_choice` > `haul_end` > `haul_done`, `HAULERS`; backing out of the choice counts as "just pull"), Ashe, Brann (6 ore, 10 stone), a night, ring it again.
+- Flags bell_found, bell_out (it's on the bank), bell_up, bell_answered, bell_home (done). `bell_hung()` puts the frame up at `BELL_FRAME`. After that a daily ring is +1 friendship with everyone.
+- The Skerry's bell keeps its own day, `skbell_day`; it used to share `bell_day` with the Bell House, so ringing one stopped the other.
+- **The Harbour Road's river bank** can be walked on (`harbour_walk`): it looked open and wasn't.
+- Drawing: woodland shade fades out at clearings (`SHADE_RIM`), river banks are redrawn over the harbour's turf, harbour snow is as deep as the village's, the goal arrow is outlined.
+- `tools/bake_town.py` makes town.png (tn_bell, tn_frame) and sfx/bell_low.ogg. Shots: `--story=ID,STAGE`, `--haul`, and `--at=` now work with at_X_Y.

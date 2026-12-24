@@ -261,8 +261,8 @@ func skerry_bell() -> void:
 				var t: String = St.bump("skerry_bell")
 				if t != "": toast(t, 4.5); G.save())
 		return
-	if int(G.s.get("bell_day", -1)) != int(G.s.day):
-		G.s["bell_day"] = int(G.s.day); G.add_friend("tolly", 3); G.add_friend("odo", 3)
+	if int(G.s.get("skbell_day", -1)) != int(G.s.day):
+		G.s["skbell_day"] = int(G.s.day); G.add_friend("tolly", 3); G.add_friend("odo", 3)
 		toast(["One for the Lass.", "Tolly rings it twice. \"Seconds,\" he says.", "Somewhere out in the dark a seal answers, badly."][int(G.s.day) % 3] + "  (+3 friendship with Tolly and Odo)", 3.0)
 	else: toast("It rings. It'd ring all night if you let it.", 1.8)
 

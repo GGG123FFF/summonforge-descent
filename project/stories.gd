@@ -293,6 +293,36 @@ const STORIES := {
 					["Bree", "I'm going to go home and hug a cow."]]}],
 		"reward": {"friend": {"bree": 30, "wren": 10}, "flag": "hart_done",
 			"text": "The basin in the hart's hall is yours to drink from, once a day. The nine niches are for the nine kinds you've watched all the way through."}},
+	# v3.2: the first bell, that Lower Town lost in the river. How you find it (by ear, after dark) is in world_town
+	"bell": {"n": "Listen for the Other", "who": "fenn", "sys": "Lower Town", "hearts": 2, "day": 6, "need": "bell_rung",
+		"blurb": "You rang it. The Bell House! I heard it from here, I dropped a pot. It was an empty pot. Listen: do YOU know what year they lost the first one?",
+		"stages": [
+			{"t": "Ask Fenn about the first bell.", "do": "talk", "npc": "fenn",
+				"lines": [["Fenn", "There were two bells. They lost the first in the river, bringing it over the ford, and they had to send away for another. I've got the bill. I've got the bill for BOTH."],
+					["Fenn", "What I haven't got is the year. I've asked everybody. They go quiet, and then they ask if I've eaten."],
+					["Fenn", "It's cut in the stone by the door. LISTEN FOR THE OTHER. I thought it was a motto. What if it's instructions?"],
+					["Fenn", "One bell will set off another, if they were cast to match. You'd never hear it by day. Ring ours after dark, and then go and stand by the river."]]},
+			{"t": "After dark (from 7pm), ring the bell in Lower Town. Then walk the river and listen: it's louder the closer you get.", "do": "flag", "flag": "bell_found"},
+			{"t": "Tell Tolly there's a bell in the river. Take him 200g for rope and chain.", "do": "bring", "npc": "tolly", "gold": 200,
+				"lines": [["Tolly", "Under the town wall? I've been down there. I've been down there for a BOOT. I thought it was a rock. I stood on it."],
+					["Tolly", "I'll get a chain on her tonight. Then it's just pulling, and I know who's good at pulling. Come tomorrow, in the light, and bring your gloves."]]},
+			{"t": "Tolly's getting a chain on it. Give him the night.", "do": "wait", "days": 1},
+			{"t": "Meet Tolly on the east bank of the river, just south of the town wall, by day (8am to 6pm).", "do": "flag", "flag": "bell_up"},
+			{"t": "Elder Ashe wasn't there. Go and see him.", "do": "talk", "npc": "ashe",
+				"lines": [["Elder Ashe", "You've got it on the bank. I saw. I went home the long way."],
+					["Elder Ashe", "There were nine of us on the ropes. I was the smallest, so they put me at the back, where it wouldn't matter. It was February, and I'd come out without my gloves."],
+					["Elder Ashe", "I let go. That's all it was. Nobody shouted at me. I kept waiting for somebody to shout."],
+					["Elder Ashe", "They said, don't talk about what year it was in front of the boy. And then they got old, and they passed it on, and they left out why. So now nobody will tell Fenn, and not one of them knows the reason."],
+					["", "He looks at his hands for a bit."],
+					["Elder Ashe", "It was the year of the flood. I was eight. No, don't you tell him. I'll tell him. I'll go now, before I think about it."]]},
+			{"t": "Take Brann 6 ore and 10 stone, to hang the bell again.", "do": "bring", "npc": "brann", "ore": 6, "stone": 10,
+				"lines": [["Brann", "All that time in a river, and there's not a crack in it. Whoever cast that could cast."],
+					["Brann", "It's not going in the Bell House. There's only the one hook. And the stone says what it says. It wants to be by the water, where you'd have to listen for it."],
+					["Brann", "Ashe came by. He wants to do the rope himself. I've told him he can hold it as long as he likes."]]},
+			{"t": "Brann's hanging the bell by the lower bridge. Give it a day.", "do": "wait", "days": 1},
+			{"t": "Ring the bell in Lower Town, and listen.", "do": "flag", "flag": "bell_answered"}],
+		"reward": {"friend": {"fenn": 20, "ashe": 20, "tolly": 10}, "flag": "bell_home",
+			"text": "The first bell hangs by the lower bridge. Ring the Bell House, once a day, and the other one answers, and everybody stops to listen (+1 friendship with everyone)."}},
 	# v1.6: Marta's sister went east with the salt eleven years ago, over the price of a sack of flour
 	"price": {"n": "A Price Agreed", "who": "marta", "sys": "The Saltmarket", "hearts": 3, "day": 10, "need": "waste_seen",
 		"blurb": "You've been out on the Salt Road. You've sand in your cuffs. Did you... no. Never mind. Did you see anybody?",
@@ -338,7 +368,7 @@ const STORIES := {
 		"reward": {"friend": {"tolly": 30, "odo": 10}, "flag": "tom_done",
 			"text": "The boathouse is open, and Tolly says to use it. There's always a tin of bait on the bench: a bite comes quicker for the day. And he's told you where to look: a slightly wider catch zone, for good."}},
 }
-const ORDER := ["seed", "stray", "quarry", "mirror", "leg_dawn", "leg_lion", "leg_queen", "leg_frost", "vault", "spring", "obs", "seat", "skerry", "rota", "lilies", "names", "eighth", "price", "sheet", "hart"]
+const ORDER := ["seed", "stray", "quarry", "mirror", "leg_dawn", "leg_lion", "leg_queen", "leg_frost", "vault", "spring", "obs", "seat", "skerry", "rota", "lilies", "names", "eighth", "price", "sheet", "hart", "bell"]
 
 # ---------------------------------------------------------------- state
 func st() -> Dictionary:

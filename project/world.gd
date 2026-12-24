@@ -116,6 +116,9 @@ func _setup_shot() -> void:
 		# dev: --shot=at_X_Y stands you at (X, Y) at noon on a settled mid-game save
 		var q := shot.split("_")
 		G.s.ch1_done = true; G.s.day = 20; G.s.time = 12.0; G.s.wx = 0 if "--rain" not in OS.get_cmdline_user_args() else 2
+		for ua6 in OS.get_cmdline_user_args(): if ua6.begins_with("--at="): G.s.time = float(ua6.substr(5))
+		for ua5 in OS.get_cmdline_user_args(): if ua5.begins_with("--story="): St.st()[ua5.substr(8).split(",")[0]] = {"st": int(ua5.substr(8).split(",")[1]), "t0": 0, "n": 0}; G.s["lis_day"] = G.s.day
+		if "--haul" in OS.get_cmdline_user_args(): haul_bell.call_deferred()
 		for bk in G.FARM_BUILD_ORDER: G.set_flag(G.build_flag(String(bk)))
 		_build_solids()
 		P.pos = Vector2(float(q[1]), float(q[2])); P.face = Vector2.DOWN
@@ -6159,6 +6162,34 @@ func test_town() -> void:
 	for i in RUMOURS.size(): var ls: Array = nell_says(); if ls.is_empty() or String(ls[0].text) == "": f0 += 1
 	check("inn: Nell's never stuck for something to say", f0 == 0)
 	P.pos = Vector2(640, 590); interact(find_target()); check("inn: and out again onto Low Street", room == "" and P.pos.distance_to(INN_DOOR) < 60.0 and not blocked(P.pos)); mode = "play"
+	# the first bell, start to finish (v3.2)
+	G.fresh(); G.s.intro = true; G.s.ch1_done = true; G.s.day = 9; G.s.wx = 0; G.s.time = 12.0; G.s.friend["fenn"] = 60; npc_init()
+	check("bell: nothing to hear about until you've rung the second", St.status("bell") == "locked")
+	P.pos = BELL_DOOR + Vector2(0, 16); ring_bell(); hush(); check("bell: then Fenn wants a word", G.flag_get("bell_rung") and St.status("bell") == "ready")
+	St.npc_act("fenn", "bell"); check("bell: he starts you off", bell_wants("bell_found") and not listening())
+	G.s.day = 10; ring_bell(); hush(); check("bell: too noisy by day, and it doesn't cost you the day", not listening() and int(G.s.get("bell_day", -1)) != 10)
+	ring_bell(); G.s.time = 20.0; ring_bell(); hush(); mode = "play"; check("bell: after dark it answers", listening())
+	var heard: int = int(Sfx.played.get("bell_low", 0)); P.pos = Vector2(960, 3960); lis_t = 0.0; vx_tick(0.1); var b0: int = lis_band
+	P.pos = BELL_BANK; lis_t = 0.0; vx_tick(0.1); check("bell: louder the closer you are", int(Sfx.played.get("bell_low", 0)) == heard + 2 and b0 == 0 and lis_band == 3)
+	check("bell: it knows which way it is", way_to(BELL_BANK + Vector2(500, -400)) == "north and east" and way_to(BELL_BANK + Vector2(-500, 20)) == "west")
+	check("bell: you can stand over it, and it beats the fishing", not blocked(BELL_BANK) and find_target().get("id", "") == "tn:under"); interact(find_target()); hush(); mode = "play"
+	check("bell: found", String(St.stage("bell").get("npc", "")) == "tolly" and not listening())
+	G.s.gold = 100; St.npc_act("tolly", "bell"); check("bell: Tolly wants paying for rope", String(St.stage("bell").get("npc", "")) == "tolly")
+	G.s.gold = 300; St.npc_act("tolly", "bell"); check("bell: and then a night", int(G.s.gold) == 100 and String(St.stage("bell").do) == "wait")
+	G.s.day += 1; St.refresh(); G.s.time = 22.0; check("bell: nobody hauls in the dark", bell_wants("bell_up") and find_target().get("id", "") != "tn:haul")
+	G.s.time = 11.0; check("bell: by day there's a rope to take hold of", find_target().get("id", "") == "tn:haul")
+	check("bell: everybody on the rope's got dry feet", (HAULERS.values() + [Vector2(3514, 3690)]).all(func(q): return not blocked(q)))
+	haul_choice(); check("bell: how do you pull?", mode == "menu" and menu_items.size() == 3); mode = "play"; vx_tick(0.1); check("bell: backing out of that still pulls", mode == "cs" and not haul_wait)
+	mode = "play"; cs = []; cs_on_done = Callable(); cam_over = false; dlg = []; haul_done(); check("bell: it's up on the bank", G.flag_get("bell_up") and not stage_on and String(St.stage("bell").get("npc", "")) == "ashe" and not bell_hung())
+	St.npc_act("ashe", "bell"); G.s.ore = 6; G.s.stone = 10; St.npc_act("brann", "bell"); G.s.day += 1; St.refresh()
+	check("bell: hung by the lower bridge", bell_hung() and blocked(BELL_FRAME + Vector2(0, -6)) and not blocked(BELL_FRAME + Vector2(0, 22)) and not G.flag_get("bell_home"))
+	P.pos = BELL_FRAME + Vector2(0, 22); check("bell: you can read it", find_target().get("id", "") == "tn:first")
+	ring_bell(); hush(); mode = "play"; check("bell: ring one and the other answers, and that's the story", St.status("bell") == "done" and G.flag_get("bell_home"))
+	G.s.day += 1; for k in G.NPCS: G.s.friend[k] = 10
+	ring_bell(); ring_bell(); check("bell: from then on it's a small kindness, once a day", G.NPCS.keys().all(func(k): return int(G.s.friend[k]) == 11))
+	G.s.erase("skbell_day"); var tf: int = int(G.s.friend.tolly); skerry_bell(); check("bell: ringing it doesn't use up the Skerry's", int(G.s.friend.tolly) == tf + 3); mode = "play"
+	check("bell: everyone's got something to say about it", Fk.LINES.keys().all(func(k): return (Fk.LINES[k] as Array).any(func(l): return String(l[0]) == "bell")))
+	G.s = keep.duplicate(true); room = ""; mode = "play"; G.s.ch1_done = true; G.s.wx = 0; G.s.day = 3; npc_init()
 	# the rest of the street
 	P.pos = BELL_DOOR + Vector2(0, 16); G.s.erase("bell_day"); check("town: the bell can be rung", find_target().get("id", "") == "tn:bell"); interact(find_target()); check("town: once a day", int(G.s.bell_day) == int(G.s.day)); mode = "play"
 	P.pos = TAILOR_DOOR + Vector2(0, 16); check("town: the tailor's open", find_target().get("id", "") == "tn:look")
