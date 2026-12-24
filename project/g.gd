@@ -300,7 +300,12 @@ func in_glass(k: String) -> bool:
 	return x >= 0 and y >= 0 and x < 12 and y < 7
 
 func crop_ok(crop: String, k: String) -> bool:
-	return season() in CROPS[crop].se or in_glass(k)
+	return season() in CROPS[crop].se or in_glass(k) or (0 in CROPS[crop].se and in_vale(k))
+
+# v3.5: the Winterless (VMAP in world_core.gd), where it's always spring
+func in_vale(k: String) -> bool:
+	var xy: PackedStringArray = k.split(",")
+	return int(xy[0]) >= 110 and int(xy[1]) >= 28
 
 func gh_buy() -> String:
 	if gh_owned(): return "The glasshouse is already standing."
@@ -689,7 +694,7 @@ func pet_day(news: Array) -> void:
 			s.gold += take
 			news.append("%s left %dg on the doorstep. You decide not to ask." % [p.name, take])
 
-const VERSION := "3.4.0"
+const VERSION := "3.5.0"
 const VERSION_DATE := "24 Dec 2026"
 # mine easter eggs by floor (found in the hidden chambers); EGGS holds what they say and give
 const MINE_EGGS := {2: "duck", 3: "frog", 4: "bell", 5: "ghost", 8: "cat", 9: "bat", 11: "totem", 13: "rock", 17: "bard", 21: "jon", 25: "map", 33: "dev", 42: "answer"}
@@ -2423,7 +2428,16 @@ const MISSIONS := [
 	{"id": "m_c3c", "n": "The Forge Ruins", "d": "Open the sealed door above the Descent gate.", "kind": "flag", "key": "c3_done", "gold": 800, "need": "ch1"},
 	{"id": "m_cellar", "n": "What Is Under the House?", "d": "Find the secret under your own floorboards.", "kind": "flag", "key": "cellar_found", "gold": 150, "secret": true},
 	{"id": "m_moon", "n": "Midnight Fisher", "d": "Something glows in the pond at midnight.", "kind": "flag", "key": "moon_pool", "gold": 200, "secret": true},
-	{"id": "m_trail", "n": "The Lantern Trail", "d": "Follow the three glints.", "kind": "flag", "key": "trail_done", "gold": 100, "secret": true}]
+	{"id": "m_trail", "n": "The Lantern Trail", "d": "Follow the three glints.", "kind": "flag", "key": "trail_done", "gold": 100, "secret": true},
+	# v3.5: opening up the Long Acre, and what's under it (world_acre.gd, world_under.gd). "after": hidden till that flag's set; "give": seeds
+	{"id": "m_land1", "n": "Breaking New Ground", "d": "There's a gate in the trees at the farm's east side. Harvest 25 crops and it'll open for you.", "kind": "flag", "key": "land1", "gold": 150, "give": [["sprinkler", 2]], "gives": "2 sprinklers"},
+	{"id": "m_land2", "n": "Stony Piece", "d": "Break the fourteen boulders in the Long Acre's north-east field.", "kind": "bits", "key": "st", "goal": 14, "gold": 200, "after": "land1", "give": [["fert_basic", 12]], "gives": "12 basic fertilizer"},
+	{"id": "m_land3", "n": "The Wet Field", "d": "Drain the south-west field: lift the three sluices, one notch, two, then three.", "kind": "acre", "key": "sl", "goal": 3, "gold": 200, "after": "land1", "give": [["fert_retain", 8]], "gives": "8 retaining fertilizer"},
+	{"id": "m_land4", "n": "Thorn Piece", "d": "Cut the twelve thorns out of the south-east field. One of them's hiding something.", "kind": "bits", "key": "th", "goal": 12, "gold": 200, "after": "land1", "give": [["fert_quality", 6]], "gives": "6 quality fertilizer"},
+	{"id": "m_land5", "n": "As Far as You Can See", "d": "Have a hundred squares of soil tilled at once.", "kind": "plots", "key": "", "goal": 100, "gold": 600, "after": "land1", "give": [["sprinkler", 6]], "gives": "6 sprinklers"},
+	{"id": "m_myc1", "n": "Mushroom Miner", "d": "Cut 30 mushrooms in the Underwood. Clumps grow back in three days.", "kind": "stat", "key": "mushrooms", "goal": 30, "gold": 300, "after": "under_seen", "give": [["fert_quality", 6]], "gives": "6 quality fertilizer"},
+	{"id": "m_myc2", "n": "The Little Ones Are Only Her Hands", "d": "Make ten swaps with the Old Mother.", "kind": "stat", "key": "mother", "goal": 10, "gold": 300, "after": "mother_met", "give": [["fert_deluxe", 5]], "gives": "5 deluxe fertilizer"},
+	{"id": "m_vale", "n": "Where It Never Got Cold", "d": "Find the Winterless.", "kind": "flag", "key": "vale_seen", "gold": 300, "secret": true, "after": "land4"}]
 
 func mission_by(id: String) -> Dictionary:
 	for m in MISSIONS:
@@ -2445,6 +2459,11 @@ func mission_prog(m: Dictionary) -> Array:
 		"flag": cur = 1 if flag_get(m.key) else 0; goal = 1
 		"depth": cur = int(s.mine_best)
 		"circles": cur = s.elems.count(true)
+		"bits":
+			var b: int = int(s.get("acre", {}).get(m.key, 0))
+			while b > 0: cur += b & 1; b >>= 1
+		"acre": cur = int(s.get("acre", {}).get(m.key, 0))
+		"plots": cur = s.plots.size()
 		"friends":
 			for id in NPCS: if hearts(id) >= int(m.hearts): cur += 1
 	return [mini(cur, goal), goal]
@@ -2533,6 +2552,7 @@ func ach_check() -> Array:
 	return got
 
 func mission_visible(m: Dictionary) -> bool:
+	if m.has("after") and not flag_get(String(m.after)): return false
 	if m.get("need", "") == "ch1" and not bool(s.get("ch1_done", false)): return false
 	return true
 
@@ -2583,6 +2603,9 @@ func mission_claim(id: String) -> String:
 		s.gold += int(m.gold)
 		var txt := "%s complete! +%dg" % [m.n, int(m.gold)]
 		if m.has("ore"): s.ore += int(m.ore); txt += ", +%d ore" % int(m.ore)
+		if m.has("give"):
+			for q in m.give: inv_add("seeds", String(q[0]), int(q[1]))
+			txt += ", +" + String(m.gives)
 		return txt
 	return "Unknown mission."
 
@@ -4901,6 +4924,8 @@ const FORAGE := {
 	"date": {"n": "Dates", "sell": 24, "en": 18, "se": [0, 1, 2, 3], "icon": "wa_date", "beach": true}, "pricklypear": {"n": "Prickly pear", "sell": 34, "en": 16, "se": [1, 2], "icon": "wa_pear", "beach": true},
 	"sandrose": {"n": "Sand rose", "sell": 30, "en": 0, "se": [0, 3], "icon": "wa_rose", "beach": true}, "aloe": {"n": "Aloe", "sell": 22, "en": 10, "se": [0, 1, 2, 3], "icon": "wa_aloe", "beach": true},
 	"sunglass": {"n": "Sunglass", "sell": 6, "en": 0, "se": [], "icon": "wa_sunglass", "beach": true},
+	"palecap": {"n": "Palecap", "sell": 8, "en": 12, "se": [], "icon": "uw_i_pale", "beach": true}, "velvetfoot": {"n": "Velvetfoot", "sell": 12, "en": 16, "se": [], "icon": "uw_i_velvet", "beach": true},
+	"inkhorn": {"n": "Inkhorn", "sell": 16, "en": 8, "se": [], "icon": "uw_i_ink", "beach": true}, "moonhood": {"n": "Moonhood", "sell": 45, "en": 60, "se": [], "icon": "uw_i_moon", "beach": true},
 	"bluestone": {"n": "Bluestone", "sell": 6, "en": 0, "se": [], "icon": "og_bluestone", "beach": true},
 	# the Old Orchard, gone wild behind the farm
 	"crabapple": {"n": "Crab apple", "sell": 28, "en": 12, "se": [2, 3], "icon": "g_m_berry", "node": "g_n_berry1"},

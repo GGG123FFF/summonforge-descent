@@ -1,4 +1,4 @@
-extends "res://world_fen.gd"
+extends "res://world_under.gd"
 # The overworld's test layer. world_core.gd holds the game itself (data, logic, drawing, HUD); this file
 # extends it with the screenshot presets (--shot=<name>) and the self-test (--selftest).
 # The scene attaches THIS script, so the game runs through here - core calls run_tests()/_setup_shot()
@@ -128,6 +128,11 @@ func _setup_shot() -> void:
 		if q.size() > 3 and q[3] == "w": G.s.day = G.SEASON_DAYS * 3 + 5
 		if q.size() > 3 and q[3] == "e": G.s.time = 19.2
 		if q.size() > 3 and q[3] == "a": G.s.day = G.SEASON_DAYS * 2 + 5
+		if "--plant" in OS.get_cmdline_user_args():
+			_build_solids(); _pgo_sig = ""
+			for cx in range(int((P.pos.x - 1000.0 - PL.x) / PS), int((P.pos.x + 1000.0 - PL.x) / PS)):
+				for cy in range(int((P.pos.y - 600.0 - PL.y) / PS), int((P.pos.y + 600.0 - PL.y) / PS)):
+					if plot_ground_ok(Vector2i(cx, cy)): var cr: String = ["turnip", "potato", "cauliflower", "carrot"][posmod(cy / 2, 4)]; G.s.plots[G.plot_key(Vector2i(cx, cy))] = {"crop": cr, "age": posmod(cx * 3 + cy, int(G.CROPS[cr].days) + 1), "wet": true}
 		return
 	match shot:
 		"farm":
@@ -412,7 +417,7 @@ func _setup_shot() -> void:
 		"atlasz":
 			# dev: --shot=atlasz --zone=<room> --atlasbox=0,0,w,h sweeps a zone, or any one-screen place, with everything open and nobody about
 			G.s.time = 12.0; G.s.wx = 0; G.s.ch1_done = true; G.s.day = 20; G.s.elems = [true, true, true, true]
-			for zf in ["quarry_bridge", "quarry_open", "thorn_open", "thorn_cut", "pass_hoist", "ridge_line", "ridge_ladder", "work_beacon", "hollow_dry", "hollow_stair", "sun_floor", "glass_stair", "quarry_tram", "hart_followed", "cove_boat", "lantern_lit"]: G.set_flag(zf)
+			for zf in ["land1", "land2", "land3", "land4", "vale_seen", "quarry_bridge", "quarry_open", "thorn_open", "thorn_cut", "pass_hoist", "ridge_line", "ridge_ladder", "work_beacon", "hollow_dry", "hollow_stair", "sun_floor", "glass_stair", "quarry_tram", "hart_followed", "cove_boat", "lantern_lit", "land1", "land2", "land3", "land4", "vale_seen"]: G.set_flag(zf)
 			for za in OS.get_cmdline_user_args():
 				if za.begins_with("--zone="):
 					if za == "--zone=pass": enter_pass()
@@ -825,12 +830,13 @@ func m_cell(p: Vector2) -> Vector2i: return Vector2i(int(p.x / MG), int(p.y / MG
 # over tools/sweep_zone.sh's pictures, which is how you find ground that looks open and isn't
 func run_walkmask(dir: String) -> void:
 	for z in [["valley", W, H], ["temple", TMAP.size.x, TMAP.size.y], ["cinder", CMAP.size.x, CMAP.size.y], ["pass", PASS_W, PASS_H], ["thorn", TH.x, TH.y], ["cove", CV.x, CV.y], ["ridge", HR.x, HR.y], ["hollow", SH.x, SH.y], ["quarry", OG.x, OG.y], ["waste", AW.x, AW.y],
-		["hart", HT.x, HT.y], ["glade", 1280.0, 720.0], ["orchard", 1280.0, 720.0], ["pasture", 1280.0, 720.0], ["fen", FE.x, FE.y], ["harbour", 1280.0, 720.0], ["isle", 1280.0, 720.0], ["skerry", 1280.0, 720.0]]:
+		["hart", HT.x, HT.y], ["glade", 1280.0, 720.0], ["orchard", 1280.0, 720.0], ["pasture", 1280.0, 720.0], ["fen", FE.x, FE.y], ["under", UW.x, UW.y], ["vale", VMAP.size.x, VMAP.size.y], ["harbour", 1280.0, 720.0], ["isle", 1280.0, 720.0], ["skerry", 1280.0, 720.0]]:
 		G.fresh(); G.s.intro = true; room = ""; mode = "play"; flying = false; mounted = -1; G.s.time = 9.0; G.s.wx = 0; G.s.ch1_done = true; G.s.day = 20; G.s.elems = [true, true, true, true]
-		for zf in ["quarry_bridge", "quarry_open", "thorn_open", "thorn_cut", "pass_hoist", "ridge_line", "ridge_ladder", "work_beacon", "hollow_dry", "hollow_stair", "sun_floor", "glass_stair", "quarry_tram", "hart_followed", "cove_boat", "lantern_lit"]: G.set_flag(zf)
+		for zf in ["land1", "land2", "land3", "land4", "vale_seen", "quarry_bridge", "quarry_open", "thorn_open", "thorn_cut", "pass_hoist", "ridge_line", "ridge_ladder", "work_beacon", "hollow_dry", "hollow_stair", "sun_floor", "glass_stair", "quarry_tram", "hart_followed", "cove_boat", "lantern_lit", "land1", "land2", "land3", "land4", "vale_seen"]: G.set_flag(zf)
 		_build_solids(); var o := Vector2.ZERO; var nm: String = z[0]
 		if nm == "temple": o = TMAP.position
 		elif nm == "cinder": o = CMAP.position
+		elif nm == "vale": o = VMAP.position
 		elif nm == "pass": enter_pass_now()
 		elif nm != "valley": enter_room_now(nm)
 		var im := Image.create(int(float(z[1]) / 8.0), int(float(z[2]) / 8.0), false, Image.FORMAT_L8)
@@ -867,7 +873,7 @@ func m_route(a: Vector2, b: Vector2, box: Rect2) -> float:
 
 # ---- dev: --perf walks the camera through every zone and times the script work of each frame
 var perf_only: String = ""
-var perf_zones := [["Hollow Fen mist", Vector2(1000, 900)], ["Hollow Fen way in", Vector2(2060, 840)], ["Hartwood temple", Vector2(1280, 1000)], ["Hartwood road", Vector2(1280, 1300)], ["farm house and yard", Vector2(600, 800)], ["farm fields + paddocks", Vector2(1300, 900)], ["east fields, all planted", Vector2(2200, 1100)], ["south fields + wood", Vector2(2000, 1550)], ["Amber Waste, the market", Vector2(900, 800)], ["Amber Waste, the oasis", Vector2(1560, 1240)], ["Hollow Fen (room)", Vector2(640, 520)], ["Old Quarry, the crane", Vector2(1400, 1250)], ["Old Quarry, the lodge", Vector2(2100, 800)], ["Highland Ridge, the fall", Vector2(1530, 700)], ["Highland Ridge, the beacon", Vector2(1960, 440)], ["Sunken Hollow, the court", Vector2(1056, 700)], ["Tidal Cove, low water", Vector2(900, 620)], ["Tidal Cove, high water", Vector2(900, 460)], ["Thornwood, by the oak", Vector2(760, 900)], ["Thornwood, in the trees", Vector2(1130, 1200)], ["village square", Vector2(1240, 2500)], ["Lantern Quay", Vector2(4560, 4330)],
+var perf_zones := [["Underwood hall", Vector2(1480, 700)], ["Underwood mother", Vector2(800, 1100)], ["Long Acre", Vector2(4940, 1332)], ["the Winterless", Vector2(6700, 2500)], ["Hollow Fen mist", Vector2(1000, 900)], ["Hollow Fen way in", Vector2(2060, 840)], ["Hartwood temple", Vector2(1280, 1000)], ["Hartwood road", Vector2(1280, 1300)], ["farm house and yard", Vector2(600, 800)], ["farm fields + paddocks", Vector2(1300, 900)], ["east fields, all planted", Vector2(2200, 1100)], ["south fields + wood", Vector2(2000, 1550)], ["Amber Waste, the market", Vector2(900, 800)], ["Amber Waste, the oasis", Vector2(1560, 1240)], ["Hollow Fen (room)", Vector2(640, 520)], ["Old Quarry, the crane", Vector2(1400, 1250)], ["Old Quarry, the lodge", Vector2(2100, 800)], ["Highland Ridge, the fall", Vector2(1530, 700)], ["Highland Ridge, the beacon", Vector2(1960, 440)], ["Sunken Hollow, the court", Vector2(1056, 700)], ["Tidal Cove, low water", Vector2(900, 620)], ["Tidal Cove, high water", Vector2(900, 460)], ["Thornwood, by the oak", Vector2(760, 900)], ["Thornwood, in the trees", Vector2(1130, 1200)], ["village square", Vector2(1240, 2500)], ["Lantern Quay", Vector2(4560, 4330)],
 	["Pond Green", Vector2(2150, 2600)], ["Garden Lane", Vector2(1600, 3160)], ["Brookside", Vector2(4122, 2690)], ["Lost Temple", Vector2(3628, 830) + TO], ["temple pool", Vector2(7446, 1470)], ["East Bank", Vector2(3800, 1000)], ["river meadow", Vector2(3100, 900)], ["Cinder Stair", Vector2(6720, 3880)],
 	["Gate Court + lava lake", Vector2(6720, 4230)], ["Lower Town", Vector2(1640, 3930)], ["Founders Green", Vector2(760, 4200)], ["Harbour Road", Vector2(3612, 3880)], ["Lantern Quay", Vector2(3952, 4380)],
 	["village square, rain at night", Vector2(1240, 2500)], ["market (room)", Vector2(640, 450)]]
@@ -878,9 +884,10 @@ var perf_rows := {}
 func _perf_setup() -> void:
 	G.fresh(); G.s.ch1_done = true; G.s.intro = true; G.s.day = 20; G.s.time = 12.0; G.s.wx = 0
 	for bk in G.FARM_BUILD_ORDER: G.set_flag(G.build_flag(String(bk)))
+	for lf in ["land1", "land2", "land3", "land4", "vale_seen"]: G.set_flag(lf)
 	_build_solids()
 	# v0.56: the worst case - every tillable plot on the 88x48 farm planted
-	for cx in range(-14, 84):
+	for cx in range(-14, 100):
 		for cy in range(-12, 28):
 			var pc := Vector2i(cx, cy)
 			if not (in_old_field(pc) or plot_ground_ok(pc)): continue
@@ -911,6 +918,7 @@ func _perf_goto(i: int) -> void:
 		G.s.time = 20.0; reach_go("ridge" if String(z[0]).begins_with("Highland") else ("quarry" if String(z[0]).begins_with("Old") else "hollow"), "x"); P.pos = z[1]
 	elif String(z[0]).begins_with("Amber"): G.s.time = 21.0; reach_go("waste", "salt"); P.pos = z[1]
 	elif String(z[0]).begins_with("Hollow Fen"): enter_room("fen"); P.pos = z[1]
+	elif String(z[0]).begins_with("Underwood"): enter_room("under"); P.pos = z[1]
 	elif String(z[0]).contains("room"):
 		P.pos = ROOM_DOORS.market; enter_room("market"); P.pos = z[1]
 	else:
@@ -954,6 +962,7 @@ func _p95(a: Array) -> float:
 
 func run_measure() -> void:
 	G.fresh(); G.s.ch1_done = true; G.s.intro = true; room = ""; mode = "play"; flying = false; mounted = -1
+	for lf in ["land1", "land2", "land3", "land4", "vale_seen"]: G.set_flag(lf)
 	_build_solids()
 	var full := Rect2(0, 0, WX, H)
 	print("MEASURE tile 32px, walk speed %d px/s = %.2f tiles/s" % [int(SPEED), SPEED / 32.0])
@@ -974,9 +983,14 @@ func run_measure() -> void:
 		print("MEASURE zone|%s|%dx%d px|%dx%d tiles|walkable %d tiles|across %.1fs x %.1fs" % [zn, int(r.size.x), int(r.size.y), int(r.size.x / 32.0), int(r.size.y / 32.0), walk / 4, r.size.x / SPEED, r.size.y / SPEED])
 	# tillable 48px plots on the farm
 	var tl := 0
-	for cx in range(-14, 84):
+	for cx in range(-14, 100):
 		for cy in range(-12, 28):
 			if plot_ground_ok(Vector2i(cx, cy)): tl += 1
+	var tv := 0
+	for cx in range(110, 145):
+		for cy in range(28, 54):
+			if plot_ground_ok(Vector2i(cx, cy)): tv += 1
+	print("MEASURE tillable vale|%d plots = %d tiles" % [tv, int(tv * 2.25)])
 	print("MEASURE tillable|%d plots of 48px = %d tiles of 32px (%d at 16px)" % [tl, int(tl * 2.25), tl * 9])
 	var routes := [["house door -> farm gate", HOUSE_DOOR + Vector2(0, 40), FARM_GATE], ["house -> shipping bin", HOUSE_DOOR + Vector2(0, 40), BIN + Vector2(0, 40)],
 		["house -> barn", HOUSE_DOOR + Vector2(0, 40), Vector2(430, 1120)], ["house -> paddock trough", HOUSE_DOOR + Vector2(0, 40), PADDOCK_TROUGH + Vector2(0, 40)],
@@ -2469,6 +2483,7 @@ func run_tests() -> void:
 	test_town()
 	test_out_land()
 	test_fen()
+	test_acre()
 	test_totems()
 	# v2.1: the farm's end of the pass is a way up, not a mine
 	check("foot of the pass: a picture for every season", Art.tex("foothill.png") != null and Art.tex("foothill_a.png") != null and Art.tex("foothill_w.png") != null)
@@ -4012,6 +4027,7 @@ func more_door_rows() -> Array:
 	rows.append(["Mountain pass", "Goat track to Highland Ridge", Vector2.ZERO, "wr:ridge", "ridge", "pass", "", "hr:pass"])
 	rows.append(["Brookside", "Goods line to Highland Ridge", LINE_DOOR + Vector2(0, 44), "wd:line", "ridge", "", "", "hr:line"])
 	rows.append(["Highland Ridge", "Cave behind the fall", Vector2.ZERO, "hr:cave", "fallcave", "ridge", "", "hr:cavout"])
+	rows.append(["Long Acre", "Hole in Thorn Piece", AC_HOLE + Vector2(0, 40), "under", "under", ""])
 	rows.append(["Hollow Fen", "Arch to Sunken Hollow", Vector2.ZERO, "wr:hollow", "hollow", "fen", "", "sh:fen"])
 	rows.append(["Sunken Hollow", "Temple door to the choir", Vector2.ZERO, "sh:door", "choir", "hollow", "", "sh:chout"])
 	rows.append(["Lower Town", "The Last Lamp", INN_DOOR + Vector2(0, 24), "tn:inn", "inn", ""])
@@ -4034,6 +4050,7 @@ func more_door_rows() -> Array:
 func link_rows() -> Array:
 	var l: Array = [["Farm / village", "Gate road, down", FARM_GATE, "area:v", VIL_GATE, "area:f"], ["Farm / village", "Gate road, up", VIL_GATE, "area:f", FARM_GATE, "area:v"],
 		["Lower Town / Cinder Stair", "Cinder Gate, down", CGATE_V, "area:c", CGATE_C, "area:cb"], ["Lower Town / Cinder Stair", "Cinder Gate, up", CGATE_C, "area:cb", CGATE_V, "area:c"], ["Farm / temple", "Temple gate, in", TGATE_F, "area:t", TGATE_T, "area:tb"], ["Farm / temple", "Temple gate, out", TGATE_T, "area:tb", TGATE_F, "area:t"]]
+	l.append(["Long Acre / the Winterless", "Crack in the rock, in", AC_ARCH + Vector2(0, 40), "ac:arch", VL_CUT + Vector2(0, 40), "ac:vcut"]); l.append(["Long Acre / the Winterless", "Crack in the rock, out", VL_CUT + Vector2(0, 40), "ac:vcut", AC_ARCH + Vector2(0, 40), "ac:arch"])
 	var ks: Array = G.CART_STOPS.keys()
 	for i in ks.size():
 		var b: String = ks[(i + 1) % ks.size()]
@@ -4127,7 +4144,7 @@ func door_state() -> void:
 	G.fresh(); G.s.intro = true; G.s.ch1_done = true; G.s.chapter = 5; G.s.bosses = 4; G.s.descent_best = 20; G.s.day = 2; G.s.time = 12.0; G.s.wx = 0
 	G.s.elems = [true, true, true, true]; G.s.runes = [true, true, true, true]; G.s.gold = 9000; G.s.house = 2
 	for bk in G.FARM_BUILD_ORDER: G.set_flag(G.build_flag(String(bk)))
-	for fl in ["cellar_found", "quarry_open", "ledger_open", "ferry", "c3_done", "obs_done", "vault_done", "hs_done", "seedhouse_open", "ridge_line", "hollow_dry", "hollow_stair", "ridge_ladder", "ferry_fix", "quarry_bridge", "land_quarry", "thorn_open", "thorn_cut", "cove_boat", "glass_stair", "sun_floor", "bh_open", "waste_seen", "quarry_tram", "carver_open", "hart_followed"]: G.set_flag(fl)
+	for fl in ["land1", "land2", "land3", "land4", "vale_seen", "under_seen", "cellar_found", "quarry_open", "ledger_open", "ferry", "c3_done", "obs_done", "vault_done", "hs_done", "seedhouse_open", "ridge_line", "hollow_dry", "hollow_stair", "ridge_ladder", "ferry_fix", "quarry_bridge", "land_quarry", "thorn_open", "thorn_cut", "cove_boat", "glass_stair", "sun_floor", "bh_open", "waste_seen", "quarry_tram", "carver_open", "hart_followed"]: G.set_flag(fl)
 	for sid in St.STORIES: St.st()[sid] = {"done": true}
 	G.s["cart_st"] = {}
 	for ck in G.CART_STOPS: G.s.cart_st[ck] = true
@@ -4704,10 +4721,10 @@ func run_fuzz() -> void:
 		for bk in G.FARM_BUILD_ORDER: G.set_flag(G.build_flag(String(bk)))
 		for ff in ["lantern_lit", "ferry_fix", "ending", "thorn_open", "thorn_cut", "quarry_bridge", "seedhouse_open"]: G.set_flag(ff)
 	if stage >= 2:
-		for f2 in ["quarry_open", "quarry_bridge", "ridge_seen", "hollow_seen", "vow_seen"]: G.set_flag(f2)
+		for f2 in ["quarry_open", "quarry_bridge", "ridge_seen", "hollow_seen", "vow_seen", "land1"]: G.set_flag(f2)
 		for c2 in ["skysilver", "bluestone", "sunglass", "date", "lampglass", "driftwood", "watercress", "perch", "trout", "carp"]: G.inv_add("crops", c2, 12)
 	if stage >= 3:
-		for f3 in ["ridge_line", "hollow_dry", "hollow_stair", "lass_afloat", "cove_boat", "ridge_ladder", "quarry_tram", "carver_open", "waste_seen", "boathouse_seen", "glass_stair"]: G.set_flag(f3)
+		for f3 in ["ridge_line", "hollow_dry", "hollow_stair", "lass_afloat", "cove_boat", "ridge_ladder", "quarry_tram", "carver_open", "waste_seen", "boathouse_seen", "glass_stair", "land1", "land2", "land3", "land4", "vale_seen", "mother_met"]: G.set_flag(f3)
 		G.s["finale_who"] = ["me", "ashe", "dani", "all"][seed_n / 4 % 4]; G.s["vow_marks"] = 12
 	_build_solids(); build_roads(); sync_herd()
 	var pts: Array = audit_points().values()
@@ -4729,7 +4746,7 @@ func run_fuzz() -> void:
 			"play":
 				if room == "": P.pos = pts[rng.randi() % pts.size()] + Vector2(rng.randf_range(-30, 30), rng.randf_range(-20, 20))
 				else:
-					var zs: Vector2 = {"thorn": TH, "cove": CV, "ridge": HR, "hollow": SH, "quarry": OG, "waste": AW, "hart": HT, "fen": FE, "pass": Vector2(PASS_W, PASS_H)}.get(room, Vector2(1280, 720))
+					var zs: Vector2 = {"thorn": TH, "cove": CV, "ridge": HR, "hollow": SH, "quarry": OG, "waste": AW, "hart": HT, "fen": FE, "under": UW, "pass": Vector2(PASS_W, PASS_H)}.get(room, Vector2(1280, 720))
 					for q in 30:
 						var p := Vector2(rng.randf_range(60, zs.x - 60), rng.randf_range(100, zs.y - 40))
 						if not blocked(p): P.pos = p; break
@@ -4745,7 +4762,7 @@ func run_fuzz() -> void:
 				if not tg.is_empty(): interact(tg)
 				if did == "r:out" and room == rm0 and mode == "play": bad["cannot leave " + rm0] = n
 				if rng.randf() < 0.02: open_inventory()
-				if rng.randf() < 0.006 and mode == "play": room = ""; room_via = {}; enter_room_now(["tmhall", "harthall", "observatory", "fen", "pasture", "vault", "quarry", "orchard", "camp", "seedhouse", "ridge", "hollow", "choir", "fallcave", "quarry", "carvers", "waste", "waste", "dome", "noon", "boathouse", "glade"][rng.randi() % 20])
+				if rng.randf() < 0.006 and mode == "play": room = ""; room_via = {}; enter_room_now(["under", "under", "tmhall", "harthall", "observatory", "fen", "pasture", "vault", "quarry", "orchard", "camp", "seedhouse", "ridge", "hollow", "choir", "fallcave", "quarry", "carvers", "waste", "waste", "dome", "noon", "boathouse", "glade"][rng.randi() % 20])
 				if rng.randf() < 0.05: act_finish()
 			"menu":
 				did = "pick %s" % (String(menu_items[0].id) if not menu_items.is_empty() else "none")
@@ -4866,7 +4883,7 @@ func test_quay() -> void:
 	for m in G.MISSIONS: if String(m.kind) == "stat": keyed[String(m.key)] = true
 	for a in G.ACHIEVEMENTS: if String(a.kind) == "stat": keyed[String(a.key)] = true
 	var srcs := ""
-	for sf in ["g.gd", "world_core.gd", "world_valley.gd", "world_wood.gd", "world_cove.gd", "world_quay.gd", "combat.gd", "cards.gd", "stories.gd", "scenes.gd", "world_land.gd"]: srcs += FileAccess.get_file_as_string("res://" + sf)
+	for sf in ["g.gd", "world_core.gd", "world_valley.gd", "world_wood.gd", "world_cove.gd", "world_quay.gd", "combat.gd", "cards.gd", "stories.gd", "scenes.gd", "world_land.gd", "world_under.gd"]: srcs += FileAccess.get_file_as_string("res://" + sf)
 	var unearned: Array = keyed.keys().filter(func(k): return not srcs.contains("stat_add(\"%s\"" % k))
 	if srcs.length() > 1000: check("audit: every mission and achievement that counts something can be earned", unearned.is_empty())
 	if not unearned.is_empty(): print("  ", unearned)
@@ -6147,6 +6164,102 @@ func test_temple() -> void:
 	for k in 2: interact({"id": "lx:oak"}); mode = "play"
 	check("old oak: a sit does you good once a day", is_equal_approx(float(G.s.en), 25.0))
 	G.s = keep; room = ""; mode = "play"; rebuild_fences(); _build_solids()
+
+# ---------------------------------------------------------------- v3.5: the Long Acre, the Underwood and the Winterless
+func acre_plots(f: int) -> int:
+	var n: int = 0; _pgo_sig = ""
+	for cx in range(80, 99): for cy in range(8, 26): if acre_field(plot_center(Vector2i(cx, cy))) == f and plot_ground_ok(Vector2i(cx, cy)): n += 1
+	return n
+
+func test_acre() -> void:
+	var keep: Dictionary = G.s.duplicate(true); G.fresh(); G.s.intro = true; G.s.time = 12.0; G.s.wx = 0; G.s.day = 9; mode = "play"; mounted = -1; room = ""; _build_solids()
+	var go := func(id: String): interact({"id": id, "pos": P.pos}); hush(); mode = "play"
+	var ids := func() -> Array: return G.MISSIONS.filter(func(m): return G.mission_visible(m)).map(func(m): return String(m.id))
+	P.pos = AC_GATE + Vector2(-50, 0)
+	check("acre: the gate's there, and shut", find_target().get("id", "") == "ac:gate" and not blocked(P.pos) and blocked(AC_GATE + Vector2(20, 0)) and blocked(Vector2(4700, 1100)))
+	check("acre: you're told about it, and only it", ids.call().has("m_land1") and not ids.call().has("m_land2") and not ids.call().has("m_vale") and not ids.call().has("m_myc1"))
+	go.call("ac:gate"); check("acre: not till you've brought in 25", not land(1))
+	G.stat_add("harvest", 25); go.call("ac:gate"); check("acre: then it opens", land(1) and not blocked(AC_GATE) and not blocked(AC_GATE + Vector2(20, 0)))
+	check("acre: the jobs turn up", ["m_land2", "m_land3", "m_land4", "m_land5"].all(func(k): return ids.call().has(k)))
+	var g0: int = int(G.s.gold); var sp0: int = int(G.s.seeds.get("sprinkler", 0)); G.mission_claim("m_land1"); check("missions: the reward's paid, with the sprinklers", int(G.s.gold) == g0 + 150 and int(G.s.seeds.get("sprinkler", 0)) == sp0 + 2 and G.mission_claim("m_land1") == "Already claimed." and int(G.s.gold) == g0 + 150)
+	check("acre: the Stubble takes a hoe, and nothing else does yet", acre_plots(0) == 64 and acre_plots(1) == 0 and acre_plots(2) == 0 and acre_plots(3) == 0)
+	# stones
+	check("stones: they're in the way", AC_STONES.all(func(q): return blocked(q + Vector2(0, -12))))
+	for i in AC_STONES.size(): G.s.en = 90.0; P.pos = Vector2(AC_STONES[i]) + Vector2(0, 30); check("stones: %d can be got at" % i, not blocked(P.pos) and String(find_target().get("id", "")).begins_with("ac:st")); go.call("ac:st%d" % i)
+	check("stones: fourteen, and the field's yours", land(2) and acre_plots(1) == 64 and G.stone() >= 28 and G.mission_done(G.MISSIONS.filter(func(m): return m.id == "m_land2")[0]))
+	G.s.en = 0.0; go.call("ac:th0"); check("thorns: not when you're worn out", bits(int(acre().th)) == 0)
+	# water
+	check("sluices: they can be got at", AC_SLUICES.all(func(q): P.pos = q + Vector2(34, 10); return not blocked(P.pos) and String(find_target().get("id", "")).begins_with("ac:sl")))
+	go.call("ac:sl0"); go.call("ac:sl2"); check("sluices: out of order, and it all fills again", int(acre().sl) == 0 and not land(3) and blocked(Rect2(AC_FIELDS[2]).get_center()))
+	for i in 3: go.call("ac:sl%d" % i)
+	check("sluices: one, two, three, and it's drained", land(3) and acre_plots(2) >= 62)
+	# thorns
+	for i in AC_THORNS.size(): G.s.en = 90.0; go.call("ac:th%d" % i)
+	check("thorns: cut, and there's a hole", land(4) and acre_plots(3) >= 56); P.pos = AC_HOLE + Vector2(0, 30); check("hole: you can stand at it", not blocked(P.pos) and find_target().get("id", "") == "under")
+	var fl: Dictionary = m_flood(Vector2(4400, 1332), Rect2(4300, 700, W - 4300.0, 1150)); check("acre: it's one piece with the farm, corner to corner", [Vector2(4540, 940), Vector2(5330, 940), Vector2(4540, 1740), Vector2(5240, 1740)].all(func(q): return fl.has(m_cell(q))))
+	# size
+	var tot: int = 0
+	for cx in range(-14, 100): for cy in range(-12, 28): tot += int(plot_ground_ok(Vector2i(cx, cy)))
+	check("farm: %d squares of soil, %d tiles, without the Winterless" % [tot, int(tot * 2.25)], tot * 2.25 > 3427.0)
+	check("farm: what you've dug goes in the save", G.plot_act(Vector2i(84, 12)) == "Tilled the soil." and JSON.parse_string(JSON.stringify(G.s)).plots.has("84,12") and int(JSON.parse_string(JSON.stringify(G.s)).acre.sl) == 3)
+	# the caves
+	interact(find_target() if find_target().get("id", "") == "under" else {"id": "under", "pos": P.pos}); hush(); mode = "play"
+	check("under: down you go", room == "under" and not room_blocked(P.pos) and P.pos.distance_to(UW_IN) < 60.0 and find_target().get("id", "") == "r:out")
+	var seen := {}; var q: Array = [Vector2i((P.pos / 16.0).round())]; seen[q[0]] = true; var qi: int = 0
+	while qi < q.size():
+		var c: Vector2i = q[qi]; qi += 1
+		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]: if not seen.has(c + d) and not room_blocked(Vector2(c + d) * 16.0): seen[c + d] = true; q.append(c + d)
+	var near := func(p: Vector2, r: float) -> bool:
+		for c in seen: if (Vector2(c) * 16.0).distance_to(p) < r: return true
+		return false
+	for i in UW_BEDS.size(): check("under: bed %d, %s" % [i, UW_BEDS[i][1]], near.call(UW_BEDS[i][0], 50.0) == (i < 20) and uw_d(UW_BEDS[i][0]) < -20.0 and (uw_room(UW_BEDS[i][0]) == 7) == (i >= 20))
+	for p in [UW_STAIR + Vector2(0, 20), UW_MOTHER + Vector2(0, 26), UW_POOL + Vector2(0, 80), UW_HOPS[0]] + UW_PUFFS: check("under: you can get to %s" % str(p), near.call(p, 40.0))
+	check("under: the far bed's only by the caps", not near.call(UW_HOPS[2], 60.0) and not near.call(UW_CHEST, 90.0))
+	for p in UW_BIG: check("under: %s is rooted in the floor" % str(p[0]), uw_d(p[0]) < -20.0)
+	# cutting
+	P.pos = Vector2(UW_BEDS[0][0]) + Vector2(0, 26); G.s.en = 90.0; check("beds: it offers", find_target().get("id", "") == "uw:b0"); go.call("uw:b0"); var n0: int = G.crops_of("palecap")
+	check("beds: cut, for four energy", n0 in [1, 2] and float(G.s.en) == 86.0 and G.stat("mushrooms") == n0); go.call("uw:b0"); check("beds: and not twice", G.crops_of("palecap") == n0); G.s.day += 3; check("beds: back in three days", G.lode_ready("uw0"))
+	var worth: float = 0.0
+	for b in UW_BEDS: worth += float(G.item_sell(b[1])) * (1.0 if b[1] == "moonhood" else 1.3)
+	check("beds: all of it, every three days, is %d gold a day" % int(worth / 3.0), worth / 3.0 < 150.0)
+	# puffballs
+	P.pos = UW_PUFFS[0]; uw_popped = {}; G.s.en = 50.0; fa_v = 90.0; puffs_tick(); check("puffballs: creep, and nothing", uw_popped.is_empty()); fa_v = 200.0; puffs_tick(); check("puffballs: walk, and it's six energy", uw_popped.size() == 1 and float(G.s.en) == 44.0); puffs_tick(); check("puffballs: once each", float(G.s.en) == 44.0); fa_v = 0.0
+	# the hop
+	P.pos = UW_HOPS[0] + Vector2(-10, 0); check("caps: jump on", find_target().get("id", "") == "uw:hop"); go.call("uw:hop"); check("caps: over", uw_room(P.pos) == 7 and not room_blocked(P.pos)); go.call("uw:box"); check("far bed: the box, once", G.flag_get("under_box") and int(G.s.seeds.get("fert_deluxe", 0)) == 4)
+	P.pos = UW_HOPS[2]; go.call("uw:hop"); check("caps: and back", uw_room(P.pos) == 4 and not room_blocked(P.pos))
+	# the Old Mother
+	P.pos = UW_MOTHER + Vector2(0, 40); check("mother: she's there", find_target().get("id", "") == "uw:mother" and not room_blocked(P.pos)); go.call("uw:mother"); hush(); mode = "play"; check("mother: you've met", G.flag_get("mother_met"))
+	for i in MO_SWAPS.size(): G.inv_add("crops", MO_SWAPS[i][0], 9); var h0: int = int(G.s.seeds.get(MO_SWAPS[i][2], 0)); check("mother: swap %d, once a day" % i, mother_swap(i) and not mother_swap(i) and int(G.s.seeds.get(MO_SWAPS[i][2], 0)) == h0 + int(MO_SWAPS[i][3]))
+	G.s.mo_day = {}; var hb: int = int(G.s.seeds.get("fert_basic", 0)); mother_menu(); menu_pick(0); mode = "play"; check("mother: her menu does the swap you picked", int(G.s.seeds.get("fert_basic", 0)) == hb + 2)
+	G.s.mo_day = {}; G.s.stat["mother"] = 3; mother_swap(0)
+	check("mother: she'll want one of each tomorrow", G.stat("mother") == 4 and mo_done(0)); G.s.day += 1; check("mother: and she does", not mo_done(0))
+	# the Winterless
+	check("vale: nothing to till till you've been", not plot_ground_ok(Vector2i(125, 40))); go.call("uw:vale")
+	check("vale: up the stair and out", room == "" and area_of(P.pos) == "vale" and not blocked(P.pos) and G.flag_get("vale_seen") and find_target().get("id", "") == "ac:vcave")
+	var vf: Dictionary = m_flood(P.pos, VMAP.grow(200)); check("vale: you can't get out over the rock", vf.keys().all(func(c): return VMAP.has_point(Vector2(c) * MG)) and vf.has(m_cell(VL_CUT + Vector2(0, 40))) and vf.has(m_cell(VL_STONE + Vector2(0, 30))))
+	var vp: int = 0; var vlast := Vector2i.ZERO; _pgo_sig = ""
+	for cx in range(110, 145):
+		for cy in range(28, 54):
+			if not plot_ground_ok(Vector2i(cx, cy)): continue
+			vp += 1; vlast = Vector2i(cx, cy)
+			if vp % 40 == 0: check("vale: a square at %d,%d can be stood by" % [cx, cy], vf.has(m_cell(plot_center(vlast))))
+	check("vale: %d squares" % vp, vp > 200)
+	var vk: String = G.plot_key(vlast); var spring: String = ""
+	for c in G.CROP_ORDER: if G.CROPS[c].se == [0]: spring = c; break
+	while G.season() != 3: G.s.day += 1
+	check("vale: a spring crop grows there in the winter, and not on the farm", spring != "" and G.crop_ok(spring, vk) and not G.crop_ok(spring, "84,12") and G.in_vale(vk) and not G.in_vale("98,24"))
+	G.s.plots[vk] = {"crop": spring, "age": 0, "wet": true}; G.s.plots["84,12"] = {"crop": spring, "age": 0, "wet": true}; G.s.day = 0
+	while G.season() != 2: G.s.day += 1
+	while G.season() != 3: G.new_day()
+	check("vale: and the turn of the year doesn't kill it", G.s.plots[vk].crop == spring and String(G.s.plots.get("84,12", {}).get("crop", "")) == "")
+	P.pos = VL_CUT + Vector2(0, 40); go.call("ac:vcut"); check("vale: the short way home", area_of(P.pos) == "farm" and not blocked(P.pos) and find_target().get("id", "") == "ac:arch"); go.call("ac:arch"); check("vale: and back", area_of(P.pos) == "vale" and not blocked(P.pos))
+	P.pos = VL_CAVE + Vector2(0, -20); go.call("ac:vcave"); check("vale: and down", room == "under" and P.pos.distance_to(UW_STAIR) < 60.0 and not room_blocked(P.pos))
+	P.pos = UW_IN + Vector2(0, 40); interact(find_target()); hush(); check("under: up the ladder", room == "" and P.pos.distance_to(AC_HOLE) < 80.0 and not blocked(P.pos))
+	P.pos = VL_POOL + Vector2(150, 64); check("vale: there are fish in the pool", find_target().get("id", "") == "ac:vfish" and not blocked(P.pos))
+	check("talk: everyone's got something to say about the Long Acre", Fk.LINES.keys().all(func(k): return (Fk.LINES[k] as Array).any(func(l): return String(l[0]) == "acre")))
+	check("map: the Winterless has a place on it", map_pt(VMAP.get_center()).x < W and ids.call().has("m_vale"))
+	check("acre: art's all there", ["uw_pale", "uw_velvet", "uw_ink", "uw_moon", "uw_stump", "uw_mother", "uw_arch", "uw_hole", "uw_gate0", "uw_gate1", "uw_slu1c", "uw_slu3o", "uw_hop0", "uw_puff1"].all(func(n): return Art.piece_size(n).x > 0.0))
+	G.s = keep; room = ""; mode = "play"; P.pos = HOUSE_DOOR + Vector2(0, 50); npc_init(); rebuild_fences(); _build_solids()
 
 # ---------------------------------------------------------------- v3.1: Lower Town, and the Cinder Stair on its own
 func test_fen() -> void:

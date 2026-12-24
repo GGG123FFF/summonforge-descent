@@ -18,6 +18,7 @@ func ground_kind() -> String:
 			if on_bridge(p, 6.0) or PIER.grow(8).has_point(p) or JETTY.grow(8).has_point(p): return "wood"
 			if on_ford(p): return "wet"
 			if in_cinder(p): return "stone"
+			if area_of(p) == "vale": return "dirt" if G.s.plots.has(G.plot_key(Vector2i(int((p.x - PL.x) / PS), int((p.y - PL.y) / PS)))) else "grass"
 			if p.x > HB_X0 and p.y > sea_y(p.x) - 90.0: return "sand"
 			if paved.has(cell_of(p)) or (area_of(p) == "temple" and p.x > 6370.0 and p.y < 1360.0): return "stone"
 			if snow: return "snow"
@@ -29,6 +30,7 @@ func ground_kind() -> String:
 		"ridge": return "snow"
 		"pass": return pass_floor(p)
 		"hollow", "quarry": return "stone"
+		"under": return "dirt"
 		"thorn": return "snow" if snow else ("dirt" if zone_dirt.has(Vector2i((p / 32.0).floor())) else "grass")
 		"hart": return hart_floor(p)
 		"glade", "orchard", "pasture": return "snow" if snow else "grass"
@@ -61,7 +63,7 @@ func place_beds() -> Dictionary:
 		elif wx == 1 or wx == 2: b["amb_rain_in"] = 0.0 if wx == 1 else 3.0
 		if room in ["boathouse", "seacave", "fallcave"]: b["amb_river"] = -6.0
 		return b
-	if room != "waste" and room != "hollow":
+	if room != "waste" and room != "hollow" and room != "under":
 		if wx == 1: b["rain"] = 0.0
 		elif wx == 2: b["storm"] = 0.0
 	match room:
@@ -70,12 +72,15 @@ func place_beds() -> Dictionary:
 		"pass": b["amb_wind"] = lerpf(-3.0, -12.0, clampf(P.pos.y / 1500.0, 0.0, 1.0)); b["amb_river"] = pass_water_db(P.pos)
 		"quarry": b["amb_wind"] = -5.0
 		"hart": live.call(0.0); b["amb_river"] = hart_water_db(P.pos)
-		"hollow": b["amb_cave"] = 0.0
+		"hollow", "under": b["amb_cave"] = 0.0
 		"fen": b["amb_fen"] = 0.0
 		"harbour", "isle", "skerry": b["amb_quay"] = 0.0
 		"cove": b["amb_quay"] = clampf(-(cove_sea(P.pos.x) - P.pos.y) / 40.0, -14.0, 0.0)
 		"":
 			if in_cinder(P.pos): b["amb_lava"] = 0.0; return b
+			if area_of(P.pos) == "vale":
+				if wx == 0 or wx == 3: b["amb_night" if dark else "amb_day"] = 0.0
+				b["amb_river"] = clampf(-P.pos.distance_to(VMAP.position + Vector2(330, 330)) / 50.0, -18.0, 0.0); return b
 			live.call(-3.0 if area_of(P.pos) == "village" else 0.0)
 			var rd: float = river_d(P.pos)
 			if rd < 420.0: b["amb_river"] = clampf(-rd / 22.0, -20.0, 0.0)

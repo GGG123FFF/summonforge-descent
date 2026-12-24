@@ -418,7 +418,7 @@ func lx_targets(list: Array, pp: Vector2) -> void:
 	if pp.distance_to(FBARN) < 150.0: list.append({"id": "lx:fbarn", "pos": FBARN + Vector2(10, 20), "r": 62.0, "label": "The field barn: chest and bin" if G.flag_get("fbarn") else "The field barn  (nailed shut)"})
 	if pp.distance_to(OAK_SEAT) < 120.0: list.append({"id": "lx:oak", "pos": OAK_SEAT, "r": 56.0, "label": "Sit under the old oak"})
 	harbour_targets(list, pp)
-	if pp.x > 3462.0 and pp.y >= BAND_Y0 and pp.y < 3576.0:
+	if pp.x > 3462.0 and pp.x < W and pp.y >= BAND_Y0 and pp.y < 3576.0:
 		if not G.flag_get("brookside_found"):
 			G.s.flags["brookside_found"] = true
 			toast("Brookside", 2.5)
@@ -834,13 +834,13 @@ func lx_ds(ds: Array, vis: Rect2) -> void:
 	var ar: String = area_of(P.pos)
 	for g in GROVES:
 		var gp: Vector2 = g[0]
-		if (gp.y >= BAND_Y0) != (ar == "village") or ar in ["temple", "cinder"]: continue
+		if (gp.y >= BAND_Y0) != (ar == "village") or ar in ["temple", "cinder", "vale"]: continue
 		if not vis.grow(200).has_point(gp): continue
 		var sh: float = 0.92 + 0.08 * hash_f(int(gp.x), int(gp.y))
 		ds.append({"y": gp.y, "k": "ftree", "nm": String(g[1]), "p": gp, "sc": float(g[2]), "mod": Color(sh, sh, sh)})
 	for fr in fringe:
 		var fp: Vector2 = fr[0]
-		if (fp.y >= BAND_Y0) != (ar == "village") or ar in ["temple", "cinder"] or not vis.grow(160).has_point(fp): continue
+		if (fp.y >= BAND_Y0) != (ar == "village") or ar in ["temple", "cinder", "vale"] or not vis.grow(160).has_point(fp): continue
 		var shf: float = 0.86 + 0.1 * hash_f(int(fp.x), int(fp.y) + 3)
 		ds.append({"y": fp.y, "k": "ftree", "nm": String(fr[1]), "p": fp, "sc": float(fr[2]), "mod": Color(shf, shf, shf)})
 	if ar == "farm":

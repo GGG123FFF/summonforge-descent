@@ -12,7 +12,7 @@ extends Node
 
 const SE := ["spring", "summer", "autumn", "winter"]
 const NEWS := ["beaten", "thorn", "cove", "boat", "lamp", "shells", "obs", "vault", "book", "wed", "pet", "bigfarm", "deep10", "deep20",
-	"ending", "who_me", "who_ashe", "who_dani", "who_all", "ridge", "hollow", "hart", "hall", "line", "beacon", "works", "skerry", "vow", "bell", "fen"]
+	"ending", "who_me", "who_ashe", "who_dani", "who_all", "ridge", "hollow", "hart", "hall", "line", "beacon", "works", "skerry", "vow", "bell", "fen", "acre"]
 
 func holds(tag: String, id: String, where: String) -> bool:
 	match tag:
@@ -54,6 +54,7 @@ func holds(tag: String, id: String, where: String) -> bool:
 		"vow": return int(G.s.get("vows_best", 0)) >= 1
 		"bell": return G.flag_get("bell_home")
 		"fen": return G.flag_get("fen_house")
+		"acre": return G.flag_get("land4")
 		"fest": return G.fest_key() != ""
 		"night": return G.is_dark()
 	return false
@@ -62,6 +63,7 @@ const LINES := {
 	# Dani lives on the farm, not in NPCS: talk_dani_work says one of these before she gets down to business
 	"dani": [
 		["fen", "There's a new star over the mountain and it's yellow. ...That was YOU? I made a wish on that."],
+		["acre", "You've got the Long Acre open? I used to look at that gate from the lane and think, whoever gets that open will never be home for tea."],
 		["bell", "Two bells. I was hanging the washing out and I heard the one, and then the other, and I just stood there with a sock."],
 		["hart", "You've been watching deer. You've got the face on. You used to look at me like that, over the hedge."],
 		["hartdone", "Take me up there. Not to do anything. I want to lie in that long grass with you and have something walk past us as if we were a hedge."],
@@ -88,6 +90,7 @@ const LINES := {
 		["works", "You've gone and got the whole valley mending things. You used to leave a tap dripping for a month."]],
 	"marta": [
 		["fen", "I sold a man wicks, when I was a girl. He bought six, every month, and then he didn't. I kept his jar. It's still got six in it."],
+		["acre", "Four more fields. I've ordered more seed. I've ordered a second shelf to put the seed on."],
 		["bell", "That second bell. I had flour to my elbows and I stopped to listen, and the bread was better for it. Explain that."],
 		["hart", "You've been up the drovers' road. There's burrs on you. I used to sell the drovers string. They bought a lot of string. I never asked."],
 		["hartdone", "I put the outside leaves out the back now, of a night. In the morning they're gone and there's little pointy footprints. I've not told Brann. He'd put up a fence."],
@@ -145,6 +148,7 @@ const LINES := {
 		["storm h4", "Shop's shut to everyone but you. Sit there. Hold this. It's a cat."]],
 	"brann": [
 		["fen", "That tower in the fen's good work. Round, so the water's got nothing to lean on. I'd have liked to meet whoever did it. I'd have had notes."],
+		["acre", "I heard you, breaking those boulders. Fourteen, was it? I was counting. You hit the ninth one wrong."],
 		["bell", "Six bolts in that frame. I put in eight. It's been in the river once."],
 		["hart", "The Hartwood. My grandad drove sheep through there. He said you'd get four hundred in at one end and four hundred and one out at the other."],
 		["hartdone", "A temple with a wall missing. And it's MEANT? ...I've been a smith thirty years and I've never once left a side off and called it finished."],
@@ -199,6 +203,7 @@ const LINES := {
 		["fest", "I made the skittles. They're iron. We've lost a few people's shins."]],
 	"wick": [
 		["fen", "I'm named after what's in a lamp, did you know? My mam thought it'd be lucky. I've never told anyone I was scared of the fen."],
+		["acre", "My gran said the Long Acre was shut because it kept growing. The field, not the crops. I think she was joking. She didn't laugh, though."],
 		["bell", "I tried to paint what it sounds like when the other one answers. It came out as a door. I'm keeping it."],
 		["hart", "If you're going to the Hartwood, there's a flat stone the deer lick. I used to leave a carrot on it when I was little. I used to think it was the same deer."],
 		["hartdone", "You drank out of the BASIN? The one the DEER... no, no, it's fine. You look very well. That's what's annoying."],
@@ -252,6 +257,7 @@ const LINES := {
 		["night", "You're up late. So am I. I won't tell if you don't."]],
 	"tolly": [
 		["fen", "Odo went in the fen. ODO. He came back with mud to the knee and he was whistling."],
+		["acre", "You DRAINED it? There was a pike in there. There was a pike in there with a NAME."],
 		["bell", "I STOOD on that bell. Twice, I think. I said \"mind out\" to it."],
 		["hart", "There's a mere up in the Hartwood. Don't look at me like that. I'm allowed to know about a pond."],
 		["hartdone", "Turtles. You sit still, and they sit still, and at the end of it nobody's caught anything and everybody's had a nice time. It's the perfect sport."],
@@ -305,6 +311,7 @@ const LINES := {
 		["snow", "I don't mind snow. It's only sea that's got lost."]],
 	"ashe": [
 		["fen", "I kept the lamps in here and he kept them in there. We used to nod, across the way. I ought to have gone and looked."],
+		["acre", "That gate was shut the year I was born. The slate said twenty-five even then. I believe the number was a compromise."],
 		["bell", "I go down of an evening and hold the rope. I don't ring it. I just hold it."],
 		["hart", "The Hartwood. They told us at the school there was nothing up there worth calling. I've wondered since whether that was a warning or a kindness."],
 		["hartdone", "They built it for something that would never say thank you, and left the side open so it needn't ask. That's better than anything we did with our four circles."],
@@ -359,6 +366,7 @@ const LINES := {
 		["works", "There used to be a word for this, everybody turning out to mend a thing that wasn't theirs. I think the word was just 'Tuesday'."]],
 	"fenn": [
 		["fen", "Seven lamps and a tower! It's on the oldest map I've got. It says HERE YOU CAN STOP WORRYING. I thought that was a place name."],
+		["acre", "I've had the glass on your new fields. From up here you can see the furrows from the last time, under yours. They line up."],
 		["bell", "He told me the year! He came in and stood by the geodes with his hat on and told me. I've written it down. I put \"cold hands\". It seemed like the important part."],
 		["hart", "The temple in the Hartwood! Fifth century, or a very good joke from the sixth. Did you see the plan on the wall? With the HOOVES?"],
 		["hartdone", "I've withdrawn my paper. 'On the Collapsed West Wall.' It didn't collapse. There wasn't one. Eleven pages. I've never been so happy."],
@@ -411,6 +419,7 @@ const LINES := {
 		["rain", "I like the rain. It's the sound of absolutely nobody visiting a museum. Come in, come in."]],
 	"bree": [
 		["fen", "There's a hare on the far island. How did he get there? Did he use the boards? Did he LOOK BOTH WAYS?"],
+		["acre", "There's a hole in your thorn field with a ladder in it and I have NOT been down it. I looked. Looking isn't down."],
 		["bell", "When the bells go the cows all look the same way. It's not towards the bells. I'm looking into it."],
 		["hart", "DID YOU SEE THEM. Don't tell me how many. Tell me how many. Did they do the ears?"],
 		["hartdone", "I go up on my day off now and I just lie in the long grass. A hare sat on my boot. I've not washed the boot."],
@@ -463,6 +472,7 @@ const LINES := {
 		["fest", "I've entered the goat in everything. She doesn't know. It'd go to her head."]],
 	"odo": [
 		["fen", "\"Fen Light, showing.\" I've inked it in. I went over it twice."],
+		["acre", "\"Long Acre, under plough.\" Haven't had to write that before. Had to look up how to spell plough."],
 		["bell", "One bell's a time. Two bells is a bearing. I've marked it on the chart, for anybody coming home in fog."],
 		["hart", "They took the road off my chart. The one through the Hartwood. No boats on it, they said. I drew it back in."],
 		["hartdone", "I followed a white hart once. In a boat. It was a wave. But I was very moved, at the time."],
@@ -515,6 +525,7 @@ const LINES := {
 		["storm", "Everything's tied down. I went round twice. Then I went round once more for you."]],
 	"wren": [
 		["fen", "Bogbean honey. It's nearly black, and it tastes the way that place smells, and I can't stop eating it."],
+		["acre", "All that new ground, and it hums. Put your ear on it. It isn't bees. I'd know."],
 		["bell", "The bees go quiet for the second bell. Not the first. They've heard the first."],
 		["hart", "You'll find clover in the Hartwood. My bees go. It's four miles. They come back smelling of deer and very pleased with themselves."],
 		["hartdone", "Did you leave something on the stone? You don't have to. But it's a bit like saying hello."],
@@ -567,6 +578,7 @@ const LINES := {
 		["after autumn", "I've stopped telling them the bad news first. There hasn't been any."]],
 	"pip": [
 		["fen", "Took the short way back from the Descent, past the fen. You can see your feet now. I'd got used to guessing."],
+		["acre", "More farm! And you still come down the Descent. If I had that much farm I'd never go anywhere."],
 		["bell", "I pulled on that rope and all. My form says \"recovered: one bell\". Under \"reward\" I've put \"see Ashe's face\"."],
 		["hart", "There's a road up past the pass, going west. The Hartwood. I've never had a contract for it. Nobody's ever wanted anything up there hit."],
 		["hartdone", "A herd's just a guild with better hearing. One of them's always on watch, and nobody argues about whose turn it is."],

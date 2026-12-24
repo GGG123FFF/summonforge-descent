@@ -6,6 +6,7 @@ const W := 5440.0
 const VIL_W := 3284.0                             # the village stops here
 # v3.0: the Lost Temple is a map of its own, out past the valley's east edge in the same world, so its circles, its foes and
 # its doors all still work as places out of doors. You only ever get there by the temple road. TO is how far it was carried
+const VMAP := Rect2(5952, 1888, 1600, 1216)        # v3.5: the Winterless (world_acre.gd), off the picture below the temple
 const TMAP := Rect2(5952, 0, 2560, 1792)
 const TO := Vector2(3828, 60)
 const WX := 8512.0
@@ -874,7 +875,7 @@ func _build_solids() -> void:
 		Rect2(508, 746, 104, 34),             # shipping bin
 		Rect2(426, 694, 48, 30),              # storage chest
 		Rect2(TWALL.position.x, TWALL.position.y, 64, 420), Rect2(TWALL.position.x, 956, 64, 394),   # the temple's west wall, either side of its gate
-		Rect2(FARM_X1, 300, W - FARM_X1, BAND_Y0 - 300.0),   # the wood east of the farm
+		# (the wood east of the farm: world_acre.gd)
 		Rect2(544, 384, 224, 96), Rect2(864, 384, 224, 96),   # farm terrace cliff face (ramp gap between)
 		# town wall along the south, open at the Cinder Stair road and (v0.55) at the Harbour Road out of Brookside
 		Rect2(0, 3576, 1206, 34), Rect2(1354, 3576, 1476, 34), Rect2(2970, 3576, HB_OPEN.x - 2970.0, 34),      # (and v3.1: at the end of Garden Lane) Rect2(HB_OPEN.y, 3576, W - HB_OPEN.y, 34),
@@ -2325,7 +2326,7 @@ const ROOM_MUSIC := {"inn": ["22"], "hart": ["n_peaceful", "n_mystical"], "harth
 	"house": ["22"], "market": ["22"], "smith": ["22"], "healer": ["18"], "elder": ["28"], "pass": ["10"], "camp": ["10"],
 	"glade": ["n_peaceful", "n_sunny"], "barn": ["n_goodtime"], "stable": ["n_goodtime"], "guild": ["n_adventure"], "cellar": ["n_quiet"],
 	"museum": ["n_calmvillage"], "harbour": ["n_boat", "n_aquatic"], "isle": ["n_mystical"],
-	"fen": ["n_mystical", "n_quiet"], "thorn": ["n_mystical", "n_peaceful"], "cove": ["n_aquatic", "n_boat"], "seacave": ["n_mystical"], "ridge": ["n_quiet", "n_peaceful"], "hollow": ["n_mystical", "n_quiet"], "fallcave": ["n_mystical"], "skerry": ["n_aquatic"], "choir": ["n_mystical"], "tmhall": ["28"], "orchard": ["n_peaceful", "n_sunny"],
+	"fen": ["n_mystical", "n_quiet"], "under": ["n_mystical"], "thorn": ["n_mystical", "n_peaceful"], "cove": ["n_aquatic", "n_boat"], "seacave": ["n_mystical"], "ridge": ["n_quiet", "n_peaceful"], "hollow": ["n_mystical", "n_quiet"], "fallcave": ["n_mystical"], "skerry": ["n_aquatic"], "choir": ["n_mystical"], "tmhall": ["28"], "orchard": ["n_peaceful", "n_sunny"],
 	"pasture": ["n_sunny", "n_goodtime"], "quarry": ["10", "n_adventure"], "carvers": ["n_quiet"], "waste": ["n_adventure", "n_sunny"], "dome": ["n_calmvillage"], "noon": ["n_quiet"], "boathouse": ["n_quiet"], "seedhouse": ["n_calmvillage", "n_quiet"], "vault": ["10", "n_adventure"], "observatory": ["n_quiet", "n_calmvillage"]}
 
 func world_music() -> void:
@@ -2334,6 +2335,7 @@ func world_music() -> void:
 		return
 	if flying: Mus.set_zone("fly", ["14"])
 	elif area_of(P.pos) == "temple": Mus.set_zone("temple", ["28"])
+	elif area_of(P.pos) == "vale": Mus.set_zone("vale", ["n_peaceful", "n_sunny"])
 	elif G.fest_key() != "" and P.pos.y > 1994.0: Mus.set_zone("fair", ["n_goodtime", "n_village"])
 	elif P.pos.y > 1994.0: Mus.set_zone("village", ["02", "04"])
 	elif P.pos.y < 340.0: Mus.set_zone("mine", ["10"])
@@ -2832,7 +2834,7 @@ const ROOMS := {
 	"museum": {"n": "Curator's Hall", "fl": "ci_parq", "npc": "fenn", "np": Vector2(480, 480)},
 	"harbour": {"n": "Harbour Lantern", "fl": "ci_plank", "npc": "odo", "np": Vector2(520, 500)},
 	"isle": {"n": "Lantern Isle", "fl": "ci_plank"},
-	"fen": {"n": "The Hollow Fen", "fl": "ci_stone"},
+	"fen": {"n": "The Hollow Fen", "fl": "ci_stone"}, "under": {"n": "The Underwood", "fl": "ci_stone"},
 	"orchard": {"n": "The Old Orchard", "fl": "ci_plank"},
 	"pasture": {"n": "Thistledown Pasture", "fl": "ci_plank"},
 	"quarry": {"n": "The Old Quarry", "fl": "ci_stone"},
@@ -3010,7 +3012,7 @@ func cinder_road_d(p: Vector2) -> float:
 	return best
 
 func area_of(p: Vector2) -> String:
-	if p.y >= BAND_Y0: return "cinder" if p.x >= CMAP.position.x - 100.0 else "village"
+	if p.y >= BAND_Y0: return ("cinder" if p.y > 3340.0 else "vale") if p.x >= CMAP.position.x - 100.0 else "village"
 	return "temple" if p.x >= TMAP.position.x - 200.0 else "farm"
 
 func cross_temple(into: bool) -> void:
@@ -3122,8 +3124,8 @@ func leave_room_now() -> void:
 # ---- doors (v0.60): the one table of where each place lets you out, and which way you face when it does
 # which way the screen wipes going in; anything not here is a plain door and fades
 # rooms bigger than a screen, with their own coordinates and camera (world_wood.gd, world_cove.gd)
-const ZONES := ["thorn", "cove", "ridge", "hollow", "quarry", "waste", "hart", "fen"]
-const ROOM_WIPE := {"hart": "up", "harthall": "up", "tmhall": "up", "ridge": "up", "hollow": "up", "fallcave": "up", "choir": "up", "cove": "right", "seacave": "up", "glade": "left", "orchard": "left", "fen": "left", "pasture": "up", "harbour": "down", "quarry": "right", "carvers": "up", "waste": "right", "dome": "up", "noon": "up", "boathouse": "up", "vault": "up", "pass": "up", "thorn": "left"}
+const ZONES := ["under", "thorn", "cove", "ridge", "hollow", "quarry", "waste", "hart", "fen"]
+const ROOM_WIPE := {"under": "down", "hart": "up", "harthall": "up", "tmhall": "up", "ridge": "up", "hollow": "up", "fallcave": "up", "choir": "up", "cove": "right", "seacave": "up", "glade": "left", "orchard": "left", "fen": "left", "pasture": "up", "harbour": "down", "quarry": "right", "carvers": "up", "waste": "right", "dome": "up", "noon": "up", "boathouse": "up", "vault": "up", "pass": "up", "thorn": "left"}
 
 func door_out(r: String) -> Vector2:
 	match r:
@@ -3363,6 +3365,10 @@ func lx_tree_ok(_v: Vector2) -> bool: return true
 func lx_targets(_list: Array, _pp: Vector2) -> void: pass
 func lx_interact(_id: String) -> bool: return false
 func lx_roads() -> void: pass
+func in_acre(_p: Vector2) -> bool: return false      # world_acre.gd
+func land(_i: int) -> bool: return false
+func draw_vale_floor(_vis: Rect2) -> void: pass
+func draw_petals(_o: Vector2) -> void: pass
 func lx_main_edge(_e: Array) -> bool: return true
 func lx_solids() -> Array: return []
 func lx_rounds() -> Array: return []
@@ -5714,7 +5720,7 @@ func chunk_tick() -> void:
 	season_art()
 	_chunk_frame += 1
 	chunk_use = false
-	if not chunk_on or room != "" or cam == null or Art.audit_on or area_of(P.pos) in ["temple", "cinder"]: return      # (each of those is one baked picture)
+	if not chunk_on or room != "" or cam == null or Art.audit_on or area_of(P.pos) in ["temple", "cinder", "vale"]: return      # (each of those is one baked picture)
 	var fs: float = get_viewport().get_final_transform().get_scale().x if get_viewport() != null else 1.0
 	chunk_scale = clampf(snappedf(fs, 0.25), 1.0, 2.0)
 	var sig := ground_sig()
@@ -5949,6 +5955,7 @@ func cam_for(focus: Vector2) -> Vector2:
 	if room == "pass": return Vector2(clampf(focus.x, 640.0, PASS_W - 640.0), clampf(focus.y, 360.0, PASS_H - 360.0))
 	if ZONES.has(room): return vx_cam(focus)
 	if room != "": return Vector2(640, 360)
+	if area_of(focus) == "vale": return Vector2(clampf(focus.x, VMAP.position.x + 640.0, VMAP.end.x - 640.0), clampf(focus.y, VMAP.position.y + 360.0, VMAP.end.y - 360.0))
 	if focus.x > TMAP.position.x - 200.0 and focus.y >= BAND_Y0: return Vector2(clampf(focus.x, CMAP.position.x + 640.0, CMAP.end.x - 640.0), clampf(focus.y, CMAP.position.y + 360.0, H - 360.0))
 	if focus.x > TMAP.position.x - 200.0: return Vector2(clampf(focus.x, TMAP.position.x + 640.0, TMAP.end.x - 640.0), clampf(focus.y, 360.0, TMAP.end.y - 360.0))
 	var xmax: float = W - 640.0
@@ -6859,7 +6866,7 @@ func draw_summary(o: Vector2, f: Font) -> void:
 const LQ_LABEL := Vector2(4400, 4270)
 var map_sub := 0      # 0 places, 1 people (LT / RT)
 func map_at() -> Vector2: return room_out if room != "" else P.pos      # where the map says you are
-func map_pt(p: Vector2) -> Vector2: return p if p.x <= W else (Vector2(1280.0 + (p.x - GATE.x) * 0.35, 4590.0 + (p.y - GATE.y) * 0.2) if p.y >= BAND_Y0 else TGATE_F + Vector2(176, 0))      # the temple and the Cinder Stair are off the picture: anything there is shown at the end of its road
+func map_pt(p: Vector2) -> Vector2: return p if p.x <= W else Vector2(5250, 640) if area_of(p) == "vale" else (Vector2(1280.0 + (p.x - GATE.x) * 0.35, 4590.0 + (p.y - GATE.y) * 0.2) if p.y >= BAND_Y0 else TGATE_F + Vector2(176, 0))      # the temple and the Cinder Stair are off the picture: anything there is shown at the end of its road
 func draw_map(o: Vector2, f: Font) -> void:
 	# fit the whole valley plus its two legend lines inside the 720px screen: at the old fixed 0.2
 	# the map ran 30px off the bottom and the legend was never visible at all
@@ -6962,7 +6969,7 @@ func _draw() -> void:
 # warm by the sea, the fen never freezes, and the waste, the hollow and the quarry have nothing growing that would show it.
 const SEASON_ROOMS := ["", "glade", "orchard", "pasture", "thorn", "ridge", "pass", "hart", "fen"]
 func season_art() -> void:
-	Art.set_sea(["", "s", "a", "w"][G.season()] if SEASON_ROOMS.has(room) else "")
+	Art.set_sea(["", "s", "a", "w"][G.season()] if SEASON_ROOMS.has(room) and not (room == "" and area_of(P.pos) == "vale") else "")
 
 func _draw_all() -> void:
 	season_art()
@@ -7077,7 +7084,8 @@ func weather_tick(dt: float) -> void:
 
 func draw_weather(o: Vector2) -> void:
 	var wx: int = int(G.s.get("wx", 0))
-	if wx == 0 or room != "" or soak or shot == "sheet": return
+	if room == "" and area_of(P.pos) == "vale": draw_petals(o)
+	if wx == 0 or room != "" or soak or shot == "sheet" or (wx == 3 and area_of(P.pos) == "vale"): return      # (it never snows in there)
 	var t := float(Time.get_ticks_msec()) / 1000.0
 	if wx == 3:
 		# snow: slow, wide drift, a few sizes so it reads as depth
@@ -7216,7 +7224,7 @@ func draw_ground_detail(vis: Rect2) -> void:
 	for gx in range(x0, x0 + 32):
 		for gy in range(y0, y0 + 20):
 			var p := Vector2(float(gx) * 48.0 + hash_f(gx, gy) * 46.0, float(gy) * 48.0 + hash_f(gy, gx + 7) * 46.0)
-			if p.y < 338.0 or (p.y >= CINDER_Y0 and (p.x > 3160.0 or p.y > LOW_Y1 + 130.0)) or not vis.has_point(p) or Rect2(536, 366, 560, 120).has_point(p) or (p.x > FARM_X1 and p.y < BAND_Y0): continue      # nothing grows on the terrace wall
+			if p.y < 338.0 or (p.y >= CINDER_Y0 and (p.x > 3160.0 or p.y > LOW_Y1 + 130.0)) or not vis.has_point(p) or Rect2(536, 366, 560, 120).has_point(p) or (p.x > FARM_X1 and p.y < BAND_Y0 and not (in_acre(p) and p.y > 930.0 and land(1) and (p.x > 4930.0 or p.y < 1330.0 or land(3)))): continue      # nothing grows on the terrace wall
 			if on_cliff_face(p): continue
 			var cell := Vector2i(int(p.x / 32.0), int(p.y / 32.0))
 			if is_dirt(cell) or G.s.plots.has(G.plot_key(Vector2i(int((p.x - PL.x) / PS), int((p.y - PL.y) / PS)))): continue
@@ -7341,8 +7349,10 @@ func draw_world(o: Vector2, f: Font) -> void:
 	var vis := Rect2(o - Vector2(80, 80), Vector2(1440, 880))
 	view_o = o
 	var in_t: bool = area_of(P.pos) == "temple"
-	var in_c: bool = area_of(P.pos) == "cinder"
+	var in_v: bool = area_of(P.pos) == "vale"
+	var in_c: bool = area_of(P.pos) == "cinder" or in_v      # (off the valley, below the gates: nothing of the town's drawn)
 	if in_t: draw_temple_floor(vis)
+	elif in_v: draw_vale_floor(vis)
 	elif in_c: draw_rect(vis, Color("08060c"))
 	elif chunk_use:
 		draw_rect(Rect2(0, 0, W, H), [Color("5b8a3c"), Color("5f9a38"), Color("8a7c3a"), Color("c6d4dc")][G.season()])
@@ -7352,7 +7362,7 @@ func draw_world(o: Vector2, f: Font) -> void:
 	lx_ground(vis)
 	_pm("river + lanes (lx_ground)")
 	if gs(): draw_cliffs(vis)
-	if in_c: lx_cinder(vis)
+	if in_c and not in_v: lx_cinder(vis)
 	_pm("cliffs + cinder floor")
 	if gs():
 		draw_gardens(vis)
@@ -7370,6 +7380,7 @@ func draw_world(o: Vector2, f: Font) -> void:
 	_pm("gardens, door stones, ground detail")
 	# the range, and the foot of the pass
 	var on_farm: bool = side_of(P.pos.y) == 0 and not in_t
+	if in_v: draw_field(f)
 	if on_farm:
 		if gs():
 			draw_range(vis)
@@ -7458,7 +7469,7 @@ func draw_world(o: Vector2, f: Font) -> void:
 	for pr in PROPS:
 		if migd and MIG_PROPS.has(pr.p) and area_of(pr.at) == "farm": continue
 		ds.append({"y": pr.at.y, "k": "bld", "b": pr})
-	if in_c:
+	if in_c and not in_v:
 		for pr in CINDER_PROPS: ds.append({"y": pr.at.y, "k": "bld", "b": pr})
 	for t in trees:
 		if vis.has_point(t): ds.append({"y": t.y, "k": "tree", "p": t})
@@ -7906,6 +7917,7 @@ func draw_area_edges(vis: Rect2, f: Font, ds: Array) -> void:
 		draw_temple_wall(vis, f, true, ds); return
 	elif area_of(P.pos) == "cinder":
 		cinder_top(vis, ds); return
+	elif area_of(P.pos) == "vale": return
 	else:
 		draw_forest(Rect2(0, BAND_Y0 - 590.0, W, BAND_Y1 - BAND_Y0 + 590.0), vis, false, true, ds)
 		draw_gateway(BAND_Y1 - 6.0, false, ds)
@@ -8357,6 +8369,7 @@ func objective_pos() -> Vector2:
 		var ga: String = area_of(g)
 		if pa == "temple": return TGATE_T
 		if pa == "cinder": return CGATE_C
+		if pa == "vale": return VMAP.position + Vector2(1120, 262)
 		if ga == "cinder" and pa == "village": return CGATE_V
 		if ga == "temple": return TGATE_F if pa == "farm" else VIL_GATE
 		return FARM_GATE if pa == "farm" else VIL_GATE

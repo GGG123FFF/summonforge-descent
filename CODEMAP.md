@@ -31,6 +31,8 @@ Read this first. Find things with `grep -n 'func name' project/*.gd`, then read 
 | world_hart.gd | v2.9: the Hartwood (`HT_*`), the white hart, the hart's hall ("harthall"). Extends world_wild | 400 |
 | world_town.gd | v3.1: Lower Town: the Last Lamp (room "inn"), the Bell House, the tailor, three doors to knock at. Extends world_hart | 215 |
 | world_fen.gd | v3.4: the Hollow Fen as a zone (`FE_*`): the lamp road, wisps, mist, the lamp house, the punt. Extends world_town | 300 |
+| world_acre.gd | v3.5: more farm. The Long Acre (`AC*`, in the old wood east of the farm) and the Winterless (`VL_*`, area "vale", `VMAP`). Extends world_fen | 302 |
+| world_under.gd | v3.5: the Underwood (`UW_*`), the mushroom caves, zone "under". Extends world_acre; world.gd extends this | 194 |
 | world.gd | test layer ONLY: extends world_fen (then world_town, world_hart, world_wild, world_temple, world_pass, world_edit, world_ear, world_shed, world_waste, world_dig, world_works, world_reach, world_end, world_quay, world_folk, world_cove, world_wood, world_valley, world_land, world_core). `_setup_shot()` presets (--shot=name) and `run_tests()` (--selftest, ~2100 checks in one function; use unique local names). The scene attaches this file. | 2232 |
 | g.gd | autoload G: save state `G.s`, all data tables (crops, fish, dishes, pets, villagers, heart events, achievements), economy rules | 2761 |
 | combat.gd | combat scene (Descent floors, bosses) + its own --selftest | 2442 |
@@ -440,3 +442,12 @@ Not ported yet (export skips them): Terrain (tr_*) and Set traps (set_*), the Va
 - Story `lamps` (Odo, 2 hearts, needs `fen_seen`). Its end sets `fen_punt`: `FE_PUNT_WAY`, `glide_go(..., "punt")`.
 - Fish: `G.OWN_FISH.fen`. The fen has seasons now (`SEASON_ROOMS`). Shots: `in_fen-X_Y --flags=... --flame`.
 - The orchard has a summer picture (`room_orchard_s.png`): no blossom on the wild trees round it.
+
+## v3.5: the Long Acre, the Underwood, the Winterless
+- Art: `python3 -I tools/bake_under.py project/art` -> under_ground.png, vale_ground.png, under.png (`uw_*`). `ROOMS`/`WAYS` there = `UW_ROOMS`/`UW_WAYS`; the vale's superellipse and path = `vl_d`/`VL_PATH`.
+- **The Long Acre** is part of the farm (area "farm", x > FARM_X1). `AC_FIELDS` sit on the plot grid (columns 81-88 and 90-97, rows 8-15 and 17-24); a field's soil only when `land(1..4)` (flags land1..land4). Jobs: `G.s.acre = {st, th: bitmasks, sl: sluices up}`. After any change call `acre_changed()` (solids, chunks, plot cache). The wood's solid rect is in `world_acre.lx_solids` now, not world_core. The cart ruts are drawn (`draw_ruts`), not lane cells: a lane cell would take the soil either side of it.
+- **The vale**: room == "" and area "vale" (x >= 5852, BAND_Y0..3340; the Cinder Stair is below that). In draw_world it counts as `in_c` (nothing of the town's drawn) plus `in_v` (its floor, and draw_field). Season art is forced to spring, it never snows, `G.in_vale(k)` lets spring crops grow all year. Ringed with solids so you can't fly out.
+- **The Underwood**: beds use `G.lode_ready("uwN")`, three days. `puffs_tick` (fa_v >= 125 sets them off), `cap_hop` (glide "hop", drawn `hop_z()` up), `MO_SWAPS` once a day each (`G.s.mo_day`).
+- Missions: `"after": flag` hides one until the flag's set; `"give": [[seed, n]], "gives": text` pays in seeds-bag things; kinds "bits", "acre" (G.s.acre) and "plots".
+- Size: `--measure` prints the soil: 1,565 squares (3,521 tiles) without the vale, 292 (657 tiles) in it.
+- Tests: `test_acre`. Shots: `at_X_Y --plant` fills what can be tilled round you.
