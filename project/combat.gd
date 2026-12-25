@@ -176,6 +176,11 @@ func _ready() -> void:
 			return
 	if "--foes" in OS.get_cmdline_user_args():      # dev: --fl=N --foes: one of each round you, a watcher's mark, a vent; on a guardian floor, its next move (--mv=K)
 		shot_mode = true; Inp.rb = -1; paused = false
+		for ap in OS.get_cmdline_user_args():      # --pose=<s1|s2|s3|spear|hammer|hurt|down>:<0..9 how far through>
+			if not ap.begins_with("--pose="): continue
+			var pz: PackedStringArray = ap.substr(7).split(":"); var pu: float = float(pz[1]) / 10.0 if pz.size() > 1 else 0.5
+			enemies.clear(); P.face = Vector2.RIGHT; pose_dev = [pz[0], pu]
+			for aq in OS.get_cmdline_user_args(): if aq.begins_with("--tot="): G.s.totem = int(aq.substr(6))
 		if enemies.size() > 0 and enemies[0].type == "boss":
 			var bo: Dictionary = enemies[0]; bo.pos = P.pos + Vector2(170, -30); bo.face = Vector2.LEFT; var k := 0
 			for ar in OS.get_cmdline_user_args(): if ar.begins_with("--mv="): k = int(ar.substr(5))
@@ -1492,7 +1497,7 @@ func hurt_player(dmg: int, src: Vector2, e: Variant = null) -> void:
 	hit_stop(0.05)
 	ftext(P.pos + Vector2(0, -50), "-%d" % dmg, Color("ff5a50"), 20)
 	if P.hp <= 0:
-		P.hp = 0; state = "dead"; say("Defeated. A/R = retry, B = menu.", 99.0)
+		P.hp = 0; state = "dead"; down_at = float(Time.get_ticks_msec()); say("Down you go.", 1.2)
 		if fmode != "": end_fight(false)
 
 # ---------------------------------------------------------------- player actions
@@ -1803,6 +1808,7 @@ func tick(dt: float) -> void:
 		if f.k == "spark":
 			f.pos += f.v * dt
 	fx = fx.filter(func(f): return f.t < f.max)
+	if state == "dead" and not results_up(): return      # let them see it
 	if state != "play":
 		if fmode != "":
 			if Input.is_action_just_pressed("interact") or Input.is_action_just_pressed("attack") or Input.is_action_just_pressed("restart") or Input.is_action_just_pressed("ui_cancel") or Input.is_action_just_pressed("advance"):
@@ -2765,7 +2771,16 @@ func draw_enemy(e: Dictionary) -> void:
 		draw_arc(e.pos, e.r + 8, 0, TAU, 24, Color("ffe08a"), 3.0)
 		draw_colored_polygon(PackedVector2Array([e.pos + Vector2(0, -e.r - 22), e.pos + Vector2(-8, -e.r - 34), e.pos + Vector2(8, -e.r - 34)]), Color("ffe08a"))
 
+var down_at := 0.0      # when you went down, for the collapse
+var pose_dev: Array = []      # dev: --pose
 func draw_player() -> void:
+	if not pose_dev.is_empty() and frames >= 14:
+		var pk: String = pose_dev[0]; P.swing_t = 0.0; hurt_fx = 0.0; state = "play"; P.swing_a = 0.0; P.swing_step = int(pk.substr(1)) if pk in ["s1", "s2", "s3"] else 1; P.swing_k = pk if pk in ["spear", "hammer"] else "sword"
+		match pk:
+			"hurt": hurt_fx = 0.45
+			"down": state = "dead"; down_at = float(Time.get_ticks_msec()) - 600.0 * float(pose_dev[1])
+			_: P.swing_t = 0.2 * (1.0 - float(pose_dev[1]))
+	Art.pose = {"p": "down" if state == "dead" else ("hurt" if hurt_fx > 0.30 else ""), "down_ms": float(Time.get_ticks_msec()) - down_at, "step": int(P.swing_step), "k": String(P.swing_k)}
 	var pos: Vector2 = P.pos
 	Art.shadow(self, pos + Vector2(0, 12), 16.0)
 	var col := Color("5aa0ff")
@@ -2795,6 +2810,7 @@ func draw_player() -> void:
 		draw_circle(pos, 16, col)
 		draw_arc(pos, 16, 0, TAU, 20, Color(0, 0, 0, 0.5), 2.0)
 		draw_line(pos + d * 12, pos + d * 40, Color("e8e8f0"), 4.0)
+	if state == "dead": return      # nothing in your hands
 	# the weapon itself, while it's moving
 	if P.wind > 0.0: Art.blow(self, "hammer", pos + Vector2(0, 2), d.angle(), 0.0, 1.0, 1.1, 1.0 - P.wind / float(G.ARMS.hammer.wind))
 	elif P.swing_t > 0.0: Art.blow(self, P.swing_k, pos + Vector2(0, 2), P.swing_a, clampf(1.0 - P.swing_t / 0.2, 0.0, 1.0), -1.0 if P.swing_step == 2 else 1.0, 1.7 if P.swing_step == 3 else 1.0)
@@ -2911,7 +2927,7 @@ func draw_hud() -> void:
 		var ma: float = clampf(msg_t * 3.0, 0.0, 1.0)
 		Art.panel(self, Rect2(640 - mw * 0.5, 114, mw, 44), 0.9 * ma)
 		Art.ds(self, f, Vector2(640 - mw * 0.5, 144), msg, HORIZONTAL_ALIGNMENT_CENTER, mw, 22, Color(Art.UI_INK, ma))
-	if state != "play": draw_results()
+	if results_up(): draw_results()
 	if paused: draw_pause()
 
 # ---------------------------------------------------------------- pause overlay
@@ -2979,6 +2995,8 @@ func draw_pause() -> void:
 	Art.ds(self, f, Vector2(880, 418), "%s: %s" % [Inp.totem_how(), G.TOTEMS[k].call], HORIZONTAL_ALIGNMENT_LEFT, 352, 16, G.TOTEMS[k].col)
 	Art.dms(self, f, Vector2(880, 442), G.tot_call_text(k), HORIZONTAL_ALIGNMENT_LEFT, 352, 15, 4, Art.UI_INK)
 
+const DOWN_T := 950.0      # ms on the floor before the panel comes up over you (and before a button you were already hammering can dismiss it)
+func results_up() -> bool: return state == "won" or (state == "dead" and (test_mode or float(Time.get_ticks_msec()) - down_at >= DOWN_T))
 func draw_results() -> void:
 	var f := ThemeDB.fallback_font
 	var won := state == "won"

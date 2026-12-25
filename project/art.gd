@@ -136,6 +136,20 @@ func person(ci: CanvasItem, sheet: String, feet: Vector2, face: Vector2, moving:
 	var fr := int(t_ms / (95.0 if moving else 220.0)) % n
 	ci.draw_texture_rect_region(t, Rect2(feet + Vector2(-16.0 * sc, -29.0 * sc), Vector2(32, 32) * sc), Rect2(fr * 32, blk * 128 + d * 32, 32, 32))
 
+# which rows a villager's sheet has. The straw-hatted ones have all seventeen; tools/bake_work.py makes four for these; the rest walk and stand
+const SOME_ROWS := {"npc_marta": [6, 10, 14, 15], "npc_wick": [6, 10, 14, 15], "npc_tolly": [6, 10, 14, 15], "npc_ashe": [6, 10, 14, 15], "npc_brann": [], "npc_dani": [], "npc_sefa": [], "npc_idra": [], "npc_haddo": []}
+func has_row(sheet: String, blk: int) -> bool: return blk < 2 or not SOME_ROWS.has(sheet) or blk in SOME_ROWS[sheet]
+
+# somebody at their work: a few seconds of it, then a few seconds' rest. `blk`/`n` is the row, `off` keeps two people out of step
+var work_dev := -1.0      # shots: hold them at one moment of it
+func worker(ci: CanvasItem, sheet: String, feet: Vector2, face: Vector2, blk: int, n: int, t_ms: float, off: float = 0.0, wp: String = "") -> int:
+	var c: float = fmod(t_ms + off * 1000.0, 6400.0) if work_dev < 0.0 else work_dev
+	if c > 3300.0: person(ci, sheet, feet, face, false, t_ms); return -1
+	var fr: int = mini(int(c / 137.5) % (n + 2), n - 1)
+	if has_row(sheet, blk): hero_act(ci, sheet, feet, face, blk, fr, wp)
+	else: person(ci, sheet, feet, face, false, t_ms)      # no such art: whatever they're holding still moves
+	return fr
+
 # one frame of an action block (Tiny Farm RPG layout: 4 direction rows per block), with an optional tool overlay sheet
 func hero_act(ci: CanvasItem, sheet: String, feet: Vector2, face: Vector2, blk: int, fr: int, wp: String = "", sc: float = 2.0, tint: Color = Color.WHITE) -> void:
 	var t := tex("chars/%s.png" % sheet)
@@ -143,6 +157,7 @@ func hero_act(ci: CanvasItem, sheet: String, feet: Vector2, face: Vector2, blk: 
 	var d := 0
 	if absf(face.x) > absf(face.y): d = 2 if face.x > 0 else 3
 	else: d = 0 if face.y >= 0 else 1
+	if blk == 14: d = [0, 1, 1, 3][d]      # the stroking row goes right, right, left, left (v4.4: till then you reached left for an animal on your right)
 	var dst := Rect2(feet + Vector2(-16.0 * sc, -29.0 * sc), Vector2(32, 32) * sc)
 	var w: Texture2D = tex("chars/wp_%s.png" % wp) if wp != "" else null
 	if w != null and d == 1: ci.draw_texture_rect_region(w, dst, Rect2(fr * 32, d * 32, 32, 32), tint)
@@ -312,6 +327,25 @@ func mon(ci: CanvasItem, key: String, feet: Vector2, face_x: float, state: Strin
 	ci.draw_set_transform_matrix(base_xf)
 	return true
 
+# v4.4: how somebody in a fight is standing. Set it before hero_fight / totem_fight; both sheets have the same five kinds of row
+#   pose "hurt" a flinch, "down" the collapse (down_ms since), "" whatever they're doing. step 1..3 the blow in a combo, kind the weapon
+var pose := {"p": "", "down_ms": 0.0, "step": 1, "k": "sword"}
+func swing_fr(n: int, u: float, step: int) -> int:      # the ten-frame sheets have two different swings in them, one after the other
+	u = clampf(u, 0.0, 0.999)
+	if n < 10: return int(u * float(n))
+	return 6 + int(u * 4.0) if step == 2 else (1 + int(u * 9.0) if step == 3 else 1 + int(u * 5.0))
+# [row block, frame] for the pose you're in. `n4` is how many frames the swing has; `arms` that the sheet has a bare-handed swing too
+func fight_fr(moving: bool, swing: float, t_ms: float, na: Array, arms: bool) -> Array:
+	match String(pose.p):
+		"down": return [3, mini(int(float(pose.down_ms) / 150.0), int(na[3]) - 1)]
+		"hurt": return [2, 2]      # the one that's a wince. The others are a white flash
+	if swing > 0.0:
+		var u: float = 1.0 - swing / 0.2
+		if String(pose.k) != "sword" and int(na[4]) >= 10: return [5, clampi(int(maxf(0.0, u) * 6.0), 0, 5)] if arms else [4, 6]      # it's got no sword in its hand: the weapon's drawn over it
+		return [4, swing_fr(int(na[4]), u, int(pose.step))]
+	var blk := 0 if moving else 1
+	return [blk, int(t_ms / 95.0) % maxi(1, int(na[blk]))]
+
 # hero with sword in the sheet (block 4 = sword swing, 10 frames), used by fights
 func hero_fight(ci: CanvasItem, feet: Vector2, face: Vector2, moving: bool, swing: float, t_ms: float, tint: Color = Color.WHITE, sc: float = 2.0) -> void:
 	var t := tex("chars/%s.png" % G.look_sheet())
@@ -319,11 +353,7 @@ func hero_fight(ci: CanvasItem, feet: Vector2, face: Vector2, moving: bool, swin
 	var d := 0
 	if absf(face.x) > absf(face.y): d = 2 if face.x > 0 else 3
 	else: d = 0 if face.y >= 0 else 1
-	var blk := 0 if moving else 1
-	var n := 6 if moving else 4
-	var fr := int(t_ms / 95.0) % n
-	if swing > 0.0:
-		blk = 4; fr = mini(int((1.0 - swing / 0.3) * 8.0), 7)
+	var bf: Array = fight_fr(moving, swing, t_ms, [6, 4, 4, 4, 10], true); var blk: int = bf[0]; var fr: int = bf[1]
 	ci.draw_texture_rect_region(t, Rect2(feet + Vector2(-16.0 * sc, -29.0 * sc), Vector2(32, 32) * sc), Rect2(fr * 32, blk * 128 + d * 32, 32, 32), tint)
 
 
@@ -348,10 +378,7 @@ func totem_fight(ci: CanvasItem, feet: Vector2, face: Vector2, moving: bool, swi
 	var d := 0
 	if absf(face.x) > absf(face.y): d = 2 if face.x > 0 else 3
 	else: d = 0 if face.y >= 0 else 1
-	var blk := 0 if moving else 1
-	var fr := int(t_ms / 95.0) % maxi(1, int(na[blk]))
-	if swing > 0.0:
-		blk = 4; fr = mini(int((1.0 - swing / 0.3) * float(na[4])), int(na[4]) - 1)
+	var bf: Array = fight_fr(moving, swing, t_ms, na, false); var blk: int = bf[0]; var fr: int = bf[1]
 	var sc := 2.0
 	var sz := Vector2(fw, fh) * sc
 	ci.draw_texture_rect_region(t, Rect2(feet + Vector2(-sz.x * 0.5, -sz.y + 3.0 * sc), sz), Rect2(fr * fw, (blk * 4 + d) * fh, fw, fh), tint)

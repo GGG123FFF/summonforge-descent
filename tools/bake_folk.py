@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """A hat of their own for the five villagers who wear the farmer's straw one (v0.62), so nobody in the square is
-taken for you. Same sheet, same walk: only the straw's browns change. Writes art/chars/npc_<id>.png (walk and idle).
+taken for you. Same sheet, same walk: only the straw's browns change. Writes art/chars/npc_<id>.png.
   python3 -I tools/bake_folk.py <project/art/chars>"""
 import sys
 from PIL import Image
@@ -15,10 +15,10 @@ WHO = {"fenn": ("hl_M200", [(38, 22, 48), (84, 52, 104), (120, 80, 146), (160, 1
 def straw(c): return c[3] and c[0] > c[2] + 14 and c[0] >= c[1] and not (c[0] > 235 and c[2] > 140)
 
 for who, (sheet, ramp, band) in WHO.items():
-    im = Image.open(D + '/%s.png' % sheet).convert('RGBA').crop((0, 0, 512, 256)).copy()
+    im = Image.open(D + '/%s.png' % sheet).convert('RGBA').copy()      # (v4.4: every row, not only walk and idle, so they can work)
     p = im.load()
     seen = {}
-    for by in range(0, 256, 32):
+    for by in range(0, im.height, 32):
         for bx in range(0, 512, 32):
             pts = [(x, y) for y in range(by, by + 32) for x in range(bx, bx + 32) if p[x, y][3]]
             if not pts: continue

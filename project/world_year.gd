@@ -59,6 +59,7 @@ func hand_next() -> void:
 	var out: Array = St.refresh(); G.save(); _build_solids()
 	tell([["", fin]], func(): toast(String(out[0]) if not out.is_empty() else "%d loads of %d." % [oak_n(), OAK_LOADS], 4.0))
 
+func job_axe() -> bool: return String(hand.get("id", "")) == "oak"
 func oak_go() -> void:
 	if float(G.s.en) < 10.0: toast("You haven't got it in you. The oak's not going anywhere.", 2.4); return
 	hand = {"id": "oak", "k": 0, "h": OAK_HAND[mini(3, oak_n() / 2)]}; hand_next()

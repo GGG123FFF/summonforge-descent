@@ -198,7 +198,7 @@ func acre_hit(id: String, k: String, at: Array, fl: int, tool: String) -> void:
 	if (int(acre()[k]) >> i) & 1: return
 	if not G.spend(3.0): toast("Too tired. It'll still be here tomorrow. It's good at that.", 1.8); return
 	P.face = (Vector2(at[i]) - P.pos).normalized()
-	start_act("break" if k == "st" else "sickle", tool_wp(tool), func():
+	start_act("break" if k == "st" else "harvest", tool_wp(tool), func():
 		acre()[k] = int(acre()[k]) | (1 << i)
 		if k == "st": G.stone_add(2); got("+2 Stone", Color(0.86, 0.84, 0.80)); Sfx.play("rock_break"); fx_burst(Vector2(at[i]) + Vector2(0, -16), Color("b0a698"), 14, 100.0, 60.0)
 		else: Sfx.play("swish"); fx_burst(Vector2(at[i]) + Vector2(0, -16), Color("5f8a3c"), 14, 100.0, 60.0)

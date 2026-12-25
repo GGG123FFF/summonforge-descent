@@ -536,3 +536,11 @@ Not ported yet (export skips them): Terrain (tr_*) and Set traps (set_*), the Va
 - Measuring: `combat.tscn -- --fl=N --foes --contrast [--anim=wind|hit|die]` prints how far each foe stands off the floor behind it (lightness ratio, colour distance) and saves shot.png. Under 1.35 and under 0.16 is one you'd lose on a small screen. `--perf --perfzone=a,b` takes a list, and has the festival, white night and inn scenes.
 - `--year --two` lives two years. Season mornings have other lines from year two (`turn_line`); `year_scene` is the morning you've been there a year.
 - Timing bars name the button in your hand: write "press Interact" in the text and `draw_timing` swaps it.
+
+## v4.4: people use their hands
+- **Hero sheets** are 17 rows of four facings (down, up, right, left): 0 walk, 1 idle, 2 hurt, 3 collapse, 4 sword, 5 hoe, 6 chop, 7 dig, 8 water, 9-12 fishing, 13 catch, 14 stroke, 15 pick, 16 run. **Row 14 is the odd one: right, right, left, left.** `Art.hero_act` sorts that out, so never index it yourself. There is no row 17 and up: `ACTS` used to have four that pointed there, and clearing thorns drew nobody.
+- In a fight, set `Art.pose` ({p: "" / "hurt" / "down", down_ms, step, k}) before `hero_fight` / `totem_fight`; `fight_fr` picks the frame. `swing_fr(n, u, step)`: the ten-frame swing is two blows, 1-5 and 6-9; the third of a combo is both. Hurt uses frame 2 only (1 and 3 are white flashes). In the wilds `draw_me` does the same with `w_combo`, `w_kind`, `w_hurt_fx`, `w_down`.
+- `results_up()`: the Defeated panel waits `DOWN_T` ms, and no button dismisses it before then.
+- Villagers: `TRADE` is what each shopkeeper does while you're more than 118 px off (`draw_worker` > `Art.worker`). `Art.SOME_ROWS` says which sheets lack which rows; `test_poses` checks it against the pictures.
+- `python3 -I tools/bake_work.py project/art/chars` gives Marta, Wick, Tolly and Ashe rows 6, 10, 14 and 15: the farmer's body in their colours with their own head. `bake_folk.py` now keeps every row for the straw hats. Brann has no matching body: he stands, and the hammer moves.
+- Pictures: `--shot=po_<smith|healer|museum|stable|market|elder|glade|guild|harbour|fish|petl|petr|oak|wild|down>`; combat `--fl=1 --foes --tot=0-3 --pose=<s1|s2|s3|spear|hammer|hurt|down>:<0-9>`.

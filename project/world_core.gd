@@ -233,7 +233,7 @@ const TOOL_LBL := {"auto": "Auto (best tool for the job)", "hoe": "Hoe", "can": 
 # Frames per action defined here; character sheets must have these frames per direction.
 const ACTS := {"hoe": [5, 6, 0.5, 0.6], "water": [8, 8, 0.75, 0.5], "harvest": [6, 6, 0.45, 0.5], "plant": [15, 4, 0.35, 0.6],
 	"pick": [15, 4, 0.35, 0.6], "pet": [14, 3, 0.6, 0.5], "chop": [6, 6, 0.5, 0.6], "break": [5, 6, 0.5, 0.6], "catch": [13, 4, 0.8, 0.1], "dig": [7, 5, 0.55, 0.6], "swish": [5, 6, 0.45, 0.55],
-	"sleep": [16, 4, 1.0, 0.5], "sickle": [17, 6, 0.45, 0.5], "axe": [18, 6, 0.5, 0.6], "pickaxe": [19, 6, 0.55, 0.6], "rod_cast": [20, 8, 0.8, 0.3]}
+	"sleep": [16, 4, 1.0, 0.5]}      # (there are 17 blocks, 0 to 16)
 var act: Dictionary = {}
 var cast_at := Vector2.INF       # where the float is sitting (world_dig.gd: cast_aim)
 var charge_time: float = 0.0  # for tool charging (hold Interact)
@@ -699,6 +699,8 @@ func debris_hit(di: int) -> void:
 			if rng.randf() < 0.28: G.inv_add("crops", "geode"); toast("Broke it apart: %s and a geode!" % what, 2.2)
 			else: toast("Broke it apart: %s." % what, 1.8))
 
+var w_down := 0.0      # when you blacked out in the wilds, till you're carried home
+func job_axe() -> bool: return false      # world_year.gd: splitting the oak
 func draw_me(feet: Vector2, tms: float) -> void:
 	if shot == "atlasz": return
 	var sh: String = G.look_sheet()
@@ -734,8 +736,16 @@ func draw_me(feet: Vector2, tms: float) -> void:
 				Art.hero_act(self, sh, feet, P.face, 12, fr12)
 				Art.rod(self, feet, P.face, "reel", fr12, tms, 2.0, cast_at)
 		return
+	if w_down > 0.0 and tms - w_down < 4000.0:
+		Art.hero_act(self, sh, feet, P.face, 3, clampi(int((tms - w_down) / 150.0), 0, 3)); return
 	if w_sw > 0.0:
-		Art.hero_act(self, sh, feet, P.face, 4, clampi(int((1.0 - w_sw / 0.25) * 10.0), 0, 9)); return
+		var u4: float = 1.0 - w_sw / 0.25
+		if w_kind in ["spear", "hammer"]: Art.hero_act(self, sh, feet, P.face, 5, clampi(int(u4 * 6.0), 0, 5))
+		else: Art.hero_act(self, sh, feet, P.face, 4, Art.swing_fr(10, u4, w_combo))
+		return
+	if w_hurt_fx > 0.30: Art.hero_act(self, sh, feet, P.face, 2, 2); return
+	if mode == "fish" and String(fs.get("ev", "")) == "hand":      # lending a hand: you go at it as the marker does
+		var ax: bool = job_axe(); Art.hero_act(self, sh, feet, P.face, 6 if ax else 5, clampi(int(float(fs.cur) * 6.0), 0, 5), tool_wp("axe") if ax else ""); return
 	Art.person(self, sh, feet, P.face, P.moving, tms)
 
 var soak := false
@@ -1037,7 +1047,8 @@ func npc_home(id: String) -> String: return "door_e" if id == "ashe" else "h_" +
 func room_staffed(r: String) -> bool:
 	if not ROOMS.has(r) or not ROOMS[r].has("npc"): return false
 	if SHOP_HOURS.has(r) and not shop_open(r): return true
-	return npc_at(String(ROOMS[r].npc)) == "work"
+	return npc_at(String(ROOMS[r].npc)) == "work" or shot_in == String(ROOMS[r].npc)
+var shot_in := ""      # shots: whoever's made to stay in
 
 # the person at the counter, or the note they leave when they're out: the shop still sells, on trust
 func person_target(id: String, pos: Vector2, r: float) -> Dictionary:
@@ -1698,6 +1709,7 @@ func interact(t: Dictionary) -> void:
 		fish_choice("pond", func(): start_fish())
 	elif id.begins_with("an:"):
 		var ai := int(id.substr(3))
+		if apos.size() > ai: P.face = (Vector2(apos[ai].pos) - P.pos).normalized()
 		start_act("pet", "", func(): animal_act(ai))
 	elif id.begins_with("npc:"):
 		npc_menu(id.substr(4))
@@ -2190,7 +2202,8 @@ func wild_hurt(m: Dictionary) -> void:
 		var loss: int = int(float(G.s.gold) * 0.1)
 		G.s.gold -= loss
 		wh = wmax(); w_inv = 2.5; flying = false; w_kb = Vector2.ZERO; w_hurt_fx = 0.0
-		var carried := func(): P.pos = HOUSE_DOOR + Vector2(0, 40); P.face = Vector2.DOWN; autosave()
+		w_down = float(Time.get_ticks_msec()); mounted = -1
+		var carried := func(): w_down = 0.0; P.pos = HOUSE_DOOR + Vector2(0, 40); P.face = Vector2.DOWN; autosave()
 		travel(carried, "fade", false)
 		toast("You blacked out. A villager carried you home (-%dg)." % loss, 3.5)
 
@@ -2939,7 +2952,7 @@ func room_pieces(r: String) -> Array:
 			a.append(["pk_pots", 960, 560, 1.1, true]); a.append(["pk_sacks", 320, 560, 1.2, true]); a.append(["fu_pl_flow", 990, 420, 2.0, false])
 		"smith":
 			a.append(["fu_fire", 640, 330, 2.0, true]); a.append(["fu_weapons", 880, 330, 2.0, true]); a.append(["fu_armour", 380, 330, 2.0, true]); a.append(["fu_armour2", 450, 330, 2.0, true])
-			a.append(["fu_anvil", 520, 470, 2.0, true]); a.append(["pk_pots", 960, 560, 1.1, true]); a.append(["pk_sacks", 320, 560, 1.2, true]); a.append(["fu_bench", 860, 480, 2.0, true])
+			a.append(["fu_anvil", 664, 452, 2.0, true]); a.append(["pk_pots", 960, 560, 1.1, true]); a.append(["pk_sacks", 320, 560, 1.2, true]); a.append(["fu_bench", 860, 480, 2.0, true])
 		"healer":
 			a.append(["fu_cab", 400, 330, 2.0, true]); a.append(["fu_potsh", 540, 320, 2.0, true]); a.append(["fu_jarsh", 760, 320, 2.0, true]); a.append(["fu_shelf_bk", 900, 330, 2.0, true])
 			a.append(["fu_bed_b", 960, 520, 2.0, true]); a.append(["fu_pl_flow", 320, 560, 2.0, false]); a.append(["fu_rug_rt", 640, 500, 3.0, false]); a.append(["fu_tbl_pale", 450, 480, 2.0, true])
@@ -4496,7 +4509,7 @@ func draw_room(f: Font) -> void:
 					if P.pos.y < float(e.d[2]) and P.pos.y > float(e.d[2]) - ts.y * 0.92 and absf(P.pos.x - float(e.d[1])) < ts.x * 0.46: fd.a = 0.5
 				Art.piece(self, e.d[0], Vector2(e.d[1], e.d[2]), e.d[3], fd)
 			"note": Art.piece(self, "na_scroll", rd.np + Vector2(0, 2.0 + sin(tms / 500.0) * 1.5), 1.0)
-			"n": Art.person(self, G.npc_sheet(String(rd.npc)), rd.np + Vector2(0, 8), Vector2.DOWN, false, tms)
+			"n": draw_worker(String(rd.npc), rd.np + Vector2(0, 8), tms)
 			"me":
 				if in_bed():
 					draw_in_bed(tms)
@@ -7106,6 +7119,17 @@ func draw_npc_bubbles(f: Font) -> void:
 		draw_colored_polygon(PackedVector2Array([Vector2(np.x - 5, r.end.y), Vector2(np.x + 5, r.end.y), Vector2(np.x, r.end.y + 7)]), Color(0.96, 0.92, 0.8, 0.95 * a))
 		Art.dms(self, f, r.position + Vector2(9, 4.0 + f.get_ascent(15)), String(b.s), HORIZONTAL_ALIGNMENT_CENTER, w - 18.0, 15, -1, Color(0.15, 0.1, 0.04, a))
 
+# v4.4: what each of them does with their hands when there's nobody to talk to: [row, frames, which way]
+const TRADE := {"brann": [5, 6, Vector2.LEFT], "marta": [6, 6, Vector2.DOWN], "wick": [15, 4, Vector2.DOWN], "ashe": [15, 4, Vector2.DOWN], "wren": [8, 8, Vector2.RIGHT], "fenn": [13, 4, Vector2.DOWN], "bree": [14, 3, Vector2.RIGHT], "odo": [12, 4, Vector2.RIGHT], "pip": [15, 4, Vector2.DOWN]}
+func draw_worker(id: String, feet: Vector2, tms: float) -> void:
+	var sh: String = G.npc_sheet(id); var d: float = P.pos.distance_to(feet)
+	if not TRADE.has(id) or d < 118.0 or mode != "play":      # you've come over: they stop, and look at you
+		Art.person(self, sh, feet, (P.pos - feet).normalized() if d < 118.0 else Vector2.DOWN, false, tms); return
+	var fr: int = Art.worker(self, sh, feet, TRADE[id][2], int(TRADE[id][0]), int(TRADE[id][1]), tms, float(id.length()))
+	if id == "brann" and fr >= 0:
+		var u: float = clampf(float(fr) / 4.0, 0.0, 1.0); Art.hand_weapon(self, "hammer", feet + Vector2(-8, -22), -PI * 0.5 - 1.7 * u, 0.0, 0.62)
+		if fr == 4: for i in 5: draw_rect(Rect2(feet + Vector2(-40.0 + 5.0 * float(i) * (1.0 if i % 2 == 0 else -1.0), -16.0 - 6.0 * float(i % 3)), Vector2(3, 3)), Color("ffd070"))
+
 # a small activity cue (chatting dots, fishing line) over a villager
 func draw_npc_cue(id: String, np: Vector2, f: Font) -> void:
 	var tms := float(Time.get_ticks_msec())
@@ -7549,7 +7573,8 @@ func draw_world(o: Vector2, f: Font) -> void:
 				var n: Dictionary = G.NPCS[d.id]
 				var np: Vector2 = npc_pos(d.id)
 				draw_circle(np + Vector2(0, 2), 12, Color(0, 0, 0, 0.22))
-				Art.person(self, G.npc_sheet(String(d.id)), np + Vector2(0, 8), npcs[d.id].face if npcs.has(d.id) else Vector2.DOWN, npcs[d.id].moving if npcs.has(d.id) else false, float(Time.get_ticks_msec()))
+				if npc_activity(String(d.id)) == "fish" and Art.has_row(G.npc_sheet(String(d.id)), 10) and not npcs[d.id].moving: var tf: float = float(Time.get_ticks_msec()); Art.hero_act(self, G.npc_sheet(String(d.id)), np + Vector2(0, 8), npcs[d.id].face, 10, int(tf / 260.0) % 4)      # holding the rod
+				else: Art.person(self, G.npc_sheet(String(d.id)), np + Vector2(0, 8), npcs[d.id].face if npcs.has(d.id) else Vector2.DOWN, npcs[d.id].moving if npcs.has(d.id) else false, float(Time.get_ticks_msec()))
 				# one name at a time in a crowd: whoever you're nearest
 				if not npc_bub.has(d.id) and d.id == npc_nearest(): draw_fade_label(f, np + Vector2(-80, -66), n.n, label_fade(np, 80.0, 150.0), 160.0, 14)
 				draw_npc_cue(d.id, np, f)

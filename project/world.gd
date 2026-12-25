@@ -98,6 +98,16 @@ func _setup_shot() -> void:
 		if shot == "end_w": G.finale_fire = false; stage_clear(); G.s.time = 11.0; wedding_cs(); cs_i = 1; title_s = ""; cs_next()
 		return
 	if shot == "seedlate": G.s.day = 12; G.s.gold = 400; G.s.intro = true; G.s.ch1_done = true; enter_room("market"); shop_seeds(); return      # dev: the seed list two days before summer
+	if shot.begins_with("po_"):      # dev: --shot=po_<smith|healer|museum|stable|guild|market|harbour|fish|oak|wild|down>: what people do with their hands
+		G.s.ch1_done = true; G.s.intro = true; G.s.day = 5; G.s.time = 11.0; G.s.wx = 0; npc_init(); var pq: String = shot.substr(3); hand = {}
+		match pq:
+			"fish": P.pos = npc_pos("tolly") + Vector2(60, 40)
+			"oak": P.pos = Vector2(1240, 2620); hand = {"id": "oak", "k": 1, "h": OAK_HAND[0]}; hand_go(); fs.cur = 0.6
+			"wild": P.pos = Vector2(1240, 2620); w_hurt_fx = 0.5; P.face = Vector2.RIGHT
+			"down": P.pos = Vector2(1240, 2620); w_down = float(Time.get_ticks_msec()) - 900.0; P.face = Vector2.RIGHT
+			"petl", "petr": G.s.herd = [cow(5, 0, "Daisy")]; apos.clear(); sync_herd(); P.pos = apos[0].pos + Vector2(48 if pq == "petl" else -48, 0); G.s.time = 11.0; interact({"id": "an:0"}); act.t = float(act.dur) * 0.5
+			_: room = pq; P.pos = Vector2(640, 580); var pn: String = ROOMS[pq].npc; shot_in = pn; Art.work_dev = 420.0
+		cam_pos = P.pos; cam.position = cam_for(P.pos); return
 	if shot.begins_with("mk_"):      # dev: --shot=mk_<alts|work|mix|bow|newt|crew|reed>
 		G.s.ch1_done = true; G.s.intro = true; G.s.hero_name = "Jon"; G.s.wx = 0; room = ""; G.s.day = 20; G.s.time = 11.0; G.s.gold = 2000; G.s.ore = 20; G.stone_add(100); npc_init(); var mq: String = shot.substr(3); P.pos = npc_pos("fenn") + Vector2(46, 10)
 		match mq:
@@ -2607,6 +2617,7 @@ func run_tests() -> void:
 	test_fortnight()
 	test_fests()
 	test_year()
+	test_poses()
 	test_make()
 	test_polish()
 	test_totems()
@@ -6459,6 +6470,40 @@ func test_make() -> void:      # v4.2: the jobs, the baits, and what comes of th
 		for r in [20.0, 32.0, 42.0]: for a in 12: P.pos = np + Vector2.from_angle(float(a) * TAU / 12.0) * r; if not got and not (vx_blocked(P.pos) if room == "fen" else out_blocked(P.pos)) and String(find_target().get("id", "")) == "mk:newt": got = true
 		if nw != "crew": check("newt: you can say hello (%s)" % nw, got); interact({"id": "mk:newt"})
 	G.fresh(); room = ""; mode = "play"; npc_init(); _build_solids()
+
+func test_poses() -> void:      # v4.4: nobody's ever drawn from an empty bit of a sheet
+	var blank := func(sheet: String, blk: int, n: int) -> String:
+		var im: Image = Art.tex("chars/%s.png" % sheet).get_image() if Art.tex("chars/%s.png" % sheet) != null else null
+		if im == null: return "no picture"
+		if im.is_compressed(): im.decompress()
+		if im.get_height() < (blk + 1) * 128: return "no such row"
+		for d in 4: for c in n:
+			if im.get_region(Rect2i(c * 32, blk * 128 + d * 32, 32, 32)).get_used_rect().size.x < 6: return "blank at %d,%d" % [d, c]
+		return ""
+	var bad: Array = []
+	for k in ACTS: if String(blank.call("hl_M200", int(ACTS[k][0]), int(ACTS[k][1]))) != "": bad.append(k)
+	check("poses: everything you do with your hands has art" + ("" if bad.is_empty() else str(bad)), bad.is_empty()); bad = []
+	for id in TRADE:
+		if id == "brann": continue
+		var b: String = blank.call(G.npc_sheet(id), int(TRADE[id][0]), int(TRADE[id][1])); if b != "" or not Art.has_row(G.npc_sheet(id), int(TRADE[id][0])): bad.append([id, b])
+	for id2 in G.NPCS:
+		var sh2: String = G.npc_sheet(id2)
+		for bk in 17:
+			if Art.has_row(sh2, bk) and String(blank.call(sh2, bk, 3)) != "": bad.append([id2, bk])
+	check("poses: nobody's given a pose they've no art for" + ("" if bad.is_empty() else str(bad)), bad.is_empty()); bad = []
+	for rk in ROOMS: if ROOMS[rk].has("npc") and not TRADE.has(String(ROOMS[rk].npc)): bad.append(rk)
+	check("poses: every shopkeeper has something to do" + ("" if bad.is_empty() else str(bad)), bad.is_empty()); bad = []
+	for st in [1, 2, 3]:
+		var seen_f := {}
+		for u in 20: seen_f[Art.swing_fr(10, float(u) / 20.0, st)] = true
+		bad.append(seen_f.keys().min()); bad.append(seen_f.keys().max())
+	check("poses: three different swings", bad == [1, 5, 6, 9, 1, 9])
+	# stroking: you turn to the animal
+	G.fresh(); G.s.intro = true; room = ""; mode = "play"; G.s.herd = [cow(5, 0, "Daisy")]; apos.clear(); sync_herd(); P.pos = apos[0].pos + Vector2(40, 0); P.face = Vector2.RIGHT; interact({"id": "an:0"})
+	check("poses: you turn to the animal", P.face.x < -0.9); act = {}; mode = "play"
+	# blacked out: down till you're carried home
+	wh = 1; w_inv = 0.0; w_block = false; w_roll = 0.0; Tr.instant = true; wild_hurt({"pos": P.pos + Vector2(30, 0), "k": "wisp", "hp": 5.0, "kb": Vector2.ZERO})
+	check("poses: blacked out, carried home, and on your feet again", w_down == 0.0 and P.pos.distance_to(HOUSE_DOOR) < 60.0 and wh == wmax())
 
 func test_year() -> void:      # v4.1: the wood, the tales, the white night, the letters
 	G.fresh(); G.s.intro = true; G.s.ch1_done = true; room = ""; mode = "play"; G.s.wx = 0; Tr.instant = true
