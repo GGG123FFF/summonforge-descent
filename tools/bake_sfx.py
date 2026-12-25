@@ -164,5 +164,26 @@ for n, lv in KEEP.items():
     if os.path.exists('%s/%s.ogg' % (OUT, n)):
         x = old(n)
         if abs(loud(x) - lv) > .7: save(n, x, lv, 4)
+# ---------------------------------------------------------------- v4.5: what a foe's about to do. Each kind has its own, so you can tell without looking
+CUE = HIT - 2
+growl = lambda f, d, hz, lo=90, hi=1500: bp(signal.sawtooth(2 * np.pi * np.cumsum(f * np.interp(T(d), [0, d * .7, d], [.85, 1.3, 1.1])) / SR) * (1 + .8 * np.sign(np.sin(2 * np.pi * hz * T(d)))), lo, hi) * np.interp(T(d), [0, d * .75, d], [.15, 1, 0])
+takes('foe_grunt', lambda i: mix((growl(J(135, 165), .34, J(26, 32)), .8, 0), (bp(noise(.30) * swell(.30, .2), 500, 2600), .35, 0)), CUE, 3)
+takes('foe_brute', lambda i: mix((growl(J(66, 78), .62, J(17, 20), 60, 900), 1.0, 0), (bp(noise(.6) * swell(.6, .4), 160, 1300), .5, 0), (thud(55, .25), .7, .02)), CUE + 1, 2)
+takes('foe_hound', lambda i: mix((growl(J(190, 220), .40, J(36, 42), 200, 2400), .9, 0), (bp(noise(.1) * dec(.1, .03), 900, 5000), .4, .32)), CUE, 2)
+takes('foe_bat', lambda i: mix((warble(J(2900, 3300), J(1900, 2200), .16, .06, 5), .8, 0), (warble(J(3300, 3700), J(2200, 2500), .15, .06, 5), .8, .13), (bp(noise(.3) * swell(.3, .12), 1500, 6000), .2, 0)), CUE - 2, 2)
+save('foe_eye', mix((warble(240, 760, .8, .03, 9), .9, 0), (warble(363, 1150, .8, .03, 9), .4, 0), (bp(noise(.8) * swell(.8, .6), 900, 4000), .12, 0)), CUE - 1)
+save('foe_wisp', mix(*[(ring([f, f * 2.01], [.16, .08], [1, .4], .4), .7, k * .11) for k, f in enumerate([620, 780, 930, 1170])]), CUE - 2)
+takes('foe_shield', lambda i: mix((clang(J(290, 330), .35), .5, 0), (bp(noise(.36) * swell(.36, .26), 1400, 6500) * (1 + .6 * np.sin(2 * np.pi * 47 * T(.36))), .5, .02)), CUE - 1, 2)
+takes('foe_miss', lambda i: mix((bp(noise(.26) * swell(.26, .09), 260, 2100), 1.0, 0), (pitch(load('Whoosh'), J(.72, .85)), .5, .01)), SOFT + 1, 2)
+takes('foe_rush', lambda i: mix(*[(thud(J(70, 95), .11), .9 - k * .08, k * .075) for k in range(6)], (bp(noise(.5) * swell(.5, .2), 200, 1600), .5, 0)), CUE, 2)
+save('foe_see', mix((growl(210, .11, 40, 200, 2600), .7, 0), (growl(300, .17, 40, 250, 3000), .9, .11)), CUE - 1)
+save('boss_wind', mix((roar(78, .75), 1.0, 0), (roar(117, .7), .5, .02), (bp(noise(.75) * swell(.75, .5), 150, 1700), .35, 0)), HIT)
+save('vent', mix((bp(noise(1.05) * swell(1.05, .95), 700, 5200) * (1 + .35 * np.sin(2 * np.pi * 21 * T(1.05))), .7, 0), (grains(1.0, 40, (500, 2400), .008), .4, 0)), SOFT)
+# ---------------------------------------------------------------- and the jobs people hand you
+takes('saw', lambda i: mix(*[(bp(noise(.19) * np.hanning(int(SR * .19)), 700 + 500 * (k % 2), 4600) * (1 + .7 * np.sign(np.sin(2 * np.pi * J(58, 66) * T(.19)))), .8, k * .23) for k in range(2)]), TOOL, 2)
+takes('knock', lambda i: mix((wood(J(150, 175)), 1.0, 0), (thud(J(95, 115), .14), .9, 0), (bp(load('Impact'), 120, 2200), .4, 0)), TOOL, 3)
+takes('anvil', lambda i: mix((clang(J(980, 1060), 1.3), .5, 0), (bp(noise(.02) * dec(.02, .004), 2000, 9000), .7, 0), (thud(150, .08), .5, 0)), TOOL, 3)
+takes('creak', lambda i: mix((grains(.5, 26, (300, 1500), .011), .8, 0), (bp(noise(.5) * swell(.5, .3), 180, 900) * (1 + .7 * np.sin(2 * np.pi * J(15, 19) * T(.5))), .35, 0)), SOFT + 1, 2)
+takes('glass', lambda i: ring([J(2050, 2250), J(3300, 3500), 5900], [.30, .20, .08], [1, .5, .2], .8), SOFT, 2)
 print('%-14s %6s %7s %7s' % ('sound', 'secs', 'peak', 'loud'))
 for n, d, p, l in REP: print('%-14s %6.2f %7.1f %7.1f' % (n, d, p, l))

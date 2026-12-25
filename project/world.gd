@@ -2618,6 +2618,7 @@ func run_tests() -> void:
 	test_fests()
 	test_year()
 	test_poses()
+	test_ears()
 	test_make()
 	test_polish()
 	test_totems()
@@ -6471,6 +6472,46 @@ func test_make() -> void:      # v4.2: the jobs, the baits, and what comes of th
 		if nw != "crew": check("newt: you can say hello (%s)" % nw, got); interact({"id": "mk:newt"})
 	G.fresh(); room = ""; mode = "play"; npc_init(); _build_solids()
 
+func test_ears() -> void:      # v4.5
+	G.fresh(); G.s.intro = true; G.s.ch1_done = true; mode = "play"; var bad: Array = []
+	for r in ROOMS:
+		room = r; P.pos = Vector2(640, 560); G.s.wx = 0; G.s.time = 12.0
+		var inside: bool = not OUT_ROOMS.has(r) and not ZONES.has(r) and not r in ["pass", "harbour", "isle", "skerry"]
+		if inside and (ground_kind() == "stone") != (String(ROOMS[r].fl) in STONE_FL): bad.append(r)
+		if inside and place_beds().has("amb_fire") != has_fire(r): bad.append(r)
+	check("ears: floors and fires sound like what's there " + str(bad), bad.is_empty())
+	var fl := func(r: String) -> String: room = r; return ground_kind()
+	check("ears: Marta's bricks are bricks, and the guild's boards are boards", fl.call("market") == "stone" and fl.call("hm_marta") == "stone" and fl.call("guild") == "wood"); room = ""
+	check("ears: the inn's fire crackles and Fenn's doesn't exist", has_fire("inn") and not has_fire("hm_fenn"))
+	var ws := func(r: String) -> String: Sfx.played.clear(); way_sound(r); return "" if Sfx.played.is_empty() else String(Sfx.played.keys()[0])
+	check("ears: a door, some steps, and a wood with neither", ws.call("market") == "door" and ws.call("cellar") == "stairs" and ws.call("glade") == "" and ws.call("harbour") == "")
+	bad = []; var jobs: Array = OAK_HAND.duplicate()
+	for sid in St.STORIES: for sg in St.STORIES[sid].stages:
+		if sg.has("hand"): jobs.append(sg.hand)
+		if sg.has("work"): jobs.append(sg.work)
+		for al in sg.get("alts", []): if al.has("work"): jobs.append(al.work)
+	for j in jobs: if not Sfx.has(String(JOB_SAYS.get(String(j.do).to_upper(), "?"))): bad.append(j.do)
+	check("ears: all %d jobs have a sound of their own %s" % [jobs.size(), str(bad)], bad.is_empty() and jobs.size() > 12)
+func ears() -> void:      # dev: world.tscn -- --ears: what's underfoot, all round and playing in every place
+	G.fresh(); G.s.intro = true; G.s.ch1_done = true; G.s.day = 5; G.s.time = 12.0; G.s.wx = 0; mode = "play"
+	var bd := func() -> String:
+		var o: PackedStringArray = []; var b: Dictionary = place_beds()
+		for k in b: if float(b[k]) > -19.0: o.append("%s %d" % [String(k).trim_prefix("amb_"), int(b[k])])
+		return ", ".join(o)
+	for r in ROOMS:
+		room = r; P.pos = Vector2(640, 560); G.s.time = 12.0; var d: String = bd.call(); G.s.time = 22.0; var n: String = bd.call(); G.s.wx = 1; var w: String = bd.call(); G.s.wx = 0
+		var fires: Array = []
+		for pr in room_pieces(r): if "fire" in String(pr[0]) or "stove" in String(pr[0]) or "braz" in String(pr[0]) or "hearth" in String(pr[0]) or "torch" in String(pr[0]): fires.append(pr[0])
+		print("EAR %-11s fl=%-9s step=%-6s day[%s] night[%s] rain[%s] mus=%s %s" % [r, ROOMS[r].get("fl", "-"), ground_kind(), d, n, w, "yes" if ROOM_MUSIC.has(r) else "DEFAULT", fires if not fires.is_empty() else ""])
+	room = ""; G.s.time = 12.0
+	var seen_a := {}
+	for y in range(100, 7000, 100): for x in range(100, 9000, 100):
+		P.pos = Vector2(x, y); var a: String = area_of(P.pos); if out_blocked(P.pos): continue
+		var k2: String = "%s | %s | %s" % [a, ground_kind(), bd.call()]
+		if not seen_a.has(k2): seen_a[k2] = [0, P.pos]
+		seen_a[k2][0] += 1
+	var ks: Array = seen_a.keys(); ks.sort()
+	for k3 in ks: if seen_a[k3][0] > 14: print("OUT %s  x%d %s" % [k3, seen_a[k3][0], seen_a[k3][1]])
 func test_poses() -> void:      # v4.4: nobody's ever drawn from an empty bit of a sheet
 	var blank := func(sheet: String, blk: int, n: int) -> String:
 		var im: Image = Art.tex("chars/%s.png" % sheet).get_image() if Art.tex("chars/%s.png" % sheet) != null else null

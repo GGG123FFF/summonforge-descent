@@ -1428,11 +1428,11 @@ func hurt_enemy(e: Dictionary, dmg: float, kb: float, from: Vector2, dot: bool =
 		# Zelda-style: interrupt the tell and the foe staggers
 		if e.type == "boss": e["stag_at"] = arm_clock
 		e.st = "stun"; e.t = 0.7; dmg *= 1.5
-		ftext(e.pos + Vector2(0, -40), "Stagger!", Color("ffe08a")); hit_stop(0.07)
+		ftext(e.pos + Vector2(0, -40), "Stagger!", Color("ffe08a")); hit_stop(0.07); Sfx.play("parry", -9.0)
 	elif e.st == "stun":
 		pass
 	if e.get("doze", false):
-		e.doze = false; ftext(e.pos + Vector2(0, -60), "!", Color("ffe08a"))
+		e.doze = false; ftext(e.pos + Vector2(0, -60), "!", Color("ffe08a")); foe_sfx("foe_see", e.pos, -3.0)
 	e.hp -= dmg
 	e.hurt = 0.15
 	if not dot:
@@ -1497,7 +1497,7 @@ func hurt_player(dmg: int, src: Vector2, e: Variant = null) -> void:
 	hit_stop(0.05)
 	ftext(P.pos + Vector2(0, -50), "-%d" % dmg, Color("ff5a50"), 20)
 	if P.hp <= 0:
-		P.hp = 0; state = "dead"; down_at = float(Time.get_ticks_msec()); say("Down you go.", 1.2)
+		P.hp = 0; state = "dead"; down_at = float(Time.get_ticks_msec()); say("Down you go.", 1.2); Sfx.soon("over", 0.3, -4.0)
 		if fmode != "": end_fight(false)
 
 # ---------------------------------------------------------------- player actions
@@ -2023,6 +2023,8 @@ func enemy_tick(dt: float) -> void:
 		e.slow -= dt
 		e.cd -= dt
 		e.chg = float(e.get("chg", 0.0)) - dt
+		# a guardian goes on counting to its next big move while it trades blows with you (v4.5: it only used to count while it was walking, so if you stood close you hardly saw one)
+		if e.type == "boss" and e.st in ["wind", "recover", "stun"]: e.mv = float(e.get("mv", 2.2)) - dt * MOVE_RATE
 		e.pos += e.kb * dt
 		e.kb = e.kb.move_toward(Vector2.ZERO, 700.0 * dt)
 		e.pos = e.pos.clamp(ARENA.position + Vector2(e.r, e.r), ARENA.end - Vector2(e.r, e.r))
@@ -2034,9 +2036,10 @@ func enemy_tick(dt: float) -> void:
 		e.face = to.normalized() if e.type != "shield" else Vector2.from_angle(rotate_toward(e.face.angle(), to.angle(), 1.7 * dt))   # a shield comes round slowly: that's the way past it
 		if e.get("doze", false):
 			if dist < 230.0 and los(e.pos, P.pos):
-				e.doze = false; ftext(e.pos + Vector2(0, -50), "!", Color("ffe08a"))
+				e.doze = false; ftext(e.pos + Vector2(0, -50), "!", Color("ffe08a")); foe_sfx("foe_see", e.pos, -3.0)
 			continue
 		meet(e, dist)
+		foe_says(e)
 		if not e.rt and e.type in ["grunt", "archer"] and e.hp < e.maxhp * 0.35 and e.st == "chase":
 			e.rt = true
 			if rng.randf() < 0.45:
@@ -2061,7 +2064,7 @@ func enemy_tick(dt: float) -> void:
 				var np2: Vector2 = e.pos + e.cdir * float(e.get("cs", 400.0)) * dt
 				var bad: bool = not ARENA.grow(-e.r).has_point(np2) or prop_hit(np2, e.r) or (gen_on and tile_wall(tile_of(np2 + e.cdir * e.r).x, tile_of(np2 + e.cdir * e.r).y))
 				if bad:
-					e.st = "stun"; e.t = 1.4; ftext(e.pos + Vector2(0, -60), "Dazed!", Color("ffe08a")); hit_stop(0.06)
+					e.st = "stun"; e.t = 1.4; ftext(e.pos + Vector2(0, -60), "Dazed!", Color("ffe08a")); hit_stop(0.06); foe_sfx("slam", e.pos, -5.0)
 				else:
 					e.pos = np2
 					if not e.hit and dist < e.r + 18.0:
@@ -2136,6 +2139,19 @@ func enemy_tick(dt: float) -> void:
 				if d.length() < m and d.length() > 0.01:
 					e.pos += d.normalized() * (m - d.length()) * 0.5
 
+# ---- what you can hear coming (v4.5). Each kind has a sound of its own for what it's about to do, quieter the further off it is.
+# It's read off the change of state, so a new move is heard as long as it goes through "wind", "chargewind" or "cast"
+const FOE_CUE := {"grunt": "foe_grunt", "archer": "bow_draw", "brute": "foe_brute", "bat": "foe_bat", "hound": "foe_hound", "eye": "foe_eye", "wisp": "foe_wisp", "shield": "foe_shield", "boss": "boss_wind"}
+func foe_sfx(id: String, at: Vector2, db: float = 0.0) -> void:
+	var d: float = at.distance_to(P.pos)
+	if d < 720.0: Sfx.play(id, db - maxf(0.0, d - 90.0) / 45.0, 0.06)
+func foe_says(e: Dictionary) -> void:
+	var was: String = String(e.get("st0", "chase")); var now: String = String(e.st); e["st0"] = now
+	if now == was: return
+	match now:
+		"wind", "chargewind", "cast": foe_sfx(FOE_CUE.get(String(e.type), "foe_grunt"), e.pos, 5.0 if e.type == "archer" else 0.0)
+		"charge": foe_sfx("foe_rush", e.pos)
+
 func fire_attack(e: Dictionary, T: Dictionary) -> void:
 	if e.type == "archer":
 		var lead: Vector2 = P.pos + hero_v * (e.pos.distance_to(P.pos) / 340.0) * 0.8
@@ -2148,6 +2164,7 @@ func fire_attack(e: Dictionary, T: Dictionary) -> void:
 	var to: Vector2 = P.pos - e.pos
 	if to.length() <= T.reach + e.r + 22.0 and (e.type != "shield" or e.face.dot(to.normalized()) > 0.1):
 		hurt_player(T.dmg, e.pos, e)
+	else: foe_sfx("foe_miss", e.pos)
 	fx.append({"k": "arc", "pos": e.pos, "a": e.face.angle(), "half": 0.9, "r": T.reach + e.r, "t": 0.0, "max": 0.15, "col": Color("ff8a6a")})
 
 func proj_tick(dt: float) -> void:
@@ -3597,6 +3614,7 @@ func run_tests() -> void:
 	check("feel: the heart art draws (28-point outline)", Art.heart_pts(Vector2.ZERO, 10.0).size() == 28)
 	check("feel: monsters stand on their feet (the slime's empty rows are measured)", Art.mon_foot("tf_slime_green", Art.tex("mon/tf_slime_green.png"), 32, 32, 4) == 11)
 	await test_arms()
+	test_cues()
 	test_depths()
 	G.fresh(); _reset()
 
@@ -3783,7 +3801,7 @@ func zone_tick(dt: float) -> void:
 	for v in vents:
 		if vent_hush > 0.0 or floor_clear or v.pos.distance_to(P.pos) > 460.0: continue
 		v.t -= dt
-		if v.t <= 0.0: v.t = 4.4; zone_add(v.pos, 54.0, 1.1, 1, VENT_COL[((ffloor - 1) / 5) % 8], true)
+		if v.t <= 0.0: v.t = 4.4; zone_add(v.pos, 54.0, 1.1, 1, VENT_COL[((ffloor - 1) / 5) % 8], true); foe_sfx("vent", v.pos)
 	for z in zones:
 		z.t += dt
 		if z.t < z.max: continue
@@ -3817,6 +3835,7 @@ func draw_foe_marks(e: Dictionary) -> void:
 const MOVES := [["dash", "quake"], ["fan", "marks"], ["line", "call"], ["quake", "marks", "dash"], ["ring", "dash", "line"], ["marks", "ring", "fan"], ["blink", "fan", "call"], ["blink", "ring", "quake", "fan"]]
 const LAND_MOVES := [["ring", "dash"], ["line", "dash"], ["quake", "call"], ["marks", "dash"], ["fan", "quake"]]
 const MOVE_SAY := {"quake": "Get clear!", "fan": "Loosing!", "ring": "Find the gap!", "marks": "Watch the floor!", "line": "Step aside!", "call": "Calling!", "blink": "Behind you!"}
+var MOVE_RATE := 1.0
 const MOVE_T := {"quake": 1.1, "fan": 0.7, "ring": 0.9, "marks": 0.6, "line": 0.5, "call": 0.9, "blink": 0.55}
 func boss_moves() -> Array:
 	if fmode == "descent": return MOVES[clampi(ffloor / 5 - 1, 0, 7)] if ffloor <= 40 else MOVES[posmod(ffloor / 5 - 1, 8)]
@@ -3830,7 +3849,9 @@ func boss_think(e: Dictionary, dt: float, dist: float) -> bool:
 	var i: int = int(e.get("mi", 0)); e["mi"] = i + 1
 	boss_move(e, ms[i % ms.size()]); return true
 
+var mv_n := 0      # how many big moves this fight
 func boss_move(e: Dictionary, m: String) -> void:
+	mv_n += 1
 	var c: Color = EL_COL[e.el]
 	e.mv = rng.randf_range(3.2, 4.4) * (0.7 if e.hp < e.maxhp * 0.5 else 1.0); e["mk"] = m; e.dodged = false
 	if m == "dash":
@@ -3860,7 +3881,7 @@ func boss_move_end(e: Dictionary) -> void:
 			var kinds: Array = ROSTER[((ffloor - 1) / 5) % 8] if fmode == "descent" else ["grunt"]
 			if enemies.size() < 5: for k in 2: var n: Dictionary = spawn(kinds[k % kinds.size()], boss_spot(e.pos + Vector2(90 - 180 * k, 20))); n.doze = false; burst(n.pos, Color("d8b0ff"), 10)
 		"blink":
-			burst(e.pos, EL_COL[e.el], 14)
+			Sfx.play("magic", -6.0); burst(e.pos, EL_COL[e.el], 14)
 			var to: Vector2 = boss_spot(P.pos - P.face * 95.0)
 			if not prop_hit(to, e.r) and not (gen_on and tile_wall(tile_of(to).x, tile_of(to).y)): e.pos = to
 			burst(e.pos, EL_COL[e.el], 14); e.st = "wind"; e.t = 0.6; e.dodged = false
@@ -3875,7 +3896,7 @@ func sim_floor(fl: int, ti: int, sd: int, boss: bool = false) -> Array:
 	state = "play"; lock = null; wave = 99; elem = sd % 4; tc_t = 0.0; P.maxhp = 9999; P.hp = 9999; P.pos = ARENA.get_center(); P.vel = Vector2.ZERO
 	for k in ["wind", "cd", "combo_t", "invul", "flurry", "spin_cd", "roll_t", "roll_cd"]: P[k] = 0.0
 	P.swing_step = 0; hitstop = 0.0
-	var plan: Array = ["boss"] if boss else fight_plan()
+	mv_n = 0; var plan: Array = ["boss"] if boss else fight_plan()
 	if not boss: for k in mini(1 + fl / 4, 4): plan.append(roster(["grunt" if k % 2 == 0 else "archer"])[0])
 	var t := 0.0; var lost := 0.0; var dt := 1.0 / 60.0; var next := 0
 	while t < 180.0:
@@ -3901,19 +3922,20 @@ func sim_floor(fl: int, ti: int, sd: int, boss: bool = false) -> Array:
 		player_tick(dt); enemy_tick(dt); proj_tick(dt); zone_tick(dt); enemies = enemies.filter(func(e): return e.hp > 0.0)
 		if P.hp < h0: lost += h0 - P.hp
 		t += dt + hitstop; hitstop = 0.0; state = "play"; P.hp = minf(P.hp, 9999)
-	return [t, lost]
+	return [t, lost, mv_n]
 
 func sim_table() -> void:
 	var keep: Dictionary = G.s.duplicate(true); G.fresh()
-	for old in [true, false]:
+	for ag in OS.get_cmdline_user_args(): if ag.begins_with("--rate="): MOVE_RATE = float(ag.substr(7))
+	for old in ([false] if "--guardians" in OS.get_cmdline_user_args() else [true, false]):
 		sim_old = old
-		for boss in [false, true]:
+		for boss in ([true] if "--guardians" in OS.get_cmdline_user_args() else [false, true]):
 			for fl in ([5, 10, 15, 20, 25, 30, 35, 40] if boss else [3, 8, 13, 18, 23, 28, 33, 38]):
 				var row := ""
 				for ti in 4:
-					var a := 0.0; var b := 0.0
-					for sd in 12: var q: Array = sim_floor(fl, ti, sd, boss); a += q[0]; b += q[1]
-					row += "   %5.1fs %4.1f" % [a / 12.0, b / 12.0]
+					var a := 0.0; var b := 0.0; var c := 0.0
+					for sd in 12: var q: Array = sim_floor(fl, ti, sd, boss); a += q[0]; b += q[1]; c += q[2]
+					row += "   %5.1fs %4.1f %s" % [a / 12.0, b / 12.0, ("(%.1f moves)" % (c / 12.0)) if boss else ""]
 				print("FIGHT %s %s %2d %s" % ["old" if old else "new", "guardian" if boss else "floor", fl, row])
 	sim_old = false; G.s = keep
 
@@ -3922,6 +3944,17 @@ func tot_setup(i: int) -> Dictionary:
 	G.s.totem = i; G.start_fight("descent", 3); _reset(); enemies.clear(); projs.clear(); G.fight["mod"] = ""; state = "play"; elem = 2
 	spawn("grunt", P.pos + Vector2(80, 0)); var e: Dictionary = enemies[enemies.size() - 1]; e.hp = 200.0; e.maxhp = 200.0; e.el = 2; e["doze"] = false; hitstop = 0.0
 	return e
+func test_cues() -> void:      # v4.5: you can hear it coming
+	G.fresh(); _reset(); enemies.clear(); projs.clear(); state = "play"; wave = 99; var bad: Array = []
+	for k in TYPES: if not FOE_CUE.has(k) or not Sfx.has(FOE_CUE[k]): bad.append(k)
+	check("cues: every kind of foe has one " + str(bad), bad.is_empty())
+	var e: Dictionary = spawn("grunt", P.pos + Vector2(60, 0)); e.doze = false; e.st = "chase"; e["st0"] = "chase"
+	Sfx.played.clear(); foe_says(e); var none: bool = Sfx.played.is_empty(); e.st = "wind"; foe_says(e); foe_says(e); foe_says(e)
+	check("cues: once, as it starts to wind up", none and int(Sfx.played.get("foe_grunt", 0)) == 1)
+	Sfx.played.clear(); e.st = "chase"; e.pos = P.pos + Vector2(900, 0); foe_says(e); e.st = "wind"; foe_says(e); check("cues: not from the far end of the floor", Sfx.played.is_empty())
+	Sfx.played.clear(); e.pos = P.pos + Vector2(200, 0); e.face = Vector2.LEFT; P.invul = 0.0; fire_attack(e, TYPES.grunt); check("cues: a swing that misses goes past you", int(Sfx.played.get("foe_miss", 0)) == 1 and int(Sfx.played.get("hurt", 0)) == 0)
+	enemies.clear()
+
 func test_depths() -> void:
 	var keep: Dictionary = G.s.duplicate(true); G.s["vows"] = []
 	var foe := func(k: String, at: Vector2) -> Dictionary:
@@ -3963,6 +3996,11 @@ func test_depths() -> void:
 	var leapt := false
 	for i in 120: enemy_tick(1.0 / 60.0); leapt = leapt or ho.st == "charge"; hitstop = 0.0
 	check("hound: circles, then leaps", leapt and P.hp < 8)
+	# stood toe to toe, it still does its big moves
+	G.start_fight("descent", 40); fmode = "descent"; ffloor = 40; enemies.clear(); zones.clear(); projs.clear(); P.pos = Vector2(640, 360)
+	var bt: Dictionary = foe.call("boss", Vector2(720, 360)); bt["mv"] = 0.0; mv_n = 0
+	for i in 1800: P.pos = (bt.pos + Vector2(-70, 0)).clamp(ARENA.position + Vector2(30, 30), ARENA.end - Vector2(30, 30)); P.hp = 12; P.invul = 9.0; enemy_tick(1.0 / 60.0); zone_tick(1.0 / 60.0); hitstop = 0.0
+	check("guardian: thirty seconds nose to nose, and %d big moves" % mv_n, mv_n >= 5)
 	# guardians
 	check("guardians: eight of them, no two with the same moves", MOVES.size() == 8 and range(8).all(func(a): return range(8).all(func(b): return a == b or MOVES[a] != MOVES[b])))
 	for fl in [5, 10, 15, 20, 25, 30, 35, 40]:

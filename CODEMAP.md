@@ -544,3 +544,10 @@ Not ported yet (export skips them): Terrain (tr_*) and Set traps (set_*), the Va
 - Villagers: `TRADE` is what each shopkeeper does while you're more than 118 px off (`draw_worker` > `Art.worker`). `Art.SOME_ROWS` says which sheets lack which rows; `test_poses` checks it against the pictures.
 - `python3 -I tools/bake_work.py project/art/chars` gives Marta, Wick, Tolly and Ashe rows 6, 10, 14 and 15: the farmer's body in their colours with their own head. `bake_folk.py` now keeps every row for the straw hats. Brann has no matching body: he stands, and the hammer moves.
 - Pictures: `--shot=po_<smith|healer|museum|stable|market|elder|glade|guild|harbour|fish|petl|petr|oak|wild|down>`; combat `--fl=1 --foes --tot=0-3 --pose=<s1|s2|s3|spear|hammer|hurt|down>:<0-9>`.
+
+## v4.5: you can hear it coming
+- **Foes**: `foe_says(e)` (combat.gd) plays `FOE_CUE[type]` once when a foe's state changes to wind, chargewind or cast, and `foe_rush` when a charge goes off. `foe_sfx(id, at, db)` fades with distance and is silent past 720 px. A new kind of foe needs a row in `FOE_CUE` (`test_cues` checks). Also: `foe_see` when one wakes, `foe_miss` when a swing goes past you, `vent` a second before a vent bursts.
+- **Guardians**: `mv`, the count to the next big move, now runs during wind, recover and stun too (`MOVE_RATE`). It used to run only in chase, so close up you saw about one a fight. `--fights --guardians [--rate=N]` prints seconds, half hearts and moves per fight.
+- **Places** (world_ear.gd): stone or boards comes from `ROOMS[r].fl` (`STONE_FL`); a fire from a `fu_fire` or `fu_stove` in the room (`has_fire`, plus `FIRE_ROOMS` for fires in the picture). `way_sound(r)`: a door, steps for a cave, nothing for a wood or a beach.
+- **Jobs**: `JOB_SAYS` (world_tale.gd) is keyed by the job's title. A new `hand` or `work` needs a row (`test_ears` checks).
+- `world.tscn -- --ears` prints what's underfoot, all round and playing in every place. New sounds are at the end of tools/bake_sfx.py: `python3 -I tools/bake_sfx.py <wavs> project/art/sfx foe_ vent` bakes only those.

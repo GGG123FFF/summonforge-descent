@@ -777,6 +777,7 @@ func _ready() -> void:
 		return
 	for wk0 in a: if wk0.begins_with("--walkmask="): call("run_walkmask", wk0.substr(11)); get_tree().quit(0); return      # dev: where you can stand, a picture per place
 	if "--fortnight" in a: for fst in 3: print("\nA new player, style %d" % fst); call("fortnight", fst)
+	if "--ears" in a: call("ears"); get_tree().quit(0); return
 	if "--year" in a: call("fortnight", 3, 112 if "--two" in a else 56)
 	if "--fortnight" in a or "--year" in a: get_tree().quit(0); return
 	if "--measure" in a:
@@ -2135,16 +2136,17 @@ func wild_tick(dt: float) -> void:
 				var td: Vector2 = m.tgt - m.pos
 				if td.length() > 6.0:
 					m.face = td.normalized(); wild_step(m, m.face, 38.0, dt)
-				if dist < 230.0 and puzzle.is_empty() and w_inv < 1.5: m.st = "chase"
+				if dist < 230.0 and puzzle.is_empty() and w_inv < 1.5: m.st = "chase"; Sfx.play("foe_see", -6.0)
 			"chase":
 				m.face = d.normalized() if dist > 0.01 else m.face
 				wild_step(m, m.face, 92.0 * (1.0 if not flying else 0.7), dt)
 				if dist > 430.0 or not puzzle.is_empty(): m.st = "roam"
-				elif dist < 46.0: m.st = "wind"; m.t = W_WIND
+				elif dist < 46.0: m.st = "wind"; m.t = W_WIND; Sfx.play("foe_grunt", -2.0)
 			"wind":
 				m.t -= dt
 				if m.t <= 0.0:
 					if dist < 64.0 and w_inv <= 0.0: wild_hurt(m)
+					else: Sfx.play("foe_miss", -4.0)
 					if m.st == "wind": m.st = "rec"; m.t = 0.8
 			"rec":
 				m.t -= dt
@@ -3094,7 +3096,7 @@ func enter_room(r: String) -> void:
 		if is_rest_day(String(ROOMS[r].npc)): toast("%s has the day off. Back tomorrow." % SHOP_NPC_NAME[r], 2.5)
 		else: toast("%s has closed up for the night. Back by %s." % [SHOP_NPC_NAME[r], hfmt(SHOP_HOURS[r].x)], 2.5)
 		return
-	Sfx.play("door")
+	way_sound(r)
 	travel(enter_room_now.bind(r), String(ROOM_WIPE.get(r, "fade")))
 
 func enter_room_now(r: String) -> void:
@@ -3118,7 +3120,9 @@ func enter_room_now(r: String) -> void:
 	vx_scene_enter(r)
 	autosave()
 
+func way_sound(_r: String) -> void: pass      # world_ear.gd
 func leave_room() -> void:
+	way_sound(room)
 	travel(leave_room_now, {"up": "down", "left": "right", "right": "left", "down": "up"}.get(String(ROOM_WIPE.get(room, "")), "fade"))
 
 func leave_room_now() -> void:
@@ -7121,12 +7125,15 @@ func draw_npc_bubbles(f: Font) -> void:
 
 # v4.4: what each of them does with their hands when there's nobody to talk to: [row, frames, which way]
 const TRADE := {"brann": [5, 6, Vector2.LEFT], "marta": [6, 6, Vector2.DOWN], "wick": [15, 4, Vector2.DOWN], "ashe": [15, 4, Vector2.DOWN], "wren": [8, 8, Vector2.RIGHT], "fenn": [13, 4, Vector2.DOWN], "bree": [14, 3, Vector2.RIGHT], "odo": [12, 4, Vector2.RIGHT], "pip": [15, 4, Vector2.DOWN]}
+var brann_fr := -1      # so the anvil rings once a blow
 func draw_worker(id: String, feet: Vector2, tms: float) -> void:
 	var sh: String = G.npc_sheet(id); var d: float = P.pos.distance_to(feet)
 	if not TRADE.has(id) or d < 118.0 or mode != "play":      # you've come over: they stop, and look at you
 		Art.person(self, sh, feet, (P.pos - feet).normalized() if d < 118.0 else Vector2.DOWN, false, tms); return
 	var fr: int = Art.worker(self, sh, feet, TRADE[id][2], int(TRADE[id][0]), int(TRADE[id][1]), tms, float(id.length()))
 	if id == "brann" and fr >= 0:
+		if fr == 4 and brann_fr != 4: Sfx.play("anvil", -9.0 - d / 60.0, 0.04)
+		brann_fr = fr
 		var u: float = clampf(float(fr) / 4.0, 0.0, 1.0); Art.hand_weapon(self, "hammer", feet + Vector2(-8, -22), -PI * 0.5 - 1.7 * u, 0.0, 0.62)
 		if fr == 4: for i in 5: draw_rect(Rect2(feet + Vector2(-40.0 + 5.0 * float(i) * (1.0 if i % 2 == 0 else -1.0), -16.0 - 6.0 * float(i % 3)), Vector2(3, 3)), Color("ffd070"))
 

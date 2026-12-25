@@ -186,13 +186,16 @@ func hand_next() -> void:
 	St.rec(id)["t0"] = int(G.s.day) - int(St.stage(id).days); var out: Array = St.refresh(); G.save(); Sfx.play("levelup", -3.0)
 	tell([["", String(hand.h.fin)]], func(): if not out.is_empty(): toast(String(out[0]), 5.0))
 	hand = {}
+# what each job sounds like when you get it right (v4.5: they all used to be a pick on a rock, the oak included)
+const JOB_SAYS := {"SPLIT THE OAK": "chop", "CAULKING THE SEAMS": "knock", "DRIVING THE PEGS": "knock", "HOLDING THE POST": "knock", "CUTTING THE LETTERS": "rock", "SETTING THE STONES": "rock", "FINDING THE NOTE": "anvil",
+	"HAULING THE LINES": "creak", "ON THE PULLEY": "creak", "ON THE ROPES": "creak", "PLAITING THE ROPE": "creak", "PASSING UP THE GLASS": "glass", "SAWING THE RAILS": "saw", "TREADING THE CLAY": "step_wet"}
 func hand_go() -> void:
 	fs = {"fair": true, "ev": "hand", "phase": "reel", "t": 0.0, "need": 1, "got": 0, "round": 0, "cur": 0.0, "zone": rng.randf_range(0.25, 0.75), "zw": 0.30, "fish": "", "sea": false}
 	mode = "fish"
 func fair_press() -> void:
 	if String(fs.get("ev", "")) != "hand": super(); return
 	if absf(float(fs.cur) - float(fs.zone)) <= float(fs.zw) * 0.5:
-		fs = {}; mode = "play"; Sfx.play("rock", -4.0); hand["k"] = int(hand.k) + 1; hand_next()
+		fs = {}; mode = "play"; Sfx.play(String(JOB_SAYS.get(String(hand.h.do).to_upper(), "knock")), -2.0); hand["k"] = int(hand.k) + 1; hand_next()
 	else: Sfx.play("cancel"); fs.zone = rng.randf_range(0.2, 0.8); fs.t = 0.0; fs.zw = minf(0.5, float(fs.zw) + 0.05)
 func fish_end(msg: String = "") -> void:
 	if String(fs.get("ev", "")) != "hand": super("You leave it there." if fs.get("fair", false) else msg); return

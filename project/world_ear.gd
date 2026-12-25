@@ -2,8 +2,8 @@ extends "res://world_shed.gd"
 # ---------------------------------------------------------------- what you can hear (v1.7)
 # Three questions, each answered in one place: what are your feet on (ground_kind), what's going on round you (place_beds),
 # and what did that tool just hit (tool_sound). The sounds themselves are made by tools/bake_sfx.py and played by sfx.gd.
-const STONE_ROOMS := ["smith", "cellar", "camp", "vault", "carvers", "noon", "dome", "choir", "tmhall", "fallcave", "seacave", "healer", "harthall"]
-const FIRE_ROOMS := ["smith", "elder", "house", "camp", "dome", "hm_tolly", "hm_marta", "hm_wren", "hm_fenn", "hm_bree", "hm_brann", "hm_wick", "hm_pip", "hm_odo"]
+const STONE_FL := ["ci_stone", "ci_sbrick", "ci_brick"]      # ROOMS[r].fl: the floors that ring. Read off the room, so a new one can't be forgotten (v4.5)
+const FIRE_ROOMS := ["camp", "dome"]      # fires in the picture. Anywhere else, it's whether there's a fu_fire or a fu_stove standing in it
 const CAVE_ROOMS := ["cellar", "camp", "vault", "carvers", "noon", "choir", "tmhall", "fallcave", "seacave", "harthall"]
 const ANIMAL_SAYS := {"hen": "hen", "duck": "duck", "sheep": "sheep", "goat": "sheep", "pig": "pig", "cow": "cow", "highland": "cow"}
 var ear_t := 0.0
@@ -35,7 +35,13 @@ func ground_kind() -> String:
 		"hart": return hart_floor(p)
 		"glade", "orchard", "pasture": return "snow" if snow else "grass"
 		"fen": return fen_floor(p)
-	return "stone" if STONE_ROOMS.has(room) else "wood"
+	return "stone" if String(ROOMS[room].get("fl", "")) in STONE_FL else "wood"
+
+func has_fire(r: String) -> bool: return FIRE_ROOMS.has(r) or room_pieces(r).any(func(a): return String(a[0]) in ["fu_fire", "fu_stove"])
+# going in or out: a door if it's got one, steps down if it's a cave, and nothing at all for a wood or a beach
+func way_sound(r: String) -> void:
+	if CAVE_ROOMS.has(r): Sfx.play("stairs", -4.0)
+	elif not (OUT_ROOMS.has(r) or ZONES.has(r) or r in ["pass", "harbour", "isle", "skerry"]): Sfx.play("door")
 
 func foot_sound() -> void: Sfx.play("step_" + ground_kind(), 0.0 if mounted < 0 else 3.0, 0.08)
 
@@ -58,7 +64,7 @@ func place_beds() -> Dictionary:
 		elif dark: b["amb_night"] = db
 		else: b["amb_day"] = db
 	if inside:
-		if FIRE_ROOMS.has(room): b["amb_fire"] = -2.0
+		if has_fire(room): b["amb_fire"] = -2.0
 		if CAVE_ROOMS.has(room): b["amb_cave"] = 0.0
 		elif wx == 1 or wx == 2: b["amb_rain_in"] = 0.0 if wx == 1 else 3.0
 		if room in ["boathouse", "seacave", "fallcave"]: b["amb_river"] = -6.0
