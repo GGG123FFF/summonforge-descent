@@ -2734,6 +2734,7 @@ func draw_enemy(e: Dictionary) -> void:
 			"charge": stt = "hit"
 			"recover": stt = "hit" if e.t > 0.2 else "idle"; prog = clampf((0.5 - e.t) / 0.3, 0.0, 0.99)
 			"stun": stt = "stun"
+		if e.type == "eye": stt = "idle" if stt == "hit" else stt; prog *= 0.6      # its sheet shoots a beam sideways, and what it does is burst the ground: don't show a thing that isn't coming
 		var tint := Color(2.2, 2.2, 2.2) if e.hurt > 0.0 else foe_tint(e)      # their sheets are drawn very dark
 		drew = Art.mon(self, mon_key(e), e.pos + Vector2(0, e.r * 0.8 - foe_lift(e)), e.face.x, stt, prog, float(Time.get_ticks_msec()) + e.pos.x * 3.0, tint, foe_size(e), RIMC.get(dg_key(), RIM0) if fmode == "descent" else RIM0)
 	if not drew:
