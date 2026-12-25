@@ -527,3 +527,12 @@ Not ported yet (export skips them): Terrain (tr_*) and Set traps (set_*), the Va
 - Still plain on purpose: the last of the planking (seat), hanging the bell, and Tolly's boat (sheet). They're followed by something.
 - `only_story(id)` in the tests puts every other storyline away first.
 - Pictures: `--shot=mk_<alts|work|mix|bow|newt|crew|reed>`.
+
+## v4.3: foes you can see, and that swing
+- **Monster sheets**: `mon/<key>.png` is five kinds of row (walk, idle, hurt, die, attack). The `tr_` ones have FOUR facings of each, so a row is `blk * up` (`up` in mon.json; 4 or 1). Until now they were read as one, so everybody in the Descent stood still through a wind-up and sixteen of them went blank at the end of it.
+- `Art.mon` states: walk, idle, wind (up to the blow), hit (the blow onwards), stun, die. `hit` in mon.json is the frame the blow lands on. `draw_enemy` picks them; a death is an fx of kind "die".
+- `python3 -I tools/bake_foe_rims.py project/art` after adding or changing a sheet: bakes the light edge `mon/rim_<key>.png` (stronger for darker creatures) and writes `up` and `hit` (`BLOW` holds the ones set by eye). The edge's colour by realm is `RIMC` in combat.gd.
+- `Art.glow(ci, at, r, colour, alpha)` is the one soft light. Don't stack circles for it: this is one picture instead of nine shapes.
+- Measuring: `combat.tscn -- --fl=N --foes --contrast [--anim=wind|hit|die]` prints how far each foe stands off the floor behind it (lightness ratio, colour distance) and saves shot.png. Under 1.35 and under 0.16 is one you'd lose on a small screen. `--perf --perfzone=a,b` takes a list, and has the festival, white night and inn scenes.
+- `--year --two` lives two years. Season mornings have other lines from year two (`turn_line`); `year_scene` is the morning you've been there a year.
+- Timing bars name the button in your hand: write "press Interact" in the text and `draw_timing` swaps it.

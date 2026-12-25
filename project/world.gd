@@ -108,6 +108,7 @@ func _setup_shot() -> void:
 			"newt": G.s["pk"] = {"newt": "stay"}; St.st()["lamps"] = {"st": 5, "t0": 1, "n": 0, "done": true}; P.pos = QUAY_HALL + Vector2(150, 50)
 			"crew": G.s["pk"] = {"newt": "crew"}; St.st()["lamps"] = {"st": 5, "t0": 1, "n": 0, "done": true}; for fl8 in ["fen_punt", "fen_seen", "fen_house", "fen_l1", "fen_l2", "fen_l3", "fen_l4", "fen_l5", "fen_l6"]: G.set_flag(fl8)
 			"reed": G.s["pk"] = {"spring": "reed"}; G.set_flag("hotspring"); room = "glade"; P.pos = HS_POS + Vector2(0, 90)
+		if mq == "year": G.s.day = 57; G.s.time = 7.5; P.pos = HOUSE_DOOR + Vector2(0, 60); year_scene(); return
 		if mq == "crew": room = "fen"; P.pos = Vector2(1930, 720)
 		cam_pos = P.pos; cam.position = cam_for(P.pos); return
 	if shot.begins_with("yr_"):      # dev: --shot=yr_<oak0|oak4|meet|pair|stump|home|tale_ID|own|lamp|go|gust|found|back>
@@ -980,6 +981,7 @@ var perf_only: String = ""
 var perf_zones := [["Underwood hall", Vector2(1480, 700)], ["Underwood mother", Vector2(800, 1100)], ["Long Acre", Vector2(4940, 1332)], ["the Winterless", Vector2(6700, 2500)], ["Hollow Fen mist", Vector2(1000, 900)], ["Hollow Fen way in", Vector2(2060, 840)], ["Hartwood temple", Vector2(1280, 1000)], ["Hartwood road", Vector2(1280, 1300)], ["farm house and yard", Vector2(600, 800)], ["farm fields + paddocks", Vector2(1300, 900)], ["east fields, all planted", Vector2(2200, 1100)], ["south fields + wood", Vector2(2000, 1550)], ["Amber Waste, the market", Vector2(900, 800)], ["Amber Waste, the oasis", Vector2(1560, 1240)], ["Hollow Fen (room)", Vector2(640, 520)], ["Old Quarry, the crane", Vector2(1400, 1250)], ["Old Quarry, the lodge", Vector2(2100, 800)], ["Highland Ridge, the fall", Vector2(1530, 700)], ["Highland Ridge, the beacon", Vector2(1960, 440)], ["Sunken Hollow, the court", Vector2(1056, 700)], ["Tidal Cove, low water", Vector2(900, 620)], ["Tidal Cove, high water", Vector2(900, 460)], ["Thornwood, by the oak", Vector2(760, 900)], ["Thornwood, in the trees", Vector2(1130, 1200)], ["village square", Vector2(1240, 2500)], ["Lantern Quay", Vector2(4560, 4330)],
 	["Pond Green", Vector2(2150, 2600)], ["Garden Lane", Vector2(1600, 3160)], ["Brookside", Vector2(4122, 2690)], ["Lost Temple", Vector2(3628, 830) + TO], ["temple pool", Vector2(7446, 1470)], ["East Bank", Vector2(3800, 1000)], ["river meadow", Vector2(3100, 900)], ["Cinder Stair", Vector2(6720, 3880)],
 	["Gate Court + lava lake", Vector2(6720, 4230)], ["Lower Town", Vector2(1640, 3930)], ["Founders Green", Vector2(760, 4200)], ["Harbour Road", Vector2(3612, 3880)], ["Lantern Quay", Vector2(3952, 4380)],
+	["white night", Vector2(576, 1100)], ["lantern night", Vector2(1500, 2560)], ["harvest fair", Vector2(1240, 2560)], ["tale at the inn", Vector2(706, 408)],
 	["village square, rain at night", Vector2(1240, 2500)], ["market (room)", Vector2(640, 450)]]
 var perf_i := 0
 var perf_f := 0
@@ -1003,7 +1005,7 @@ func _perf_setup() -> void:
 	for ua in OS.get_cmdline_user_args():
 		if ua.begins_with("--perfzone="):
 			var want: String = ua.substr(11)
-			perf_zones = perf_zones.filter(func(z): return String(z[0]).to_lower().contains(want))
+			perf_zones = perf_zones.filter(func(z): return Array(want.split(",")).any(func(w): return String(z[0]).to_lower().contains(w)))
 	Engine.max_fps = 0
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	_perf_goto(0)
@@ -1013,7 +1015,12 @@ func _perf_goto(i: int) -> void:
 	if room != "": room = ""
 	G.s.wx = 0; G.s.time = 12.0
 	if String(z[0]).contains("rain"): G.s.wx = 1; G.s.time = 21.0
-	if String(z[0]).begins_with("Tidal"):
+	wn = {}; fe = {}; tl = ""; G.s.day = 20
+	if String(z[0]).begins_with("white night"): G.s.day = G.SEASON_DAYS * 3 + 8; wn_go("lamp"); wn.w = 1.0; wn.h = 19.5; P.pos = z[1]
+	elif String(z[0]).begins_with("lantern night"): G.s.day = G.SEASON_DAYS * 3 + G.FEST_DAY; G.s.time = 21.0; fest_start(); dlg = []; mode = "play"; fe.name = "gone"; fe.st = "walk"; P.pos = z[1]
+	elif String(z[0]).begins_with("harvest fair"): G.s.day = G.SEASON_DAYS * 2 + G.FEST_DAY; npc_init(); P.pos = z[1]
+	elif String(z[0]).begins_with("tale"): G.s.day = G.SEASON_DAYS * 3 + 4; G.s.time = 19.5; room = "inn"; tl = "brann"; P.pos = z[1]
+	elif String(z[0]).begins_with("Tidal"):
 		G.s.time = 9.0 if String(z[0]).contains("low") else 14.0; cove_exit = "quay"; enter_room("cove"); P.pos = z[1]
 	elif String(z[0]).begins_with("Hartwood"): reach_go("hart", "pass"); P.pos = z[1]
 	elif String(z[0]).begins_with("Thornwood"):
@@ -1035,6 +1042,7 @@ func _perf_step(delta: float) -> void:
 	perf_f += 1
 	if perf_f > 30:
 		var row: Dictionary = perf_rows[perf_i]
+		if perf_proc_us > 40000.0: print("PERFHITCH|%s|frame %d|%.0f ms" % [perf_zones[perf_i][0], perf_f, perf_proc_us / 1000.0])
 		row.dt.append(delta * 1000.0); row.draw.append(perf_draw_us / 1000.0); row.proc.append(perf_proc_us / 1000.0)
 		row.calls.append(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
 		row.prims.append(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
@@ -6427,6 +6435,11 @@ func test_make() -> void:      # v4.2: the jobs, the baits, and what comes of th
 	check("work: there are five of them (%d)" % jobs, jobs == 5)
 	# the fence still leads to the gate
 	stock.call(); St.st()["stray"] = {"st": 2, "t0": 1, "n": 0}; story_talk("bree"); menu_pick(0); tale_play_to_menu(); check("fence: then she asks about the gate", mode == "menu" and String(G.s.get("pk_ask", "")) == "gate"); menu_pick(0); play_out()
+	# a year
+	stock.call(); G.s.day = G.YEAR_DAYS + 1; P.pos = HOUSE_DOOR + Vector2(0, 60); G.s.time = 7.0; check("year: they're at the gate", year_due()); check("year: and the season says something new", turn_line(0) != String(TURN[0][1])); year_scene(); check("year: all ten of them, none in a wall", stage_on and npcs.keys().all(func(k): return not out_blocked(npcs[k].pos))); check("year: ten things to say or so", year_rows().size() >= 9)
+	play_out(); if mode == "cs": play_out()
+	check("year: a turnip", G.crops_of("turnip") == 1 and not stage_on and not year_due()); for fl9 in ["tales_done", "wn_done", "ending"]: G.set_flag(fl9)
+	check("year: it knows what you did", year_rows().any(func(q): return String(q[1]).contains("tap")) and year_rows().any(func(q): return String(q[1]).contains("forgot to")))
 	# the baits
 	for sid in MIX:
 		check("bait: %s has three things and a reason for each wrong one" % sid, MIX[sid].parts.size() == 3 and MIX[sid].no.size() == 2 and not MIX[sid].no.has(MIX[sid].parts[0][0]))

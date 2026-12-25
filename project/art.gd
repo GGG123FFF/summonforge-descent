@@ -247,6 +247,17 @@ var mon_info := {}
 # empty rows under the feet in each monster sheet (the slimes sit in the middle of a 32px frame), so a
 # monster stands on its shadow and its hit point instead of floating a hand's width above both
 var mon_pad := {}
+# a soft round light: one picture instead of nine circles on top of each other (v4.3), so there are no rings in it and it costs a ninth
+var glow_tx: ImageTexture = null
+func glow(ci: CanvasItem, at: Vector2, r: float, c: Color, a: float) -> void:
+	if a <= 0.0 or r <= 0.0: return
+	if glow_tx == null:
+		var im := Image.create(96, 96, false, Image.FORMAT_RGBA8)
+		for y in 96:
+			for x in 96: im.set_pixel(x, y, Color(1, 1, 1, clampf(1.0 - Vector2(x - 47.5, y - 47.5).length() / 47.0, 0.0, 1.0)))
+		glow_tx = ImageTexture.create_from_image(im)
+	ci.draw_texture_rect(glow_tx, Rect2(at - Vector2(r, r), Vector2(r, r) * 2.0), false, Color(c.r, c.g, c.b, minf(1.0, a)))
+
 func mon_foot(key: String, t: Texture2D, fw: int, fh: int, n: int) -> int:
 	if mon_pad.has(key): return int(mon_pad[key])
 	var img: Image = t.get_image()
@@ -261,7 +272,7 @@ func mon_foot(key: String, t: Texture2D, fw: int, fh: int, n: int) -> int:
 	mon_pad[key] = maxi(0, fh - 1 - low) if low > 0 else 0
 	return int(mon_pad[key])
 
-func mon(ci: CanvasItem, key: String, feet: Vector2, face_x: float, state: String, prog: float, t_ms: float, tint: Color = Color.WHITE, size: float = 1.0) -> bool:
+func mon(ci: CanvasItem, key: String, feet: Vector2, face_x: float, state: String, prog: float, t_ms: float, tint: Color = Color.WHITE, size: float = 1.0, rim: Color = Color(0, 0, 0, 0)) -> bool:
 	if mon_info.is_empty():
 		mon_info = _json("res://art/mon.json")
 	if not mon_info.has(key): return false
@@ -277,17 +288,26 @@ func mon(ci: CanvasItem, key: String, feet: Vector2, face_x: float, state: Strin
 		"wind":
 			# clamped: a wind-up longer than the base tell (feints, slow foes) gave a negative frame, and the
 			# monster vanished for the first part of its attack
-			blk = 4; fr = clampi(int(prog * float(na[4])), 0, int(na[4]) - 1)
+			blk = 4; fr = clampi(int(prog * float(maxi(1, int(inf.hit)))), 0, int(na[4]) - 1)      # v4.3: up to the blow, and the blow itself is "hit"
+		"hit":
+			blk = 4; fr = clampi(int(inf.hit) + int(prog * float(int(na[4]) - int(inf.hit))), 0, int(na[4]) - 1)
+		"die":
+			blk = 3; fr = clampi(int(prog * float(na[3])), 0, int(na[3]) - 1)
 		"stun":
-			blk = 2; fr = int(t_ms / 120.0) % int(na[2])
+			if int(inf.up) == 4: blk = 1; fr = int(t_ms / 260.0) % int(na[1])      # (those sheets' hurt row is a red flash: too much of it for a second and a half)
+			else: blk = 2; fr = int(t_ms / 120.0) % int(na[2])
 		"idle":
 			blk = 1; fr = int(t_ms / 200.0) % int(na[1])
 		_:
 			blk = 0; fr = int(t_ms / 110.0) % int(na[0])
+	blk *= int(inf.up)      # the tr_ sheets have four facings to each kind of row. Until v4.3 this read them as one, so nobody in the Descent ever swung, and most of them went blank at the end of the wind-up
 	var sc: float = float(inf.H5) / float(fh) * size
 	var sz := Vector2(fw, fh) * sc
 	var pad: float = float(mon_foot(key, t, fw, fh, int(na[0]))) * sc
 	ci.draw_set_transform_matrix(base_xf * Transform2D(0.0, Vector2(-1.0 if face_x < 0.0 else 1.0, 1.0), 0.0, feet))
+	if rim.a > 0.0:      # v4.3: a light edge under it (tools/bake_foe_rims.py), so a dark thing on a dark floor has a shape
+		var rt := tex("mon/rim_%s.png" % key)
+		if rt != null: ci.draw_texture_rect_region(rt, Rect2(Vector2(-sz.x * 0.5, -sz.y + 2.0 + pad), sz), Rect2(fr * fw, blk * fh, fw, fh), rim)
 	ci.draw_texture_rect_region(t, Rect2(Vector2(-sz.x * 0.5, -sz.y + 2.0 + pad), sz), Rect2(fr * fw, blk * fh, fw, fh), tint)
 	ci.draw_set_transform_matrix(base_xf)
 	return true

@@ -112,3 +112,28 @@ func find_target() -> Dictionary:
 func interact(t: Dictionary) -> void:
 	if String(t.get("id", "")) != "mk:newt": super(t); return
 	toast({"fen": "He looks at you. He looks at the lamp. He seems to think it's his.", "stay": "He's on duty. He doesn't like to chat."}[G.pk("newt")], 2.8)
+
+# ---- the morning you've been here a year
+func year_due() -> bool: return int(G.s.day) > G.YEAR_DAYS and int(G.s.day) <= G.YEAR_DAYS + 7 and not G.flag_get("year_told") and room == "" and area_of(P.pos) == "farm" and P.pos.distance_to(HOUSE_DOOR) < 420.0 and float(G.s.time) >= 6.5 and float(G.s.time) < 12.0 and int(G.s.wx) in [0, 3] and G.fest_key() == "" and not flying and not stage_on and not fe_on()
+func year_scene() -> void:
+	G.set_flag("year_told")
+	travel(func():
+		var c: Vector2 = HOUSE_DOOR + Vector2(6, 112); mounted = -1; fe_ring(c + Vector2(0, 6), 150.0, 66.0); P.pos = c; P.face = Vector2.DOWN; P.moving = false; cam_pos = P.pos; cam.position = cam_for(P.pos)
+		cs_on_done = func(): travel(func():
+			stage_clear(); fade_to = 0.0; G.s.en = float(G.max_en()); G.inv_add("crops", "turnip", 1)
+			for id in G.NPCS: G.add_friend(id, 5)
+			G.save(); toast("A year to the day. Full energy, +5 friendship with everybody, and one washed turnip.", 5.0), "iris", false)
+		run_cs(sayl(year_rows()) + [{"t": "wait", "d": 0.5}]), "iris", false)
+func year_rows() -> Array:
+	var r: Array = [["", "There are ten people at your gate, all trying to look as if they were just passing."], ["Marta Reed", "A year. To the day. I'd got you down for four."], ["Brann the Smith", "Days."], ["Marta Reed", "He said you'd stop. I said, did you see that hoe? And he said, \"Did you see their face?\""],
+		["", "She counts five gold into Brann's hand. She does it slowly, so that everybody can enjoy it."]]
+	if G.flag_get("tales_done"): r.append(["Wick", "You said once you left the tap dripping, for the company. The first week. I've thought about that tap all year."])
+	elif G.flag_get("wood_shared"): r.append(["Wick", "I was warm all winter. I just thought somebody should say it out loud."])
+	else: r.append(["Wick", "I was going to say something. I'd written it down. It's in my other coat."])
+	if G.flag_get("wn_done"): r.append(["Guildmaster Pip", "Signed in every night since the snow. I've checked. I check first thing. I have it with my tea."])
+	if G.flag_get("ending"): r.append(["Elder Ashe", "I used to stand at the top of that lane and count who was left. I came up it this morning, and I forgot to."])
+	else: r.append(["Elder Ashe", "There's been a light in that window for a year. You'll not know what that looks like from the other end of the lane. I do."])
+	return r + [["", "Somebody's put something on the step, behind you. Nobody saw who."], ["", "It's a turnip. It's been washed."], ["", "Odo is looking very hard at the sky."]]
+func vx_tick(dt: float) -> void:
+	super(dt)
+	if mode == "play" and not Tr.busy() and not test_mode and shot == "" and year_due(): year_scene()

@@ -462,7 +462,7 @@ const CHIMNEYS := [Vector2(445, 462), Vector2(706, 450), Vector2(790, 446)]
 const ARCH := Vector2(690, 668)
 const FIRE := Vector2(478, 682)
 func glow(at: Vector2, r: float, c: Color, a: float) -> void:
-	for i in 8: draw_circle(at, r * (1.0 - float(i) / 8.0), Color(c, a / 8.0))
+	Art.glow(self, at, r, c, a)
 
 func draw_scene() -> void:
 	var sky := Art.tex("title_sky.png")

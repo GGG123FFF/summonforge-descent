@@ -271,10 +271,15 @@ const TURN := [["Spring", "Somebody's left the gate open, and the whole field's 
 func vx_tick(dt: float) -> void:
 	super(dt)
 	if mode == "play" and not fe_on() and not Tr.busy() and G.day_of_season() == 1 and int(G.s.day) > 1 and int(G.s.get("turned", 0)) != int(G.s.day) and float(G.s.time) < 10.0 and not test_mode and not soak and (shot == "" or shot == "turn"): season_turn()
+const TURN2 := [["The gate's shut. You shut it. You know which way it sticks by now.", "There are more birds than last year. You find you've started counting."], ["The bee's back in the kitchen. It might be a different bee. It goes straight to the same window.", "You're up before the heat, and so is everybody else. Somebody waves from the lane, and you know who by the hat."],
+	["Everything's ready at once, and this year you've got the baskets out already.", "You can smell apples from the back step. You didn't know that was coming, last year. This year you were waiting for it."], ["There's a hen's prints across the yard again. She takes the same way every time.", "It's so quiet you can hear next door's chimney, and there isn't a next door."]]
+func turn_line(se: int) -> String:
+	var yr: int = (int(G.s.day) - 1) / G.YEAR_DAYS + 1
+	return String(TURN[se][1]) if yr < 2 else String(TURN2[se][yr % 2])
 func season_turn() -> void:
 	G.s["turned"] = int(G.s.day); var se: int = G.season(); var ret_room: String = room; var ret: Vector2 = P.pos; var ret_out: Vector2 = room_out
 	run_cs([{"t": "dark", "to": 1.0, "d": 0.6}, {"t": "call", "f": func(): room = ""; cs_from = ret; P.pos = HOUSE_DOOR + Vector2(0, 60); cam_pos = HOUSE_DOOR + Vector2(330, 420); chunk_rev += 1}, {"t": "dark", "to": 0.0, "d": 0.9},
-		{"t": "pan", "to": HOUSE_DOOR + Vector2(60, 90), "d": 3.0}, {"t": "say", "who": "", "text": TURN[se][1]}, {"t": "title", "text": "%s|Year %d" % [TURN[se][0], (int(G.s.day) - 1) / G.YEAR_DAYS + 1], "d": 2.8}, {"t": "dark", "to": 1.0, "d": 0.6}])
+		{"t": "pan", "to": HOUSE_DOOR + Vector2(60, 90), "d": 3.0}, {"t": "say", "who": "", "text": turn_line(se)}, {"t": "title", "text": "%s|Year %d" % [TURN[se][0], (int(G.s.day) - 1) / G.YEAR_DAYS + 1], "d": 2.8}, {"t": "dark", "to": 1.0, "d": 0.6}])
 	cs_on_done = func(): room = ret_room; room_out = ret_out; cs_from = Vector2.ZERO; P.pos = ret; cam_pos = ret; fade_to = 0.0; G.save()
 
 # ---- what it looks like
@@ -364,10 +369,10 @@ func draw_lamp_glows(o: Vector2, k: float) -> void:
 	for d in FE_DRESS.lantern: pts.append([Vector2(d[1]) + Vector2(0, -40), 0.9])
 	for w in fe_poles(): for i in 4: pts.append([Vector2(w[0]).lerp(w[1], (float(i) + 0.5) / 4.0) + Vector2(0, -52), 0.8])
 	if fe_on() and String(fe.get("st", "")) == "pond":      # and the ice has them as well, upside down
-		for p in fe_lans(): var ry: float = POND.y - 60.0 + (POND.y - 90.0 - float(p[0].y)) * 0.55; if absf(ry - POND.y) < 120.0: for r in [26.0, 14.0, 6.0]: draw_circle(Vector2(lerpf(POND.x, p[0].x, 0.55), ry), r, Color(1.0, 0.78, 0.42, 0.10 * k))
+		for p in fe_lans(): var ry: float = POND.y - 60.0 + (POND.y - 90.0 - float(p[0].y)) * 0.55; if absf(ry - POND.y) < 120.0: Art.glow(self, Vector2(lerpf(POND.x, p[0].x, 0.55), ry), 30.0, Color(1.0, 0.78, 0.42), 0.34 * k)
 	for p in pts:
 		if not Rect2(o - Vector2(90, 90), Vector2(1460, 900)).has_point(p[0]): continue
-		for r in [70.0, 48.0, 28.0, 14.0]: draw_circle(p[0], r * float(p[1]), Color(1.0, 0.80, 0.42, 0.06 * k))
+		Art.glow(self, p[0], 76.0 * float(p[1]), Color(1.0, 0.80, 0.42), 0.29 * k)
 		draw_circle(p[0], 4.0, Color(1.0, 0.95, 0.74, 0.7 * k))
 
 func draw_hud(o: Vector2, f: Font) -> void:

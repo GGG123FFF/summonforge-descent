@@ -767,7 +767,7 @@ func _ready() -> void:
 		return
 	for wk0 in a: if wk0.begins_with("--walkmask="): call("run_walkmask", wk0.substr(11)); get_tree().quit(0); return      # dev: where you can stand, a picture per place
 	if "--fortnight" in a: for fst in 3: print("\nA new player, style %d" % fst); call("fortnight", fst)
-	if "--year" in a: call("fortnight", 3, 56)
+	if "--year" in a: call("fortnight", 3, 112 if "--two" in a else 56)
 	if "--fortnight" in a or "--year" in a: get_tree().quit(0); return
 	if "--measure" in a:
 		call("run_measure")   # dev: zone sizes and walk times, world.gd
@@ -2463,7 +2463,7 @@ func draw_wild(m: Dictionary, f: Font) -> void:
 		Art.otext(self, f, m.pos + Vector2(0, -50 - 6.0 * prog), "!", 26, Color(1, 0.3, 0.2, pulse), 30.0)
 	elif m.st == "rec" and m.t > 0.4:
 		Art.otext(self, f, m.pos + Vector2(0, -50), "*", 20, Color("ffe08a"), 30.0)
-	if not Art.mon(self, m.k, m.pos + Vector2(0, 14), m.face.x, stn, prog, float(Time.get_ticks_msec()) + m.pos.x * 3.0, tint):
+	if not Art.mon(self, m.k, m.pos + Vector2(0, 14), m.face.x, stn, prog, float(Time.get_ticks_msec()) + m.pos.x * 3.0, tint, 1.0, Color(0.95, 0.90, 0.80, 0.75 * night_k())):
 		draw_circle(m.pos, 16, Color("a04040"))
 	if m.hp < m.mhp:
 		draw_rect(Rect2(m.pos + Vector2(-19, -43), Vector2(38, 7)), Color(0, 0, 0, 0.7))
@@ -2492,7 +2492,7 @@ func arrange_menu() -> void:
 		its.append({"label": "%s #%d%s" % [G.FURN[k].n, n + 1, "   (moved)" if G.s.fpos.has(fk) else ""], "id": fk})
 	its.append({"label": "Put everything back", "id": "reset"})
 	its.append({"label": "Done", "id": "done"})
-	open_menu("Rearrange: pick a piece, then move it with the stick and press Interact", its, func(i):
+	open_menu("Rearrange: pick a piece, then move it with the stick and press %s" % Inp.glyph("interact"), its, func(i):
 		if i == "done": return false
 		if i == "reset": G.s.fpos = {}; toast("Furniture back in its first spots.", 1.5); return false
 		var parts: PackedStringArray = i.split(":")
@@ -5119,7 +5119,7 @@ func start_fish(sea: bool = false) -> void:
 	var zone_bonus: float = rod_tier * 0.03  # +0.03 zone width per tier
 	fs = {"sea": sea, "phase": "wait", "t": 0.0, "wait": rng.randf_range(1.5, 4.0) * wait_mod, "need": 1, "got": 0, "cur": 0.0, "zone": 0.5, "zw": 0.24 + 0.015 * G.skill("fish") + G.pstat("zone") + zone_bonus + (0.05 * G.pet_power() if G.pet_perk_is("parrot") else 0.0), "fish": "", "rod_tier": rod_tier}
 	mode = "fish"; Sfx.play("cast"); Sfx.soon("splash", 0.55, -4.0)
-	toast("Cast! Wait for the bite, then press Interact.", 2.5)
+	toast("Cast! Wait for the bite, then press %s." % Inp.glyph("interact"), 2.5)
 
 func fish_end(msg: String) -> void:
 	mode = "play"; fs = {}
@@ -7012,12 +7012,11 @@ func draw_lamp_glows(o: Vector2, k: float) -> void:
 		var at: Vector2 = pr.at
 		if side_hidden(at.y) or not seen.has_point(at): continue
 		var c := at + Vector2(0, -34)
-		for r in [64.0, 44.0, 26.0, 13.0]:
-			draw_circle(c, r, Color(1.0, 0.86, 0.50, 0.055 * k))
+		Art.glow(self, c, 68.0, Color(1.0, 0.86, 0.50), 0.26 * k)
 		draw_circle(c, 6.0, Color(1.0, 0.94, 0.72, 0.55 * k))
 	if side_hidden(MINE_DOOR.y) or not seen.has_point(MINE_DOOR): return
 	for q in FOOT_LAMPS:
-		for r in [64.0, 44.0, 26.0, 13.0]: draw_circle(Vector2(q) + Vector2(13, -56), r, Color(1.0, 0.86, 0.50, 0.055 * k))
+		Art.glow(self, Vector2(q) + Vector2(13, -56), 68.0, Color(1.0, 0.86, 0.50), 0.26 * k)
 
 # Weather you can see. Rain, storms and snow already existed as a number, a sound and (since the
 # light cycle) a colour wash, but nothing was ever drawn - a wet day looked like a dry one.
@@ -8745,6 +8744,7 @@ func draw_pen() -> void:
 func draw_timing(o: Vector2, f: Font, title: String, sub: String, col: Color, got: int, total: int) -> void:
 	var pw := Rect2(o + Vector2(400, 520), Vector2(480, 96))
 	Art.panel(self, pw, 0.92, false)
+	sub = sub.replace("press Interact", "press " + Inp.glyph("interact"))      # the button that's in your hand
 	Art.ds(self, f, pw.position + Vector2(0, 26), title, HORIZONTAL_ALIGNMENT_CENTER, pw.size.x, 18, Color("ffe9a8"))
 	var tr := Rect2(pw.position + Vector2(20, 40), Vector2(440, 24))
 	draw_rect(tr.grow(2), Color(0, 0, 0, 0.8))

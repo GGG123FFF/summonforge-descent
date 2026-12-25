@@ -1450,6 +1450,7 @@ func hurt_enemy(e: Dictionary, dmg: float, kb: float, from: Vector2, dot: bool =
 			mine_gold(300 + ffloor * 15); ore_got += 5; G.stat_add("guardians"); Sfx.soon("fanfare", 0.4, -2.0)
 			say("Guardian down. +%dg, +5 ore. The way down opens." % (300 + ffloor * 15), 3.5)
 		burst(e.pos, TYPES[e.type].col, 14); hit_stop(0.07); Sfx.play("kill", -3.0)
+		fx.append({"k": "die", "pos": e.pos + Vector2(0, e.r * 0.8), "key": mon_key(e), "fx": e.face.x, "sz": foe_size(e), "tint": foe_tint(e), "t": 0.0, "max": 1.0 if e.type == "boss" else 0.6, "col": Color.WHITE})
 		fx.append({"k": "ring", "pos": e.pos, "r": e.r * 2.6, "t": 0.0, "max": 0.35, "col": Color(1, 1, 1, 0.9)})
 		if lock == e:
 			lock = null
@@ -1728,11 +1729,45 @@ func sweep_step() -> void:
 	if frames % 4 == 0: swp_n += 1
 	cam_o = Vector2(minf(float(swp_n % nx) * 1280.0, maxf(0.0, ARENA.end.x + 60.0 - 1280.0)), minf(float(swp_n / nx) * 720.0, maxf(0.0, ARENA.end.y + 60.0 - 720.0))); queue_redraw()
 
+# dev (v4.3): --fl=N --foes --contrast. The same frame with the foes and without: how far each one's lightness and colour stand off the
+# ground behind it, as WCAG ratio and as a distance. Under 1.35 and under 0.16 is a foe you'd lose on a small screen
+var ct_a: Image = null
+var ct_kinds: Array = []
+func contrast_step() -> void:
+	msg_t = 0.0; queue_redraw()      # (nothing ticks: this returns before it can)
+	if frames == 1:
+		enemies.clear(); zones.clear(); vents.clear(); projs.clear(); ct_kinds = TYPES.keys().filter(func(k): return k != "boss"); var big: Rect2 = groom[0]
+		for gr in groom: if (gr as Rect2).get_area() > big.get_area(): big = gr
+		var c0: Vector2 = big.get_center(); P.pos = c0 + Vector2(0, 118); seen.fill(1); near.fill(1); cam_o = cam_target()
+		for i in ct_kinds.size(): var q: Dictionary = spawn(ct_kinds[i], c0 + Vector2(-132 + (i % 4) * 88, -36 + (i / 4) * 92)); q.doze = false; q.pos = c0 + Vector2(-132 + (i % 4) * 88, -36 + (i / 4) * 92); q.seen = true
+		for ar in OS.get_cmdline_user_args():      # --anim=wind|hit|die: everybody at it, held still
+			if not ar.begins_with("--anim="): continue
+			for e in enemies: e.st = "recover" if ar.ends_with("hit") else "wind"; e.t = 0.48 if ar.ends_with("hit") else TYPES[e.type].wind * 0.25
+			if ar.ends_with("die"):
+				for e in enemies: fx.append({"k": "die", "pos": e.pos + Vector2(0, e.r * 0.8), "key": mon_key(e), "fx": e.face.x, "sz": foe_size(e), "tint": foe_tint(e), "t": 0.22, "max": 0.6, "col": Color.WHITE})
+				enemies.clear()
+	if frames == 14: ct_a = get_viewport().get_texture().get_image(); for e in enemies: e.pos += Vector2(0, -6000)
+	if frames < 24: return
+	var b: Image = get_viewport().get_texture().get_image(); ct_a.save_png("res://shot.png")
+	var lum := func(c: Color) -> float: var l: Color = c.srgb_to_linear(); return 0.2126 * l.r + 0.7152 * l.g + 0.0722 * l.b
+	for i in enemies.size():
+		var at: Vector2 = enemies[i].pos + Vector2(0, 6000) - cam_o; var fa := Vector3.ZERO; var fb := Vector3.ZERO; var la := 0.0; var lb := 0.0; var n := 0
+		for y in range(int(at.y) - 46, int(at.y) + 4):
+			for x in range(int(at.x) - 28, int(at.x) + 28):
+				if x < 0 or y < 0 or x >= b.get_width() or y >= b.get_height(): continue
+				var p: Color = ct_a.get_pixel(x, y); var q: Color = b.get_pixel(x, y)
+				if absf(p.r - q.r) + absf(p.g - q.g) + absf(p.b - q.b) < 0.03: continue
+				n += 1; la += lum.call(p); lb += lum.call(q); fa += Vector3(p.r, p.g, p.b); fb += Vector3(q.r, q.g, q.b)
+		if n == 0: print("CONTRAST|%d|%s|nothing drawn" % [ffloor, ct_kinds[i]]); continue
+		la /= n; lb /= n; print("CONTRAST|%d|%s|%.2f|%.2f|%d" % [ffloor, ct_kinds[i], (maxf(la, lb) + 0.05) / (minf(la, lb) + 0.05), (fa / n).distance_to(fb / n), n])
+	get_tree().quit(0)
+
 func _process(delta: float) -> void:
 	if soak: soak_tick()
 	if shot_mode:
 		frames += 1
 		if "--sweep" in OS.get_cmdline_user_args(): sweep_step(); return
+		if "--contrast" in OS.get_cmdline_user_args(): contrast_step(); return
 		if "--time" in OS.get_cmdline_user_args():      # (dev: what the ground and the dark cost to draw)
 			queue_redraw(); fog_key = [] if frames % 2 == 0 else fog_key
 			if frames == 200: print("TIME ground+dark: %.2f ms a frame of script, %.2f all told" % [t_dr / maxf(1.0, t_n), Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0]); get_tree().quit(0)
@@ -2227,6 +2262,7 @@ func _draw() -> void:
 			"lance":
 				var lv: Vector2 = Vector2.from_angle(f.a)
 				draw_line(f.pos + lv * (30.0 + 40.0 * k), f.pos + lv * f.r, Color(f.col, 0.75 * (1.0 - k)), 7.0 * (1.0 - k) + 1.0)
+			"die": Art.mon(self, f.key, f.pos, f.fx, "die", minf(1.0, k * 1.5), 0.0, Color(f.tint, minf(1.0, (1.0 - k) * 3.0)), f.sz)
 			"spark":
 				draw_circle(f.pos, 3.0 * (1.0 - k), Color(f.col, 1.0 - k))
 			"text":
@@ -2672,6 +2708,10 @@ func mon_key(e: Dictionary) -> String:
 		"boss": return ["tf_bigslime_green", "tf_bigslime_blue", "tf_bigslime_purple", "tf_bigslime_pink", "tf_bigslime_gold"][band]
 	return ["tf_slime_green", "tf_slime_blue", "tf_slime_purple", "tf_slime_pink", "tf_slime_black"][band]
 
+const RIM0 := Color("f2e6cc")      # the light edge on a foe (v4.3), in the colour of the light down there
+const RIMC := {"st": Color("ffd6a0"), "dr": Color("b8f2ea"), "ro": Color("e2f2ae"), "em": Color("ffc98c"), "ic": Color("f0faff"), "sg": Color("dcf4c4"), "ar": Color("dcd4ff"), "ec": Color("e2ccff")}
+func foe_size(e: Dictionary) -> float: return FOE_SPR[e.type][1] if FOE_SPR.has(e.type) else (1.45 if e.type == "boss" and fmode in ["descent", "land"] else 1.0)
+func foe_tint(e: Dictionary) -> Color: return Color(1.38, 1.32, 1.42) if FOE_SPR.has(e.type) or (e.type == "boss" and fmode == "descent") else Color.WHITE
 func draw_enemy(e: Dictionary) -> void:
 	var T: Dictionary = TYPES[e.type]
 	if e.type == "boss" and fmode in ["descent", "land"]:
@@ -2686,10 +2726,16 @@ func draw_enemy(e: Dictionary) -> void:
 		col = col.lerp(Color("c8d8ff"), 0.5)
 	var drew := false
 	if USE_ART:
-		var stt := "wind" if e.st in ["wind", "chargewind", "charge", "cast"] else ("stun" if e.st == "stun" else "walk")
-		var prog: float = clampf(1.0 - e.t / T.wind, 0.0, 1.0) if e.st == "wind" else (0.35 if e.st == "chargewind" else (0.75 if e.st == "charge" else (clampf(1.0 - e.t, 0.0, 1.0) if e.st == "cast" else 0.0)))
-		var tint := Color(2.2, 2.2, 2.2) if e.hurt > 0.0 else (Color(1.38, 1.32, 1.42) if FOE_SPR.has(e.type) or (e.type == "boss" and fmode == "descent") else Color.WHITE)      # their sheets are drawn very dark
-		drew = Art.mon(self, mon_key(e), e.pos + Vector2(0, e.r * 0.8 - foe_lift(e)), e.face.x, stt, prog, float(Time.get_ticks_msec()) + e.pos.x * 3.0, tint, FOE_SPR[e.type][1] if FOE_SPR.has(e.type) else (1.45 if e.type == "boss" and fmode in ["descent", "land"] else 1.0))
+		var stt := "walk"; var prog := 0.0
+		match String(e.st):
+			"wind": stt = "wind"; prog = clampf(1.0 - e.t / T.wind, 0.0, 1.0)
+			"chargewind": stt = "wind"; prog = 0.55
+			"cast": stt = "wind"; prog = clampf(1.0 - e.t / float(MOVE_T.get(String(e.get("mk", "")), 1.0)), 0.0, 1.0)
+			"charge": stt = "hit"
+			"recover": stt = "hit" if e.t > 0.2 else "idle"; prog = clampf((0.5 - e.t) / 0.3, 0.0, 0.99)
+			"stun": stt = "stun"
+		var tint := Color(2.2, 2.2, 2.2) if e.hurt > 0.0 else foe_tint(e)      # their sheets are drawn very dark
+		drew = Art.mon(self, mon_key(e), e.pos + Vector2(0, e.r * 0.8 - foe_lift(e)), e.face.x, stt, prog, float(Time.get_ticks_msec()) + e.pos.x * 3.0, tint, foe_size(e), RIMC.get(dg_key(), RIM0) if fmode == "descent" else RIM0)
 	if not drew:
 		draw_circle(e.pos, e.r, col)
 		draw_arc(e.pos, e.r, 0, TAU, 20, Color(0, 0, 0, 0.5), 2.0)
@@ -3862,6 +3908,12 @@ func test_depths() -> void:
 	var foe := func(k: String, at: Vector2) -> Dictionary:
 		var q: Dictionary = spawn(k, at); q.pos = at; q.hp = 50.0; q.maxhp = 50.0; q.cd = 99.0; q.doze = false; q.face = Vector2.LEFT; q.el = 2; return q
 	check("depths: foes are no tougher to floor five, then a little more each floor", G.foe_tough(5) == 1.0 and G.foe_tough(6) > 1.0 and G.foe_tough(40) > 2.0 and G.foe_tough(40) < 2.4)
+	# v4.3: nobody goes blank halfway through swinging at you
+	var mi: Dictionary = Art._json("res://art/mon.json"); var blank: Array = []; var norim: Array = []
+	for mk in mi:
+		var im2: Image = Art.tex("mon/%s.png" % mk).get_image(); var inf2: Dictionary = mi[mk]; if Art.tex("mon/rim_%s.png" % mk) == null: norim.append(mk)
+		for b2 in [0, 1, 2, 4]: for f2 in int(inf2.na[b2]): if im2.get_region(Rect2i(f2 * int(inf2.fw), b2 * int(inf2.up) * int(inf2.fh), int(inf2.fw), int(inf2.fh))).is_invisible(): blank.append("%s %d.%d" % [mk, b2, f2])
+	check("foes: every frame of every one of them has something in it %s" % str(blank.slice(0, 6)), blank.is_empty()); check("foes: they've all got an edge", norim.is_empty()); check("foes: the blow's in the swing", mi.values().all(func(v): return int(v.hit) < int(v.na[4])))
 	check("depths: a picture for every new foe", FOE_SPR.values().all(func(v): return Art._json("res://art/mon.json").has(v[0])) and FOE_SPR.keys().all(func(k): return TYPES.has(k) and FOE_TIP.has(k) and FOE_CAP.has(k)))
 	var seen_k := {}
 	for fl in range(1, 41):

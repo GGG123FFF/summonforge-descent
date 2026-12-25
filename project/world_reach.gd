@@ -575,7 +575,7 @@ func draw_ridge_lights(t: float) -> void:
 
 # light on whatever's behind it: a stack of faint discs, close enough together not to show their edges
 func halo(at: Vector2, r: float, c: Color, a: float) -> void:
-	for i in 9: draw_circle(at, r * (1.0 - float(i) / 9.0), Color(c, a / 9.0))
+	Art.glow(self, at, r, c, a)
 
 # a small stacked flame in whole pixels, like the rest of the art
 func flame(at: Vector2, s: float, t: float, c: Color = Color("ff8a3a")) -> void:
