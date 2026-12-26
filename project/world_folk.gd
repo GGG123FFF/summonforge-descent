@@ -26,9 +26,9 @@ func chat_pick() -> int:
 	var bd := 1e9
 	for i in Fk.CHATS.size():
 		var w: Array = Fk.CHATS[i][0]
-		if Fk.CHAT_NEED.has(i) and not Fk.holds(String(Fk.CHAT_NEED[i]), String(w[0]), "out"): continue
+		if Fk.CHAT_NEED.has(i) and not Fk.holds(String(Fk.CHAT_NEED[i]), String(w[0]), "inn" if room == "inn" else "out"): continue
 		if not chat_ready(w[0], w[1]): continue
-		var d: float = P.pos.distance_to((Vector2(npcs[w[0]].pos) + Vector2(npcs[w[1]].pos)) * 0.5)
+		var d: float = P.pos.distance_to((npc_spot(w[0]) + npc_spot(w[1])) * 0.5)
 		var last: int = int(seen.get(str(i), -99))
 		if d > FK_HEAR or int(G.s.day) - last < 7: continue
 		var score: float = float(maxi(last, 0)) * 1000.0 + d
@@ -49,7 +49,7 @@ func chat_tick(dt: float) -> void:
 	if chat.t > 0.0: return
 	chat.i += 1
 	# someone's been called away, or you've wandered off: the rest of it wasn't for you
-	if int(chat.i) >= chat.lines.size() or not chat_ready(chat.who[0], chat.who[1]) or P.pos.distance_to(npcs[chat.who[0]].pos) > FK_HEAR * 1.6:
+	if int(chat.i) >= chat.lines.size() or not chat_ready(chat.who[0], chat.who[1]) or P.pos.distance_to(npc_spot(chat.who[0])) > FK_HEAR * 1.6:
 		chat = {}; chat_cd = 22.0; return
 	var ln: Array = chat.lines[chat.i]
 	var hold: float = 1.7 + float(String(ln[1]).length()) * 0.05
@@ -131,7 +131,9 @@ func gather_done(ids: Array) -> void:
 # what's on, in the Journal's happenings
 func gather_line() -> String:
 	var g: Dictionary = Fk.gather_today()
-	if not g.is_empty(): return "%s: TODAY, %s to %s, %s." % [g.n, hfmt(float(g.t[0])), hfmt(float(g.t[1])), PLACE[g.at]]
+	var cl: Array = Fk.call_today(); var also: String = "" if cl.is_empty() else "%s and %s are meeting %s, about %s." % [npc_short(cl[0]), npc_short(cl[1]), PLACE[cl[2]], hfmt(float(cl[3]) + (1.5 if String(cl[2]) == "qmid" else 0.5))]
+	if not g.is_empty(): return "%s: TODAY, %s to %s, %s.%s" % [g.n, hfmt(float(g.t[0])), hfmt(float(g.t[1])), PLACE[g.at], "" if also == "" else " " + also]
+	if also != "": return also
 	return "In the village: something on most days. River morning, story night, the garden, card night, and a picnic over in Brookside."
 
 # ---- drawing: what's brought out for it goes away again afterwards

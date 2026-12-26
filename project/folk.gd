@@ -25,7 +25,7 @@ func holds(tag: String, id: String, where: String) -> bool:
 		"morning": return float(G.s.time) < 11.0 and float(G.s.time) >= 5.0
 		"evening": return float(G.s.time) >= 17.0
 		"h2", "h4", "h6", "h8": return G.hearts(id) >= int(tag.substr(1))
-		"work", "home", "out", "gather": return where == tag
+		"work", "home", "out", "gather", "inn": return where == tag
 		"beaten": return int(G.s.get("lost_day", -9)) >= int(G.s.day) - 1
 		"thorn": return G.flag_get("thorn_seen")
 		"cove": return G.flag_get("cove_seen")
@@ -714,10 +714,47 @@ const CHATS := [
 	[["bree", "odo"], [0, "Can hens get seasick?"], [1, "Why?"], [0, "No reason."]],
 	[["pip", "ashe"], [0, "What do I do with an empty column?"], [1, "Leave it empty."], [0, "It looks odd."], [1, "It looks marvellous."]],
 	[["wren", "wick"], [1, "Do the moon lilies really only open at night?"], [0, "They open when nobody's looking."], [1, "I know the feeling."]],
-	[["marta", "pip"], [0, "You carried one plank."], [1, "I supervised."], [0, "You ate four sandwiches."], [1, "It was a long plank."]]]
+	[["marta", "pip"], [0, "You carried one plank."], [1, "I supervised."], [0, "You ate four sandwiches."], [1, "It was a long plank."]],
+	# v4.7: in the Last Lamp of an evening (CHAT_NEED "inn"), and when somebody's called on somebody (CALLS)
+	[["brann", "odo"], [0, "Mended your rope."], [1, "I never asked you to."], [0, "Boat did."]],
+	[["tolly", "pip"], [1, "How big was it this time?"], [0, "I haven't said a word."], [1, "Your hands have."]],
+	[["odo", "pip"], [1, "What's the tide doing?"], [0, "Leaving."], [1, "Should I put that on the board?"], [0, "It'll be back before the ink's dry."]],
+	[["brann", "tolly"], [1, "Your round."], [0, "It was my round last time."], [1, "Aye. You were good at it."]],
+	[["brann", "pip"], [1, "Quiet in here tonight."], [0, "It was."]],
+	[["tolly", "odo"], [0, "Forty years I've sat next to you."], [1, "Thirty-nine."], [0, "It feels like forty."]],
+	[["wick", "ashe"], [0, "You didn't finish the bottle."], [1, "It tasted of boots."], [0, "It's medicine."], [1, "It's done my boots a lot of good."]],
+	[["ashe", "odo"], [1, "Do you miss it? Sitting up?"], [0, "I still wake at four."], [1, "So do I."], [0, "We could be awake on the same bench."]],
+	[["bree", "pip"], [1, "Did your goat eat my contract?"], [0, "Which one?"], [1, "The long one."], [0, "Then she's had her tea."]],
+	[["odo", "wren"], [0, "What do bees do all winter?"], [1, "Huddle up and shiver."], [0, "Same as us, then."]],
+	[["brann", "wren"], [0, "Made you a smoker."], [1, "I've got a smoker."], [0, "Yours leaks."], [1, "...You've been looking at my smoker?"]],
+	[["odo", "marta"], [1, "That's three loaves now."], [0, "The gulls have had young."]],
+	[["tolly", "ashe"], [0, "Do you ever win at anything?"], [1, "I've outlived everyone I ever lost to."], [0, "...Aye. That counts."]],
+	[["brann", "marta"], [1, "You've had soup for lunch all week."], [0, "It's good soup."], [1, "It's the same soup."]]]
 
 # which overheard exchanges wait for something to have happened: index in CHATS -> tag
-const CHAT_NEED := {26: "after", 27: "after", 28: "beacon", 29: "ridge", 30: "line", 31: "after", 32: "hollow", 33: "works"}
+const CHAT_NEED := {26: "after", 27: "after", 28: "beacon", 29: "ridge", 30: "line", 31: "after", 32: "hollow", 33: "works",
+	34: "inn", 35: "inn", 36: "inn", 37: "inn", 38: "inn", 39: "inn", 41: "after"}
+
+# ---- calling on people (v4.7): one a day, in turn, for the pairs whose rounds never cross: [who, who, where, from, till]. A gathering, the
+# weather or a day off comes first. Without these Wick and Ashe were never once in the same place, and six more pairs met about once a year
+const CALLS := [["wick", "ashe", "hg", 14.0, 16.0], ["odo", "marta", "plaza", 11.0, 13.4], ["brann", "wren", "gdn", 12.0, 14.4], ["ashe", "odo", "qmid", 13.2, 17.0], ["bree", "pip", "plaza", 14.4, 16.4], ["brann", "ashe", "board", 14.0, 16.4],
+	["odo", "wren", "bank", 13.4, 16.4], ["tolly", "wick", "pond", 9.5, 12.0], ["bree", "odo", "qmid", 13.4, 16.6], ["marta", "brann", "plaza", 12.0, 13.9], ["fenn", "wick", "hg", 10.0, 12.4], ["wick", "marta", "wellS", 10.0, 12.6]]
+const DAY_OFF := {"marta": 3, "brann": 5}      # as REST_DAY, world_core.gd
+# the next pair along who are both free: nobody's calling when there's a festival, a fair or a downpour, or if either's on a day off, having a
+# birthday, minding the stall, or expected at a gathering within the hour
+func call_free(c: Array) -> bool:
+	var g: Dictionary = gather_today()
+	for id in [c[0], c[1]]:
+		if id == G.stall_keeper() or G.is_bday(id) or int(DAY_OFF.get(id, -1)) == int(G.s.day) % 7: return false
+		if not g.is_empty() and id in g.who and float(g.t[0]) - 1.0 < float(c[4]) and float(g.t[1]) + 0.4 > float(c[3]): return false
+	return true
+func call_today() -> Array:
+	if G.is_fair() or G.fest_key() != "" or int(G.s.get("wx", 0)) in [1, 2]: return []
+	for k in CALLS.size():
+		var c: Array = CALLS[(int(G.s.day) * 5 + k) % CALLS.size()]; if call_free(c): return c
+	return []
+func call_for(id: String, t: float) -> String:
+	var c: Array = call_today(); return "" if c.is_empty() else String(c[2]) if id in [c[0], c[1]] and t >= float(c[3]) and t < float(c[4]) else ""
 
 # ---- the week, by day % 7. 0 is the Lantern Fair, 3 is Marta's day off. Shop doors stay open: see the honesty box
 const GATHER := {

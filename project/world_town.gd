@@ -121,6 +121,7 @@ func way_to(p: Vector2) -> String:
 
 func vx_tick(dt: float) -> void:
 	super(dt)
+	if room == "inn" and mode == "play": chat_tick(dt)
 	if haul_wait and mode == "play": haul_wait = false; haul_end("pull"); return
 	if mode != "play" or room != "" or not listening() or area_of(P.pos) != "village": return
 	lis_t -= dt
@@ -181,6 +182,13 @@ func vx_world_ds(ds: Array, vis: Rect2) -> void:
 func lx_blocked(p: Vector2) -> bool: return super(p) or (Rect2(BELL_FRAME + Vector2(-48, -14), Vector2(96, 14)).has_point(p) and bell_hung())
 
 # ---- in the Last Lamp
+# v4.7: the regulars talk to each other in here too. (They came in off the street in v3.4 and stopped being overheard anywhere)
+func npc_spot(id: String) -> Vector2:
+	if room != "inn": return super(id)
+	var i: int = inn_guests().find(id); return INN_SEATS[i] if i >= 0 else Vector2.INF
+func chat_ready(a: String, b: String) -> bool:
+	if room != "inn": return super(a, b)
+	var l: Array = inn_guests(); return a in l and b in l
 func vx_room_target(pp: Vector2) -> Dictionary:
 	if room != "inn": return super(pp)
 	var l: Array = [{"id": "r:out", "pos": Vector2(640, 596), "r": 60.0, "label": "Back out to Low Street"}, {"id": "in:nell", "pos": Vector2(480, 412), "r": 96.0, "label": "Talk to Nell, behind the bar"}, {"id": "in:fire", "pos": Vector2(760, 322), "r": 58.0, "label": "The fire"}]

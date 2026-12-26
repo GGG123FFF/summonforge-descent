@@ -557,3 +557,13 @@ Not ported yet (export skips them): Terrain (tr_*) and Set traps (set_*), the Va
 - **Wilds** (world_core.gd): `W_START` is where a wild foe starts its swing; it takes a last step in as it lands. `wild_archer(m)` (any kind ending "archer") keeps its distance and looses `w_shots`; guard stops one, a parry sends it back as one of your `w_arrows`, a roll goes through it. `wild_sim(n)` in world.gd prints BALANCE wilds.
 - The flicker after a hit waits for the wince and the fall (`w_hurt_fx`, `w_down`; `hurt_fx`, `state` in combat).
 - Pictures: `--shot=wa_<aim|shot>`.
+
+## v4.7: who's out, and who they're with
+- **Weather** (`npc_goal_at`, world_core.gd): a storm keeps everybody in; rain lets them out 11:30-13:30 and 17:00-19:00; snow doesn't stop anybody. Gatherings still want clear weather.
+- **Calls** (folk.gd): `CALLS` is [who, who, node, from, till]; `call_today()` takes the next pair who are both free (`call_free`: fair, festival, rain, stall, day off, birthday, gathering). It's in `gather_line()`, so the Journal and Nell say it. A new pair in `CHATS` whose rounds don't cross needs a row; `test_round` fails if any exchange can't be overheard.
+- **The inn**: `npc_spot(id)` is where you can see somebody (INF if you can't); world_town.gd answers for the inn's seats, so `chat_tick` and the bubbles work in there. `CHAT_NEED` tag "inn": only in the Last Lamp.
+- `world.tscn -- --haunts` walks two years: seconds a day each exchange could be overheard, every call, and the lines nobody would hear.
+- The well, the fountains and the hall's statue are in the y-sort list. Nobody's standing spot is behind the well.
+- `python3 -I tools/bake_nobarrels.py project/art` paints out the barrels and the crate in the pack's own pictures (boathouse, dock and its winter copy "w:a12_dock", fish market). Look at a building's picture for these, not only at the pieces.
+- `"dx"` on a BUILD row is how far its door is from the middle: the stepping stones follow it.
+- Pictures: `--shot=ov_<inn|call|snow|well|fount|boat|crane|elder>`.

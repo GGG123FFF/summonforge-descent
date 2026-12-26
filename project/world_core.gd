@@ -130,7 +130,7 @@ const BUILD := [
 	# Pond Green: the Healer on the east high street, the pond below it
 	{"p": "cl_hosp", "at": Vector2(2150, 2400), "s": 0.72, "n": "Healer"},
 	# Hall Green: the Elder's house, with the Curator's Hall across the green
-	{"p": "cl_hall", "at": Vector2(560, 2560), "s": 0.62, "n": "Elder's house"},
+	{"p": "cl_hall", "at": Vector2(560, 2560), "s": 0.62, "n": "Elder's house", "dx": -38},
 	# North Lane: three cottages along the lane under the forest wall
 	{"p": "cl_hs7", "at": Vector2(440, 2060), "s": 0.5, "n": "", "dx": 31}, {"p": "cl_hs9", "at": Vector2(1900, 2060), "s": 0.55, "n": "", "dx": -10},
 	{"p": "cl_hs8", "at": Vector2(2440, 2060), "s": 0.5, "n": "", "dx": -16},
@@ -777,6 +777,7 @@ func _ready() -> void:
 		return
 	for wk0 in a: if wk0.begins_with("--walkmask="): call("run_walkmask", wk0.substr(11)); get_tree().quit(0); return      # dev: where you can stand, a picture per place
 	if "--fortnight" in a: for fst in 3: print("\nA new player, style %d" % fst); call("fortnight", fst)
+	if "--haunts" in a: call("haunts"); get_tree().quit(0); return
 	if "--ears" in a: call("ears"); get_tree().quit(0); return
 	if "--year" in a: call("fortnight", 3, 112 if "--two" in a else 56)
 	if "--fortnight" in a or "--year" in a: get_tree().quit(0); return
@@ -1137,10 +1138,15 @@ func npc_goal(id: String) -> String: return npc_goal_at(id, float(G.s.time))
 func npc_goal_at(id: String, t: float) -> String:
 	if t < 6.0 or t >= 21.0: return npc_home(id)
 	if G.is_fair() and t >= 10.0 and t < 17.0: return FAIR_SPOT[id]
-	if int(G.s.wx) != 0 and t >= 7.0: return npc_home(id) if t >= 19.0 else String(WORK.get(id, "pond"))
+	# a storm keeps them in. In the rain they go out for the middle of the day and the walk home; snow doesn't stop anybody (v4.7: all three
+	# used to, so the village stood empty two days in five all winter, and nobody ever said their hello for the rain or the snow)
+	var wx: int = int(G.s.wx)
+	if t >= 7.0 and (wx == 2 or (wx == 1 and not (t >= 11.5 and t < 13.6) and not (t >= 16.8 and t < 19.0))): return npc_home(id) if t >= 19.0 else String(WORK.get(id, "pond"))
 	if G.is_bday(id) and t >= 12.0 and t < 16.0: return "plaza"
 	var gt: Dictionary = Fk.gather_today()
 	if not gt.is_empty() and id in gt.who and t >= float(gt.t[0]) - 0.4 and t < float(gt.t[1]): return String(gt.at)
+	if wx != 1 and not is_rest_day(id):
+		var cl: String = Fk.call_for(id, t); if cl != "": return cl
 	var rt: Array = REST_ROUTINE[id] if is_rest_day(id) else ROUTINE[id]
 	var goal: String = npc_home(id)
 	for st in rt:
@@ -1192,7 +1198,7 @@ func npc_stand(id: String, node: String) -> Vector2:
 		for k in 10:
 			var ang: float = float((i + k) % 10) / 10.0 * TAU + 0.35
 			var p: Vector2 = c + Vector2(cos(ang) * 96.0, sin(ang) * 66.0) * r
-			if out_blocked(p): continue
+			if out_blocked(p) or Rect2(WELL + Vector2(-58, -140), Vector2(116, 134)).has_point(p): continue      # (nor behind the well, where you'd never find them)
 			var free := true
 			for o in npcs: if o != id and String(npcs[o].get("spot_at", "")) != "" and p.distance_to(npcs[o].spot) < 44.0: free = false
 			if free: return p
@@ -1221,8 +1227,8 @@ var npc_bub := {}         # id -> {"s": text, "t": seconds left}
 # something that assumes you'll be back. Every villager needs an entry or the bubble code has
 # nothing to say for them.
 const GREET := {
-	"ashe": ["Evening. Mind the stair, it's worn.", "There you are. Lamps are behaving.", "Come up for tea when you've a minute. I'll pretend I wasn't waiting."],
-	"marta": ["Morning. Seed's fresh in.", "Back again? Kettle's on.", "I kept something by for you. Don't let on."],
+	"ashe": ["Mind the stair, it's worn.", "There you are. Lamps are behaving.", "Come up for tea when you've a minute. I'll pretend I wasn't waiting."],
+	"marta": ["Seed's fresh in.", "Back again? Kettle's on.", "I kept something by for you. Don't let on."],
 	"brann": ["Hm.", "Come by when you've ore.", "Good arms on you. I'll have the forge hot."],
 	"wick": ["You look tired. Eat something.", "Careful down there, won't you.", "I worry less when you've been in. Not none. Less."],
 	"tolly": ["Fish are biting.", "Water's calm today. Rare.", "Saved you the good spot on the pier."],
@@ -1307,6 +1313,7 @@ func npc_nearest() -> String:
 		if d < bd and npc_here(id): bd = d; best = id
 	return best
 
+func npc_spot(id: String) -> Vector2: return npc_pos(id) if npc_here(id) else Vector2.INF      # where you can see them, if you can
 func npc_pos(id: String) -> Vector2:
 	if npcs.has(id): return npcs[id].pos
 	var n: Dictionary = G.NPCS[id]
@@ -4204,7 +4211,6 @@ func draw_wild_gates() -> void:
 
 func draw_museum_gate() -> void:
 	if not Rect2(cam.position - Vector2(760, 440), Vector2(1520, 880)).has_point(MUSEUM_DOOR): return
-	Art.piece(self, "tf_statue", MUSEUM_DOOR + Vector2(0, -6), 1.4)
 	# queued like the other place names so it is drawn over the world (the plaza bench used to cover half of it)
 	queue_tag(Rect2(MUSEUM_DOOR + Vector2(-70, -80), Vector2(140, 22)), MUSEUM_DOOR + Vector2(-70, -56), "Curator's Hall", 140.0)
 
@@ -7018,7 +7024,7 @@ func _draw_all() -> void:
 					draw_rect(Rect2(tile_pos - Vector2(16, 16), Vector2(32, 32)), Color(0.4, 0.7, 1.0, 0.08))
 	draw_weather(o)
 	if not shot.begins_with("atlas"): draw_atmosphere(o)
-	if room == "": draw_npc_bubbles(f)
+	if room == "" or room == "inn": draw_npc_bubbles(f)
 	# cutscenes still need draw_hud for their dialogue/title/flash/fade overlays (previously this whole
 	# function was skipped in "cs" mode, which meant every cutscene flash, title card and "say" line
 	# was silently invisible - the cutscene played out as a blank pause with only the camera moving).
@@ -7161,8 +7167,8 @@ func draw_atmosphere(o: Vector2) -> void:
 # what they're saying, over the dusk rather than under it so it can always be read
 func draw_npc_bubbles(f: Font) -> void:
 	for id in npc_bub:
-		if not npc_here(id): continue
-		var np: Vector2 = npc_pos(id)
+		var np: Vector2 = npc_spot(id)
+		if np == Vector2.INF: continue
 		var b: Dictionary = npc_bub[id]
 		var a: float = clampf(float(b.t) * 2.0, 0.0, 1.0)
 		var ts: Vector2 = f.get_multiline_string_size(String(b.s), HORIZONTAL_ALIGNMENT_LEFT, 216.0, 15)
@@ -7481,8 +7487,10 @@ func draw_world(o: Vector2, f: Font) -> void:
 		for pk in pil_n(i): ds.append({"y": pillar_pos(CIRCLES[i], pk, pil_n(i)).y + (16.0 if puzzle.is_empty() or puzzle.i != i else -60.0), "k": "cpil", "i": i, "pk": pk})
 	# village buildings: nothing of Lanternrest is drawn while you are still up on the farm
 	if side_of(P.pos.y) == 1 and not in_c:
-		Art.piece(self, "cl_well", WELL, 1.0)
-		for fp in FOUNTAINS: draw_fountain(fp)
+		# (v4.7: in with everything that has a front and a back. They used to be painted on the ground, so anyone going round behind the well walked over its roof)
+		ds.append({"y": WELL.y - 12.0, "k": "ftree", "nm": "cl_well", "p": WELL, "sc": 1.0, "mod": Color.WHITE})
+		for fp in FOUNTAINS: ds.append({"y": fp.y + 18.0, "k": "fount", "p": fp})
+		ds.append({"y": MUSEUM_DOOR.y - 14.0, "k": "ftree", "nm": "tf_statue", "p": MUSEUM_DOOR + Vector2(0, -6), "sc": 1.4, "mod": Color.WHITE})
 		Art.ds(self, f, WELL + Vector2(-50, 53), "Well", HORIZONTAL_ALIGNMENT_CENTER, 100, 14, Color(1, 1, 1, 0.8))
 		draw_pond(f)
 	# gate
@@ -7541,6 +7549,7 @@ func draw_world(o: Vector2, f: Font) -> void:
 			"lx": lx_draw_ds(d, f)
 			"circle": draw_circle_site(d.i, f)
 			"cpil": draw_circle_pillar(d.i, d.pk)
+			"fount": draw_fountain(d.p)
 			"bld":
 				var bp: Vector2 = d.get("at", d.b.at)
 				var was2: String = Art.sea

@@ -699,8 +699,8 @@ func pet_day(news: Array) -> void:
 			s.gold += take
 			news.append("%s left %dg on the doorstep. You decide not to ask." % [p.name, take])
 
-const VERSION := "4.6.0"
-const VERSION_DATE := "25 Dec 2026"
+const VERSION := "4.7.0"
+const VERSION_DATE := "26 Dec 2026"
 # mine easter eggs by floor (found in the hidden chambers); EGGS holds what they say and give
 const MINE_EGGS := {2: "duck", 3: "frog", 4: "bell", 5: "ghost", 8: "cat", 9: "bat", 11: "totem", 13: "rock", 17: "bard", 21: "jon", 25: "map", 33: "dev", 42: "answer"}
 const EGGS := {
@@ -2545,7 +2545,7 @@ const ACHIEVEMENTS := [
 	{"id": "a_secrets", "n": "Turned Over", "d": "Dig up every secret in the valley.", "kind": "stat", "key": "secrets", "goal": 20},
 	{"id": "a_bees", "n": "Forty Thousand Opinions", "d": "Fill five hives in the glade.", "kind": "stat", "key": "hives_built", "goal": 5},
 	{"id": "a_wed", "n": "A Year of Mud", "d": "Marry Dani.", "kind": "stat", "key": "wedding", "goal": 1},
-	{"id": "a_build", "n": "Steading", "d": "Commission all five farm buildings.", "kind": "stat", "key": "built", "goal": 5},
+	{"id": "a_build", "n": "Steading", "d": "Commission five farm buildings.", "kind": "stat", "key": "built", "goal": 5},
 	{"id": "a_bun1", "n": "Hall Helper", "d": "Complete 3 Curator bundles.", "kind": "stat", "key": "bundles", "goal": 3},
 	{"id": "a_bun2", "n": "Hall of Plenty", "d": "Complete all 6 Curator bundles.", "kind": "stat", "key": "bundles", "goal": 6},
 	{"id": "a_h1", "n": "Green Thumb", "d": "Harvest 100 crops.", "kind": "stat", "key": "harvest", "goal": 100},

@@ -98,6 +98,18 @@ func _setup_shot() -> void:
 		if shot == "end_w": G.finale_fire = false; stage_clear(); G.s.time = 11.0; wedding_cs(); cs_i = 1; title_s = ""; cs_next()
 		return
 	if shot == "seedlate": G.s.day = 12; G.s.gold = 400; G.s.intro = true; G.s.ch1_done = true; enter_room("market"); shop_seeds(); return      # dev: the seed list two days before summer
+	if shot.begins_with("ov_"):      # dev: --shot=ov_<inn|call|snow|well|fount|boat|crane|elder>: overheard
+		G.s.ch1_done = true; G.s.intro = true; G.s.day = 16; G.s.time = 19.5; G.s.wx = 0; hand = {}
+		match shot:
+			"ov_inn": npc_init(); room = "inn"; P.pos = Vector2(640, 545); chat_cd = 0.0
+			"ov_call":
+				for d in range(1, 60): G.s.day = d; if not Fk.call_today().is_empty() and String(Fk.call_today()[0]) == "wick" and String(Fk.call_today()[1]) == "ashe": break
+				G.s.time = 14.8; npc_init(); P.pos = NODES["hg"] + Vector2(0, 100); chat_cd = 0.0
+			"ov_snow": G.s.day = 48; G.s.wx = 3; G.s.time = 12.6; for k in G.NPCS: G.s.friend[k] = 40
+			"ov_well", "ov_fount", "ov_boat", "ov_crane", "ov_elder": G.s.time = 14.0; npc_init(); P.pos = {"ov_well": WELL + Vector2(0, -78), "ov_fount": FOUNTAINS[0] + Vector2(6, -42), "ov_boat": BOATHOUSE + Vector2(0, 60), "ov_crane": QUAY_CRANE + Vector2(-90, 40), "ov_elder": Vector2(600, 2640)}[shot]
+		if shot == "ov_snow": npc_init(); P.pos = NODES["plaza"] + Vector2(0, 90)
+		for i in 20: chat_tick(0.1)
+		cam_pos = P.pos; cam.position = cam_for(P.pos); return
 	if shot.begins_with("wa_"):      # dev: --shot=wa_<aim|shot>: a wild archer
 		G.s.ch1_done = true; G.s.intro = true; G.s.day = 5; G.s.time = 12.0; G.s.wx = 0; npc_init(); P.pos = Vector2(3178, 1000) + TO; P.face = Vector2.RIGHT; wilds.clear();
 		var wa: Dictionary = wild_foe("tf_gob_archer", P.pos + Vector2(210, 20)); wa.st = "wind" if shot == "wa_aim" else "rec"; wa.t = 0.50 if shot == "wa_aim" else 9.0; wilds.append(wa); var wb: Dictionary = wild_foe("tf_slime_blue", P.pos + Vector2(-72, 10)); wb.st = "wind"; wb.t = 0.62; wb.face = Vector2.RIGHT; wilds.append(wb)
@@ -3255,6 +3267,7 @@ func run_tests() -> void:
 	test_works()
 	test_cards()
 	test_wilds()
+	test_round()
 
 # ---------------------------------------------------------------- v0.44: beyond the hedge
 func test_valley() -> void:
@@ -6533,6 +6546,78 @@ func test_wilds() -> void:      # v4.6
 	loose.call(); w_roll = 0.32; w_inv = 0.32; for i in 20: wild_tick(0.016)
 	check("wilds: and you can roll through it", wh == wmax()); w_shots.clear(); wilds.clear(); w_arrows.clear()
 	check("wilds: you can hit from further than arm's length, so they start from there too", W_START > 62.0 and W_START < 96.0)
+func test_round() -> void:      # v4.7: everybody gets out, and everybody gets to say it
+	G.fresh(); G.s.intro = true; G.s.ch1_done = true; room = ""; mode = "play"; P.pos = Vector2(-9000, -9000); G.s.day = 16
+	var out_n := func(wx: int, t: float) -> int: G.s.wx = wx; return G.NPCS.keys().filter(func(k): var g: String = npc_goal_at(k, t); return g != npc_home(k) and g != String(WORK.get(k, "")) and g != "shack").size()
+	check("round: a storm keeps them in, rain lets them out at noon, and snow doesn't stop them", out_n.call(2, 12.5) <= 1 and out_n.call(1, 12.5) >= 4 and out_n.call(1, 15.0) <= 1 and out_n.call(3, 15.0) >= 2)
+	var hs := true
+	for id in G.NPCS: G.s.time = 12.5; G.s.wx = 1; var a: String = Fk.hail(id); G.s.wx = 3; hs = hs and a != "" and Fk.hail(id) != "" and Fk.hail(id) != a
+	check("round: with a hello of their own for the rain and the snow", hs)
+	# who can ever be overheard: the same plan at the same time, somewhere out of doors
+	var ok := {}; var called := {}
+	for d in 112:
+		G.s.day = d + 1; G.s.wx = G.roll_weather(); var c: Array = Fk.call_today(); if not c.is_empty(): called["%s+%s" % [c[0], c[1]]] = int(called.get("%s+%s" % [c[0], c[1]], 0)) + 1
+		for q in range(28, 84):
+			var at := {}
+			for id in G.NPCS: at[id] = npc_goal_at(id, float(q) / 4.0)
+			for i in Fk.CHATS.size(): if not ok.has(i) and at[Fk.CHATS[i][0][0]] == at[Fk.CHATS[i][0][1]]: ok[i] = true
+	var bad: Array = range(Fk.CHATS.size()).filter(func(i): return not ok.has(i)); check("round: all %d of the things to overhear can be %s" % [Fk.CHATS.size(), str(bad)], bad.is_empty())
+	check("round: every pair calls at least once a year", called.size() == Fk.CALLS.size() and called.values().min() >= 2)
+	G.s.wx = 0
+	for d2 in range(1, 60):      # one, walked
+		G.s.day = d2; if Fk.call_today().is_empty() or String(Fk.call_today()[0]) != "wick" or String(Fk.call_today()[1]) != "ashe": continue
+		var c3: Array = Fk.call_today(); check("round: and the Journal says so", "Wick and Ashe are meeting" in gather_line())
+		G.s.time = 12.0; npc_init(); while float(G.s.time) < float(c3[3]) + 0.8: G.s.time += 0.02; npc_tick(1.2)
+		check("round: Wick and Ashe are on the same bench at last", chat_ready("wick", "ashe")); break
+	# in the inn
+	G.s.day = 16; G.s.time = 19.5; G.s.wx = 0; npc_init(); room = "inn"; P.pos = Vector2(640, 540); G.s.chats = {}; chat = {}; chat_cd = 0.0; npc_bub.clear(); var said := {}
+	for i in 300:
+		vx_tick(0.1)
+		for k in npc_bub.keys(): said[npc_bub[k].s] = npc_spot(k) != Vector2.INF; npc_bub[k].t -= 0.1; if npc_bub[k].t <= 0.0: npc_bub.erase(k)
+	room = ""; G.s.wx = 0; var hid: Array = []
+	for dh in range(1, 29):
+		G.s.day = dh
+		for hh in [9.0, 12.0, 17.5, 19.6]: G.s.time = hh; npc_init(); for id in npcs: if npc_here(id) and Rect2(WELL + Vector2(-58, -140), Vector2(116, 134)).has_point(npcs[id].pos): hid.append([dh, hh, id])
+	check("round: and nobody stops where the well hides them %s" % str(hid.slice(0, 4)), hid.is_empty())
+	var bld: Dictionary = BUILD.filter(func(b): return String(b.n) == "Elder's house")[0]; check("round: Ashe's doorstep is at the door", absf(bat(bld).x + float(bld.get("dx", 0.0)) - ROOM_DOORS.elder.x) < 16.0)
+	check("round: the regulars talk in the Last Lamp (%d lines)" % said.size(), said.size() >= 3 and said.values().all(func(v): return v))
+	room = ""; npc_bub.clear(); chat = {}; npc_init()
+func haunts(days: int = 112) -> Dictionary:      # dev: world.tscn -- --haunts: two years of everybody's walks. Who's ever in place to be overheard, and which lines you'd get round to hearing
+	G.fresh(); G.s.intro = true; G.s.ch1_done = true; G.s.bosses = 4; room = ""; mode = "play"; P.pos = Vector2(-9000, -9000); rng.seed = 11; seed(11)
+	for fl in ["thorn_seen", "cove_seen", "cove_boat", "lantern_lit", "shell_full", "obs_done", "vault_done", "thorn_book", "ending", "ridge_seen", "hollow_seen", "hart_seen", "hart_done", "hall_seen", "ridge_line", "work_beacon", "skerry_seen", "bell_home", "fen_house", "land4", "wood_shared", "tales_done", "wn_done"]: G.set_flag(fl)
+	G.s["finale_who"] = "all"; G.s["descent_best"] = 25; G.s["vows_best"] = 2
+	var mins := {}; var ds := {}; 
+	for d in days:
+		G.s.day = d + 1; G.s.wx = G.roll_weather(); G.s.time = 6.0; npc_init()
+		for id in G.NPCS: G.s.friend[id] = mini(d * 2, 100)
+		var at := {}
+		for id in G.NPCS: at[id] = rng.randf_range(8.0, 21.8)
+		while float(G.s.time) < 23.0:
+			G.s.time += 2.0 / 60.0; npc_tick(2.0)
+			for c in Fk.CHATS.size():
+				var w: Array = Fk.CHATS[c][0]
+				if chat_ready(w[0], w[1]): mins[c] = float(mins.get(c, 0.0)) + 2.0; ds[c] = ds.get(c, {}); ds[c][d] = true
+			for id in at.keys():
+				if float(G.s.time) < float(at[id]): continue
+				var a: String = npc_at(id); var wh: String = "work" if a in ["work", "stall"] else ("home" if a == "home" else "out"); var g: Dictionary = Fk.gather_now()
+				if a == "out" and not g.is_empty() and id in g.who and String(npcs[id].at) == String(g.at): wh = "gather"
+				at.erase(id); Fk.talk(id, wh, 2, rng)
+	for d in days:      # and the calls: did they both get there?
+		G.s.day = d + 1; G.s.wx = G.roll_weather(); G.s.time = 6.0; npc_init(); var c2: Array = Fk.call_today(); if c2.is_empty(): continue
+		var got := 0.0; var a1 := 0.0; var b1 := 0.0
+		while float(G.s.time) < float(c2[4]) + 0.1:
+			G.s.time += 2.0 / 60.0; npc_tick(2.0)
+			if float(G.s.time) < float(c2[3]): continue
+			if String(npcs[c2[0]].at) == String(c2[2]) and npcs[c2[0]].path.is_empty(): a1 += 2.0
+			if String(npcs[c2[1]].at) == String(c2[2]) and npcs[c2[1]].path.is_empty(): b1 += 2.0
+			if chat_ready(c2[0], c2[1]): got += 2.0
+		print("CALL day %3d wx %d %s%s %s  together %3.0fs  (%.0f, %.0f)" % [d + 1, int(G.s.wx), "FEST " if G.fest_key() != "" else "", str([c2[0], c2[1], c2[2]]), "fair" if G.is_fair() else "", got, a1, b1])
+	for c in Fk.CHATS.size(): print("CHAT %2d %-14s days %3d  secs/day %5.0f%s" % [c, "+".join(PackedStringArray(Fk.CHATS[c][0])), (ds.get(c, {}) as Dictionary).size(), float(mins.get(c, 0.0)) / float(days), "   NEVER" if not mins.has(c) else ""])
+	for id in G.NPCS:
+		var un: Array = []
+		for i in Fk.LINES[id].size(): if not Fk.heard(id).has(str(i)): un.append(String(Fk.LINES[id][i][0]))
+		print("LINES %-6s heard %d of %d, never: %s" % [id, Fk.LINES[id].size() - un.size(), Fk.LINES[id].size(), un])
+	return ds
 func ears() -> void:      # dev: world.tscn -- --ears: what's underfoot, all round and playing in every place
 	G.fresh(); G.s.intro = true; G.s.ch1_done = true; G.s.day = 5; G.s.time = 12.0; G.s.wx = 0; mode = "play"
 	var bd := func() -> String:
