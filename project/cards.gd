@@ -1446,6 +1446,7 @@ func leave() -> void:
 
 # ------------------------------------------------------------------ drawing
 func _draw() -> void:
+	if Art.txt_on: Art.txt.clear()
 	hot.clear()
 	_backdrop(my_f if mode == "pick" or p.size() < 2 else String(p[1].f), 0.26 if mode == "pick" else 0.42)
 	if mode == "pick": _draw_pick(); sync_focus(); _draw_focus(); return
@@ -1869,6 +1870,18 @@ func _draw_ask() -> void:
 	_btn(Rect2(414, 384, 220, 48), "stay", null, "Keep playing", true, true); _btn(Rect2(646, 384, 220, 48), "forfeit", null, "Forfeit")
 
 # ------------------------------------------------------------------ screenshots
+func texts_every() -> void:      # dev: --shot=every --texts: every card there is, held and in a lane, read in the side panel
+	Art.txt_on = true; mode = "play"; turn = 0; round_n = 4; p[0].energy = 10; var n := 0; busy = false
+	for id in C:
+		p[0].hand = [id]; hand_seen = 1; focus_on("hand:0"); await get_tree().process_frame; await txt_look("held " + id); n += 1
+		if C[id].t == "unit":
+			for l in LANES: p[0].lanes[l] = null
+			put(0, 0, id).born = 0.0; var u = p[0].lanes[0]; u.burn = true; u.poison = true; u.frozen = true; u.ready = true; equip(0, 0, "bow"); equip(0, 0, "oakshield"); fx.clear()
+			focus_on("slot:[0, 0]"); await get_tree().process_frame; await txt_look("lane " + id); n += 1
+	for f in FACS:
+		for pw in POWERS[f]: p[0].f = f; p[0].pw = pw; focus_on("power:<null>"); await get_tree().process_frame; await txt_look("power " + pw); n += 1
+	print("TEXTS every: %d looks" % n); get_tree().quit()
+
 func _shot(name: String) -> void:
 	Inp.rb = -1   # screenshots never need the first-launch controller card
 	opp_id = "brann"; opp_name = String(G.NPCS[opp_id].n)
@@ -1893,6 +1906,7 @@ func _shot(name: String) -> void:
 		fast = false; hand_seen = 5; focus_on("rpower:<null>"); _shot_save("shot_cards_rboard"); return
 	if name == "rdone":
 		mode = "play"; p[1].life = 0; test_mode = true; check_win(); test_mode = false; fast = false; _shot_save("shot_cards_rdone"); return
+	if name == "every": texts_every(); return
 	on_opening(false)
 	# a few turns of both sides so the board is busy
 	for t in 4:

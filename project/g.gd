@@ -699,7 +699,7 @@ func pet_day(news: Array) -> void:
 			s.gold += take
 			news.append("%s left %dg on the doorstep. You decide not to ask." % [p.name, take])
 
-const VERSION := "4.9.0"
+const VERSION := "5.0.0"
 const VERSION_DATE := "26 Dec 2026"
 # mine easter eggs by floor (found in the hidden chambers); EGGS holds what they say and give
 const MINE_EGGS := {2: "duck", 3: "frog", 4: "bell", 5: "ghost", 8: "cat", 9: "bat", 11: "totem", 13: "rock", 17: "bard", 21: "jon", 25: "map", 33: "dev", 42: "answer"}
@@ -976,7 +976,7 @@ func fresh() -> void:
 		"seed_sel": "turnip", "tool": "auto", "pack_rows": 3, "hb_row": 0, "hb_sel": 0, "last_weapon": "sword", "drops": [], "friend": {"ashe": 0, "marta": 0, "brann": 0, "wick": 0, "tolly": 0}, "talked": {}, "gifted": {}, "gave": {},
 		"bosses": 0, "descent_best": 0, "mine_best": 0, "arena_best": 0, "chapter": 1, "intro": false, "elems": [false, false, false, false], "elem_sel": 0,
 		"look": [0, 1, 0, 1], "totem": 0, "tot_ch": [0.0, 0.0, 0.0, 0.0], "cloud": false, "fpos": {}, "en": 100.0, "tools": [0, 0, 0, 0, 0, 0], "q": {}, "wx": 0, "dani_t": 0, "house": 0, "furn": [], "decor": [], "bin": 0, "hv": 0, "dani": false, "herd": [{"k": "hen", "fed": false, "ready": false, "pet": false, "love": 0}], "feed": 5, "forge": 0, "plate": 0, "camp": 0, "bars": 0, "lantern": false, "pos": [1000.0, 760.0], "runes": [false, false, false, false, false, false], "ch1_done": false, "flags": {},
-		"xp": {}, "mail": [{"who": "Elder Ashe", "text": "Welcome to Lanternrest, little thread. The farm is yours now. Plant what Marta sells, keep the rows watered, and come and see me in the village."}], "shipped": {}, "summary": {}, "forage": [], "fday": 0, "creative": false,
+		"xp": {}, "mail": [{"who": "Elder Ashe", "text": "Welcome to Lanternrest, little thread. The farm is yours now. Plant what Marta sells, keep the rows watered, put what you grow in the bin by the house, and come and see me in the village."}], "shipped": {}, "summary": {}, "forage": [], "fday": 0, "creative": false,
 	}
 	pack_reset(); spill.clear()
 	pack_place("s:turnip", 6); pack_place("s:potato", 2)
@@ -5180,12 +5180,27 @@ func eat_value(id: String) -> int:
 	if id.begins_with("jam_") or id.begins_with("juice_"): return 40
 	return 0
 
+# ---- things said once (v5.0). The world's are TIPS in world_core.gd
+func tip_done(id: String) -> void:
+	if not s.has("tips"): s["tips"] = {}
+	s.tips[id] = true
+# how to fight, said the first time there's something to fight, in the wilds or the Descent, a step at a time: each goes when you've done it
+const LESSON := [["Hit it", "{attack} swings your sword. Three in a row, and the third hits twice as hard."],
+	["Get out of the way", "It goes red when it's about to swing. {roll} rolls you clear, and nothing can touch you while you're rolling."],
+	["Or don't", "Hold {block} to guard what's in front of you. Raise it just as the blow lands and it's stunned instead of you."]]
+func lesson() -> int:      # the step you're on (-1: you know all this)
+	var n: int = int(s.get("tips", {}).get("fight", 0))
+	return -1 if n >= LESSON.size() or int(s.descent_best) > 0 or int(s.mine_best) > 0 else n
+func lesson_did(i: int) -> void:      # -1: put it away
+	if not s.has("tips"): s["tips"] = {}
+	if i < 0: s.tips["fight"] = LESSON.size()
+	elif lesson() == i: s.tips["fight"] = i + 1
 func eat(id: String) -> String:
 	var v := eat_value(id)
 	if v <= 0: return "You can't eat that."
 	if float(s.en) >= float(max_en()) - 0.5: return "You're not hungry. Energy is full."
 	if not inv_take("crops", id): return "You have none."
-	s.en = minf(float(max_en()), float(s.en) + v)
+	s.en = minf(float(max_en()), float(s.en) + v); tip_done("tired")
 	return "You eat the %s. +%d energy." % [item_name(id).to_lower(), v]
 
 func weather_for(day: int) -> int:

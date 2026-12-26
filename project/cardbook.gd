@@ -207,6 +207,7 @@ func close_reveal() -> void:
 
 # ------------------------------------------------------------------ drawing
 func _draw() -> void:
+	if Art.txt_on: Art.txt.clear()
 	hot.clear()
 	_backdrop(fac, 0.24)
 	_txt("Card book", Vector2(24, 4), 260, 42, BRASS, true)

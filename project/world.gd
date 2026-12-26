@@ -113,7 +113,8 @@ func _setup_shot() -> void:
 	if shot.begins_with("tx_"):      # dev: --shot=tx_<bag|bagL|skills|skillsL|valley|valleyL|bookL|map|banner|bannerL|talk|pin>: things to read (v4.9). L is large text
 		texts_save(2); var tq: String = shot.substr(3); var tL: bool = tq.ends_with("L"); tq = tq.trim_suffix("L")
 		if Save.big_text() != tL: Save.comfort_flip("big_text")
-		if tq in ["bag", "skills", "map"]: mode = "panel"; panel_kind = tq; inv_c = 11
+		if tq.begins_with("card"): texts_save(0); P.pos = Vector2(900, 900); tip_cd = 999.0; tip_id = tq.trim_prefix("card"); if tip_id == "tut": tip_id = ""; tut = 4
+		elif tq in ["bag", "skills", "map"]: mode = "panel"; panel_kind = tq; inv_c = 11
 		elif tq in ["valley", "book"]: mode = "panel"; panel_kind = "journal"; journal_sub = "valley" if tq == "valley" else "books"; jb_sel = 156
 		else:
 			P.pos = NODES["plaza"] + Vector2(0, 150); G.s["pin"] = {"k": "story", "id": "seed"}
@@ -3301,6 +3302,7 @@ func run_tests() -> void:
 	test_wilds()
 	test_depth()
 	test_round()
+	test_first()
 	said_report()
 
 # ---------------------------------------------------------------- v0.44: beyond the hedge
@@ -5814,7 +5816,8 @@ func test_binds() -> void:
 	Inp.bind("attack", kev(KEY_E)); check("buttons: taking one of two keys leaves the other", Inp.names("interact", false) == "F" and Inp.names("attack", false) == "E" and binds_whole())
 	Inp.bind("attack", kev(KEY_W)); check("buttons: a walking key swaps too, and the arrows stay", Inp.names("up", false) == "E or Up" and binds_whole())
 	var again: String = Inp.pname("attack"); Inp._save(); Inp._reset_defaults(); Inp._load(); check("buttons: saved and read back", Inp.pname("attack") == again and Inp.names("up", false) == "E or Up" and Inp.pname("roll") == "A" and binds_whole())
-	check("buttons: words follow the layout", Inp.say("Press {attack}") == "Press RT")
+	var both := func(on: bool) -> String: var k0: bool = Inp.pad_last; Inp.pad_last = on; var q: String = Inp.say("Press {attack}"); Inp.pad_last = k0; return q
+	check("buttons: words follow the layout", both.call(true) == "Press RT" and both.call(false) == "Press " + Inp.ev_name(Inp.evs("attack", false)[0]))
 	# what the old one-by-one screen could leave behind: no keys, one button on two jobs, no d-pad
 	var f := FileAccess.open(Inp.BIND_FILE, FileAccess.WRITE); var old := {}
 	for a in Inp.ACTIONS: old[a] = [{"t": "jb", "i": 0}]
@@ -6581,6 +6584,36 @@ func test_wilds() -> void:      # v4.6
 	loose.call(); w_roll = 0.32; w_inv = 0.32; for i in 20: wild_tick(0.016)
 	check("wilds: and you can roll through it", wh == wmax()); w_shots.clear(); wilds.clear(); w_arrows.clear()
 	check("wilds: you can hit from further than arm's length, so they start from there too", W_START > 62.0 and W_START < 96.0)
+func test_first() -> void:      # v5.0: said the first time it matters
+	var kt: int = tut; var kw: Array = wilds; wilds = []; flying = false
+	G.fresh(); G.s.intro = true; G.s.tut = "done"; tut = -1; room = ""; mode = "play"; P.pos = Vector2(900, 900); G.s.day = 3; G.s.time = 10.0
+	check("first: nothing to say, nothing said", tip_want() == "" and not card_up())
+	G.s.plots["5,5"] = {"crop": "turnip", "age": 9, "wet": false, "fert": ""}
+	check("first: something's ready to pick", tip_want() == "pick"); G.s.tut = "skipped"
+	check("first: not if you said you'd work it out", tip_want() == ""); G.s.tut = "done"
+	G.stat_add("harvest"); G.s.plots.erase("5,5"); G.s.crops = {"turnip": 4}
+	check("first: then where to sell it", tip_want() == "sell"); G.sell_crops(); for k in G.CROPS: G.s.seeds.erase(k)
+	check("first: then where the next lot of seed comes from", tip_want() == "seeds"); G.s.seeds["turnip"] = 3; check("first: and that's that", tip_want() == "")
+	G.s.crops = {"turnip": 2}; G.s.en = 12.0; check("first: worn out, with something to eat on you", tip_want() == "tired"); G.eat("turnip"); G.s.en = 12.0; check("first: said once: you've eaten", tip_want() == "")
+	G.s.en = 100.0; tut = 2; G.s.plots["5,5"] = {"crop": "turnip", "age": 9, "wet": false, "fert": ""}; G.s.stat = {}; check("first: the tutorial's first steps come before any of it", tip_want() == "" and card_up()); tut = -1; G.s.plots.erase("5,5")
+	wilds = [wild_foe("tf_slime_blue", P.pos + Vector2(120, 0))]; tip_cd = 0.0; tip_tick(0.1); check("first: something to fight, and how to", tip_id == "fight" and G.lesson() == 0 and card_up() and banner_y() > 160.0)
+	w_sw = 0.2; tip_tick(0.1); w_sw = 0.0; w_roll = 0.2; tip_tick(0.1); w_roll = 0.0; var mid: int = G.lesson(); w_block = true; tip_tick(0.1); w_block = false; tip_tick(0.1)
+	check("first: a step at a time, as you do them, and never again", mid == 2 and G.lesson() == -1 and tip_id == "")
+	G.s.tips = {}; G.s.mine_best = 4; check("first: nobody who's been down needs telling", G.lesson() == -1)
+	G.s.mine_best = 0; tip_cd = 0.0; tip_tick(0.1); tip_away(); check("first: it can be put away", G.lesson() == -1 and not card_up())
+	for pad in [false, true]:
+		var kp: bool = Inp.pad_last; Inp.pad_last = pad
+		for q in TUT_STEPS: check("first: '%s' fits its card, with the right buttons%s" % [q[0], " on a pad" if pad else ""], not tut_say(q[1]).contains("{") and ThemeDB.fallback_font.get_multiline_string_size(tut_say(q[1]), 0, 570.0, 15).y <= ThemeDB.fallback_font.get_height(15) * 2.0 + 1.0)
+		for q in TIPS.values() + G.LESSON: fits_in("card", tut_say(q[1]), 570.0, 15, 2)
+		Inp.pad_last = kp
+	mode = "panel"; panel_kind = "bag"; var ck := InputEventMouseButton.new(); ck.button_index = MOUSE_BUTTON_LEFT; ck.pressed = true
+	var at_t: Array = []; var krb: int = Inp.rb; Inp.rb = -1
+	for i in [5, 1, 0]: ck.position = tab_rect(i).get_center(); _unhandled_input(ck); at_t.append(panel_kind)
+	panel_kind = "journal"; ck.position = Vector2(560, 122); _unhandled_input(ck)
+	Inp.rb = krb
+	check("first: the tabs and the Journal's sections can be clicked  %s %s" % [str(at_t), journal_sub], at_t == ["map", "journal", "bag"] and journal_sub == "valley"); journal_sub = "stories"; mode = "play"; panel_kind = ""
+	tut = kt; wilds = kw; tip_id = ""
+
 func test_depth() -> void:      # v4.8: what's in front of what
 	G.fresh(); G.s.intro = true; G.s.ch1_done = true; room = ""; mode = "play"; G.s.day = 5; G.s.time = 11.0; npc_init()
 	Art.me = Vector2(100, 90); var sz := Vector2(80, 100)
@@ -7416,6 +7449,7 @@ func texts() -> void:      # dev: world.tscn -- --texts: opens everything there 
 		if (n.ends_with("_menu") or n.begins_with("shop_")) and m.args.size() - m.default_args.size() == 0 and n not in ["close_menu", "tale_play_to_menu", "test_menus"] and n not in names: names.append(n)
 	for big in [false, true]:
 		if Save.big_text() != big: Save.comfort_flip("big_text")
+		Inp.pad_last = big      # (large text on a pad, small on the keys)
 		for st in 3:
 			var tag: String = "%s%d " % ["L" if big else "n", st]
 			texts_save(st); await txt_look(tag + "play")
@@ -7424,6 +7458,9 @@ func texts() -> void:      # dev: world.tscn -- --texts: opens everything there 
 				toast(ms); await txt_look(tag + "banner")
 				for i in TUT_STEPS.size(): tut = i; await txt_look(tag + "tutorial %d" % i)
 				tut = -1
+				for k in TIPS: tip_id = k; await txt_look(tag + "card " + k)
+				for i in G.LESSON.size(): G.s["tips"] = {"fight": i}; G.s.descent_best = 0; G.s.mine_best = 0; tip_id = "fight"; await txt_look(tag + "fight %d" % i)
+				tip_id = ""
 				for sid in St.STORIES: G.s["pin"] = {"k": "story", "id": sid}; await txt_look(tag + "pin " + sid)
 				G.s.erase("pin")
 				npc_init()

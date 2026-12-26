@@ -455,7 +455,7 @@ func do_charged_action(tool: String) -> void:
 					for dy in [-1, 0, 1]:
 						var qc := c + Vector2i(dx, dy)
 						if not G.s.plots.has(G.plot_key(qc)) and G.plot_ground_ok(qc):
-							if not G.spend(2.0): toast("Too tired.", 1.2); return
+							if not G.spend(2.0): toast("Too tired. Eat something, or sleep.", 1.4); return
 							G.s.plots[G.plot_key(qc)] = {"crop": "", "age": 0, "wet": false, "fert": ""}
 							count += 1
 				if count > 0: toast("Charged hoe: tilled %d plots." % count, 2.0)
@@ -470,7 +470,7 @@ func do_charged_action(tool: String) -> void:
 						var qc := c + Vector2i(dx, dy)
 						var qk := G.plot_key(qc)
 						if G.s.plots.has(qk) and G.s.plots[qk].crop != "" and not G.s.plots[qk].wet:
-							if not G.spend(1.2): toast("Too tired.", 1.2); return
+							if not G.spend(1.2): toast("Too tired. Eat something, or sleep.", 1.4); return
 							G.s.plots[qk].wet = true
 							count += 1
 				if count > 0: toast("Charged can: watered %d plots." % count, 2.0)
@@ -504,7 +504,7 @@ func do_charged_action(tool: String) -> void:
 						var dc: Dictionary = G.s.decor[di]
 						if Vector2(dc.x, dc.y) == Vector2(qc.x * 48 + 640, qc.y * 48 + 540):
 							if dc.k in ["stump", "log", "log2", "pine2", "pine", "apple", "cherry", "pear"]:
-								if not G.spend(2.0): toast("Too tired.", 1.2); return
+								if not G.spend(2.0): toast("Too tired. Eat something, or sleep.", 1.4); return
 								G.xp_add("forage", 3)
 								var drops := {"stump": "wood", "log": "wood", "log2": "wood", "pine2": "wood", "pine": "wood", "apple": "apple", "cherry": "cherry", "pear": "pear"}
 								G.inv_add("crops", drops.get(dc.k, "wood"))
@@ -522,7 +522,7 @@ func do_charged_action(tool: String) -> void:
 						var dc: Dictionary = G.s.decor[di]
 						if Vector2(dc.x, dc.y) == Vector2(qc.x * 48 + 640, qc.y * 48 + 540):
 							if dc.k in ["boulder", "rock2", "rockb", "rockb2", "ore_rock"]:
-								if not G.spend(2.0): toast("Too tired.", 1.2); return
+								if not G.spend(2.0): toast("Too tired. Eat something, or sleep.", 1.4); return
 								G.xp_add("mine", 5)
 								G.stone_add(2); got("+2 Stone", Color(0.85, 0.85, 0.92))
 								if dc.k == "ore_rock" or dc.k == "rock2": G.s.ore += 1; got("+1 Ore", Color(1.0, 0.88, 0.45))
@@ -561,7 +561,7 @@ func plot_need(c: Vector2i) -> String:
 
 func dig_up(i: int) -> void:
 	if i < 0 or i >= G.s.get("digs", []).size(): return
-	if not G.spend(2.0): toast("Too tired. Sleep to recover.", 1.4); return
+	if not G.spend(2.0): toast("Too tired. Eat something, or sleep.", 1.4); return
 	G.s.digs.remove_at(i)
 	G.xp_add("forage", 5)
 	var r := rng.randf()
@@ -683,7 +683,7 @@ func debris_hit(di: int) -> void:
 	start_act("chop" if axe else "break", tool_wp(tool_now()), func():
 		if di >= G.s.decor.size(): return
 		var k0: String = G.s.decor[di].k
-		if not G.spend(3.0): toast("Too tired. Sleep to recover.", 1.4); return
+		if not G.spend(3.0): toast("Too tired. Eat something, or sleep.", 1.4); return
 		G.s.decor.remove_at(di); rebuild_fences()
 		if axe:
 			Sfx.soon("tree_fall", 0.10) if SOLID_DECOR.has(k0) else Sfx.play("snap")
@@ -1024,7 +1024,7 @@ func toast(t: String, d: float = 2.5) -> void:
 # up there (the tutorial, a packet to hand out) moves it down
 const BANNER_W := 600.0
 const LONG_S := 90
-func banner_y() -> float: return 170.0 if tut >= 0 and room == "" else 54.0
+func banner_y() -> float: return 170.0 if card_up() else 54.0
 func banner_rect(f: Font) -> Rect2:
 	var z: int = Art.big_sz(17); var w: float = minf(Art.tw(f, toast_s, 17) + 4.0, BANNER_W)
 	return Rect2(640.0 - w * 0.5 - 20.0, banner_y(), w + 40.0, f.get_multiline_string_size(toast_s, HORIZONTAL_ALIGNMENT_CENTER, w, z).y + 22.0)
@@ -5540,14 +5540,54 @@ var tut_n := 0
 var tut_tool := ""
 
 const TUT_STEPS := [
-	["Walk the place", "WASD, the arrow keys or the left stick. Have a look round before you decide what you've bought."],
-	["Pick up a tool", "{slot_prev} and {slot_next} (the mouse wheel, or 1 to 0) step along your hotbar, or click it. Anything but Auto will do."],
-	["Break the ground", "Stand on open grass with the Hoe out and hold Interact ({interact} on a pad). Fifty years of nothing comes up easier than you'd think."],
-	["Get something in", "Your seeds sit on the hotbar too: pick a packet, then Interact on the soil you turned."],
-	["Give it a drink", "Watering can out, and Interact on what you've planted. Every day, unless it rains. Nothing grows dry."],
-	["Go and be seen", "South through the gate to Lanternrest. Talk to anyone (Interact). They'll have opinions either way, so you may as well pick which."],
-	["Call it a day", "Walk onto your bed when you've had enough. Sleep puts your energy back, saves your place, and lets things grow."],
+	["Walk the place", "{walk} to walk. Have a look round before you decide what you've bought."],
+	["Pick up a tool", "{slots} along your hotbar. Anything but Auto will do, for now."],
+	["Break the ground", "Stand on open grass with the hoe out and press {interact}. Fifty years of nothing comes up easier than you'd think."],
+	["Get something in", "Your seeds are on the hotbar too: pick a packet, then {interact} on the soil you turned."],
+	["Give it a drink", "Watering can out, and {interact} on what you've planted, every day it doesn't rain. Or pick Auto, which finds the right tool by itself."],
+	["Go and be seen", "South through the gate to Lanternrest. {interact} to talk to anyone. They'll have opinions either way, so you may as well pick which."],
+	["Call it a day", "Walk onto your bed, in the house, when you've had enough. Sleep puts your energy back, saves your place, and lets things grow."],
 	["Listen to the hum", "East, over the farm's river bridge and down the temple road, to the Lost Temple. Find the Ember circle and stand in it. Ashe won't say more than that."]]
+func tut_say(t: String) -> String:
+	var pad: bool = Inp.pad_last
+	return Inp.say(t.replace("{walk}", "The left stick" if pad else "WASD or the arrow keys").replace("{slots}", "{slot_prev} and {slot_next} step" if pad else "The mouse wheel, or 1 to 0, steps"))
+
+# ---- the first time something matters (v5.0): one card, in the tutorial's place, up until you've done it or put it away. Not for anybody who said
+# they'd work it out, apart from how to fight. G.s.tips keeps what's been said
+const TIPS := {
+	"pick": ["Something's ready", "It's grown. Stand by it on your field and press {interact} to pick it."],
+	"sell": ["Sell what you've got", "Put it in the shipping bin by your house, and you're paid in the morning. It takes everything you're carrying, so leave what you want to keep in the chest."],
+	"seeds": ["Get more seed", "You've none left. Marta sells it at the general store in Lanternrest, half past six till nine."],
+	"tired": ["You're running low", "Pick something to eat on your hotbar and press {interact}, or go to bed. You can't work on nothing."],
+	"pack": ["Your pack's nearly full", "The chest outside your house holds what you don't need on you."],
+}
+var tip_id := ""      # what the card says now ("" for nothing; "fight" is G.LESSON)
+var tip_cd := 0.0
+func tip_want() -> String:
+	if room != "" or flying or mode != "play" or (tut >= 0 and tut < 5): return ""
+	if G.lesson() >= 0 and wilds.any(func(m): return m.hp > 0.0 and m.pos.distance_to(P.pos) < 380.0): return "fight"
+	if not String(G.s.get("tut", "")) in ["running", "done"]: return ""
+	var t: Dictionary = G.s.get("tips", {})
+	if not t.has("tired") and float(G.s.en) < 20.0 and G.s.crops.keys().any(func(k): return int(G.s.crops[k]) > 0 and G.eat_value(String(k)) > 0): return "tired"
+	if not t.has("pick") and G.stat("harvest") == 0 and G.s.plots.values().any(func(p): return String(p.get("crop", "")) != "" and int(p.age) >= int(G.CROPS[p.crop].days)): return "pick"
+	var sold: bool = not G.s.get("shipped", {}).is_empty()
+	if not t.has("sell") and not sold and G.stat("harvest") > 0 and G.crop_total() > 0: return "sell"
+	if not t.has("seeds") and sold and int(G.s.day) < 15 and not G.s.seeds.keys().any(func(k): return G.CROPS.has(k) and int(G.s.seeds[k]) > 0): return "seeds"
+	if not t.has("pack") and G.pack_free() <= 2 and int(G.s.day) < 29: return "pack"
+	return ""
+func tip_tick(dt: float) -> void:
+	if tip_id == "fight" and mode == "play":
+		if w_sw > 0.0: G.lesson_did(0)
+		elif w_roll > 0.0: G.lesson_did(1)
+		elif w_block: G.lesson_did(2)
+	tip_cd -= dt
+	if tip_cd > 0.0 and not (tip_id == "fight" and G.lesson() < 0): return
+	tip_cd = 0.4; tip_id = tip_want()
+func tip_away() -> void:
+	if tip_id == "fight": G.lesson_did(-1)
+	else: G.tip_done(tip_id)
+	tip_id = ""; tip_cd = 0.4
+func card_up() -> bool: return (tut >= 0 or tip_id != "") and room == ""      # there's a card under the goal
 
 func tut_start() -> void:
 	tut = 0; G.s.tut = "running"; tut_pos = P.pos; tut_tool = tool_now(); tut_n = G.s.plots.size()
@@ -5586,14 +5626,18 @@ func tut_tick() -> void:
 		else: toast("Done! Next: %s" % TUT_STEPS[tut][0], 1.8)
 
 func draw_tutorial(o: Vector2, f: Font) -> void:
-	if tut < 0 or mode != "play" or room != "": return
+	if not card_up() or mode != "play": return
+	var head: String; var body: String; var off := "Got it"
+	if tip_id == "fight": head = "HOW TO FIGHT  %d / %d  -  %s" % [G.lesson() + 1, G.LESSON.size(), G.LESSON[maxi(0, G.lesson())][0]]; body = G.LESSON[maxi(0, G.lesson())][1]
+	elif tip_id != "": head = TIPS[tip_id][0]; body = TIPS[tip_id][1]
+	else: head = "TUTORIAL  %d / %d  -  %s" % [tut + 1, TUT_STEPS.size(), TUT_STEPS[tut][0]]; body = TUT_STEPS[tut][1]; off = "Skip tutorial"
 	var r := Rect2(o + Vector2(340, 86), Vector2(600, 74))
 	Art.panel(self, r, 0.92)
-	Art.ds(self, f, r.position + Vector2(16, 24), "TUTORIAL  %d / %d  -  %s" % [tut + 1, TUT_STEPS.size(), TUT_STEPS[tut][0]], HORIZONTAL_ALIGNMENT_LEFT, 560, 15, Art.UI_BRASS)
-	Art.dms(self, f, r.position + Vector2(16, 46), Inp.say(TUT_STEPS[tut][1]), HORIZONTAL_ALIGNMENT_LEFT, 570, 15, 2, Art.UI_INK)
+	Art.ds(self, f, r.position + Vector2(16, 24), head, HORIZONTAL_ALIGNMENT_LEFT, 560, 15, Art.UI_BRASS)
+	Art.dms(self, f, r.position + Vector2(16, 46), tut_say(body), HORIZONTAL_ALIGNMENT_LEFT, 570, 15, 2, Art.UI_INK)
 	var sk := Rect2(o + TUT_SKIP.position, TUT_SKIP.size)
 	Art.button(self, sk, false)
-	Art.ds(self, f, sk.position + Vector2(0, 21), "Skip tutorial  (%s)" % (Inp.pname("elem") if Inp.pad_last else "K"), HORIZONTAL_ALIGNMENT_CENTER, sk.size.x, 14, Art.UI_INK)
+	Art.ds(self, f, sk.position + Vector2(0, 21), "%s  (%s)" % [off, Inp.pname("elem") if Inp.pad_last else "K"], HORIZONTAL_ALIGNMENT_CENTER, sk.size.x, 14, Art.UI_INK)
 
 func awaken(_i: int) -> void: pass      # world_tale.gd
 func chapter_check() -> bool: return false      # world_tale.gd
@@ -5653,6 +5697,14 @@ func _unhandled_input(ev: InputEvent) -> void:
 	# the mouse wheel steps along the hotbar, as in Stardew and Terraria
 	if ev is InputEventMouseButton and ev.pressed and mode == "play" and act.is_empty() and (ev.button_index == MOUSE_BUTTON_WHEEL_UP or ev.button_index == MOUSE_BUTTON_WHEEL_DOWN):
 		hb_step(-1 if ev.button_index == MOUSE_BUTTON_WHEEL_UP else 1); get_viewport().set_input_as_handled(); return
+	if mode == "panel" and panel_kind in TABS and ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+		for i in TABS.size():      # the tabs along the top, and the Journal's sections, with a mouse
+			if tab_rect(i).has_point(ev.position):
+				if panel_kind == "bag": G.pack_return_held(); inv_drag = -1
+				panel_kind = TABS[i]; Sfx.play("move", -4.0); get_viewport().set_input_as_handled(); return
+		if panel_kind == "journal":
+			for i in JOURNAL_SUBS.size():
+				if Rect2(214.0 + float(i) * 150.0, 106, 140, 32).has_point(ev.position): journal_sub = JOURNAL_SUBS[i]; Sfx.play("move", -4.0); get_viewport().set_input_as_handled(); return
 	if mode == "panel" and panel_kind == "bag" and inv_input_event(ev): return
 	if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
 		if mode == "menu":
@@ -5663,16 +5715,20 @@ func _unhandled_input(ev: InputEvent) -> void:
 			get_viewport().set_input_as_handled()   # the "advance" action (left click) moves dialogue on in _process
 		elif mode == "fish":
 			fish_press(); get_viewport().set_input_as_handled()
-		elif mode == "play" and tut >= 0 and TUT_SKIP.has_point(ev.position):
-			tut_skip(); get_viewport().set_input_as_handled()
+		elif mode == "play" and card_up() and TUT_SKIP.has_point(ev.position):
+			if tip_id != "": tip_away()
+			else: tut_skip()
+			get_viewport().set_input_as_handled()
 		elif mode == "play" and hotbar_slot_at(ev.position) >= 0:
 			hb_pick(hotbar_slot_at(ev.position)); get_viewport().set_input_as_handled()
 		elif mode == "play" and PILL.has_point(ev.position) and not target.is_empty():
 			interact(target); get_viewport().set_input_as_handled()
 	# K, or on a pad the elements button (R3, which does nothing else on the overworld). It used to be
 	# Back, which since v0.54 also opens the backpack, so one press did both
-	if mode == "play" and tut >= 0 and ((ev is InputEventKey and ev.pressed and not ev.echo and ev.physical_keycode == KEY_K) or (ev is InputEventJoypadButton and ev.pressed and ev.is_action("elem"))):
-		tut_skip(); get_viewport().set_input_as_handled(); return
+	if mode == "play" and card_up() and ((ev is InputEventKey and ev.pressed and not ev.echo and ev.physical_keycode == KEY_K) or (ev is InputEventJoypadButton and ev.pressed and ev.is_action("elem"))):
+		if tip_id != "": tip_away()
+		else: tut_skip()
+		get_viewport().set_input_as_handled(); return
 	if mode == "play" and ((ev is InputEventKey and ev.pressed and not ev.echo and ev.physical_keycode == KEY_M) or (Inp.is_pad(ev) and ev.is_action_pressed("lock"))):
 		toggle_cloud()
 	if ev is InputEventKey and ev.pressed and not ev.echo and mode == "play" and act.is_empty():
@@ -6047,6 +6103,7 @@ func play_tick(dt: float) -> void:
 	if room == "" and in_cinder(P.pos) and not G.flag_get("cinder_seen"): G.s.flags["cinder_seen"] = true
 
 	tut_tick()
+	tip_tick(dt)
 	mission_scan(dt)
 	var tb: float = float(G.s.time)
 	G.s.time += dt / 60.0
@@ -6327,16 +6384,16 @@ func bag_use(i: int) -> void:
 	toast(G.eat(it.id), 1.6)
 	bag_sel = clampi(bag_sel, 0, maxi(0, bag_items().size() - 1))
 
+func tab_rect(i: int) -> Rect2: return Rect2(640.0 - TABS.size() * 70.0 + i * 140.0, 40, 132, 36)
 func draw_panel(o: Vector2, f: Font) -> void:
 	Art.txt_ui = Art.txt.size()
 	draw_rect(Rect2(o, Vector2(1280, 720)), Color(0, 0, 0, 0.55))
 	if panel_kind in TABS:
-		var tx0: float = 640.0 - TABS.size() * 70.0
 		for i in TABS.size():
-			var r := Rect2(o + Vector2(tx0 + i * 140.0, 40), Vector2(132, 36))
+			var r := Rect2(o + tab_rect(i).position, tab_rect(i).size)
 			Art.button(self, r, TABS[i] == panel_kind)
 			Art.ds(self, f, r.position + Vector2(0, 24), TAB_N[TABS[i]], HORIZONTAL_ALIGNMENT_CENTER, 132, 16, Art.UI_BRASS_INK if TABS[i] == panel_kind else Art.UI_INK)
-		hs(f, o, Vector2(0, 706), Inp.say("Tabs: {slot_prev} / {slot_next}     Pages: {row_prev} / {row_next}     Close: {roll} / {restart}" if panel_kind != "bag" else "Tabs: {slot_prev} / {slot_next} (with nothing held)     Close: {roll} / {restart} / {inventory}"), 14, Art.UI_MUTED, HORIZONTAL_ALIGNMENT_CENTER, 1280.0)
+		hs(f, o, Vector2(0, 706), ("Tabs: click     Close: Esc or %s" % Inp.bname("inventory") if panel_kind == "bag" else "Tabs: click, or %s     Pages: [ and ]     Close: Esc" % Inp.bname("elem")) if not Inp.pad_last else Inp.say("Tabs: {slot_prev} / {slot_next}     Pages: {row_prev} / {row_next}     Close: {roll} / {restart}" if panel_kind != "bag" else "Tabs: {slot_prev} / {slot_next} (with nothing held)     Close: {roll} / {restart} / {inventory}"), 14, Art.UI_MUTED, HORIZONTAL_ALIGNMENT_CENTER, 1280.0)
 	match panel_kind:
 		"journal": vx_draw_journal(o, f)
 		"controls": Inp.draw_controls(self, Rect2(o + Vector2(240, 120), Vector2(800, 480)))
@@ -7004,7 +7061,7 @@ func draw_map(o: Vector2, f: Font) -> void:
 		draw_arc(mr.position + map_pt(gp) * sc, pulse, 0, TAU, 16, Art.UI_BRASS, 3.0)
 	var pp: Vector2 = map_pt(map_at())
 	draw_circle(mr.position + pp * sc, 6, Color.WHITE); draw_circle(mr.position + pp * sc, 4, Color("e0384a"))
-	Art.ds(self, f, Vector2(o.x + 40.0, mr.end.y + 32), "You (red)   Goal (brass ring)   Rune circles glow when awake   Dug-up secret (gold cross)   %s / %s: who's where" % [Inp.pname("row_prev"), Inp.pname("row_next")], HORIZONTAL_ALIGNMENT_CENTER, 1200.0, 14, Art.UI_MUTED)
+	Art.ds(self, f, Vector2(o.x + 40.0, mr.end.y + 32), "You (red)   Goal (brass ring)   Rune circles glow when awake   Dug-up secret (gold cross)   %s / %s: who's where" % [Inp.bname("row_prev"), Inp.bname("row_next")], HORIZONTAL_ALIGNMENT_CENTER, 1200.0, 14, Art.UI_MUTED)
 	var sline: String = "Secrets turned over: %d of %d." % [G.secrets_found(), G.secrets_total()]
 	if G.pet_active() < 0: sline += "  A companion would sniff the rest out for you."
 	elif scent >= 0: sline += "  %s keeps pulling toward %s." % [String(G.pets()[G.pet_active()].name), String(G.OSECRETS[scent].where)]
@@ -8571,7 +8628,7 @@ func draw_goal_arrow(o: Vector2, f: Font) -> void:
 	if at.y > 520.0 and absf(at.x - 640.0) < 440.0: at.y = 520.0
 	if at.x < 350.0: at.y = maxf(at.y, 150.0)      # and out from under the clock, the banner, the tutorial and what's pinned
 	if toast_t > 0.0 and absf(at.x - 640.0) < 370.0: at.y = maxf(at.y, banner_rect(f).end.y + 34.0)
-	if tut >= 0 and absf(at.x - 640.0) < 350.0: at.y = maxf(at.y, 200.0)
+	if card_up() and absf(at.x - 640.0) < 350.0: at.y = maxf(at.y, 200.0)
 	if at.x > 930.0 and pin_h > 0.0: at.y = maxf(at.y, 52.0 + pin_h + 34.0)
 	var pulse: float = 1.0 + 0.12 * sin(float(Time.get_ticks_msec()) / 180.0)
 	var tip := at + d * 18.0 * pulse
@@ -8728,7 +8785,7 @@ func draw_dialogue(o: Vector2, f: Font) -> void:
 		draw_texture_rect_region(Art.tex("chars/%s.png" % sh), Rect2(pr.position + Vector2(12, 12), Vector2(108, 108)), Rect2(7, 128 + 5, 18, 18))
 	draw_multiline_string(f, o + Vector2(tx, by + 46), t, HORIZONTAL_ALIGNMENT_LEFT, 1150.0 - tx, Art.para_sz(f, dlg_text(), HORIZONTAL_ALIGNMENT_LEFT, 1150.0 - tx, 20, 4), 5, Art.UI_INK)      # sized by the whole line, so it doesn't shrink as it types
 	if int(dlg_c) >= dlg_text().length():
-		Art.ds(self, f, o + Vector2(960, by + 160), (Inp.glyph("interact") + "  next  >") if Inp.pad_last else (Inp.pname("interact") + " or click  >"), HORIZONTAL_ALIGNMENT_RIGHT, 200, 14, Color("f2b64a"))
+		Art.ds(self, f, o + Vector2(960, by + 160), (Inp.glyph("interact") + "  next  >") if Inp.pad_last else (Inp.bname("interact") + " or click  >"), HORIZONTAL_ALIGNMENT_RIGHT, 200, 14, Color("f2b64a"))
 
 func _ready_ui_stub() -> void:
 	mode = "play"

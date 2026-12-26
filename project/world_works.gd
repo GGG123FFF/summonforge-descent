@@ -445,7 +445,7 @@ func vx_map_people(o: Vector2, mr: Rect2, sc: float, f: Font, _lab: Callable) ->
 		Art.ds(self, f, c + Vector2(-tw * 0.5 + 3.0, 25), nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Art.UI_INK)
 	var pp: Vector2 = room_out if room != "" else P.pos
 	draw_circle(mr.position + pp * sc, 6, Color.WHITE); draw_circle(mr.position + pp * sc, 4, Color("e0384a"))
-	Art.ds(self, f, Vector2(o.x + 40.0, mr.end.y + 32), "Who's where, just now. You're in red.   %s / %s: places" % [Inp.pname("row_prev"), Inp.pname("row_next")], HORIZONTAL_ALIGNMENT_CENTER, 1200.0, 14, Art.UI_INK)
+	Art.ds(self, f, Vector2(o.x + 40.0, mr.end.y + 32), "Who's where, just now. You're in red.   %s / %s: places" % [Inp.bname("row_prev"), Inp.bname("row_next")], HORIZONTAL_ALIGNMENT_CENTER, 1200.0, 14, Art.UI_INK)
 	if not away.is_empty(): Art.ds(self, f, Vector2(o.x + 40.0, mr.end.y + 52), "%s: %s." % [", ".join(PackedStringArray(away)), String(G.ev_now().get("where", "out of the valley"))], HORIZONTAL_ALIGNMENT_CENTER, 1200.0, 14, Art.UI_BRASS)
 
 # ---------------------------------------------------------------- drawing

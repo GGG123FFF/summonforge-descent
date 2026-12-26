@@ -140,6 +140,7 @@ func step(s: String) -> void:
 
 # ------------------------------------------------------------------ drawing
 func _draw() -> void:
+	if Art.txt_on: Art.txt.clear()
 	hot.clear()
 	draw_rect(Rect2(0, 0, 1280, 720), FELT)
 	_cover(soft("cards/ev_road.png"), Rect2(0, 0, 1280, 720), Color(0.22, 0.24, 0.25), 0.4)

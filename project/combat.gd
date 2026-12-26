@@ -178,6 +178,7 @@ func _ready() -> void:
 			return
 	if "--foes" in OS.get_cmdline_user_args():      # dev: --fl=N --foes: one of each round you, a watcher's mark, a vent; on a guardian floor, its next move (--mv=K)
 		shot_mode = true; Inp.rb = -1; paused = false
+		if "--fresh" in OS.get_cmdline_user_args(): G.s.descent_best = 0; G.s.mine_best = 0; G.s["tips"] = {"fight": 1}      # (a first-timer: the second step of G.LESSON)
 		for ap in OS.get_cmdline_user_args():      # --pose=<s1|s2|s3|spear|hammer|hurt|down>:<0..9 how far through>
 			if not ap.begins_with("--pose="): continue
 			var pz: PackedStringArray = ap.substr(7).split(":"); var pu: float = float(pz[1]) / 10.0 if pz.size() > 1 else 0.5
@@ -318,7 +319,7 @@ func draw_totem_hud() -> void:
 	if tx != "": Art.otext(self, f, Vector2(70.0 + Art.tw(f, tx, 16) * 0.5, 142), tx, 16, Color.WHITE if tc_t > 0.0 else G.TOTEMS[i].col, 260.0)
 
 func say(t: String, d: float = 1.2) -> void:
-	if (test_mode or soak) and Art.tw(ThemeDB.fallback_font, t, 22) > 700.0: too_long[t] = true; print("LONG ", t)
+	if (test_mode or soak) and Art.tw(ThemeDB.fallback_font, t, 14) > 640.0: too_long[t] = true; print("LONG ", t)
 	msg = t; msg_t = d
 	log_lines.append(t)
 
@@ -1520,7 +1521,7 @@ func do_swing() -> void:
 		return
 	if G.weapon_now() == "spear": do_thrust(false); return
 	if G.weapon_now() == "hammer": do_heave(); return
-	P.swing_k = "sword"
+	P.swing_k = "sword"; G.lesson_did(0)
 	Sfx.play("slash", -2.0, 0.1)
 	var step: int = (P.swing_step % 3) + 1 if P.combo_t > 0.0 else 1
 	P.swing_step = step
@@ -1668,7 +1669,7 @@ func do_roll() -> void:
 		return
 	var v := Inp.move_vec(P.pos - cam_o)
 	P.roll_dir = v.normalized() if v.length() > 0.2 else -aim_dir()
-	P.roll_t = 0.28; P.invul = max(P.invul, 0.32); P.roll_cd = 0.45 if tot() == 2 else 0.7
+	P.roll_t = 0.28; P.invul = max(P.invul, 0.32); P.roll_cd = 0.45 if tot() == 2 else 0.7; G.lesson_did(1)
 	Sfx.play("roll")
 
 func do_shoot(full: bool) -> void:
@@ -1913,6 +1914,7 @@ func player_tick(dt: float) -> void:
 	if wants_block and not P.block:
 		P.parry_t = 0.22
 	P.block = wants_block and P.roll_t <= 0.0
+	if P.block: G.lesson_did(2)
 	if Input.is_action_just_pressed("roll"):
 		do_roll()
 	# the hotbar: LB / RB pick the slot, LT / RT the row; X attacks with the weapon in hand
@@ -2962,10 +2964,16 @@ func draw_hud() -> void:
 			Art.otext(self, f, Vector2(clampf(sx, 180.0, 1100.0), 586.0), tip, 14, Color("c8ffb0") if P.hp < P.maxhp else Color("c8c8c8"), 340.0)
 	Art.ds(self, f, Vector2(0, 704), Inp.say("{restart}: pause"), HORIZONTAL_ALIGNMENT_RIGHT, 1266, 13, Color(Art.UI_MUTED, 0.8))
 	if msg_t > 0.0:
-		var mw: float = minf(Art.tw(f, msg, 22) + 48.0, 1100.0)
+		var mz: int = 22 if Art.tw(f, msg, 22) <= 560.0 else 17      # (a long one's smaller, so it stays clear of the totem's name)
+		while mz > 14 and Art.tw(f, msg, mz) > 600.0: mz -= 1
+		var mw: float = minf(Art.tw(f, msg, mz) + 48.0, 1100.0)
 		var ma: float = clampf(msg_t * 3.0, 0.0, 1.0)
 		Art.panel(self, Rect2(640 - mw * 0.5, 114, mw, 44), 0.9 * ma)
-		Art.ds(self, f, Vector2(640 - mw * 0.5, 144), msg, HORIZONTAL_ALIGNMENT_CENTER, mw, 22, Color(Art.UI_INK, ma))
+		Art.ds(self, f, Vector2(640 - mw * 0.5, 144), msg, HORIZONTAL_ALIGNMENT_CENTER, mw, mz, Color(Art.UI_INK, ma))
+	if fmode != "" and state == "play" and G.lesson() >= 0 and not floor_clear:      # your first time down: how to fight, a step at a time, in the corner by the hotbar
+		var ls: Array = G.LESSON[G.lesson()]; var lr := Rect2(12, 598, 272, 112); Art.panel(self, lr, 0.86, false)
+		Art.ds(self, f, lr.position + Vector2(14, 24), "%d / %d  %s" % [G.lesson() + 1, G.LESSON.size(), ls[0]], HORIZONTAL_ALIGNMENT_LEFT, 246, 16, Art.UI_BRASS)
+		Art.paras(self, f, lr.position + Vector2(14, 46), [Inp.say(ls[1])], 246.0, 70.0, 15, 0.0, Art.UI_INK)
 	if results_up(): draw_results()
 	if paused: draw_pause()
 

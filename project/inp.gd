@@ -483,10 +483,18 @@ func ev_name(e: InputEvent) -> String:
 	if e is InputEventKey: return OS.get_keycode_string(e.physical_keycode)
 	return "?"
 
-# "{attack}" in a line becomes the pad button that does it
+# what to press for it, on whatever you're holding: the pad's button, or the key. A few things have no key of their own: in menus the
+# brackets turn pages, and the wheel steps along the hotbar
+const NO_KEY := {"slot_prev": "Wheel up", "slot_next": "Wheel down", "row_prev": "[", "row_next": "]"}
+func bname(a: String) -> String:
+	if pad_last: return pname(a)
+	for e in evs(a, false): return ev_name(e)
+	return NO_KEY.get(a, pname(a))
+
+# "{attack}" in a line becomes the button or the key that does it
 func say(t: String) -> String:
 	if not t.contains("{"): return t
-	for a in PLAY: t = t.replace("{" + a + "}", pname(a))
+	for a in PLAY: t = t.replace("{" + a + "}", bname(a))
 	return t
 
 func open_binds() -> void:

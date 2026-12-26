@@ -123,12 +123,14 @@ func text_w(t: String, sz: int) -> float: return font_b().get_string_size(t, HOR
 
 func _txt(t: String, at: Vector2, w: float, sz: int, col: Color, title: bool = false, al: HorizontalAlignment = HORIZONTAL_ALIGNMENT_LEFT) -> void:
 	var f: Font = Art.f_title if title and Art.f_title != null else font_b()
+	if Art.txt_on: Art.txt_note(self, f, at + Vector2(0, sz), t, al, w, sz, -1, col.a)
 	draw_string(f, at + Vector2(0, sz), t, al, w, sz, col)
 
 # one line, made smaller until it fits
 func _fit(t: String, at: Vector2, w: float, sz: int, col: Color, al: HorizontalAlignment = HORIZONTAL_ALIGNMENT_CENTER) -> void:
 	var z := sz
 	while z > 11 and text_w(t, z) > w: z -= 1
+	if Art.txt_on: Art.txt_note(self, font_b(), at + Vector2(0, sz), t, al, w, z, -1, col.a)
 	draw_string(font_b(), at + Vector2(0, sz), t, al, w, z, col)
 
 func lines_of(t: String, w: float, sz: int) -> Array:
@@ -143,8 +145,11 @@ func lines_of(t: String, w: float, sz: int) -> Array:
 	return out
 
 func _wrap(t: String, at: Vector2, w: float, sz: int, col: Color, max_lines: int = 8) -> float:
-	var y := at.y
-	for l in lines_of(t, w, sz).slice(0, max_lines):
+	var y := at.y; var all: Array = lines_of(t, w, sz)
+	if Art.txt_on:
+		for i in mini(all.size(), max_lines): Art.txt_note(self, font_b(), Vector2(at.x, y + sz + float(i * (sz + 3))), all[i], HORIZONTAL_ALIGNMENT_LEFT, w, sz, -1, col.a)
+		if all.size() > max_lines: Art.txt.append([t, Rect2(at, Vector2(w, 20)), true, 1.0])
+	for l in all.slice(0, max_lines):
 		draw_string(font_b(), Vector2(at.x, y + sz), l, HORIZONTAL_ALIGNMENT_LEFT, w, sz, col)
 		y += sz + 3
 	return y
@@ -314,6 +319,7 @@ func _draw_card(id: String, r: Rect2, bright: bool, selected: bool = false, text
 		var tl: Array = lines_of(txt, box.size.x - 6, tz)
 		while tz > 11 and tl.size() * (tz + 1) > box.size.y: tz -= 1; tl = lines_of(txt, box.size.x - 6, tz)
 		var fit: int = maxi(1, int((box.size.y + 1) / (tz + 1)))
+		if Art.txt_on and tl.size() > fit and w >= 190.0: Art.txt.append([txt, box, true, 1.0])
 		if tl.size() > fit: tl = tl.slice(0, fit); tl[fit - 1] = String(tl[fit - 1]).trim_suffix(".").trim_suffix(",") + "..."
 		var ty: float = box.get_center().y - tl.size() * (tz + 1) * 0.5
 		for l in tl: draw_string(font_b(), Vector2(box.position.x + 3, ty + tz * 0.88), l, HORIZONTAL_ALIGNMENT_CENTER, box.size.x - 6, tz, Color(INK, 0.97 if bright else 0.62)); ty += tz + 1
@@ -352,10 +358,12 @@ func _card_words(id: String, at: Vector2, w: float, u = null, max_y: float = 999
 	var y: float = at.y + 60.0
 	if String(c.x) != "": y = _wrap(String(c.x), Vector2(x, y), w, 18, INK) + 5
 	for k in (u.kw if u != null else c.get("kw", [])):
+		if Art.txt_on and KW_T.has(k) and y > max_y - 34.0: Art.txt.append(["(no room to say what %s means on %s)" % [KW_N[k], c.n], Rect2(x, y, w, 18), true, 1.0])
 		if not KW_T.has(k) or y > max_y - 34.0: continue
 		var ls: Array = lines_of("%s: %s" % [KW_N[k], KW_T[k]], w, 15)
 		for i in ls.size():
 			draw_string(font_b(), Vector2(x, y + 15), ls[i], HORIZONTAL_ALIGNMENT_LEFT, w, 15, MUTED)
+			if Art.txt_on: Art.txt_note(self, font_b(), Vector2(x, y + 15), ls[i], HORIZONTAL_ALIGNMENT_LEFT, w, 15, -1, 1.0)
 			if i == 0: draw_string(font_b(), Vector2(x, y + 15), KW_N[k] + ":", HORIZONTAL_ALIGNMENT_LEFT, w, 15, BRASS)
 			y += 18
 		y += 3
@@ -363,6 +371,7 @@ func _card_words(id: String, at: Vector2, w: float, u = null, max_y: float = 999
 
 func _shot_save(name: String) -> void:
 	await get_tree().create_timer(0.6).timeout
+	if "--texts" in OS.get_cmdline_user_args(): Art.txt_on = true; await txt_look(name); print("TEXTS %s: %d pieces of writing" % [name, Art.txt.size()]); get_tree().quit(); return
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png("res://%s.png" % name)
 	get_tree().quit()
@@ -373,3 +382,7 @@ func pad(b: int) -> void:
 		var e := InputEventJoypadButton.new(); e.button_index = b; e.pressed = on
 		Input.parse_input_event(e)
 		await get_tree().process_frame; await get_tree().process_frame
+
+# dev: any card shot with --texts: what's cut off, covered or off the screen, instead of a picture (v5.0)
+func txt_look(what: String) -> void:
+	Art.txt.clear(); Art.txt_ui = 0; queue_redraw(); await RenderingServer.frame_post_draw; Art.txt_faults(what)

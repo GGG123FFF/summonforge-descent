@@ -587,3 +587,11 @@ Not ported yet (export skips them): Terrain (tr_*) and Set traps (set_*), the Va
 - What's pinned wraps to three lines (`pin_text`); `pin_h` is how tall it is. The goal's arrow keeps clear of all of these.
 - Map names avoid other places' dots, and stay on the map.
 - Pictures: `--shot=tx_<bag|skills|valley|book|map|banner|talk>`, with an L on the end for large text.
+
+## v5.0: said the first time it matters
+- **Cards** (world_core.gd): `TIPS` {id: [heading, words]}; `tip_want()` decides which is wanted now, `tip_tick` checks a few times a second, `draw_tutorial` draws it in the tutorial's place. pick, sell, seeds, tired, pack. `G.s.tips` holds what's been done or put away (`G.tip_done`). Nobody who skipped the tutorial sees these. `card_up()` is true while there's a card or a tutorial step up: the banner and the goal's arrow move for it.
+- **How to fight**: `G.LESSON`, three steps, each gone when you've done it (`G.lesson_did(i)`, from the wilds and from combat.gd). Shown to everybody until they've been down the mine or the Descent once. In the Descent it sits in the corner by the hotbar.
+- **Buttons in words**: `Inp.say("{attack}")` and `Inp.bname("attack")` give the pad's button or the key, whichever you're using. `Inp.pname` is always the pad's: only for things that are about the pad. Don't write a key or a button into a string.
+- The tabs and the Journal's sections can be clicked (`tab_rect`).
+- `cards.tscn`, `cardbook.tscn` and `cardroad.tscn` take `--shot=<name> --texts` (the check from v4.9 instead of a picture); `cards.tscn -- --shot=every --texts` reads every card in hand, in a lane and every power. Only things behind a pop-up should print.
+- Pictures: `--shot=tx_card<pick|sell|seeds|tired|pack|fight|tut>`; `combat.tscn -- --fl=1 --foes --fresh`.
