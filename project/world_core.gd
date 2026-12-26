@@ -2045,6 +2045,7 @@ var w_lost := -1          # which heart just emptied (pulses on the HUD)
 var w_lost_t := 0.0
 var w_regen := 0.0
 var pops: Array = []     # world-space floating numbers and calls: {p, s, c, t, sz, v, heart}
+const W_START := 72.0     # how far off a wild monster starts its swing. You reach 78, so it has to be further out than arm's length or it never gets to (v4.6; it was 46)
 const W_WIND := 0.55      # how long a wild monster's tell lasts before it strikes
 
 func pop(at: Vector2, s: String, col: Color, sz: int = 18, heart: bool = false) -> void:
@@ -2105,6 +2106,9 @@ func wild_tick(dt: float) -> void:
 	w_combo_t -= dt; w_buf -= dt; w_hurt_fx -= dt; w_lost_t -= dt
 	if w_buf > 0.0 and w_cd <= 0.0: w_buf = 0.0; wild_swing()
 	wild_heave_tick(dt)
+	if not w_shots.is_empty():
+		if room != "": w_shots.clear()
+		else: wild_shots_tick(dt)
 	if not w_arrows.is_empty():
 		if room != "": w_arrows.clear()
 		else: wild_arrows_tick(dt)
@@ -2139,12 +2143,16 @@ func wild_tick(dt: float) -> void:
 				if dist < 230.0 and puzzle.is_empty() and w_inv < 1.5: m.st = "chase"; Sfx.play("foe_see", -6.0)
 			"chase":
 				m.face = d.normalized() if dist > 0.01 else m.face
-				wild_step(m, m.face, 92.0 * (1.0 if not flying else 0.7), dt)
+				if not wild_archer(m): wild_step(m, m.face, 92.0 * (1.0 if not flying else 0.7), dt)
 				if dist > 430.0 or not puzzle.is_empty(): m.st = "roam"
-				elif dist < 46.0: m.st = "wind"; m.t = W_WIND; Sfx.play("foe_grunt", -2.0)
+				elif wild_archer(m): wild_archer_think(m, d, dist, dt)
+				elif dist < W_START: m.st = "wind"; m.t = W_WIND; Sfx.play("foe_grunt", -2.0)
 			"wind":
 				m.t -= dt
-				if m.t <= 0.0:
+				if wild_archer(m):
+					if m.t <= 0.0: wild_loose(m); m.st = "rec"; m.t = 0.5; m["cd"] = rng.randf_range(1.6, 2.6)
+				elif m.t < 0.15 and dist > 40.0: wild_step(m, m.face, 180.0, dt)      # the last step in
+				if m.t <= 0.0 and m.st == "wind":
 					if dist < 64.0 and w_inv <= 0.0: wild_hurt(m)
 					else: Sfx.play("foe_miss", -4.0)
 					if m.st == "wind": m.st = "rec"; m.t = 0.8
@@ -2314,7 +2322,45 @@ func wild_arrows_tick(dt: float) -> void:
 			gone.append(a); break
 	for a in gone: w_arrows.erase(a)
 
+# ---- v4.6: the archers in the wilds have bows, and now they use them. They keep their distance, take aim, and let go; you can roll through an
+# arrow, stop it with your guard, or send it back with a well-timed one
+var w_shots: Array = []      # {pos, v, life}: theirs, not yours
+func wild_archer(m: Dictionary) -> bool: return String(m.k).ends_with("archer")
+func clear_way(a: Vector2, b: Vector2) -> bool:
+	for i in range(1, int(a.distance_to(b) / 24.0)): if blocked(a.move_toward(b, float(i) * 24.0)): return false
+	return true
+func wild_archer_think(m: Dictionary, _d: Vector2, dist: float, dt: float) -> void:
+	m["cd"] = float(m.get("cd", 0.4)) - dt; var sees: bool = dist < 330.0 and clear_way(m.pos, P.pos)
+	if not sees or dist > 260.0: wild_step(m, m.face, 84.0, dt)
+	elif dist < 150.0: wild_step(m, -m.face, 70.0, dt)
+	else: wild_step(m, m.face.orthogonal() * (1.0 if int(m.get("mhp", 3.0) * 7.0 + m.tgt.x) % 2 == 0 else -1.0), 34.0, dt)
+	if sees and float(m.cd) <= 0.0 and not flying: m.st = "wind"; m.t = W_WIND; Sfx.play("bow_draw", 2.0)
+func wild_loose(m: Dictionary) -> void:
+	var d: Vector2 = (P.pos - m.pos).normalized(); w_shots.append({"pos": m.pos + d * 18.0 + Vector2(0, -12), "v": d * 300.0, "life": 1.4}); Sfx.play("shot")
+func wild_shots_tick(dt: float) -> void:
+	var gone: Array = []
+	for a in w_shots:
+		a.life -= dt; a.pos += Vector2(a.v) * dt
+		if a.life <= 0.0 or blocked(Vector2(a.pos) + Vector2(0, 12)): gone.append(a); continue
+		if Vector2(a.pos).distance_to(P.pos + Vector2(0, -12)) > 20.0 or w_inv > 0.0 or w_roll > 0.0 or flying or puzzle.size() > 0: continue
+		gone.append(a); var from: Vector2 = -Vector2(a.v).normalized()
+		if w_block and from.dot(P.face) > 0.1:
+			fx_burst(P.pos + from * 24.0 + Vector2(0, -10), Color(1, 1, 0.85), 8, 120.0, 16.0)
+			if w_parry > 0.0:
+				w_flurry = 2.0; w_stop = 0.09; pop(P.pos + Vector2(0, -60), "Sent back!", Color("ffe08a"), 20); Sfx.play("parry")
+				w_arrows.append({"pos": a.pos, "v": from * 640.0, "life": 0.85})
+			else: pop(P.pos + Vector2(0, -60), "Blocked", Color("9fc4ff"), 15); Sfx.play("block")
+		else: wild_hurt({"pos": P.pos + from * 40.0, "k": "arrow", "hp": 1.0, "kb": Vector2.ZERO})
+	for a in gone: w_shots.erase(a)
+
+func draw_shots() -> void:
+	for a in w_shots:
+		var d: Vector2 = Vector2(a.v).normalized(); var q: Vector2 = a.pos
+		draw_circle(Vector2(q.x, q.y + 14.0), 4.0, Color(0, 0, 0, 0.22))
+		draw_line(q - d * 24.0, q + d * 2.0, Color(0, 0, 0, 0.75), 7.0); draw_line(q - d * 22.0, q, Color("ffb070"), 3.0)
+		draw_colored_polygon(PackedVector2Array([q + d * 10.0, q + d.orthogonal() * 6.0, q - d.orthogonal() * 6.0]), Color("ff5a3a"))
 func draw_arrows() -> void:
+	draw_shots()
 	for a in w_arrows:
 		var d: Vector2 = Vector2(a.v).normalized()
 		var p: Vector2 = a.pos
@@ -2470,7 +2516,10 @@ func draw_wild(m: Dictionary, f: Font) -> void:
 	var tint := Color(2, 2, 2) if m.hurt > 0.0 else Color.WHITE
 	if m.st == "wind": tint = Color(1.0 + prog * 0.6, 1.0 - prog * 0.35, 1.0 - prog * 0.35)
 	# the tell: a red reach arc that fills toward the hero and a pulsing "!" - roll, block, or hit it first
-	if m.st == "wind":
+	if m.st == "wind" and wild_archer(m):      # where it's aiming, filling as it draws
+		var ao: Vector2 = m.pos + Vector2(0, -8); draw_line(ao + m.face * 20.0, ao + m.face * 230.0, Color(1, 0.3, 0.2, 0.16 + 0.2 * prog), 3.0); draw_line(ao + m.face * 20.0, ao + m.face * (20.0 + 210.0 * prog), Color(1, 0.35, 0.25, 0.55), 3.0)
+		Art.otext(self, f, m.pos + Vector2(0, -50 - 6.0 * prog), "!", 26, Color(1, 0.3, 0.2, 0.65 + 0.35 * sin(float(Time.get_ticks_msec()) * 0.035)), 30.0)
+	elif m.st == "wind":
 		var fa: float = m.face.angle()
 		draw_arc(m.pos + Vector2(0, -6), 60, fa - 0.9, fa + 0.9, 16, Color(1, 0.25, 0.2, 0.18 + 0.5 * prog), 3.0 + 5.0 * prog)
 		draw_arc(m.pos + Vector2(0, -6), 60.0 * prog, fa - 0.9, fa + 0.9, 16, Color(1, 0.35, 0.25, 0.35), 2.0)
@@ -7514,7 +7563,7 @@ func draw_world(o: Vector2, f: Font) -> void:
 					continue
 				draw_circle(P.pos + Vector2(0, 2), 12, Color(0, 0, 0, 0.22))
 				Art.el_aura(self, P.pos + Vector2(0, 4), G.el_col(), 18.0)
-				if Save.calm() or not (w_inv > 0.0 and int(w_inv * 14.0) % 2 == 0): draw_me(P.pos + Vector2(0, 8), tms)
+				if Save.calm() or w_hurt_fx > 0.30 or w_down > 0.0 or not (w_inv > 0.0 and int(w_inv * 14.0) % 2 == 0): draw_me(P.pos + Vector2(0, 8), tms)
 				if w_block:
 					var sa: float = P.face.angle()
 					draw_arc(P.pos + Vector2(0, -8), 30, sa - 0.9, sa + 0.9, 12, Color("9fd8ff") if w_parry > 0.0 else Art.UI_BRASS, 6.0)

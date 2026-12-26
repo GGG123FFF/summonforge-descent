@@ -92,6 +92,7 @@ func _ready() -> void:
 	if soak:
 		G.fresh(); G.s.elems = [true, true, true, true]
 		soak_start()
+	if "--tally" in OS.get_cmdline_user_args(): test_mode = true; tally_table(); get_tree().quit(0); return
 	if "--fights" in OS.get_cmdline_user_args(): test_mode = true; sim_table(); get_tree().quit(0); return
 	if test_mode:
 		await run_tests()
@@ -1471,6 +1472,7 @@ func hurt_player(dmg: int, src: Vector2, e: Variant = null) -> void:
 			P.flurry = 2.0; slow_t = 0.7; tot_fill(G.TOT_PARRY)
 			ftext(P.pos + Vector2(0, -50), "Perfect dodge!", Color("9fd8ff"))
 		return
+	if tally_on and e != null: tally(e, "hits")
 	var to_src: Vector2 = (src - P.pos).normalized()
 	if tot() == 1 and tc_t > 0.0:
 		P.invul = 0.35; ftext(P.pos + Vector2(0, -50), "Held", G.TOTEMS[1].col); Sfx.play("block"); burst(P.pos + to_src * 26.0, G.TOTEMS[1].col, 8)
@@ -2113,7 +2115,7 @@ func enemy_tick(dt: float) -> void:
 					# the hero is guarding this way: slip round to the open side
 					e.pos += e.face.orthogonal() * e.strafe * T.spd * 0.9 * dt
 				else:
-					if dist > T.reach + e.r * 0.4:
+					if dist > T.reach + e.r * 0.4 + (T.lunge * LUNGE_IN if e.type != "boss" else 0.0):
 						var mvv: Vector2 = e.face
 						if dist > T.reach * 2.0 and e.type != "boss":
 							mvv = (P.pos + Vector2.from_angle(e.sa) * (T.reach + 30.0) - e.pos).normalized()
@@ -2145,13 +2147,29 @@ const FOE_CUE := {"grunt": "foe_grunt", "archer": "bow_draw", "brute": "foe_brut
 func foe_sfx(id: String, at: Vector2, db: float = 0.0) -> void:
 	var d: float = at.distance_to(P.pos)
 	if d < 720.0: Sfx.play(id, db - maxf(0.0, d - 90.0) / 45.0, 0.06)
+var tally_on := false      # dev: --tally, what each kind of foe gets round to doing
+var tal := {}
+func tally(e: Dictionary, what: String) -> void:
+	var d: Dictionary = tal.get(e.type, {}); d[what] = int(d.get(what, 0)) + 1; e["did"] = e.get("did", {}); e.did[what] = true; tal[e.type] = d
+func tally_table() -> void:
+	var keep: Dictionary = G.s.duplicate(true); G.fresh(); tally_on = true
+	for ag in OS.get_cmdline_user_args(): if ag.begins_with("--lunge="): LUNGE_IN = float(ag.substr(8))
+	for fl in [3, 8, 13, 18, 23, 28, 33, 38]:
+		for ti in 4: for sd in 8: sim_floor(fl, ti, sd)
+	for k in tal:
+		var n: float = float(tal[k].get("n", 1)); var row := ""
+		for w in tal[k]: if w != "n": row += "  %s %.2f" % [w, float(tal[k][w]) / n]
+		print("TALLY %-7s n=%d %s" % [k, int(n), row])
+	tally_on = false; G.s = keep
 func foe_says(e: Dictionary) -> void:
 	var was: String = String(e.get("st0", "chase")); var now: String = String(e.st); e["st0"] = now
 	if now == was: return
+	if tally_on: tally(e, now)
 	match now:
 		"wind", "chargewind", "cast": foe_sfx(FOE_CUE.get(String(e.type), "foe_grunt"), e.pos, 5.0 if e.type == "archer" else 0.0)
 		"charge": foe_sfx("foe_rush", e.pos)
 
+var LUNGE_IN := 0.4      # a foe starts its swing from as far off as the lunge will carry it (fire_attack moves it lunge * 0.4)
 func fire_attack(e: Dictionary, T: Dictionary) -> void:
 	if e.type == "archer":
 		var lead: Vector2 = P.pos + hero_v * (e.pos.distance_to(P.pos) / 340.0) * 0.8
@@ -2794,8 +2812,8 @@ func draw_player() -> void:
 	if not pose_dev.is_empty() and frames >= 14:
 		var pk: String = pose_dev[0]; P.swing_t = 0.0; hurt_fx = 0.0; state = "play"; P.swing_a = 0.0; P.swing_step = int(pk.substr(1)) if pk in ["s1", "s2", "s3"] else 1; P.swing_k = pk if pk in ["spear", "hammer"] else "sword"
 		match pk:
-			"hurt": hurt_fx = 0.45
-			"down": state = "dead"; down_at = float(Time.get_ticks_msec()) - 600.0 * float(pose_dev[1])
+			"hurt": hurt_fx = 0.45; P.invul = 0.85
+			"down": state = "dead"; P.invul = 0.85; down_at = float(Time.get_ticks_msec()) - 600.0 * float(pose_dev[1])
 			_: P.swing_t = 0.2 * (1.0 - float(pose_dev[1]))
 	Art.pose = {"p": "down" if state == "dead" else ("hurt" if hurt_fx > 0.30 else ""), "down_ms": float(Time.get_ticks_msec()) - down_at, "step": int(P.swing_step), "k": String(P.swing_k)}
 	var pos: Vector2 = P.pos
@@ -2803,7 +2821,7 @@ func draw_player() -> void:
 	var col := Color("5aa0ff")
 	if P.roll_t > 0.0:
 		col = Color("9fd8ff")
-	elif P.invul > 0.0 and (Save.calm() or int(P.invul * 20) % 2 == 0):
+	elif P.invul > 0.0 and hurt_fx <= 0.30 and state != "dead" and (Save.calm() or int(P.invul * 20) % 2 == 0):      # see-through, turn about. Not while you wince or fall
 		col = Color(1, 1, 1, 0.5)
 	if P.flurry > 0.0:
 		draw_arc(pos, 24, 0, TAU, 20, Color("9fd8ff"), 3.0)
@@ -3615,6 +3633,7 @@ func run_tests() -> void:
 	check("feel: monsters stand on their feet (the slime's empty rows are measured)", Art.mon_foot("tf_slime_green", Art.tex("mon/tf_slime_green.png"), 32, 32, 4) == 11)
 	await test_arms()
 	test_cues()
+	test_reach()
 	test_depths()
 	G.fresh(); _reset()
 
@@ -3919,14 +3938,23 @@ func sim_floor(fl: int, ti: int, sd: int, boss: bool = false) -> Array:
 			if to.length() <= want + 8.0 and P.cd <= 0.0 and P.wind <= 0.0: do_swing()
 			if G.tot_ch() >= 100.0 and tc_t <= 0.0 and (boss or enemies.size() > 1): totem_call()
 		var h0: float = P.hp
-		player_tick(dt); enemy_tick(dt); proj_tick(dt); zone_tick(dt); enemies = enemies.filter(func(e): return e.hp > 0.0)
+		player_tick(dt); enemy_tick(dt); proj_tick(dt); zone_tick(dt)
+		if tally_on:
+			for e in enemies:
+				e["life"] = float(e.get("life", 0.0)) + dt
+				if e.hp > 0.0: continue
+				tally(e, "n"); tal[e.type]["secs"] = float(tal[e.type].get("secs", 0.0)) + float(e.life)
+				if not ["wind", "chargewind", "cast"].any(func(w): return e.did.has(w)): tally(e, "never")
+		enemies = enemies.filter(func(e): return e.hp > 0.0)
 		if P.hp < h0: lost += h0 - P.hp
 		t += dt + hitstop; hitstop = 0.0; state = "play"; P.hp = minf(P.hp, 9999)
 	return [t, lost, mv_n]
 
 func sim_table() -> void:
 	var keep: Dictionary = G.s.duplicate(true); G.fresh()
-	for ag in OS.get_cmdline_user_args(): if ag.begins_with("--rate="): MOVE_RATE = float(ag.substr(7))
+	for ag in OS.get_cmdline_user_args():
+		if ag.begins_with("--rate="): MOVE_RATE = float(ag.substr(7))
+		if ag.begins_with("--lunge="): LUNGE_IN = float(ag.substr(8))
 	for old in ([false] if "--guardians" in OS.get_cmdline_user_args() else [true, false]):
 		sim_old = old
 		for boss in ([true] if "--guardians" in OS.get_cmdline_user_args() else [false, true]):
@@ -3954,6 +3982,17 @@ func test_cues() -> void:      # v4.5: you can hear it coming
 	Sfx.played.clear(); e.st = "chase"; e.pos = P.pos + Vector2(900, 0); foe_says(e); e.st = "wind"; foe_says(e); check("cues: not from the far end of the floor", Sfx.played.is_empty())
 	Sfx.played.clear(); e.pos = P.pos + Vector2(200, 0); e.face = Vector2.LEFT; P.invul = 0.0; fire_attack(e, TYPES.grunt); check("cues: a swing that misses goes past you", int(Sfx.played.get("foe_miss", 0)) == 1 and int(Sfx.played.get("hurt", 0)) == 0)
 	enemies.clear()
+
+func test_reach() -> void:      # v4.6: nobody waits till they're on your toes
+	var bad: Array = []
+	for k in ["grunt", "brute", "shield"]:
+		G.fresh(); _reset(); enemies.clear(); projs.clear(); state = "play"; wave = 99; gen_on = false; props.clear(); P.pos = ARENA.get_center(); P.invul = 9.0
+		var T: Dictionary = TYPES[k]; var e: Dictionary = spawn(k, P.pos + Vector2(140, 0)); e.doze = false; e.st = "chase"; e.cd = 0.0; var at := 0.0
+		for i in 400:
+			e["chg"] = 9.0; e.cd = 0.0; enemy_tick(1.0 / 60.0); hitstop = 0.0
+			if e.st == "wind": at = e.pos.distance_to(P.pos); break
+		if at < T.reach + T.lunge * 0.3 or at > T.reach + e.r + 22.0 + T.lunge * 0.4: bad.append([k, at])
+	check("reach: they swing from as far as their lunge will carry them " + str(bad), bad.is_empty()); enemies.clear()
 
 func test_depths() -> void:
 	var keep: Dictionary = G.s.duplicate(true); G.s["vows"] = []

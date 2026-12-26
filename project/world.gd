@@ -98,6 +98,11 @@ func _setup_shot() -> void:
 		if shot == "end_w": G.finale_fire = false; stage_clear(); G.s.time = 11.0; wedding_cs(); cs_i = 1; title_s = ""; cs_next()
 		return
 	if shot == "seedlate": G.s.day = 12; G.s.gold = 400; G.s.intro = true; G.s.ch1_done = true; enter_room("market"); shop_seeds(); return      # dev: the seed list two days before summer
+	if shot.begins_with("wa_"):      # dev: --shot=wa_<aim|shot>: a wild archer
+		G.s.ch1_done = true; G.s.intro = true; G.s.day = 5; G.s.time = 12.0; G.s.wx = 0; npc_init(); P.pos = Vector2(3178, 1000) + TO; P.face = Vector2.RIGHT; wilds.clear();
+		var wa: Dictionary = wild_foe("tf_gob_archer", P.pos + Vector2(210, 20)); wa.st = "wind" if shot == "wa_aim" else "rec"; wa.t = 0.50 if shot == "wa_aim" else 9.0; wilds.append(wa); var wb: Dictionary = wild_foe("tf_slime_blue", P.pos + Vector2(-72, 10)); wb.st = "wind"; wb.t = 0.62; wb.face = Vector2.RIGHT; wilds.append(wb)
+		if shot == "wa_shot": w_shots.append({"pos": P.pos + Vector2(110, -4), "v": Vector2(-30, -1), "life": 9.0})
+		w_inv = 0.0; w_cd = 9.0; cam_pos = P.pos; cam.position = cam_for(P.pos); return
 	if shot.begins_with("po_"):      # dev: --shot=po_<smith|healer|museum|stable|guild|market|harbour|fish|oak|wild|down>: what people do with their hands
 		G.s.ch1_done = true; G.s.intro = true; G.s.day = 5; G.s.time = 11.0; G.s.wx = 0; npc_init(); var pq: String = shot.substr(3); hand = {}
 		match pq:
@@ -3249,6 +3254,7 @@ func run_tests() -> void:
 	test_cast()
 	test_works()
 	test_cards()
+	test_wilds()
 
 # ---------------------------------------------------------------- v0.44: beyond the hedge
 func test_valley() -> void:
@@ -6492,6 +6498,41 @@ func test_ears() -> void:      # v4.5
 		for al in sg.get("alts", []): if al.has("work"): jobs.append(al.work)
 	for j in jobs: if not Sfx.has(String(JOB_SAYS.get(String(j.do).to_upper(), "?"))): bad.append(j.do)
 	check("ears: all %d jobs have a sound of their own %s" % [jobs.size(), str(bad)], bad.is_empty() and jobs.size() > 12)
+func wild_foe(k: String, at: Vector2) -> Dictionary: return {"pos": at, "hp": 4.0, "mhp": 4.0, "k": k, "st": "roam", "t": 2.0, "face": Vector2.LEFT, "hurt": 0.0, "kb": Vector2.ZERO, "tgt": at}
+func wild_sim(n: int) -> Array:      # pairs of them, against somebody who takes a quarter of a second to swing and never dodges: [seconds, half hearts lost, swings they started] each
+	G.fresh(); G.s.intro = true; G.s.ch1_done = true; G.s.bosses = 1; room = ""; mode = "play"; puzzle = {}; mounted = -1; flying = false; w_block = false; w_roll = 0.0; rng.seed = 5
+	var c: Vector2 = Vector2(3178, 1000) + TO; var lost := 0; var t := 0.0; Sfx.played.clear()
+	for e in n:
+		P.pos = c; w_inv = 0.0; w_kb = Vector2.ZERO; wilds.clear(); w_shots.clear()
+		wilds.append(wild_foe("tf_slime_blue", c + Vector2(190, 0))); wilds.append(wild_foe("tf_gob_archer" if e % 2 == 0 else "tf_slime_blue", c + Vector2(-150, 60)))
+		var t0: float = t
+		while not wilds.is_empty() and t < t0 + 30.0:
+			t += 0.016; wh = wmax(); w_resp = 9.0; wild_tick(0.016); lost += wmax() - wh; w_stop = 0.0
+			var near = null
+			for m in wilds: if near == null or m.pos.distance_to(P.pos) < near.pos.distance_to(P.pos): near = m
+			if near == null: break
+			var d: Vector2 = near.pos - P.pos; P.face = d.normalized()
+			if d.length() > 62.0:
+				if not blocked(P.pos + P.face * 3.2): P.pos += P.face * 3.2
+			elif w_cd <= 0.0 and rng.randf() < 0.06: wild_swing()
+	var out: Array = [t / float(n), float(lost) / float(n), float(int(Sfx.played.get("foe_grunt", 0)) + int(Sfx.played.get("bow_draw", 0))) / float(n)]
+	wilds.clear(); w_shots.clear(); w_kb = Vector2.ZERO; w_inv = 0.0; w_cd = 0.0; w_combo_t = 0.0; w_flurry = 0.0; w_hurt_fx = 0.0; wh = wmax(); return out
+func test_wilds() -> void:      # v4.6
+	var ws: Array = wild_sim(60); print("BALANCE wilds: a pair takes %.1fs, costs %.2f half hearts, and gets %.1f swings started" % ws)
+	check("wilds: they get to have a go, and it doesn't cost you the earth", float(ws[2]) > 3.0 and float(ws[1]) < 1.0)
+	var c: Vector2 = Vector2(3178, 1000) + TO; wilds.clear(); w_shots.clear(); w_arrows.clear(); P.pos = c; P.face = Vector2.RIGHT; wh = wmax(); w_inv = 0.0
+	var ar: Dictionary = wild_foe("tf_gob_archer", c + Vector2(200, 0)); ar.st = "chase"; ar.hp = 9.0; ar["cd"] = 0.0; wilds.append(ar); var near := 999.0; var shot := false
+	for i in 160: wild_tick(0.016); w_resp = 9.0; shot = shot or not w_shots.is_empty(); near = minf(near, ar.pos.distance_to(P.pos)); w_kb = Vector2.ZERO
+	check("wilds: an archer shoots from where it is", shot and near > 120.0 and wh == wmax() - 1)
+	var loose := func() -> void: w_shots.clear(); w_inv = 0.0; w_shots.append({"pos": P.pos + Vector2(60, -12), "v": Vector2(-300, 0), "life": 1.0}); ar.pos = c + Vector2(200, 0); ar.st = "rec"; ar.t = 9.0
+	wh = wmax(); loose.call(); w_block = true; w_parry = 0.0; for i in 20: wild_tick(0.016)
+	check("wilds: a guard stops an arrow", wh == wmax() and w_shots.is_empty())
+	loose.call(); w_shots[0].pos = P.pos + Vector2(22, -12); w_parry = 0.2; var h9: float = ar.hp
+	for i in 40: wild_tick(0.016)
+	check("wilds: and a well-timed one sends it back", ar.hp < h9 and wh == wmax()); w_block = false
+	loose.call(); w_roll = 0.32; w_inv = 0.32; for i in 20: wild_tick(0.016)
+	check("wilds: and you can roll through it", wh == wmax()); w_shots.clear(); wilds.clear(); w_arrows.clear()
+	check("wilds: you can hit from further than arm's length, so they start from there too", W_START > 62.0 and W_START < 96.0)
 func ears() -> void:      # dev: world.tscn -- --ears: what's underfoot, all round and playing in every place
 	G.fresh(); G.s.intro = true; G.s.ch1_done = true; G.s.day = 5; G.s.time = 12.0; G.s.wx = 0; mode = "play"
 	var bd := func() -> String:

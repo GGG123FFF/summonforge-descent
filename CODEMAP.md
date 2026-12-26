@@ -551,3 +551,9 @@ Not ported yet (export skips them): Terrain (tr_*) and Set traps (set_*), the Va
 - **Places** (world_ear.gd): stone or boards comes from `ROOMS[r].fl` (`STONE_FL`); a fire from a `fu_fire` or `fu_stove` in the room (`has_fire`, plus `FIRE_ROOMS` for fires in the picture). `way_sound(r)`: a door, steps for a cave, nothing for a wood or a beach.
 - **Jobs**: `JOB_SAYS` (world_tale.gd) is keyed by the job's title. A new `hand` or `work` needs a row (`test_ears` checks).
 - `world.tscn -- --ears` prints what's underfoot, all round and playing in every place. New sounds are at the end of tools/bake_sfx.py: `python3 -I tools/bake_sfx.py <wavs> project/art/sfx foe_ vent` bakes only those.
+
+## v4.6: they get to have a go
+- **Reach**: grunts, brutes and shieldbearers start a swing from `reach + r * 0.4 + lunge * LUNGE_IN`. Before, they waited until they touched you, which your own reach never let them do. `test_reach` checks. `combat.tscn -- --tally [--lunge=N]` prints what each kind of foe gets round to before it dies, per foe ("never" = died without starting an attack).
+- **Wilds** (world_core.gd): `W_START` is where a wild foe starts its swing; it takes a last step in as it lands. `wild_archer(m)` (any kind ending "archer") keeps its distance and looses `w_shots`; guard stops one, a parry sends it back as one of your `w_arrows`, a roll goes through it. `wild_sim(n)` in world.gd prints BALANCE wilds.
+- The flicker after a hit waits for the wince and the fall (`w_hurt_fx`, `w_down`; `hurt_fx`, `state` in combat).
+- Pictures: `--shot=wa_<aim|shot>`.
