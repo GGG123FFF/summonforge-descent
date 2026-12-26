@@ -233,9 +233,9 @@ func vx_draw_world_doors(vr: Rect2) -> void:
 	super(vr)
 	var f: Font = ThemeDB.fallback_font
 	if vr.grow(160).has_point(LINE_DOOR):
-		Art.piece(self, "hr_gantry", LINE_DOOR, 0.9)
+		up("hr_gantry", LINE_DOOR, 0.9)
 		if G.flag_get("ridge_line") and area_of(P.pos) == "village": draw_line(LINE_DOOR + Vector2(0, -96), LINE_DOOR + Vector2(420, -470), Color(0.20, 0.20, 0.26, 0.8), 2.0)
-		Art.piece(self, "hr_basket", LINE_DOOR + Vector2(0, -4) if G.flag_get("ridge_line") else LINE_DOOR + Vector2(44, 12), 0.9)
+		up("hr_basket", LINE_DOOR + Vector2(0, -4) if G.flag_get("ridge_line") else LINE_DOOR + Vector2(44, 12), 0.9)
 		var k: float = label_fade(LINE_DOOR, 160.0, 300.0)
 		if k > 0.02 and P.pos.distance_to(LINE_DOOR) > 74.0: Art.otext(self, f, LINE_DOOR + Vector2(-34, 30), "Goods line", 13, Color(0.86, 0.92, 1.0, k))
 	if vr.grow(120).has_point(STAIR_DOOR):
@@ -482,7 +482,9 @@ func vx_draw_zone(f: Font) -> void:
 func draw_zone_sorted(ds: Array, f: Font, tms: float) -> void:
 	if pet_follows() and glide_k != "sled": ds.append({"y": pet_pos.y, "k": "pet"})
 	ds.append({"y": P.pos.y + 8.0, "k": "me"})
+	up_take(ds)
 	ds.sort_custom(func(a, b): return a.y < b.y)
+	Art.flat = false
 	for e in ds:
 		match String(e.k):
 			"p": Art.piece(self, e.nm, e.p, e.sc, e.mod)

@@ -110,6 +110,26 @@ func _setup_shot() -> void:
 		if shot == "ov_snow": npc_init(); P.pos = NODES["plaza"] + Vector2(0, 90)
 		for i in 20: chat_tick(0.1)
 		cam_pos = P.pos; cam.position = cam_for(P.pos); return
+	if shot.begins_with("zs_"):      # dev: --shot=zs_<deco|front|house|tree|orch|pad|bub|board|birch|hedge|glade>: what's in front of what (v4.8)
+		G.s.ch1_done = true; G.s.intro = true; G.s.day = 5; G.s.time = 11.0; G.s.wx = 0; hand = {}; npc_init(); var zq: String = shot.substr(3)
+		if zq in ["deco", "front"]:
+			var o := Vector2(1060, 1000)
+			G.s.decor = [{"k": "pine", "x": o.x - 60.0, "y": o.y}, {"k": "boulder", "x": o.x + 60.0, "y": o.y}, {"k": "keg", "x": o.x + 130.0, "y": o.y, "in": "potato", "days": 0}]
+			for q in 6: G.s.decor.append({"k": "cobble", "x": o.x - 96.0 + 32.0 * q, "y": o.y - 64.0})
+			for q in 5: G.s.decor.append({"k": "fence", "x": 912.0 + 32.0 * q, "y": 1008.0})
+			P.pos = o + (Vector2(-60, -14) if zq == "deco" else Vector2(-60, 14))
+		match zq:
+			"house": P.pos = HOUSE_DOOR + Vector2(0, -120)
+			"orch": P.pos = ORCHARD_DOOR + Vector2(-46, 0)
+			"tree": P.pos = Vector2(1880, 2776)
+			"board": P.pos = BOARD + Vector2(0, 10)
+			"birch": P.pos = Vector2(1918, 2700)
+			"hedge": P.pos = Vector2(2300, 4072)
+			"glade": P.pos = GLADE_DOOR + Vector2(0, -22)
+			"bub":
+				P.pos = NODES["plaza"] + Vector2(0, 90); var zi := 0
+				for k in npcs: if zi < 4: npcs[k].pos = NODES["plaza"] + Vector2(-60 + 44 * zi, 4 * zi); npc_bub[k] = {"s": ["Morning! Mind the step, it's a bit loose.", "Did you hear about the geese?", "Not again.", "I'll be over with the eggs before noon, tell Marta."][zi], "t": 60.0}; zi += 1
+		_build_solids(); cam_pos = P.pos; cam.position = cam_for(P.pos); return
 	if shot.begins_with("wa_"):      # dev: --shot=wa_<aim|shot>: a wild archer
 		G.s.ch1_done = true; G.s.intro = true; G.s.day = 5; G.s.time = 12.0; G.s.wx = 0; npc_init(); P.pos = Vector2(3178, 1000) + TO; P.face = Vector2.RIGHT; wilds.clear();
 		var wa: Dictionary = wild_foe("tf_gob_archer", P.pos + Vector2(210, 20)); wa.st = "wind" if shot == "wa_aim" else "rec"; wa.t = 0.50 if shot == "wa_aim" else 9.0; wilds.append(wa); var wb: Dictionary = wild_foe("tf_slime_blue", P.pos + Vector2(-72, 10)); wb.st = "wind"; wb.t = 0.62; wb.face = Vector2.RIGHT; wilds.append(wb)
@@ -1033,6 +1053,8 @@ func _perf_setup() -> void:
 		if ua.begins_with("--perfzone="):
 			var want: String = ua.substr(11)
 			perf_zones = perf_zones.filter(func(z): return Array(want.split(",")).any(func(w): return String(z[0]).to_lower().contains(w)))
+	if "--clutter" in OS.get_cmdline_user_args():      # a farm somebody has gone mad with: 400 things in one view
+		for q in 400: G.s.decor.append({"k": ["pine", "fern", "boulder", "flowers", "fence"][q % 5], "x": 560.0 + 32.0 * float(q % 40), "y": 600.0 + 48.0 * float(q / 40)})
 	Engine.max_fps = 0
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	_perf_goto(0)
@@ -3267,6 +3289,7 @@ func run_tests() -> void:
 	test_works()
 	test_cards()
 	test_wilds()
+	test_depth()
 	test_round()
 
 # ---------------------------------------------------------------- v0.44: beyond the hedge
@@ -6546,6 +6569,23 @@ func test_wilds() -> void:      # v4.6
 	loose.call(); w_roll = 0.32; w_inv = 0.32; for i in 20: wild_tick(0.016)
 	check("wilds: and you can roll through it", wh == wmax()); w_shots.clear(); wilds.clear(); w_arrows.clear()
 	check("wilds: you can hit from further than arm's length, so they start from there too", W_START > 62.0 and W_START < 96.0)
+func test_depth() -> void:      # v4.8: what's in front of what
+	G.fresh(); G.s.intro = true; G.s.ch1_done = true; room = ""; mode = "play"; G.s.day = 5; G.s.time = 11.0; npc_init()
+	Art.me = Vector2(100, 90); var sz := Vector2(80, 100)
+	check("depth: something big goes see-through when you're behind it, and only then", Art.thin(Vector2(100, 120), sz) < 0.6 and Art.thin(Vector2(100, 60), sz) == 1.0 and Art.thin(Vector2(300, 120), sz) == 1.0)
+	Art.me = Vector2(100, 119); check("depth: standing at its foot doesn't fade it", Art.thin(Vector2(100, 120), sz) == 1.0); Art.me = Vector2.INF
+	check("depth: nor does anything when nobody's there", Art.thin(Vector2(100, 120), sz) == 1.0)
+	up_q.clear(); up("cl_pine", Vector2(10, 20)); upf(5.0, func(): pass); var ds: Array = [{"y": 12.0, "k": "x"}]; up_take(ds); ds.sort_custom(func(a, b): return a.y < b.y)
+	check("depth: things put up are taken into the pile once, in order", up_q.is_empty() and ds.size() == 3 and String(ds[0].k) == "f" and String(ds[2].k) == "p" and up_lost == 0)
+	var f := ThemeDB.fallback_font; npc_bub = {}; var ids: Array = npcs.keys().filter(func(k): return npc_here(k)); var n := 0
+	for id in ids: npcs[id].pos = Vector2(1200 + 30 * (n % 3), 2400 + 6 * n); npc_bub[id] = {"s": ["Not again.", "Morning! Mind the step, it's a bit loose.", "I'll be over with the eggs before noon, tell Marta I said so."][n % 3], "t": 4.0}; n += 1
+	var rs: Dictionary = bub_rects(f); var bad := 0
+	for a in rs: for b in rs: if a != b and rs[a].intersects(rs[b]): bad += 1
+	check("depth: %d people talking at once and every word can be read" % rs.size(), rs.size() >= 5 and bad == 0)
+	if not ids.is_empty(): check("depth: whoever spoke first keeps their place", absf(rs[ids[0]].end.y - (npc_spot(ids[0]).y - 64.0)) < 0.1)
+	npc_bub = {}; npc_init()
+	check("depth: the board and the well count as hiding places, the open square doesn't", hides(BOARD + Vector2(0, 0)) and hides(WELL + Vector2(0, -60)) and not hides(NODES["plaza"] + Vector2(0, 90)))
+
 func test_round() -> void:      # v4.7: everybody gets out, and everybody gets to say it
 	G.fresh(); G.s.intro = true; G.s.ch1_done = true; room = ""; mode = "play"; P.pos = Vector2(-9000, -9000); G.s.day = 16
 	var out_n := func(wx: int, t: float) -> int: G.s.wx = wx; return G.NPCS.keys().filter(func(k): var g: String = npc_goal_at(k, t); return g != npc_home(k) and g != String(WORK.get(k, "")) and g != "shack").size()
@@ -6577,8 +6617,8 @@ func test_round() -> void:      # v4.7: everybody gets out, and everybody gets t
 	room = ""; G.s.wx = 0; var hid: Array = []
 	for dh in range(1, 29):
 		G.s.day = dh
-		for hh in [9.0, 12.0, 17.5, 19.6]: G.s.time = hh; npc_init(); for id in npcs: if npc_here(id) and Rect2(WELL + Vector2(-58, -140), Vector2(116, 134)).has_point(npcs[id].pos): hid.append([dh, hh, id])
-	check("round: and nobody stops where the well hides them %s" % str(hid.slice(0, 4)), hid.is_empty())
+		for hh in [9.0, 12.0, 17.5, 19.6]: G.s.time = hh; npc_init(); for id in npcs: if npc_here(id) and hides(npcs[id].pos): hid.append([dh, hh, id])
+	check("round: and nobody stops where something hides them %s" % str(hid.slice(0, 4)), hid.is_empty())
 	var bld: Dictionary = BUILD.filter(func(b): return String(b.n) == "Elder's house")[0]; check("round: Ashe's doorstep is at the door", absf(bat(bld).x + float(bld.get("dx", 0.0)) - ROOM_DOORS.elder.x) < 16.0)
 	check("round: the regulars talk in the Last Lamp (%d lines)" % said.size(), said.size() >= 3 and said.values().all(func(v): return v))
 	room = ""; npc_bub.clear(); chat = {}; npc_init()
@@ -6618,6 +6658,53 @@ func haunts(days: int = 112) -> Dictionary:      # dev: world.tscn -- --haunts: 
 		for i in Fk.LINES[id].size(): if not Fk.heard(id).has(str(i)): un.append(String(Fk.LINES[id][i][0]))
 		print("LINES %-6s heard %d of %d, never: %s" % [id, Fk.LINES[id].size() - un.size(), Fk.LINES[id].size(), un])
 	return ds
+func spots_seen(step: float = 0.5) -> Dictionary:      # everywhere anybody stops to stand in a year: spot -> [who, day, hour, node]
+	var out := {}
+	for d in 56:
+		G.s.day = d + 1; G.s.wx = G.roll_weather(); var t := 7.0
+		while t < 21.0:
+			G.s.time = t; npc_init(); t += step
+			for id in npcs: if npc_here(id): out[Vector2(npcs[id].pos).round()] = [id, d + 1, t - step, npcs[id].at]
+	return out
+func lost() -> void:      # dev: world.tscn -- --lost (after an --audit of the overworld): who stands where you can't see them
+	G.fresh(); G.s.intro = true; G.s.ch1_done = true; room = ""; mode = "play"; P.pos = Vector2(-9000, -9000); _build_solids()
+	var big: Array = []
+	for e in JSON.parse_string(FileAccess.get_file_as_string("res://audit_atlasz.json")):
+		if not bool(e[6]) and float(e[4]) >= 56.0 and float(e[3]) >= 26.0 and not String(e[0]).begins_with("cart_"): big.append([e[0], Rect2(float(e[1]), float(e[2]), float(e[3]), float(e[4]))])
+	var sp: Dictionary = spots_seen()
+	var used := {}
+	for q in sp: used[String(sp[q][3])] = true
+	for nd in used:      # and every other place they could have picked round the same spot
+		if String(nd).begins_with("h_") or nd in ["shack", "bank", "inn"]: continue
+		for r2 in [1.0, 0.7]: for k in 10:
+			var ang: float = float(k) / 10.0 * TAU + 0.35; var pp: Vector2 = (Vector2(NODES[nd]) + Vector2(cos(ang) * 96.0, sin(ang) * 66.0) * r2).round()
+			if not sp.has(pp) and not out_blocked(pp) and not hides(pp): sp[pp] = ["(could)", 0, 0, nd]
+	print("LOST looked at %d spots, %d things" % [sp.size(), big.size()])
+	for p in sp:
+		var body := Rect2(p + Vector2(-9, -34), Vector2(18, 36))
+		for b in big:
+			var r: Rect2 = b[1]
+			if r.end.y <= p.y + 6.0: continue
+			var c: float = body.intersection(r.grow_individual(-6, -4, -6, 0)).get_area() / body.get_area()
+			if c > 0.45: print("LOST %-10s %3.0f%% behind %-12s %s at %s" % [String(sp[p][0]), c * 100.0, b[0], str(sp[p]), str(p)]); break
+func tall() -> void:      # dev: world.tscn -- --tall=<audit.json>[,<room>]: what's painted flat but stands up, where you can walk behind it (and so over it)
+	var a: PackedStringArray = []
+	for q in OS.get_cmdline_user_args(): if q.begins_with("--tall="): a = q.substr(7).split(",")
+	G.fresh(); G.s.intro = true; G.s.ch1_done = true; G.s.day = 5; room = a[1] if a.size() > 1 else ""; _build_solids(); mode = "play"
+	var seen_t := {}
+	for e in JSON.parse_string(FileAccess.get_file_as_string("res://" + a[0])):
+		var r := Rect2(float(e[1]), float(e[2]), float(e[3]), float(e[4]))
+		if e.size() < 7 or not bool(e[6]) or r.size.y < 40.0 or r.size.x > 460.0: continue
+		var n := 0; var where := Vector2.ZERO
+		var y: float = r.position.y + 16.0
+		while y < r.end.y - 10.0:
+			for fx in [0.3, 0.5, 0.7]:
+				var p := Vector2(r.position.x + r.size.x * fx, y)
+				if not (blocked(p) if room != "" else out_blocked(p)): n += 1; where = p
+			y += 8.0
+		if n > 2:
+			var k: String = String(e[0]); var o: Array = seen_t.get(k, [0, 0, Vector2.ZERO, r.size]); o[0] += 1; o[1] = maxi(o[1], n); o[2] = where; seen_t[k] = o
+	for k2 in seen_t: print("TALL %-16s x%d  size %s  %d spots, eg %s" % [k2, seen_t[k2][0], str(seen_t[k2][3].round()), seen_t[k2][1], str(seen_t[k2][2].round())])
 func ears() -> void:      # dev: world.tscn -- --ears: what's underfoot, all round and playing in every place
 	G.fresh(); G.s.intro = true; G.s.ch1_done = true; G.s.day = 5; G.s.time = 12.0; G.s.wx = 0; mode = "play"
 	var bd := func() -> String:

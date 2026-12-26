@@ -778,6 +778,8 @@ func _ready() -> void:
 	for wk0 in a: if wk0.begins_with("--walkmask="): call("run_walkmask", wk0.substr(11)); get_tree().quit(0); return      # dev: where you can stand, a picture per place
 	if "--fortnight" in a: for fst in 3: print("\nA new player, style %d" % fst); call("fortnight", fst)
 	if "--haunts" in a: call("haunts"); get_tree().quit(0); return
+	for tq in a: if String(tq).begins_with("--tall="): call("tall"); get_tree().quit(0); return
+	if "--lost" in a: call("lost"); get_tree().quit(0); return
 	if "--ears" in a: call("ears"); get_tree().quit(0); return
 	if "--year" in a: call("fortnight", 3, 112 if "--two" in a else 56)
 	if "--fortnight" in a or "--year" in a: get_tree().quit(0); return
@@ -1185,6 +1187,12 @@ func node_names(a: String, b: String) -> Array:
 	return out
 
 # the spot a villager stands on at a node: a circle of places, their own if it's free, so nobody stands in anybody
+# stopping here, somebody'd be out of sight: behind the well, the notice board, the trees on the high street, the birch by the pond or the hull on
+# the quay. `world.tscn -- --lost` finds these from what's really drawn; run it if you put something new near a place people stop
+const HIDES := [Rect2(1182, 2360, 116, 134), Rect2(1052, 2362, 96, 56), Rect2(1118, 2222, 152, 100), Rect2(1824, 2702, 112, 84), Rect2(4650, 4330, 150, 60)]
+func hides(p: Vector2) -> bool:
+	for r in HIDES: if r.has_point(p): return true
+	return false
 func npc_stand(id: String, node: String) -> Vector2:
 	var c: Vector2 = NODES[node]
 	if node == String(WORK.get(id, "")) or node.begins_with("h_") or node == "shack": return c
@@ -1198,7 +1206,7 @@ func npc_stand(id: String, node: String) -> Vector2:
 		for k in 10:
 			var ang: float = float((i + k) % 10) / 10.0 * TAU + 0.35
 			var p: Vector2 = c + Vector2(cos(ang) * 96.0, sin(ang) * 66.0) * r
-			if out_blocked(p) or Rect2(WELL + Vector2(-58, -140), Vector2(116, 134)).has_point(p): continue      # (nor behind the well, where you'd never find them)
+			if out_blocked(p) or hides(p): continue      # (not where you'd never find them)
 			var free := true
 			for o in npcs: if o != id and String(npcs[o].get("spot_at", "")) != "" and p.distance_to(npcs[o].spot) < 44.0: free = false
 			if free: return p
@@ -2873,7 +2881,7 @@ func bush_pick(i: int) -> void:
 func draw_forage(f: Font) -> void:
 	var tm := float(Time.get_ticks_msec()) / 1000.0
 	for i in BUSHES.size():
-		Art.piece(self, "g_n_berry0" if bush_ready(i) else "g_n_bushbare", BUSHES[i] + Vector2(0, 10), 1.4)
+		up("g_n_berry0" if bush_ready(i) else "g_n_bushbare", BUSHES[i] + Vector2(0, 10), 1.4)
 	for fo in G.s.get("forage", []):
 		var p := Vector2(fo.x, fo.y)
 		draw_circle(p + Vector2(0, 6), 10, Color(0, 0, 0, 0.18))
@@ -3522,7 +3530,7 @@ func draw_wild_room() -> void:
 		var np: Vector2 = WILD_NODES[k][i]
 		var it: String = G.wnode_item(k, i)
 		draw_circle(np + Vector2(0, 8), 13, Color(0, 0, 0, 0.18))
-		Art.piece(self, G.forage_node(it), np, vx_node_sc(it))
+		up(G.forage_node(it), np, vx_node_sc(it))
 		var gl: float = 0.25 + 0.18 * sin(tms * 2.0 + float(i))
 		draw_circle(np + Vector2(0, -4), 15.0, Color(1.0, 0.96, 0.70, gl * 0.22))
 	var scent: int = G.pet_scent(k)
@@ -4184,30 +4192,30 @@ func fest_at() -> Vector2: return FEST_POS      # world_fest.gd
 func draw_festival() -> void:
 	if G.fest_key() == "": return
 	if not Rect2(cam.position - Vector2(760, 440), Vector2(1520, 880)).has_point(FEST_POS): return
-	Art.piece(self, "a9_stall", FEST_POS + Vector2(0, 20), 1.6)
+	up("a9_stall", FEST_POS + Vector2(0, 20), 1.6)
 	var f2: Font = ThemeDB.fallback_font
-	Art.person(self, "hl_F121", FEST_POS + Vector2(92, 38), Vector2.LEFT, false, float(Time.get_ticks_msec()))
-	Art.ds(self, f2, FEST_POS + Vector2(52, -10), "Vesper", HORIZONTAL_ALIGNMENT_CENTER, 80, 11, Color(1, 1, 1, 0.85))
-	if G.fest_key() != "derby": Art.otext(self, f2, FEST_POS + Vector2(0, -92), String(G.FEST[G.fest_key()].n), 16, Color("ffe08a"), 220.0)
+	upf(FEST_POS.y + 38.0, func(): Art.person(self, "hl_F121", FEST_POS + Vector2(92, 38), Vector2.LEFT, false, float(Time.get_ticks_msec())))
+	upf(FEST_POS.y + 300.0, func(): Art.ds(self, f2, FEST_POS + Vector2(52, -10), "Vesper", HORIZONTAL_ALIGNMENT_CENTER, 80, 11, Color(1, 1, 1, 0.85)))
+	if G.fest_key() != "derby": upf(FEST_POS.y + 300.0, func(): Art.otext(self, f2, FEST_POS + Vector2(0, -92), String(G.FEST[G.fest_key()].n), 16, Color("ffe08a"), 220.0))
 
 func draw_glade_gate() -> void:
 	if not Rect2(cam.position - Vector2(760, 440), Vector2(1520, 880)).has_point(GLADE_DOOR): return
-	Art.piece(self, "a11_arch", GLADE_DOOR + Vector2(0, -6), 1.6)
+	up("a11_arch", GLADE_DOOR + Vector2(0, -6), 1.6)
 
 func draw_wild_gates() -> void:
 	var vr := Rect2(cam.position - Vector2(760, 440), Vector2(1520, 880))
 	vx_draw_world_doors(vr)
 	if vr.has_point(ORCHARD_DOOR):
-		Art.piece(self, "cl_apple", ORCHARD_DOOR + Vector2(-46, 8), 1.1)
-		Art.piece(self, "cl_pear", ORCHARD_DOOR + Vector2(46, 2), 1.1)
-		Art.piece(self, "a13_post", ORCHARD_DOOR + Vector2(0, 6), 0.9)
-		Art.ds(self, ThemeDB.fallback_font, ORCHARD_DOOR + Vector2(-80, -58), "The Old Orchard", HORIZONTAL_ALIGNMENT_CENTER, 160, 13, Color("ffe08a"))
+		up("cl_apple", ORCHARD_DOOR + Vector2(-46, 8), 1.1)
+		up("cl_pear", ORCHARD_DOOR + Vector2(46, 2), 1.1)
+		up("a13_post", ORCHARD_DOOR + Vector2(0, 6), 0.9)
+		queue_tag(Rect2(ORCHARD_DOOR + Vector2(-80, -82), Vector2(160, 22)), ORCHARD_DOOR + Vector2(-80, -58), "The Old Orchard", 160.0)
 	if vr.has_point(FEN_DOOR):
 		for rd in 7:
 			var rp: Vector2 = FEN_DOOR + Vector2(-52.0 + float(rd) * 17.0, 10.0 + sin(float(rd)) * 6.0)
 			Art.piece(self, "cl_tuft", rp, 0.8, Color(0.78, 0.84, 0.56))
-		Art.piece(self, "a13_post", FEN_DOOR + Vector2(0, 6), 0.9)
-		Art.ds(self, ThemeDB.fallback_font, FEN_DOOR + Vector2(-80, -58), "The Hollow Fen", HORIZONTAL_ALIGNMENT_CENTER, 160, 13, Color("ffe08a"))
+		up("a13_post", FEN_DOOR + Vector2(0, 6), 0.9)
+		queue_tag(Rect2(FEN_DOOR + Vector2(-80, -82), Vector2(160, 22)), FEN_DOOR + Vector2(-80, -58), "The Hollow Fen", 160.0)
 
 func draw_museum_gate() -> void:
 	if not Rect2(cam.position - Vector2(760, 440), Vector2(1520, 880)).has_point(MUSEUM_DOOR): return
@@ -4284,7 +4292,7 @@ func draw_cart_stops() -> void:
 		for bx in [-64.0, 58.0]:
 			draw_rect(Rect2(cp.x + bx, cp.y + 4, 6, 24), Color("2e1e10")); draw_rect(Rect2(cp.x + bx + 1, cp.y + 6, 4, 6), Color("c8402a"))
 		Art.audit_add("cart_stop_" + k, Rect2(cp.x - 64, cp.y - 40, 130, 72))
-		if built: Art.piece(self, "dp_cm_cartB", cp + Vector2(0, 22), 1.5)
+		if built: up("dp_cm_cartB", cp + Vector2(0, 22), 1.5)
 		else:
 			# a little wooden sign: this stop can be restored
 			draw_rect(Rect2(cp.x - 2, cp.y - 30, 4, 34), Color("4a3018"))
@@ -4520,7 +4528,7 @@ func draw_room(f: Font) -> void:
 		Art.ds(self, f, Vector2(440, 118 if baked else 134), rd.n.capitalize(), HORIZONTAL_ALIGNMENT_CENTER, 400, 16, Color("f0e0c0"))
 	if room == "glade":
 		for hi2 in G.GLADE_HERBS:
-			if G.glade_herb_ready(hi2): Art.piece(self, G.forage_node(String(G.glade_herb_item(hi2))), glade_herb_pos(hi2), 1.6)
+			if G.glade_herb_ready(hi2): up(G.forage_node(String(G.glade_herb_item(hi2))), glade_herb_pos(hi2), 1.6)
 	if WILD_NODES.has(room): draw_wild_room()
 	var ds: Array = []
 	for d in room_pieces(room):
@@ -4537,6 +4545,8 @@ func draw_room(f: Font) -> void:
 	if room != "" and pet_follows(): ds.append({"y": pet_pos.y, "k": "wpet"})
 	ds.append({"y": BED.y + 0.5 if in_bed() else P.pos.y + 8.0, "k": "me"})
 	if room == "house" and dani_abed() and not in_bed(): ds.append({"y": BED.y + 0.5, "k": "danibed"})
+	for u in up_q: ds.append({"y": u.y, "k": "u", "u": u})
+	up_q.clear()
 	ds.sort_custom(func(a, b): return a.y < b.y)
 	var tms := float(Time.get_ticks_msec())
 	if place.size() > 0 and place.t == "furn": ds.append({"y": 9999.0, "k": "ghost"})
@@ -4560,13 +4570,12 @@ func draw_room(f: Font) -> void:
 				Art.ds(self, f, pet_pos + Vector2(-40, -34), String(wph.name), HORIZONTAL_ALIGNMENT_CENTER, 80, 11, Color(1, 1, 1, 0.8))
 			"ghost": draw_place(f)
 			"danibed": draw_in_bed(tms)
+			"u":
+				if String(e.u.k) == "p": Art.piece(self, e.u.nm, e.u.p, e.u.sc, e.u.mod)
+				else: e.u.f.call()
 			"vx": vx_draw_ds(e, f, tms)
 			"p":
-				var fd := Color.WHITE
-				if TRUNKS.has(e.d[0]):      # you, behind a tree: it thins so you don't lose yourself
-					var ts: Vector2 = Art.piece_size(e.d[0]) * float(e.d[3])
-					if P.pos.y < float(e.d[2]) and P.pos.y > float(e.d[2]) - ts.y * 0.92 and absf(P.pos.x - float(e.d[1])) < ts.x * 0.46: fd.a = 0.5
-				Art.piece(self, e.d[0], Vector2(e.d[1], e.d[2]), e.d[3], fd)
+				Art.flat = false; Art.piece(self, e.d[0], Vector2(e.d[1], e.d[2]), e.d[3]); Art.flat = true      # (thins if you're behind it: Art.thin)
 			"note": Art.piece(self, "na_scroll", rd.np + Vector2(0, 2.0 + sin(tms / 500.0) * 1.5), 1.0)
 			"n": draw_worker(String(rd.npc), rd.np + Vector2(0, 8), tms)
 			"me":
@@ -6998,12 +7007,12 @@ func season_art() -> void:
 	Art.set_sea(["", "s", "a", "w"][G.season()] if SEASON_ROOMS.has(room) and not (room == "" and area_of(P.pos) == "vale") else "")
 
 func _draw_all() -> void:
-	season_art()
+	season_art(); Art.flat = true; Art.me = P.pos if mode != "edit" and mode != "cs" and not shot.begins_with("atlas") and not flying else Vector2.INF
 	var o: Vector2 = cam.position - Vector2(640, 360) if cam != null else Vector2.ZERO
 	if shake_mag > 0.05:
 		o += Vector2(rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0)) * shake_mag
 	var f := ThemeDB.fallback_font
-	draw_world(o, f)
+	up_q.clear(); draw_world(o, f); up_flush(); Art.flat = true
 	_pm("world tail (fx, rings, labels)")
 	draw_drops()
 	if room == "":
@@ -7165,18 +7174,32 @@ func draw_atmosphere(o: Vector2) -> void:
 			draw_circle(o + Vector2(bx - 20.0, by - 20.0), 2.0, Color(1.0, 0.95, 0.5, a * (0.5 + dk)))
 
 # what they're saying, over the dusk rather than under it so it can always be read
-func draw_npc_bubbles(f: Font) -> void:
+# where each speech bubble goes. Whoever spoke first keeps their place, and anybody talking over them goes above
+func bub_rects(f: Font) -> Dictionary:
+	var out := {}
 	for id in npc_bub:
 		var np: Vector2 = npc_spot(id)
 		if np == Vector2.INF: continue
-		var b: Dictionary = npc_bub[id]
-		var a: float = clampf(float(b.t) * 2.0, 0.0, 1.0)
-		var ts: Vector2 = f.get_multiline_string_size(String(b.s), HORIZONTAL_ALIGNMENT_LEFT, 216.0, 15)
+		var ts: Vector2 = f.get_multiline_string_size(String(npc_bub[id].s), HORIZONTAL_ALIGNMENT_LEFT, 216.0, 15)
 		var w: float = minf(ts.x + 18.0, 234.0)
 		var r := Rect2(np.x - w * 0.5, np.y - 72.0 - ts.y, w, ts.y + 8.0)
+		for go in out.size() + 1:
+			var hit := false
+			for o in out:
+				if r.grow(5.0).intersects(out[o]): r.position.y = float(out[o].position.y) - r.size.y - 9.0; hit = true
+			if not hit: break
+		out[id] = r
+	return out
+func draw_npc_bubbles(f: Font) -> void:
+	var rs: Dictionary = bub_rects(f)
+	var ids: Array = rs.keys(); ids.reverse()      # the highest first, so its tail passes behind the ones below
+	for id in ids:
+		var np: Vector2 = npc_spot(id); var b: Dictionary = npc_bub[id]; var r: Rect2 = rs[id]
+		var a: float = clampf(float(b.t) * 2.0, 0.0, 1.0)
+		var foot: float = maxf(7.0, np.y - 57.0 - r.end.y)      # moved up: the tail still reaches whoever said it
 		draw_rect(r.grow(2), Color(0.1, 0.07, 0.03, 0.85 * a)); draw_rect(r, Color(0.96, 0.92, 0.8, 0.95 * a))
-		draw_colored_polygon(PackedVector2Array([Vector2(np.x - 5, r.end.y), Vector2(np.x + 5, r.end.y), Vector2(np.x, r.end.y + 7)]), Color(0.96, 0.92, 0.8, 0.95 * a))
-		Art.dms(self, f, r.position + Vector2(9, 4.0 + f.get_ascent(15)), String(b.s), HORIZONTAL_ALIGNMENT_CENTER, w - 18.0, 15, -1, Color(0.15, 0.1, 0.04, a))
+		draw_colored_polygon(PackedVector2Array([Vector2(np.x - 5, r.end.y), Vector2(np.x + 5, r.end.y), Vector2(np.x, r.end.y + foot)]), Color(0.96, 0.92, 0.8, 0.95 * a))
+		Art.dms(self, f, r.position + Vector2(9, 4.0 + f.get_ascent(15)), String(b.s), HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 18.0, 15, -1, Color(0.15, 0.1, 0.04, a))
 
 # v4.4: what each of them does with their hands when there's nobody to talk to: [row, frames, which way]
 const TRADE := {"brann": [5, 6, Vector2.LEFT], "marta": [6, 6, Vector2.DOWN], "wick": [15, 4, Vector2.DOWN], "ashe": [15, 4, Vector2.DOWN], "wren": [8, 8, Vector2.RIGHT], "fenn": [13, 4, Vector2.DOWN], "bree": [14, 3, Vector2.RIGHT], "odo": [12, 4, Vector2.RIGHT], "pip": [15, 4, Vector2.DOWN]}
@@ -7366,6 +7389,22 @@ func draw_treeline(vis: Rect2) -> void:
 # depth sort for the y-sorted world. sort_custom calls a GDScript lambda for every comparison (2ms+ for
 # the 700 trees and props of the Harbour Road); instead each item's depth and index are packed into one
 # float and sorted natively. Equal depths keep the order they were queued in.
+# ---- standing up (v4.8). Anything drawn before the sorted things is painted on the ground: people walk over the top of it. If it stands up, draw
+# it with `up` (a piece) or `upf` (anything else) in place of Art.piece, and it joins whatever's being sorted this frame. Where nothing's
+# sorted afterwards it's drawn at the end of the frame instead, so it can't go missing
+var up_q: Array = []
+var up_lost := 0      # anything asked for while the still ground is being painted would never be seen: a test keeps this at 0
+func up(nm: String, at: Vector2, sc: float = 1.0, mod: Color = Color.WHITE, dy: float = 0.0) -> void:
+	if chunk_pass: up_lost += 1
+	up_q.append({"y": at.y + dy, "k": "p", "nm": nm, "p": at, "sc": sc, "mod": mod})
+func upf(y: float, c: Callable) -> void: up_q.append({"y": y, "k": "f", "f": c})
+func up_take(ds: Array) -> void: ds.append_array(up_q); up_q.clear()
+func up_flush() -> void:
+	for e in up_q:
+		if String(e.k) == "p": Art.piece(self, e.nm, e.p, e.sc, e.mod)
+		else: e.f.call()
+	up_q.clear()
+
 func ysort(ds: Array) -> Array:
 	var n: int = ds.size()
 	if n > 8192:
@@ -7436,17 +7475,16 @@ func draw_world(o: Vector2, f: Font) -> void:
 	var dl: Array = []
 	for dc0 in G.s.decor:
 		if dvis.has_point(Vector2(dc0.x, dc0.y)): dl.append(dc0)
-	dl = ysort(dl)
 	for dc in dl:
 		var dd: Dictionary = dinfo(dc.k)
 		if place.size() > 0 and place.t == "decor" and G.s.decor[int(place.id)] == dc: continue
 		if G.LAY.has(dc.k):
 			if G.LAY[dc.k].has("solid"):
 				var fc: Vector2i = cell_of(Vector2(dc.x, dc.y))
-				draw_fence_cell(fc)
+				upf(float(fc.y) * 32.0 + 30.0, draw_fence_cell.bind(fc))
 			continue
-		Art.piece(self, dd.p, Vector2(dc.x, dc.y), float(dd.sc))
-		if G.MACHINES.has(dc.k): draw_machine_state(dc, f)
+		up(dd.p, Vector2(dc.x, dc.y), float(dd.sc))
+		if G.MACHINES.has(dc.k): upf(float(dc.y) + 0.2, draw_machine_state.bind(dc, f))
 	if place.size() > 0 and place.t == "decor": draw_place(f)
 	if mode == "edit": draw_editor_world(f)
 	draw_forage(f)
@@ -7463,7 +7501,7 @@ func draw_world(o: Vector2, f: Font) -> void:
 		var pxy: Vector2 = PL + Vector2(pk_xy(pk2)) * PS
 		if not pvis.has_point(pxy): continue
 		var pd: Dictionary = G.s.plots[pk2]
-		if pd.get("sc", false): Art.piece_tl(self, "g_d_scare", pxy + Vector2(8, -22), Vector2(32, 52))
+		if pd.get("sc", false): upf(pxy.y + 26.0, func(): Art.piece_tl(self, "g_d_scare", pxy + Vector2(8, -22), Vector2(32, 52)))
 		if pd.get("sp", false): Art.piece_tl(self, "ti_can3", pxy + Vector2(0.17, 0.17) * PS, Vector2(32, 32), Color(0.75, 0.9, 1.0))
 	# forest walls, gateways and area edges - their forest TREES and structural pieces (pillars,
 	# lamps, signposts, columns) are queued into the shared y-sort list `ds` below instead of being
@@ -7474,6 +7512,7 @@ func draw_world(o: Vector2, f: Font) -> void:
 	draw_area_edges(vis, f, ds)
 	_pm("area edges + forest floor")
 	draw_cart_stops()
+	if gd() and not in_t and not in_c: low_scenery(vis)
 	draw_glade_gate()
 	draw_museum_gate()
 	draw_wild_gates()
@@ -7524,12 +7563,16 @@ func draw_world(o: Vector2, f: Font) -> void:
 	if G.pet_active() >= 0: ds.append({"y": pet_pos.y, "k": "pet"})
 	vx_world_ds(ds, vis)
 	lx_ds(ds, vis)
+	up_take(ds)
 	_pm("gates, well, gate, ds build")
 	ds = ysort(ds)
 	keep_scan(ds)
 	_pm("ds sort + keep scan (%d items)" % 0)
 	perf_sec["ds items"] = int(perf_sec.get("ds items", 0)) + ds.size()
+	Art.flat = false
 	for d in ds:
+		if d.k == "p": Art.piece(self, d.nm, d.p, d.sc, d.mod); continue      # the commonest kinds first: a decorated farm has hundreds
+		if d.k == "f": d.f.call(); continue
 		if d.k in SIDE_KINDS and side_hidden(float(d.y)): continue
 		match d.k:
 			"tree":
@@ -8690,12 +8733,12 @@ func draw_fence_line(a: Vector2, b: Vector2) -> void:
 	var st := (b - a) / float(n)
 	for i in n + 1:
 		var p := a + st * float(i)
-		if i < n:
-			if absf(st.x) > absf(st.y):
-				Art.piece_tl(self, "fp_rail", p + Vector2(6, -34), Vector2(st.x - 12.0, 50))
-			else:
-				Art.piece_tl(self, "fp_vseg", p + Vector2(-6, 0), Vector2(12, st.y))
-		Art.piece_tl(self, "fp_post", p + Vector2(-6, -34), Vector2(12, 50))
+		var last: bool = i == n
+		upf(p.y + 14.0, func():
+			if not last:
+				if absf(st.x) > absf(st.y): Art.piece_tl(self, "fp_rail", p + Vector2(6, -34), Vector2(st.x - 12.0, 50))
+				else: Art.piece_tl(self, "fp_vseg", p + Vector2(-6, 0), Vector2(12, st.y))
+			Art.piece_tl(self, "fp_post", p + Vector2(-6, -34), Vector2(12, 50)))
 
 # Ground pegged out for a building you have not paid for yet: four corner stakes and a string line,
 # so an empty farm reads as "not built" rather than "nothing here".
@@ -8761,9 +8804,20 @@ func draw_gardens(vis: Rect2) -> void:
 				Art.piece_tl(cv, "f_%s3" % crops[(cx + cy + gi) % crops.size()], at, Vector2(32, 32))
 		# a low clipped hedge in short lengths along the top: one full-width hedge stood 76px tall and hid
 		# the front door of the cottage behind the plaza garden
-		var segs: int = maxi(1, int(round(g.size.x / 80.0)))
-		var sw: float = g.size.x / float(segs)
-		for si in segs: Art.piece(cv, "cl_hedgeH", Vector2(g.position.x + sw * (float(si) + 0.5), g.position.y + 2.0), sw / 126.0)
+		# (v4.8: stood up with everything else, in low_scenery)
+
+# hedges and scrub that belong to the ground's pictures but have a back to them
+func low_scenery(vis: Rect2) -> void:
+	if side_of(P.pos.y) == 1:
+		for g in VIL_GARDENS:
+			if not g.grow(60).intersects(vis): continue
+			var segs: int = maxi(1, int(round(g.size.x / 80.0)))
+			var sw: float = g.size.x / float(segs)
+			for si in segs: up("cl_hedgeH", Vector2(g.position.x + sw * (float(si) + 0.5), g.position.y + 2.0), sw / 126.0)
+	elif Rect2(500, 340, 620, 170).intersects(vis):
+		for ex in [528.0, 544.0, 560.0, 1072.0, 1088.0, 1104.0]:
+			var eh: float = hash_f(int(ex), 5)
+			up(("hr_pine0" if G.season() == 3 else "a11_pine") if eh > 0.45 else "a11_boulder", Vector2(ex, 468.0 + eh * 18.0), 0.9 + eh * 0.6)
 
 # terrace cliff on the farm's northern foothills: rock face, ramp gap in the middle
 func draw_cliffs(vis: Rect2) -> void:
@@ -8800,9 +8854,6 @@ func draw_cliffs(vis: Rect2) -> void:
 	cv.draw_rect(Rect2(768, 480, 96, 6), Color(0, 0, 0, 0.12))
 	# scrub banked against both ends and a grass fringe along the top, so the wall grows out of the
 	# slope rather than stopping dead in the middle of the lawn
-	for ex in [528.0, 544.0, 560.0, 1072.0, 1088.0, 1104.0]:
-		var eh: float = hash_f(int(ex), 5)
-		Art.piece(cv, ("hr_pine0" if G.season() == 3 else "a11_pine") if eh > 0.45 else "a11_boulder", Vector2(ex, 468.0 + eh * 18.0), 0.9 + eh * 0.6)
 	for gx2 in range(17, 34):
 		var gpx: float = float(gx2) * 32.0
 		if gpx >= 768.0 and gpx < 864.0: continue

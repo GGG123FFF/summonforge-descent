@@ -154,7 +154,7 @@ func vx_map_labels(lab: Callable) -> void:
 func vx_draw_world_doors(vr: Rect2) -> void:
 	super(vr)
 	if vr.grow(120).has_point(COVE_DOOR):
-		Art.piece(self, "a11_sign", COVE_DOOR + Vector2(-34, -28), 1.1)
+		up("a11_sign", COVE_DOOR + Vector2(-34, -28), 1.1)
 		for i in 5:
 			var st := Rect2(COVE_DOOR + Vector2(-26.0 + float(i) * 13.0, -18.0 + float(i) * 3.0), Vector2(12, 38))
 			draw_rect(st, Color("3e2a18")); draw_rect(st.grow(-2.0), Color("8a5f36") if i % 2 == 0 else Color("7a522e")); draw_rect(Rect2(st.position + Vector2(2, 2), Vector2(2, 34)), Color("a97c4c"))
@@ -387,7 +387,9 @@ func vx_draw_zone(f: Font) -> void:
 	fauna_ds(ds)
 	if pet_follows(): ds.append({"y": pet_pos.y, "k": "pet"})
 	ds.append({"y": P.pos.y + 8.0, "k": "me"})
+	up_take(ds)
 	ds.sort_custom(func(a, b): return a.y < b.y)
+	Art.flat = false
 	for e in ds:
 		match String(e.k):
 			"f": e.f.call()

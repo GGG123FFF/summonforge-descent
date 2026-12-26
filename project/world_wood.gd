@@ -196,11 +196,11 @@ func vx_draw_world_doors(vr: Rect2) -> void:
 		var op: bool = G.home_open(id)
 		Art.otext(self, f, d + Vector2(0, 58), String(G.HOMES[id].n) if op else "%s  (%d hearts)" % [G.HOMES[id].n, int(G.HOMES[id].h)], 13, Color(1.0, 0.92, 0.66, k) if op else Color(0.86, 0.86, 0.86, k * 0.9))
 	if vr.has_point(THORN_DOOR):
-		Art.piece(self, "a11_arch", THORN_DOOR + Vector2(8, 30), 1.35)
+		up("a11_arch", THORN_DOOR + Vector2(8, 30), 1.35)
 		var k2: float = label_fade(THORN_DOOR, 160.0, 300.0)
 		if k2 > 0.02: Art.otext(self, f, THORN_DOOR + Vector2(20, 50), "Thornwood", 13, Color(1.0, 0.88, 0.54, k2))
 	if vr.has_point(THORN_SOUTH):
-		Art.piece(self, "a11_sign", THORN_SOUTH + Vector2(6, -26), 1.1)
+		up("a11_sign", THORN_SOUTH + Vector2(6, -26), 1.1)
 		if not G.flag_get("thorn_cut"): Art.piece(self, "a11_log", THORN_SOUTH + Vector2(-22, 18), 0.9)
 
 # ---------------------------------------------------------------- targets inside
@@ -454,7 +454,9 @@ func vx_draw_zone(f: Font) -> void:
 	fauna_ds(ds)
 	if pet_follows(): ds.append({"y": pet_pos.y, "k": "pet"})
 	ds.append({"y": P.pos.y + 8.0, "k": "me"})
+	up_take(ds)
 	ds.sort_custom(func(a, b): return a.y < b.y)
+	Art.flat = false
 	for e in ds:
 		match String(e.k):
 			"p": Art.piece(self, e.nm, e.p, e.sc, e.mod)

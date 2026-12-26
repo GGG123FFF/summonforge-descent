@@ -237,8 +237,8 @@ func vx_draw_world_doors(vr: Rect2) -> void:
 			if hx == 4: continue
 			var hp := PASTURE_DOOR + Vector2(-152.0 + float(hx) * 38.0, -4.0)
 			Art.piece(self, "cl_tuft", hp + Vector2(0, 2), 1.1, Color(0.62, 0.80, 0.46))
-		Art.piece(self, "fp_post", PASTURE_DOOR + Vector2(-26, 4), 1.0)
-		Art.piece(self, "fp_post", PASTURE_DOOR + Vector2(26, 4), 1.0)
+		up("fp_post", PASTURE_DOOR + Vector2(-26, 4), 1.0)
+		up("fp_post", PASTURE_DOOR + Vector2(26, 4), 1.0)
 		var open: bool = G.grazing_today() and float(G.s.time) < 18.0
 		if open:
 			draw_line(PASTURE_DOOR + Vector2(26, -26), PASTURE_DOOR + Vector2(50, -6), Color("8a6a40"), 4.0)
@@ -246,8 +246,8 @@ func vx_draw_world_doors(vr: Rect2) -> void:
 		else:
 			for gy in 3:
 				draw_line(PASTURE_DOOR + Vector2(-22, -30.0 + gy * 11.0), PASTURE_DOOR + Vector2(22, -30.0 + gy * 11.0), Color("8a6a40"), 4.0)
-		Art.piece(self, "a11_sign", PASTURE_DOOR + Vector2(-70, 10), 0.9)
-		Art.ds(self, f, PASTURE_DOOR + Vector2(-90, -58), "Thistledown Pasture", HORIZONTAL_ALIGNMENT_CENTER, 180, 13, Color("ffe08a"))
+		up("a11_sign", PASTURE_DOOR + Vector2(-70, 10), 0.9)
+		queue_tag(Rect2(PASTURE_DOOR + Vector2(-90, -82), Vector2(180, 22)), PASTURE_DOOR + Vector2(-90, -58), "Thistledown Pasture", 180.0)
 	if vr.has_point(SEEDHOUSE_DOOR):
 		Art.ds(self, f, SEEDHOUSE_DOOR + Vector2(-80, -150), "The Old Seed House", HORIZONTAL_ALIGNMENT_CENTER, 160, 13, Color("ffe08a") if G.ledger_open() else Color("c8c0a8"))
 

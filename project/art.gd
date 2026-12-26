@@ -58,10 +58,11 @@ func piece_size(name: String) -> Vector2:
 # draw an atlas piece with its bottom-centre at `at`
 # the placement audit (--audit): every piece drawn into the world is recorded with the rect it covers
 var audit_on := false
+var flat := true      # drawn before the things that are sorted front to back: painted on the ground, that is (v4.8)
 var audit: Dictionary = {}
 var audit_view := 0   # which sweep tile drew it: the farm side and the temple side draw the same ground differently
 func audit_add(name: String, r: Rect2) -> void:
-	if audit_on: audit["%d:%s@%d,%d" % [audit_view, name, int(r.position.x), int(r.position.y)]] = [name, r.position.x, r.position.y, r.size.x, r.size.y, audit_view]
+	if audit_on: audit["%d:%s@%d,%d" % [audit_view, name, int(r.position.x), int(r.position.y)]] = [name, r.position.x, r.position.y, r.size.x, r.size.y, audit_view, flat]
 
 # the season outdoors (v2.5): "" indoors and wherever a season can't reach, else "s", "a" or "w". A piece with a drawing for
 # the season (tools/bake_seasons.py, "w:cl_oak1" for cl_oak1) is swapped for it; the rest are drawn as they are.
@@ -82,6 +83,14 @@ func sea_mod(m: Color) -> Color:
 	if sea == "s" or absf(m.r - m.g) + absf(m.g - m.b) < 0.02: return m
 	var v: float = maxf(m.r, maxf(m.g, m.b)); return Color(v, v, v, m.a)
 
+# you, behind something big enough to hide you: it thins, more the further in you are, so you don't lose yourself (v4.8). `me` is where your
+# feet are, INF when there's nobody to lose. Only the things sorted front to back: nothing painted on the ground is in front of you
+var me := Vector2.INF
+func thin(at: Vector2, sz: Vector2) -> float:
+	if me == Vector2.INF or me.y > at.y - 4.0: return 1.0
+	var inn: float = minf(sz.x * 0.5 - absf(me.x - at.x), minf(me.y - (at.y - sz.y) - 10.0, at.y - me.y))
+	return 1.0 if inn <= 0.0 else lerpf(1.0, 0.48, clampf(inn / 18.0, 0.0, 1.0))
+
 func piece(ci: CanvasItem, name: String, at: Vector2, sc: float = 1.0, mod: Color = Color.WHITE) -> void:
 	n_draw += 1
 	if sea != "":
@@ -93,6 +102,7 @@ func piece(ci: CanvasItem, name: String, at: Vector2, sc: float = 1.0, mod: Colo
 	if t == null: return
 	var r: Array = a.r
 	var sz := Vector2(r[2], r[3]) * sc
+	if not flat and sz.y >= 56.0 and sz.x >= 44.0: mod.a *= thin(at, sz)
 	ci.draw_texture_rect_region(t, Rect2(at - Vector2(sz.x * 0.5, sz.y), sz), Rect2(r[0], r[1], r[2], r[3]), mod)
 	if audit_on: audit_add(name, Rect2(at - Vector2(sz.x * 0.5, sz.y), sz))
 

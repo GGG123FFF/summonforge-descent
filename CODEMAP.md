@@ -567,3 +567,13 @@ Not ported yet (export skips them): Terrain (tr_*) and Set traps (set_*), the Va
 - `python3 -I tools/bake_nobarrels.py project/art` paints out the barrels and the crate in the pack's own pictures (boathouse, dock and its winter copy "w:a12_dock", fish market). Look at a building's picture for these, not only at the pieces.
 - `"dx"` on a BUILD row is how far its door is from the middle: the stepping stones follow it.
 - Pictures: `--shot=ov_<inn|call|snow|well|fount|boat|crane|elder>`.
+
+## v4.8: what's in front of what
+- **Anything that stands up goes through `up(piece, at, scale, mod, dy)` or `upf(y, callable)`** (world_core.gd), from any draw function in the moving part of the frame. They queue it for the y-sort. `Art.piece(self, …)` straight away is only for things that lie flat: people walk over the top of it. Not in the still part (`gs()`), which is baked: `up_lost` counts those and should be 0. Garden hedges and the scrub by the farm's cliff moved out of the baked part to `low_scenery`.
+- Rooms with their own list (cove, reach, thorn) call `up_take(ds)` before they sort, and set `Art.flat = false` before they draw it.
+- **See-through**: `Art.thin(at, size)` fades any sorted piece at least 56 px tall and 44 wide while you're behind it (`Art.me` is where you are). Nothing to do per piece.
+- **Bubbles**: `bub_rects(f)` places them: first to speak keeps their place, the rest go above.
+- **Standing spots**: `HIDES` are the places `npc_stand` won't use because something would hide them. After moving anything near where people stop: the overworld `--shot=atlasz --audit`, then `world.tscn -- --lost` (prints who can't be seen, behind what).
+- `world.tscn -- --tall=<audit.json>` lists tall things still drawn flat. Left on purpose: pools, floor hatches, cart track, flower beds.
+- Place names go through `queue_tag`, so no tree covers them.
+- `--perf --clutter` puts 400 things on the farm first. Pictures: `--shot=zs_<deco|front|house|orch|bub|board|birch|hedge|glade>`.

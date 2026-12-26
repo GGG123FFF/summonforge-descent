@@ -443,7 +443,7 @@ func hook_draw(r: String) -> void:
 		if String(HOOKS[i][0]) != r or not Rect2(o, Vector2(1400, 840)).has_point(HOOKS[i][1]): continue
 		var lit: bool = G.flag_get("hook_%d" % i)
 		var at: Vector2 = HOOKS[i][1]
-		Art.piece(self, "wk_hooklit" if lit else "wk_hook", at, 1.0)
+		up("wk_hooklit" if lit else "wk_hook", at, 1.0)
 		if lit and r != "" and G.is_dark(): halo(at + Vector2(6, -34), 74.0 + 3.0 * sin(t * 4.0 + float(i)), Color(1.0, 0.82, 0.48), 0.34)
 		elif not lit and fmod(t + float(i), 3.0) < 0.35: draw_rect(Rect2(at + Vector2(7, -52), Vector2(3, 3)), Color(1.0, 0.95, 0.75))
 
@@ -462,7 +462,7 @@ func ev_draw(r: String) -> void:
 func vx_draw_world_doors(vr: Rect2) -> void:
 	super(vr)
 	var g: Rect2 = vr.grow(150.0)
-	if g.has_point(WORKS_BOARD): Art.piece(self, "wk_board", WORKS_BOARD, 0.85)
+	if g.has_point(WORKS_BOARD): up("wk_board", WORKS_BOARD, 0.85)
 	if G.work_done("table") and g.has_point(LONG_TABLE):
 		Art.piece(self, "wk_form", LONG_TABLE + Vector2(0, -44), 0.9); Art.piece(self, "wk_table", LONG_TABLE, 1.0); Art.piece(self, "wk_form", LONG_TABLE + Vector2(0, 14), 0.9)
 	if (G.flag_get("names_done") or names_up()) and g.has_point(NAME_STONE): Art.piece(self, "wk_names", NAME_STONE, 0.85)
