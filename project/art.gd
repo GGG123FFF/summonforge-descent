@@ -530,6 +530,35 @@ func shadow(ci: CanvasItem, c: Vector2, rx: float, a: float = 0.28) -> void:
 const TEXT_MIN := 13
 func big_sz(sz: int) -> int: return maxi(maxi(sz, TEXT_MIN), int(round(float(sz) * 1.22)) if Save.big_text() and sz < 34 else 0)
 
+# v4.9: while this is on, every line of writing and every panel is noted in the order it's drawn, so `--texts` can find what's cut off, covered or
+# off the screen. A row: [what, where, cut, how solid]; a panel is ["", where, false, 1]
+var txt_on := false
+var txt: Array = []
+var txt_ui := 0      # where in the list the screen's own writing starts, after the world's
+func txt_note(ci: CanvasItem, f: Font, pos: Vector2, t: String, al: int, w: float, z: int, lines: int, a: float) -> void:
+	if a < 0.3 or t.strip_edges() == "": return
+	var one: Vector2 = f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, z); var s: Vector2 = one if lines < 0 else f.get_multiline_string_size(t, al, w, z)
+	var cut: bool = (lines < 0 and w > 0.0 and one.x > w + 1.0) or (lines > 0 and s.y > f.get_height(z) * float(lines) + 1.0)
+	var x: float = pos.x
+	if w > 0.0: x += 0.0 if al == HORIZONTAL_ALIGNMENT_LEFT else ((w - s.x) * (0.5 if al == HORIZONTAL_ALIGNMENT_CENTER else 1.0))
+	txt.append([t, ci.get_global_transform_with_canvas() * Rect2(x, pos.y - f.get_ascent(z) * 0.8, s.x, s.y - f.get_height(z) * 0.3), cut, a])
+var txt_seen := {}
+func txt_faults(what: String) -> int:      # says what's wrong with the writing on the screen, each fault once
+	var t: Array = txt.slice(txt_ui); var bad_n := 0
+	for i in t.size():
+		if String(t[i][0]) == "": continue
+		var r: Rect2 = t[i][1]; var s: String = String(t[i][0]).replace("\n", " / "); var bad := ""
+		if bool(t[i][2]): bad = "CUT"
+		elif not Rect2(-2, -2, 1284, 724).encloses(r): bad = "OFF"
+		else:
+			for j in range(i + 1, t.size()):
+				var q: Rect2 = t[j][1]; var x: Vector2 = r.grow(-2).intersection(q.grow(-2)).size
+				if x.x < 4.0 or x.y < 3.0 or String(t[j][0]) == String(t[i][0]): continue
+				bad = "UNDER a panel" if String(t[j][0]) == "" else "OVERLAPS '%s'" % String(t[j][0]).left(40); break
+		if bad == "": continue
+		bad_n += 1
+		if not txt_seen.has(s + bad): txt_seen[s + bad] = true; print("TEXT %-28s %s  | %s  %s" % [what, bad, s.left(150), str(Rect2i(r))])
+	return bad_n
 func fit_sz(f: Font, t: String, w: float, sz: int) -> int:
 	var z: int = big_sz(sz)
 	if w > 0.0:
@@ -539,7 +568,9 @@ func fit_sz(f: Font, t: String, w: float, sz: int) -> int:
 func tw(f: Font, t: String, sz: int) -> float: return f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, big_sz(sz)).x
 
 func ds(ci: CanvasItem, f: Font, pos: Vector2, t: String, al: int = HORIZONTAL_ALIGNMENT_LEFT, w: float = -1.0, sz: int = 16, col: Color = Color.WHITE) -> void:
-	ci.draw_string(f, pos, t, al, w, fit_sz(f, t, w, sz), col)
+	var z: int = fit_sz(f, t, w, sz)
+	if txt_on: txt_note(ci, f, pos, t, al, w, z, -1, col.a)
+	ci.draw_string(f, pos, t, al, w, z, col)
 
 # the size a paragraph can be drawn at in the room its line count allowed for
 func para_sz(f: Font, t: String, al: int, w: float, sz: int, lines: int) -> int:
@@ -550,8 +581,25 @@ func para_sz(f: Font, t: String, al: int, w: float, sz: int, lines: int) -> int:
 	return z
 
 func dms(ci: CanvasItem, f: Font, pos: Vector2, t: String, al: int = HORIZONTAL_ALIGNMENT_LEFT, w: float = -1.0, sz: int = 16, lines: int = -1, col: Color = Color.WHITE) -> void:
-	ci.draw_multiline_string(f, pos, t, al, w, para_sz(f, t, al, w, sz, lines), lines, col)
+	var z: int = para_sz(f, t, al, w, sz, lines)
+	if txt_on: txt_note(ci, f, pos, t, al, w, z, maxi(lines, 0), col.a)
+	ci.draw_multiline_string(f, pos, t, al, w, z, lines, col)
 
+# several paragraphs one under another, in a box: as large as the setting asks for, or as large as they'll all go in. Returns where the next would start
+func paras(ci: CanvasItem, f: Font, at: Vector2, ts: Array, w: float, h: float, sz: int, gap: float, col: Color, dot: bool = false) -> float:
+	var z: int = big_sz(sz)
+	var tall := func(q: int) -> float:
+		var s: float = -gap
+		for t in ts: s += f.get_multiline_string_size(String(t), HORIZONTAL_ALIGNMENT_LEFT, w, q).y + gap
+		return s
+	while z > TEXT_MIN and tall.call(z) > h: z -= 1
+	var y: float = at.y
+	for t in ts:
+		if txt_on: txt_note(ci, f, Vector2(at.x, y), String(t), HORIZONTAL_ALIGNMENT_LEFT, w, z, 0, col.a)
+		if dot: ci.draw_circle(Vector2(at.x - 12.0, y - 5.0), 3.5, UI_BRASS)
+		ci.draw_multiline_string(f, Vector2(at.x, y), String(t), HORIZONTAL_ALIGNMENT_LEFT, w, z, -1, col); y += f.get_multiline_string_size(String(t), HORIZONTAL_ALIGNMENT_LEFT, w, z).y + gap
+	if txt_on and y - gap - at.y > h + 2.0: txt.append(["(%d paragraphs)" % ts.size(), ci.get_global_transform_with_canvas() * Rect2(at, Vector2(w, y - at.y)), true, 1.0])
+	return y
 func otext(ci: CanvasItem, f: Font, pos: Vector2, s: String, sz: int, col: Color, w: float = 160.0) -> void:
 	var ff: Font = f_body if f_body != null else f
 	sz = fit_sz(ff, s, w, sz)
@@ -629,6 +677,7 @@ func _nine(key: String, file: String, m: Array, tint: Color, flat: bool = true) 
 	return sb
 
 func panel(ci: CanvasItem, r: Rect2, alpha: float = 0.94, brass: bool = true) -> void:
+	if txt_on and alpha > 0.5: txt.append(["", ci.get_global_transform_with_canvas() * r, false, alpha])
 	var nb := _nine("panel%d" % int(alpha * 100), "panel_dark.png", [6, 6, 6, 6], Color(0.62, 0.78, 0.8, clampf(alpha + 0.04, 0.0, 1.0)))
 	if nb != null:
 		ci.draw_style_box(nb, r); return
@@ -640,6 +689,7 @@ func panel(ci: CanvasItem, r: Rect2, alpha: float = 0.94, brass: bool = true) ->
 
 # list row / button: raised teal, or filled brass when selected
 func button(ci: CanvasItem, r: Rect2, selected: bool) -> void:
+	if txt_on: txt.append(["", ci.get_global_transform_with_canvas() * r, false, 1.0])
 	var nb := _nine("bsel", "btn_sel.png", [3, 3, 3, 4], Color.WHITE, false) if selected else _nine("bnorm", "panel_dark.png", [5, 5, 5, 5], Color(0.45, 0.6, 0.64, 1.0))
 	if nb != null:
 		ci.draw_style_box(nb, r); return
@@ -648,6 +698,7 @@ func button(ci: CanvasItem, r: Rect2, selected: bool) -> void:
 
 # small brass tag (names, prompts)
 func tag(ci: CanvasItem, r: Rect2) -> void:
+	if txt_on: txt.append(["", ci.get_global_transform_with_canvas() * r, false, 1.0])
 	ci.draw_style_box(_box("tg", UI_BRASS, Color("8a6a2a"), 2, 6), r)
 
 # ---- mountain cliff with timber mine-door (ported from the web build's hand-drawn pixel cliff, mtn.js)

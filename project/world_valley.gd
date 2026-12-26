@@ -1080,11 +1080,7 @@ func draw_journal_valley(o: Vector2, f: Font) -> void:
 	lines.append("Secrets turned over: %d of %d." % [G.secrets_found(), G.secrets_total()])
 	# the season's happenings, in the right-hand column
 	hs(f, o, Vector2(630, 172), "This season", 18, Art.UI_BRASS)
-	var y: float = 206.0
-	for ln in lines:
-		draw_circle(o + Vector2(636, y - 5), 3.5, Art.UI_BRASS)
-		Art.dms(self, f, o + Vector2(648, y), String(ln), HORIZONTAL_ALIGNMENT_LEFT, 418.0, 14, 3, Art.UI_INK)
-		y += 18.0 * float(mini(3, 1 + int(Art.tw(f, String(ln), 14) / 418.0))) + 10.0
+	Art.paras(self, f, o + Vector2(648, 206), lines, 418.0, 410.0, 14, 9.0, Art.UI_INK, true)
 
 func gather_line() -> String: return ""      # world_folk.gd
 

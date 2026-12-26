@@ -110,6 +110,16 @@ func _setup_shot() -> void:
 		if shot == "ov_snow": npc_init(); P.pos = NODES["plaza"] + Vector2(0, 90)
 		for i in 20: chat_tick(0.1)
 		cam_pos = P.pos; cam.position = cam_for(P.pos); return
+	if shot.begins_with("tx_"):      # dev: --shot=tx_<bag|bagL|skills|skillsL|valley|valleyL|bookL|map|banner|bannerL|talk|pin>: things to read (v4.9). L is large text
+		texts_save(2); var tq: String = shot.substr(3); var tL: bool = tq.ends_with("L"); tq = tq.trim_suffix("L")
+		if Save.big_text() != tL: Save.comfort_flip("big_text")
+		if tq in ["bag", "skills", "map"]: mode = "panel"; panel_kind = tq; inv_c = 11
+		elif tq in ["valley", "book"]: mode = "panel"; panel_kind = "journal"; journal_sub = "valley" if tq == "valley" else "books"; jb_sel = 156
+		else:
+			P.pos = NODES["plaza"] + Vector2(0, 150); G.s["pin"] = {"k": "story", "id": "seed"}
+			toast("Storyline complete: Keep to the Lamps. The punt's afloat: it'll take you straight between the way into the fen and the lamp house. Once a day, take a light from the great lamp, and you'll see further in the Descent and the mines till you sleep.", 60.0)
+			if tq == "talk": for id in npcs: if npc_here(id): npc_bub[id] = {"s": "Morning! Mind the step, it's a bit loose.", "t": 60.0}
+		cam_pos = P.pos; cam.position = cam_for(P.pos); return
 	if shot.begins_with("zs_"):      # dev: --shot=zs_<deco|front|house|tree|orch|pad|bub|board|birch|hedge|glade>: what's in front of what (v4.8)
 		G.s.ch1_done = true; G.s.intro = true; G.s.day = 5; G.s.time = 11.0; G.s.wx = 0; hand = {}; npc_init(); var zq: String = shot.substr(3)
 		if zq in ["deco", "front"]:
@@ -3291,6 +3301,7 @@ func run_tests() -> void:
 	test_wilds()
 	test_depth()
 	test_round()
+	said_report()
 
 # ---------------------------------------------------------------- v0.44: beyond the hedge
 func test_valley() -> void:
@@ -4984,6 +4995,7 @@ func run_fuzz() -> void:
 	print("FUZZ memory: %.1f MB after 1,000 steps, %.1f MB at the end; %d things alive then, %d now; %d left without an owner" % [mem0 / 1048576.0, Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0, obj0, int(Performance.get_monitor(Performance.OBJECT_COUNT)), int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))])
 	print("FUZZ places %s" % str(rooms))
 	for b in bad: print("FUZZ BAD step %d: %s" % [bad[b], b])
+	for k in too_long: print("FUZZ BAD step 0: doesn't fit its %s: %s" % [too_long[k], k])
 	print("FUZZ DONE"); get_tree().quit(0)
 
 # ---- Lantern Quay (v0.63)
@@ -7352,3 +7364,97 @@ func test_totems() -> void:
 	while mode == "dlg": dlg_c = 9999.0; advance_dlg()
 	check("totems: and not twice", mode == "play" and G.tot_ch() == 0.0)
 	G.s = keep; mode = "play"; room = ""; wilds.clear()
+
+func said_report() -> void:      # v4.9
+	if test_mode:
+		var f := ThemeDB.fallback_font; var kt: int = tut; tut = -1; room = ""
+		toast("Tilled the soil."); var r1: Rect2 = banner_rect(f); var t1: float = toast_t
+		var lg := "Storyline complete: Keep to the Lamps. The punt's afloat: it'll take you straight between the way into the fen and the lamp house. Once a day, take a light from the great lamp, and you'll see further in the Descent and the mines till you sleep."
+		toast(lg); var r2: Rect2 = banner_rect(f)
+		check("words: a long banner takes more lines, not more width, and stays up long enough to read", r2.size.x <= BANNER_W + 40.0 and r2.position.x > 300.0 and r2.end.x < 970.0 and r2.size.y > r1.size.y * 2.0 and toast_t > 10.0 and t1 <= 3.0)
+		G.msgs.clear(); test_mode = false; toast("Watered."); test_mode = true
+		check("words: a short one waits for it, and isn't lost", toast_s == lg and G.msgs.has("Watered.")); G.msgs.erase("Watered."); toast_t = 0.0
+		var kc: Dictionary = G.s.get("col", {}); G.s["col"] = {}; var cl: Array = collect_lines(); say_lines(cl); mode = "play"; G.s["col"] = kc; var named: String = " ".join(PackedStringArray(cl.map(func(l): return String(l.text))))
+		check("words: the list of what's still to collect names everything, a box at a time", cl.size() >= 5 and G.collection_ids().all(func(k): return named.contains(String(k).replace("_", " "))))
+		check("words: everything said in here fits where it's written  %s" % str(too_long.keys().map(func(k): return String(k).left(60))), too_long.is_empty())
+	for k in too_long: print("LONG %-10s %s" % [too_long[k], k.replace("\n", " / ")])
+
+func txt_look(what: String) -> void:      # draws the screen as it stands, and says what's wrong with the writing on it
+	var c0: Vector2 = cam_for(P.pos) if room == "" else Vector2(640, 360)
+	if cam.position != c0: cam.position = c0; await get_tree().process_frame; await get_tree().process_frame
+	Art.txt = []; Art.txt_ui = 0; queue_redraw(); await get_tree().process_frame; await get_tree().process_frame
+	Art.txt_faults(what); txt_n[0] += 1; txt_n[1] += Art.txt.size() - Art.txt_ui
+	for i in Art.txt_ui:      # what people are saying, under the screen's own panels
+		if not npc_bub.values().any(func(b): return String(b.s) == String(Art.txt[i][0])): continue
+		var r: Rect2 = Art.txt[i][1]; txt_n[2] += 1
+		if not Rect2(0, 0, 1280, 720).encloses(r): continue
+		for j in range(Art.txt_ui, Art.txt.size()):
+			if String(Art.txt[j][0]) == "" and r.grow(-3).intersects(Art.txt[j][1]): txt_n[3] += 1; print("BUBBLE %s under %s: %s %s" % [what, str(Rect2i(Art.txt[j][1])), String(Art.txt[i][0]).right(16), str(Rect2i(r))]); break
+var txt_n := [0, 0, 0, 0]
+func texts_save(stage: int) -> void:
+	G.fresh(); G.s.intro = true; G.s.hero_name = "Bartholomew"; room = ""; mode = "play"; G.s.day = [2, 20, 53][stage]; G.s.time = 11.0; G.s.wx = 0; tut = -1
+	if stage == 0: return
+	G.s.ch1_done = true; G.s.gold = 4000 if stage == 1 else 1284650; G.s.ore = 60 * stage; G.s.stone = 999
+	for id in G.NPCS: G.s.friend[id] = 35 if stage == 1 else 100
+	for c in G.CROPS: G.s.crops[c] = 12 * stage; G.s.seeds[c] = 7
+	if stage == 2:
+		for zf in ["land1", "land2", "land3", "land4", "vale_seen", "quarry_bridge", "quarry_open", "thorn_open", "thorn_cut", "pass_hoist", "ridge_line", "ridge_ladder", "work_beacon", "hollow_dry", "sun_floor", "hart_followed", "cove_boat", "lantern_lit", "ferry_fix", "seedhouse_open"]: G.set_flag(zf)
+		G.s.elems = [true, true, true, true]; G.s.runes = [true, true, true, true]; G.s.bosses = 4; G.s.chapter = 6; G.s.tools = G.s.tools.map(func(_x): return 3)
+		for k in G.RELIC_ORDER: G.museum()[k] = true
+		for sid in St.STORIES: St.start(sid); St.rec(sid).st = int(St.STORIES[sid].stages.size()) - 1
+	elif stage == 1:
+		for sid in St.STORIES: St.start(sid)
+	G.s.herd = [cow(5, 0, "Daisy")]; _build_solids(); sync_herd(); npc_init(); P.pos = Vector2(900, 1000)
+	var pk: Array = G.pack(); var qi := 10      # one of each kind of thing that has something to say for itself
+	for it in ["w:spear", "w:hammer", "t:axe", "s:scarecrow", "s:sprinkler", "s:fert_deluxe", "s:crab_pot", "c:pearl", "c:turnip"]: pk[qi] = {"id": it, "n": 1}; qi += 1
+func texts() -> void:      # dev: world.tscn -- --texts: opens everything there is to read, at both sizes, and lists what's cut off, covered or off the screen
+	var fz := ThemeDB.fallback_font; print("FONT %s h13=%.1f asc=%.1f one=%s two=%s" % [fz, fz.get_height(13), fz.get_ascent(13), fz.get_string_size("Ab", 0, -1, 13), fz.get_multiline_string_size("Ab\nAb", 0, -1, 13)])
+	RenderingServer.render_loop_enabled = false      # (nobody's looking: run it with a screen, though, or the font's heights come out wrong)
+	set_process(false); Art.txt_on = true; Inp.rb = -1; var names: Array = []
+	for m in get_method_list():
+		var n: String = String(m.name)
+		if (n.ends_with("_menu") or n.begins_with("shop_")) and m.args.size() - m.default_args.size() == 0 and n not in ["close_menu", "tale_play_to_menu", "test_menus"] and n not in names: names.append(n)
+	for big in [false, true]:
+		if Save.big_text() != big: Save.comfort_flip("big_text")
+		for st in 3:
+			var tag: String = "%s%d " % ["L" if big else "n", st]
+			texts_save(st); await txt_look(tag + "play")
+			var lg: String = "Storyline complete: Keep to the Lamps. The punt's afloat: it'll take you straight between the way into the fen and the lamp house. Once a day, take a light from the great lamp, and you'll see further in the Descent and the mines till you sleep."
+			for ms in ["Tilled the soil.", lg]:      # a banner, on its own and with everything that can be up there with it
+				toast(ms); await txt_look(tag + "banner")
+				for i in TUT_STEPS.size(): tut = i; await txt_look(tag + "tutorial %d" % i)
+				tut = -1
+				for sid in St.STORIES: G.s["pin"] = {"k": "story", "id": sid}; await txt_look(tag + "pin " + sid)
+				G.s.erase("pin")
+				npc_init()
+				for i in 40:
+					P.pos = NODES["plaza"] + Vector2((i % 4) * 90 - 130, (i / 4) * 60 - 300); npc_bub = {}
+					for id in npcs: if npc_here(id): npc_bub[id] = {"s": "Morning! Mind the step, it's a bit loose, %s says." % id, "t": 4.0}
+					await txt_look(tag + "talking")
+				npc_bub = {}
+			toast_t = 0.0
+			for ap in audit_points().values():      # everything there is to press a button at
+				P.pos = ap; target = find_target(); await txt_look(tag + "at " + str(target.get("label", "")))
+			for rn in ROOMS:
+				if rn in ["pass"]: continue
+				room = rn; P.pos = Vector2(640, 540); target = find_target(); await txt_look(tag + "in " + rn)
+			room = ""; target = {}; P.pos = Vector2(900, 1000)
+			for n in names:
+				mode = "play"; room = ""; dlg = []; call(n)
+				if mode in ["menu", "panel"]: await txt_look(tag + n)
+				elif mode != "dlg": print("TEXTSKIP %s %s" % [n, mode])
+			for id in G.NPCS: mode = "play"; npc_menu(id); await txt_look(tag + "npc " + id)
+			mode = "panel"
+			for k in ["bag", "skills", "social", "map", "calendar", "controls", "stars"]:
+				panel_kind = k
+				if k == "bag": for i in 42: inv_c = i; await txt_look(tag + k)
+				elif k == "map": for ms in 2: map_sub = ms; await txt_look(tag + k + str(ms))
+				else: await txt_look(tag + k)
+			var dy: int = int(G.s.day); panel_kind = "calendar"
+			for ss in 4: G.s.day = ss * G.SEASON_DAYS + 5; await txt_look(tag + "calendar")
+			G.s.day = dy; panel_kind = "journal"; journal_sub = "stories"
+			for i in journal_story_rows().size(): js_sel = i; await txt_look(tag + "story %d" % i)
+			journal_sub = "books"
+			for i in journal_book_cells().size(): jb_sel = i; await txt_look(tag + "book %d" % i)
+			journal_sub = "valley"; await txt_look(tag + "valley"); panel_kind = ""; mode = "play"
+	print("TEXTS looked at %d screens, %d pieces of writing; %d speech bubbles, %d covered" % txt_n); Art.txt_on = false; Save.comfort_flip("big_text"); get_tree().quit(0)

@@ -780,6 +780,7 @@ func _ready() -> void:
 	if "--haunts" in a: call("haunts"); get_tree().quit(0); return
 	for tq in a: if String(tq).begins_with("--tall="): call("tall"); get_tree().quit(0); return
 	if "--lost" in a: call("lost"); get_tree().quit(0); return
+	if "--texts" in a: call("texts"); return
 	if "--ears" in a: call("ears"); get_tree().quit(0); return
 	if "--year" in a: call("fortnight", 3, 112 if "--two" in a else 56)
 	if "--fortnight" in a or "--year" in a: get_tree().quit(0); return
@@ -1006,8 +1007,27 @@ func _make_blip() -> AudioStreamWAV:
 	var w := AudioStreamWAV.new(); w.format = AudioStreamWAV.FORMAT_16_BITS; w.mix_rate = 22050; w.data = d
 	return w
 
+var too_long := {}      # (tests) what's been said that wouldn't fit where it's written: the words -> where
+func fits_in(what: String, t: String, w: float, sz: int, lines: int = 1) -> void:
+	if t == "" or too_long.has(t): return
+	var f: Font = ThemeDB.fallback_font
+	if lines == 1:
+		if f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, maxi(sz, Art.TEXT_MIN)).x > w + 1.0: too_long[t] = what
+	elif f.get_multiline_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, w, sz).y > f.get_height(sz) * float(lines) + 1.0: too_long[t] = what
 func toast(t: String, d: float = 2.5) -> void:
-	toast_s = t; toast_t = d
+	if test_mode or soak: fits_in("banner", t, BANNER_W, 17, 4)
+	if toast_t > 0.8 and toast_s.length() > LONG_S and t.length() <= LONG_S and not test_mode:      # there's a lot to read up there: this waits its turn
+		if t != toast_s and not G.msgs.has(t) and G.msgs.size() < 4: G.msgs.append(t)
+		return
+	toast_s = t; toast_t = maxf(d, 1.2 + float(t.length()) / 17.0)      # (long enough to read it)
+# the banner across the top (v4.9): under your goal, between the clock and what you've pinned, and as many lines as it takes. Something else already
+# up there (the tutorial, a packet to hand out) moves it down
+const BANNER_W := 600.0
+const LONG_S := 90
+func banner_y() -> float: return 170.0 if tut >= 0 and room == "" else 54.0
+func banner_rect(f: Font) -> Rect2:
+	var z: int = Art.big_sz(17); var w: float = minf(Art.tw(f, toast_s, 17) + 4.0, BANNER_W)
+	return Rect2(640.0 - w * 0.5 - 20.0, banner_y(), w + 40.0, f.get_multiline_string_size(toast_s, HORIZONTAL_ALIGNMENT_CENTER, w, z).y + 22.0)
 
 func blocked(p: Vector2) -> bool:
 	if room != "": return room_blocked(p)
@@ -1776,11 +1796,7 @@ func board_menu() -> void:
 		if c == "cal": panel_kind = "calendar"; mode = "panel"; return true
 		if c == "rad": call_deferred("rad_menu"); return false
 		if c == "col":
-			var miss: Array = []
-			for k in G.collection_ids():
-				if not G.s.get("col", {}).has(k): miss.append(k.replace("_", " "))
-			say_lines([{"who": "", "text": "Still to collect: " + (", ".join(PackedStringArray(miss)) if miss.size() > 0 else "nothing. Complete!") + ". Rewards at 5, 10, 18 and 26 items."}])
-			return false
+			say_lines(collect_lines()); return false
 		var q: Dictionary = G.s.hw.list[int(c)]
 		if q.done: return true
 		var ok: bool = false
@@ -1794,6 +1810,16 @@ func board_menu() -> void:
 		call_deferred("board_menu")
 		return false)
 
+# what you haven't shipped or caught yet, a box for each kind and no more than twenty names in one
+func collect_lines() -> Array:
+	var out: Array = []; var col: Dictionary = G.s.get("col", {})
+	for q in [["Crops", G.CROPS], ["Fish", G.FISH], ["From the animals", G.PRODUCTS]]:
+		var miss: Array = q[1].keys().filter(func(k): return not col.has(k)).map(func(k): return String(k).replace("_", " "))
+		if miss.is_empty(): continue
+		for i in range(0, miss.size(), 20): out.append({"who": "", "text": "%s, %d still to find%s: %s." % [q[0], miss.size(), " (more)" if i > 0 else "", ", ".join(PackedStringArray(miss.slice(i, i + 20)))]})
+	if out.is_empty(): return [{"who": "", "text": "Nothing left to find. Every crop, every fish and everything the animals give is in the book."}]
+	if col.size() < 26: out.append({"who": "", "text": "There's gold for the 5th, the 10th, the 18th and the 26th thing in the book. You have %d." % col.size()})
+	return out
 func house_menu() -> void:
 	var its: Array = []
 	var ht: int = int(G.s.house)
@@ -3472,6 +3498,7 @@ func vx_pond_catch(_fish: String) -> String: return ""
 func vx_map_labels(_lab: Callable) -> void: pass
 func vx_map_people(_o: Vector2, _mr: Rect2, _sc: float, _f: Font, _lab: Callable) -> void: pass
 func draw_pin(_o: Vector2, _f: Font) -> void: pass
+var pin_h := 0.0      # how tall what's pinned is, on the screen (0: nothing)
 func pin_menu() -> void: pass
 func vow_menu() -> void: pass
 func vx_away(_i: int) -> bool: return false
@@ -5306,12 +5333,22 @@ func say_lines(lines: Array, done: Callable = Callable()) -> void:
 	var out: Array = []
 	for l in lines:
 		out.append(l if typeof(l) == TYPE_DICTIONARY else {"who": "", "text": String(l)})
+	if test_mode or soak:
+		for l in out: fits_in("speech", String(l.text), 876.0 if String(l.who) != "" else 1020.0, 20, 4); fits_in("speaker", String(l.who), 300.0, 18)
 	dlg = out; dlg_i = 0; dlg_c = 0.0; dlg_done = done; mode = "dlg"
 
 func open_menu(title: String, items: Array, cb: Callable) -> void:
 	# an item with an empty label is one that doesn't apply right now: leave it out
 	items = items.filter(func(it): return typeof(it) != TYPE_DICTIONARY or String(it.get("label", "x")) != "")
 	menu_title = title; menu_items = items; menu_sel = 0; menu_cb = cb; menu_dy = 0.0; mode = "menu"; Sfx.play("open", -4.0)
+	if test_mode or soak: menu_fits()
+func menu_fits() -> void:
+	fits_in("menu title", menu_title, menu_panel().size.x - 36.0, 13); var lst: bool = menu_is_list()
+	for i in menu_items.size():
+		var l: String = String(menu_items[i].label); var rw: float = menu_rect(i).size.x
+		if not (lst and String(menu_items[i].id).trim_prefix("__") not in MENU_WORDS): fits_in("menu row", l, rw - 8.0, 13); continue
+		var p: Array = menu_parts(l); var x: float = rw - 26.0 - minf(30.0, menu_rect(i).size.y - 8.0) - 16.0
+		if Art.tw(ThemeDB.fallback_font, p[0], 12) + Art.tw(ThemeDB.fallback_font, p[1], 12) + Art.tw(ThemeDB.fallback_font, p[2], 11) + 24.0 > x: too_long[l] = "shop row"
 
 func close_menu() -> void:
 	mode = "play"
@@ -6089,6 +6126,8 @@ func play_tick(dt: float) -> void:
 	elif Input.is_action_just_pressed("attack"): wild_swing()
 	if not puzzle.is_empty(): puzzle_tick(dt)
 	target = find_target()
+	if (test_mode or soak) and not target.is_empty(): fits_in("prompt", String(target.label), PILL.size.x - 52.0, 14)
+	if test_mode or soak: fits_in("goal", objective(), 764.0, 15)
 	if lay_k != "": pass
 	elif Input.is_action_just_pressed("interact"):
 		if not (target.is_empty() and hand_eat()): interact(target)
@@ -6205,7 +6244,7 @@ func mission_scan(dt: float) -> void:
 	for m in G.MISSIONS:
 		if G.mission_visible(m) and G.mission_done(m) and not G.mission_claimed(m.id) and not m_notified.has(m.id):
 			m_notified[m.id] = true
-			toast("Mission complete: %s. Claim it in the pause menu." % m.n, 3.5)
+			G.msgs.append("Mission complete: %s. Claim it in the pause menu." % m.n)
 
 func journal_tip() -> String:
 	if not G.s.ch1_done: return "The rune circles are in the wilds east of the farm. Step on the stones in the order they light."
@@ -6289,6 +6328,7 @@ func bag_use(i: int) -> void:
 	bag_sel = clampi(bag_sel, 0, maxi(0, bag_items().size() - 1))
 
 func draw_panel(o: Vector2, f: Font) -> void:
+	Art.txt_ui = Art.txt.size()
 	draw_rect(Rect2(o, Vector2(1280, 720)), Color(0, 0, 0, 0.55))
 	if panel_kind in TABS:
 		var tx0: float = 640.0 - TABS.size() * 70.0
@@ -6514,7 +6554,7 @@ func pack_lines(id: String) -> Array:
 				var cr: Dictionary = G.CROPS[k]
 				var ses: Array = []
 				for si in cr.se: ses.append(["Spring", "Summer", "Autumn", "Winter"][int(si)])
-				lines.append("Grows in %s, ready in %d days." % [" and ".join(ses), int(cr.days)])
+				lines.append("Grows in %s, ready in %d days." % [" and ".join(ses) if ses.size() < 3 else "%s, %s and %s" % [ses[0], ses[1], ses[2]], int(cr.days)])
 				lines.append("In hand, %s on tilled soil plants it." % Inp.glyph("interact"))
 			elif G.FERTILIZERS.has(k): lines.append(String(G.FERTILIZERS[k].get("desc", "Spread it on tilled soil.")))
 			elif k == "sprinkler": lines.append("Waters the soil around it every morning.")
@@ -6599,10 +6639,7 @@ func draw_bag(o: Vector2, f: Font) -> void:
 		var chip := Rect2(dr.position + Vector2((dr.size.x - cw) * 0.5, 104), Vector2(cw, 16))
 		draw_rect(chip, Color(GROUP_COL[g], 0.22)); draw_rect(chip, GROUP_COL[g], false, 1.0)
 		Art.ds(self, f, chip.position + Vector2(0, 12), GROUP_N[g].to_upper(), HORIZONTAL_ALIGNMENT_CENTER, cw, 10, GROUP_COL[g].lightened(0.25))
-		var ly: float = 138.0
-		for ln in pack_lines(did):
-			Art.dms(self, f, dr.position + Vector2(10, ly), String(ln), HORIZONTAL_ALIGNMENT_LEFT, dr.size.x - 20.0, 13, 4, Art.UI_INK)
-			ly += 18.0 * ceilf(Art.tw(f, String(ln), 13) / (dr.size.x - 20.0)) + 4.0
+		Art.paras(self, f, dr.position + Vector2(10, 138), pack_lines(did), dr.size.x - 20.0, dr.size.y - 133.0, 13, 4.0, Art.UI_INK)
 	else:
 		Art.dms(self, f, dr.position + Vector2(10, 40), "An empty slot." if inv_c < 40 else ("Sorts everything: tools and weapons, seeds, crops and forage, animal products, materials, then food." if inv_c == INV_SORT else "Drop a stack here to throw it away."), HORIZONTAL_ALIGNMENT_CENTER, dr.size.x - 20.0, 13, 6, Art.UI_MUTED)
 	# the stack in hand follows the cursor
@@ -6788,12 +6825,7 @@ func pg_draw(o: Vector2, f: Font, cells: Array, sel: int, at: Vector2, head: Str
 		draw_rect(cr, Color(cc2, 0.22)); draw_rect(cr, cc2, false, 1.0)
 		Art.ds(self, f, cr.position + Vector2(0, 13), String(sit.cat).to_upper(), HORIZONTAL_ALIGNMENT_CENTER, cw, 11, cc2.lightened(0.25))
 		ly = 200.0
-	for ln in sit.get("lines", []):
-		if long:
-			var lw: float = dr.size.x - 24.0; var lz: int = Art.para_sz(f, String(ln), HORIZONTAL_ALIGNMENT_LEFT, lw, 13, 7)
-			Art.dms(self, f, dr.position + Vector2(12, ly), String(ln), HORIZONTAL_ALIGNMENT_LEFT, lw, 13, 7, Art.UI_INK); ly += f.get_multiline_string_size(String(ln), HORIZONTAL_ALIGNMENT_LEFT, lw, lz, 7).y + 8.0; continue
-		Art.dms(self, f, dr.position + Vector2(14, ly), String(ln), HORIZONTAL_ALIGNMENT_LEFT, dr.size.x - 28.0, 14, 4, Art.UI_INK)
-		ly += 18.0 * float(mini(4, 1 + int(Art.tw(f, String(ln), 14) / maxf(1.0, dr.size.x - 28.0)))) + 6.0
+	Art.paras(self, f, dr.position + Vector2(13, ly), sit.get("lines", []), dr.size.x - 26.0, dr.size.y - ly - 4.0, 13 if long else 14, 7.0, Art.UI_INK)
 	# the page counter, with the book or section name when there is one
 	var pages: int = pg_pages(n)
 	var foot: String = ("%s   ·   " % head) if head != "" else ""
@@ -6807,7 +6839,7 @@ func draw_skills(o: Vector2, f: Font) -> void:
 		var k: String = G.SKILLS[i]
 		var y: float = 140.0 + i * 92.0
 		var lv: int = G.skill(k)
-		hs(f, o, Vector2(230, y), G.SKILL_N[k], 22, Art.UI_INK)
+		hs(f, o, Vector2(230, y - 4.0), G.SKILL_N[k], 22, Art.UI_INK)
 		Art.dms(self, f, o + Vector2(230, y + 22), G.SKILL_PERK[k], HORIZONTAL_ALIGNMENT_LEFT, 310, 13, 2, Art.UI_MUTED)
 		for s2 in 10:
 			var r := Rect2(o + Vector2(560 + s2 * 34, y - 20), Vector2(28, 28))
@@ -6920,18 +6952,19 @@ func draw_map(o: Vector2, f: Font) -> void:
 	var placed: Array = []
 	var lab := func(p: Vector2, s: String, c: Color):
 		var dp: Vector2 = mr.position + map_pt(p) * sc
-		draw_circle(dp, 5, Color(0, 0, 0, 0.7)); draw_circle(dp, 4, c)
+		draw_circle(dp, 5, Color(0, 0, 0, 0.7)); draw_circle(dp, 4, c); placed.append(Rect2(dp - Vector2(4, 4), Vector2(8, 8)))
 		var tw: float = Art.tw(f, s, 12) + 4.0
-		var cands: Array = [Vector2(-tw * 0.5, -22), Vector2(-tw * 0.5, 6), Vector2(8, -8), Vector2(-tw - 8.0, -8), Vector2(-tw * 0.5, -36), Vector2(-tw * 0.5, 20)]
-		var pick: Rect2 = Rect2(dp + Vector2(cands[0]), Vector2(tw, 15))
+		var cands: Array = [Vector2(-tw * 0.5, -22), Vector2(-tw * 0.5, 6), Vector2(8, -8), Vector2(-tw - 8.0, -8), Vector2(-tw * 0.5, -36), Vector2(-tw * 0.5, 20), Vector2(8, -20), Vector2(8, 5), Vector2(-tw - 8.0, -20), Vector2(-tw - 8.0, 5), Vector2(-tw * 0.5, -50), Vector2(8, -34)]
+		if s == "Descent gate": cands.push_front(cands[2])      # (three doors in a row at the foot of the map: one name each side, one above)
+		elif s == "Sunken Hollow": cands.push_front(cands[3])
+		var pick := Rect2(clampf(dp.x - tw * 0.5, mr.position.x + 2.0, mr.end.x - tw - 2.0), dp.y - 22.0, tw, 15)
 		for cv in cands:
-			var rr := Rect2(dp + Vector2(cv), Vector2(tw, 15))
-			var clear := true
+			var rr := Rect2(clampf(dp.x + cv.x, mr.position.x + 2.0, mr.end.x - tw - 2.0), dp.y + cv.y, tw, 15)
+			var clear: bool = rr.end.y <= mr.end.y - 2.0 and rr.position.y >= mr.position.y
 			for q in placed:
 				if Rect2(q).intersects(rr): clear = false; break
 			if clear: pick = rr; break
 		placed.append(pick)
-		pick.position.x = clampf(pick.position.x, mr.position.x + 2.0, mr.end.x - tw - 2.0)
 		draw_rect(pick, Color(0.04, 0.08, 0.07, 0.62))
 		Art.ds(self, f, pick.position + Vector2(2, 12), s, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Art.UI_INK)
 	if map_sub == 1: vx_map_people(o, mr, sc, f, lab); return
@@ -7007,6 +7040,7 @@ func season_art() -> void:
 	Art.set_sea(["", "s", "a", "w"][G.season()] if SEASON_ROOMS.has(room) and not (room == "" and area_of(P.pos) == "vale") else "")
 
 func _draw_all() -> void:
+	if Art.txt_on: Art.txt.clear()
 	season_art(); Art.flat = true; Art.me = P.pos if mode != "edit" and mode != "cs" and not shot.begins_with("atlas") and not flying else Vector2.INF
 	var o: Vector2 = cam.position - Vector2(640, 360) if cam != null else Vector2.ZERO
 	if shake_mag > 0.05:
@@ -7175,21 +7209,38 @@ func draw_atmosphere(o: Vector2) -> void:
 
 # what they're saying, over the dusk rather than under it so it can always be read
 # where each speech bubble goes. Whoever spoke first keeps their place, and anybody talking over them goes above
+const BUB_W := 230.0
 func bub_rects(f: Font) -> Dictionary:
 	var out := {}
 	for id in npc_bub:
 		var np: Vector2 = npc_spot(id)
 		if np == Vector2.INF: continue
-		var ts: Vector2 = f.get_multiline_string_size(String(npc_bub[id].s), HORIZONTAL_ALIGNMENT_LEFT, 216.0, 15)
-		var w: float = minf(ts.x + 18.0, 234.0)
+		var ts: Vector2 = f.get_multiline_string_size(String(npc_bub[id].s), HORIZONTAL_ALIGNMENT_LEFT, BUB_W, Art.big_sz(15))
+		var w: float = minf(ts.x, BUB_W) + 18.0
 		var r := Rect2(np.x - w * 0.5, np.y - 72.0 - ts.y, w, ts.y + 8.0)
+		if cam != null and absf(np.x - cam.position.x) < 630.0: r.position.x = clampf(r.position.x, cam.position.x - 632.0, cam.position.x + 632.0 - w)      # (they're near the edge: the words aren't cut by it)
+		var up1 := r
 		for go in out.size() + 1:
 			var hit := false
 			for o in out:
 				if r.grow(5.0).intersects(out[o]): r.position.y = float(out[o].position.y) - r.size.y - 9.0; hit = true
 			if not hit: break
+		if bub_hid(r, f):      # no room over their head, or a banner's there: under their feet instead
+			var dn := Rect2(up1.position.x, np.y + 24.0, w, up1.size.y); var bn: Rect2 = banner_rect(f); bn.position += cam.position - Vector2(640, 360)
+			if toast_t > 0.0 and dn.end.x > bn.position.x - 6.0 and dn.position.x < bn.end.x + 6.0: dn.position.y = maxf(dn.position.y, bn.end.y + 9.0)
+			for go in out.size() + 1:
+				var hit := false
+				for o in out:
+					if dn.grow(5.0).intersects(out[o]): dn.position.y = float(out[o].end.y) + 9.0; hit = true
+				if not hit: break
+			if not bub_hid(dn, f): r = dn
 		out[id] = r
 	return out
+func bub_hid(r: Rect2, f: Font) -> bool:
+	if cam == null: return false
+	var s := Rect2(r.position - cam.position + Vector2(640, 360), r.size)
+	if s.end.x < 0.0 or s.position.x > 1280.0 or s.end.y < -160.0 or s.position.y > 720.0: return false      # (they're not on the screen themselves)
+	return s.position.y < 4.0 or s.end.y > 636.0 or Rect2(0, 0, 304, 110).intersects(s) or (toast_t > 0.0 and banner_rect(f).grow(4.0).intersects(s)) or (s.position.y < 50.0 and s.end.x > 500.0)
 func draw_npc_bubbles(f: Font) -> void:
 	var rs: Dictionary = bub_rects(f)
 	var ids: Array = rs.keys(); ids.reverse()      # the highest first, so its tail passes behind the ones below
@@ -7198,8 +7249,10 @@ func draw_npc_bubbles(f: Font) -> void:
 		var a: float = clampf(float(b.t) * 2.0, 0.0, 1.0)
 		var foot: float = maxf(7.0, np.y - 57.0 - r.end.y)      # moved up: the tail still reaches whoever said it
 		draw_rect(r.grow(2), Color(0.1, 0.07, 0.03, 0.85 * a)); draw_rect(r, Color(0.96, 0.92, 0.8, 0.95 * a))
-		draw_colored_polygon(PackedVector2Array([Vector2(np.x - 5, r.end.y), Vector2(np.x + 5, r.end.y), Vector2(np.x, r.end.y + foot)]), Color(0.96, 0.92, 0.8, 0.95 * a))
-		Art.dms(self, f, r.position + Vector2(9, 4.0 + f.get_ascent(15)), String(b.s), HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 18.0, 15, -1, Color(0.15, 0.1, 0.04, a))
+		var tail := PackedVector2Array([Vector2(np.x - 5, r.end.y), Vector2(np.x + 5, r.end.y), Vector2(np.x, r.end.y + foot)])
+		if r.position.y > np.y: tail = PackedVector2Array([Vector2(np.x - 5, r.position.y), Vector2(np.x + 5, r.position.y), Vector2(np.x, np.y + 14.0)])
+		draw_colored_polygon(tail, Color(0.96, 0.92, 0.8, 0.95 * a))
+		Art.dms(self, f, r.position + Vector2(8, 4.0 + f.get_ascent(Art.big_sz(15))), String(b.s), HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 16.0, 15, -1, Color(0.15, 0.1, 0.04, a))
 
 # v4.4: what each of them does with their hands when there's nobody to talk to: [row, frames, which way]
 const TRADE := {"brann": [5, 6, Vector2.LEFT], "marta": [6, 6, Vector2.DOWN], "wick": [15, 4, Vector2.DOWN], "ashe": [15, 4, Vector2.DOWN], "wren": [8, 8, Vector2.RIGHT], "fenn": [13, 4, Vector2.DOWN], "bree": [14, 3, Vector2.RIGHT], "odo": [12, 4, Vector2.RIGHT], "pip": [15, 4, Vector2.DOWN]}
@@ -8516,6 +8569,10 @@ func draw_goal_arrow(o: Vector2, f: Font) -> void:
 	# keep it off the bottom-centre controls (hotbar, its name plate, the interact pill): an arrow pointing south
 	# stops just above them, still in line with where it points (it used to jump out to one side)
 	if at.y > 520.0 and absf(at.x - 640.0) < 440.0: at.y = 520.0
+	if at.x < 350.0: at.y = maxf(at.y, 150.0)      # and out from under the clock, the banner, the tutorial and what's pinned
+	if toast_t > 0.0 and absf(at.x - 640.0) < 370.0: at.y = maxf(at.y, banner_rect(f).end.y + 34.0)
+	if tut >= 0 and absf(at.x - 640.0) < 350.0: at.y = maxf(at.y, 200.0)
+	if at.x > 930.0 and pin_h > 0.0: at.y = maxf(at.y, 52.0 + pin_h + 34.0)
 	var pulse: float = 1.0 + 0.12 * sin(float(Time.get_ticks_msec()) / 180.0)
 	var tip := at + d * 18.0 * pulse
 	draw_colored_polygon(PackedVector2Array([o + tip + d * 6.0, o + at - d * 3.0 + d.orthogonal() * 17.0, o + at - d * 3.0 - d.orthogonal() * 17.0]), Art.UI_BRASS_INK)
@@ -8525,6 +8582,7 @@ func draw_goal_arrow(o: Vector2, f: Font) -> void:
 var photo: bool = "--clean" in OS.get_cmdline_user_args()
 func draw_hud(o: Vector2, f: Font) -> void:
 	if photo: return      # (dev: --clean, a picture with nothing written over it)
+	Art.txt_ui = Art.txt.size()
 	if mode != "cs" and not quiet:
 		draw_pops(f)
 		# hit: a red wash in from the edges; nearly out of hearts: a slow red pulse until you heal
@@ -8578,15 +8636,14 @@ func draw_hud(o: Vector2, f: Font) -> void:
 	if mode == "edit": draw_editor_hud(o, f)
 	if mode == "place":
 		Art.panel(self, Rect2(o + Vector2(300, 640), Vector2(680, 40)), 0.92, false)
-		hs(f, o, Vector2(300, 666), "Move: stick / WASD     Place: Interact     Cancel: Attack", 18, Art.UI_INK, HORIZONTAL_ALIGNMENT_CENTER, 680.0)
+		hs(f, o, Vector2(300, 666), Inp.say("Place: {interact}     Cancel: {attack}"), 18, Art.UI_INK, HORIZONTAL_ALIGNMENT_CENTER, 680.0)
 	if mode == "fish" and not fs.is_empty(): draw_fishing(o, f)
 	if toast_t > 0.0:
-		var tw2: float = minf(Art.tw(f, toast_s, 17) + 40.0, 1000.0)
-		var ta: float = clampf(toast_t * 4.0, 0.0, 1.0)
-		Art.panel(self, Rect2(o + Vector2(640.0 - tw2 * 0.5, 120), Vector2(tw2, 40)), 0.92 * ta, false)
-		hs(f, o, Vector2(640.0 - tw2 * 0.5, 146), toast_s, 17, Color(Art.UI_INK, ta), HORIZONTAL_ALIGNMENT_CENTER, tw2)
+		var br: Rect2 = banner_rect(f); var ta: float = clampf(toast_t * 4.0, 0.0, 1.0)
+		Art.panel(self, Rect2(o + br.position, br.size), 0.92 * ta, false)
+		Art.dms(self, f, o + br.position + Vector2(20, 11.0 + f.get_ascent(Art.big_sz(17))), toast_s, HORIZONTAL_ALIGNMENT_CENTER, br.size.x - 40.0, 17, -1, Color(Art.UI_INK, ta))
 	if mode == "cs" and bars > 0.5:
-		Art.ds(self, f, o + Vector2(0, 704), "R / Start: skip", HORIZONTAL_ALIGNMENT_RIGHT, 1250, 13, Color(1, 1, 1, 0.5))
+		Art.ds(self, f, o + Vector2(0, 704), Inp.say("{restart}: skip"), HORIZONTAL_ALIGNMENT_RIGHT, 1250, 13, Color(1, 1, 1, 0.5))
 	if bars > 0.0:
 		draw_rect(Rect2(o, Vector2(1280, 80 * bars)), Color.BLACK)
 		draw_rect(Rect2(o + Vector2(0, 720 - 80 * bars), Vector2(1280, 80 * bars)), Color.BLACK)
@@ -8594,7 +8651,7 @@ func draw_hud(o: Vector2, f: Font) -> void:
 		draw_dialogue(o, f)
 	if mode == "menu":
 		if not quiet: draw_rect(Rect2(o, Vector2(1280, 720)), Color(0, 0, 0, 0.45))
-		var mpr: Rect2 = menu_panel()
+		var mpr: Rect2 = menu_panel(); Art.txt_ui = Art.txt.size()
 		Art.panel(self, Rect2(o + mpr.position, mpr.size), 0.97)
 		var mts: int = 20
 		while mts > 13 and Art.tw(f, menu_title, mts) > mpr.size.x - 36.0: mts -= 1
@@ -8671,7 +8728,7 @@ func draw_dialogue(o: Vector2, f: Font) -> void:
 		draw_texture_rect_region(Art.tex("chars/%s.png" % sh), Rect2(pr.position + Vector2(12, 12), Vector2(108, 108)), Rect2(7, 128 + 5, 18, 18))
 	draw_multiline_string(f, o + Vector2(tx, by + 46), t, HORIZONTAL_ALIGNMENT_LEFT, 1150.0 - tx, Art.para_sz(f, dlg_text(), HORIZONTAL_ALIGNMENT_LEFT, 1150.0 - tx, 20, 4), 5, Art.UI_INK)      # sized by the whole line, so it doesn't shrink as it types
 	if int(dlg_c) >= dlg_text().length():
-		Art.ds(self, f, o + Vector2(960, by + 160), (Inp.glyph("interact") + "  next  >") if Inp.pad_last else "E / Enter / click  >", HORIZONTAL_ALIGNMENT_RIGHT, 200, 14, Color("f2b64a"))
+		Art.ds(self, f, o + Vector2(960, by + 160), (Inp.glyph("interact") + "  next  >") if Inp.pad_last else (Inp.pname("interact") + " or click  >"), HORIZONTAL_ALIGNMENT_RIGHT, 200, 14, Color("f2b64a"))
 
 func _ready_ui_stub() -> void:
 	mode = "play"

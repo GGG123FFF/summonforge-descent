@@ -577,3 +577,13 @@ Not ported yet (export skips them): Terrain (tr_*) and Set traps (set_*), the Va
 - `world.tscn -- --tall=<audit.json>` lists tall things still drawn flat. Left on purpose: pools, floor hatches, cart track, flower beds.
 - Place names go through `queue_tag`, so no tree covers them.
 - `--perf --clutter` puts 400 things on the farm first. Pictures: `--shot=zs_<deco|front|house|orch|bub|board|birch|hedge|glade>`.
+
+## v4.9: everything there is to read
+- **The check**: `world.tscn -- --texts`, `combat.tscn -- --texts` and `hub.tscn -- --texts` open every menu, tab, page, prompt and message at three stages of the game and both text sizes, and print what's cut off (CUT), covered (UNDER, OVERLAPS) or off the screen (OFF). Run them under xvfb with the opengl3 driver, not `--headless`: headless reports the font's line height wrong. Nothing should print but the TEXTS lines. How it works: `Art.txt_on` notes every `ds`, `dms`, `paras`, `panel`, `button` and `tag`; `Art.txt_ui` is where the screen's own writing starts; `Art.txt_faults` compares.
+- In the tests and the soak, `fits_in` (world_core.gd) measures every banner, speech, menu row, prompt and goal as it's used; `too_long` must stay empty.
+- **Banner**: `banner_rect(f)`: up to `BANNER_W` wide and as many lines as it needs, under the goal. `banner_y()` moves it below the tutorial or a festival's packet. `toast(t, d)`: `d` is a minimum, it always stays up long enough to read. While a long one (over `LONG_S` letters) is up, short ones wait in `G.msgs`.
+- **Bubbles** (`bub_rects`) stay on the screen, and go under somebody's feet if the banner or the clock is over their head (`bub_hid`).
+- `Art.paras(...)`: several paragraphs in a box, as big as they'll all fit. Use it for any list of sentences; don't guess heights from letter counts.
+- What's pinned wraps to three lines (`pin_text`); `pin_h` is how tall it is. The goal's arrow keeps clear of all of these.
+- Map names avoid other places' dots, and stay on the map.
+- Pictures: `--shot=tx_<bag|skills|valley|book|map|banner|talk>`, with an L on the end for large text.

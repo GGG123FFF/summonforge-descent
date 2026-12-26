@@ -376,17 +376,30 @@ func pin_pick(c: String) -> bool:
 		_: G.s["pin"] = {"k": c.get_slice("|", 0), "id": c.get_slice("|", 1)}; toast("Pinned: %s" % String(G.pin_rows().get("n", "")), 2.0); G.save()
 	return false
 
+# what to do next, in three lines at most: whole sentences while they fit, then whole words
+func pin_text(f: Font, t: String) -> String:
+	var ok := func(q: String) -> bool: return f.get_multiline_string_size(q, HORIZONTAL_ALIGNMENT_LEFT, 276.0, 13).y <= f.get_height(13) * 3.0 + 1.0
+	if t == "" or ok.call(t): return t
+	var out := ""
+	for w in t.split(" "):
+		if not ok.call(out + " " + w + "..."): break
+		out += (" " if out != "" else "") + w
+	var k: int = maxi(out.rfind(". "), out.rfind("? "))
+	return out.left(k + 1) if k > out.length() / 2 else out.trim_suffix(",").trim_suffix(".") + "..."
 func draw_pin(o: Vector2, f: Font) -> void:
 	var p: Dictionary = G.pin_rows()
+	pin_h = 0.0
 	if p.is_empty(): return
 	var rows: Array = p.rows
-	var t: String = String(p.get("t", ""))
-	var h: float = 28.0 + float(rows.size()) * 19.0 + (18.0 if t != "" else 0.0)
+	var t: String = pin_text(f, String(p.get("t", ""))); var th: float = 0.0 if t == "" else f.get_multiline_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, 276.0, 13).y + 4.0
+	var h: float = 28.0 + float(rows.size()) * 19.0 + th; pin_h = h
 	var r := Rect2(o + Vector2(970, 52), Vector2(300, h))
 	Art.panel(self, r, 0.78, false)
 	hs(f, o, Vector2(982, 70), String(p.n), 14, Art.UI_BRASS, HORIZONTAL_ALIGNMENT_LEFT, 276.0)
 	var y := 89.0
-	if t != "": hs(f, o, Vector2(982, y), t if t.length() < 44 else t.substr(0, 42) + "..", 12, Art.UI_INK, HORIZONTAL_ALIGNMENT_LEFT, 276.0); y += 18.0
+	if t != "":
+		if Art.txt_on: Art.txt_note(self, f, o + Vector2(982, y), t, HORIZONTAL_ALIGNMENT_LEFT, 276.0, 13, 3, 1.0)
+		draw_multiline_string(f, o + Vector2(982, y), t, HORIZONTAL_ALIGNMENT_LEFT, 276.0, 13, 3, Art.UI_INK); y += th
 	for e in rows:
 		var ok: bool = int(e[1]) >= int(e[2])
 		hs(f, o, Vector2(982, y), String(e[0]), 13, Art.UI_MUTED if ok else Art.UI_INK, HORIZONTAL_ALIGNMENT_LEFT, 200.0)

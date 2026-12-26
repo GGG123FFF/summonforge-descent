@@ -226,6 +226,7 @@ func lan_ask() -> void:
 	asking = "fest"
 func night_k() -> float: return 1.0 if fe_on() and String(fe.k) == "lantern" else super()
 func draw_goal_arrow(o: Vector2, f: Font) -> void: if not fe_on(): super(o, f)
+func banner_y() -> float: return 160.0 if fe_on() and String(fe.k) == "plant" and int(fe.i) < 4 else super()
 func fe_follow(dt: float) -> void:
 	var tr: Array = fe.trail
 	if tr.is_empty() or P.pos.distance_to(tr[-1]) > 8.0: tr.append(P.pos)

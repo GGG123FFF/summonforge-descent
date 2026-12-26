@@ -63,6 +63,7 @@ func _ready() -> void:
 		if a3.begins_with("--updbase="): upd_base = a3.substr(10); upd.api = upd_base + "/tree.json?%s%s"; upd.raw = upd_base + "/raw/%s/%s/%s"
 	for a2 in OS.get_cmdline_user_args():
 		if a2 == "--bootok": call_deferred("bootok"); return
+		if a2 == "--texts": call_deferred("texts"); return
 		if a2 == "--selftest": call_deferred("selftest"); return
 		if a2 == "--updtest": call_deferred("updtest"); return
 	if shot == "options": page = "options"
@@ -527,9 +528,10 @@ func oval(c: Vector2, r: Vector2) -> PackedVector2Array:
 	return o
 
 func shadow_text(f: Font, at: Vector2, s: String, al: HorizontalAlignment, w: float, sz: int, c: Color) -> void:
-	draw_string_outline(f, at, s, al, w, sz, 5, Color(0.05, 0.05, 0.13, 0.8 * c.a)); Art.ds(self, f, at, s, al, w, sz, c)
+	draw_string_outline(f, at, s, al, w, Art.fit_sz(f, s, w, sz), 5, Color(0.05, 0.05, 0.13, 0.8 * c.a)); Art.ds(self, f, at, s, al, w, sz, c)
 
 func _draw() -> void:
+	if Art.txt_on: Art.txt.clear()
 	var f := ThemeDB.fallback_font
 	draw_scene()
 	if not page in ["main", "confirm"]: draw_rect(Rect2(0, 0, 1280, 720), Color(0.04, 0.05, 0.13, 0.55))
@@ -848,3 +850,15 @@ func selftest() -> void:
 	tcheck("long update messages wrap", wrap_text(ThemeDB.fallback_font, "word ".repeat(60), 860.0, 17).size() > 1)
 	print("hub selftest: %d pass, %d fail" % [t_pass, t_fail])
 	get_tree().quit()
+
+func texts() -> void:      # dev: hub.tscn -- --texts: every page, at both sizes; lists what's cut off or covered (v4.9)
+	set_process(false); Art.txt_on = true; Inp.rb = -1; RenderingServer.render_loop_enabled = false; var n := 0; var tn := 0
+	for big in [false, true]:
+		if Save.big_text() != big: Save.comfort_flip("big_text")
+		for pg in ["main", "confirm", "options", "comfort", "extras", "controls", "credits", "update", "upddiag"]:
+			for us in (["idle", "checking", "uptodate", "avail", "downloading", "extracting", "done", "failed"] if pg == "update" else [""]):
+				page = pg; sel = 0; upd_state = us if us != "" else "idle"; upd_remote_ver = "10.10.10"; upd_msg = "The update didn't finish: the connection dropped part of the way through. Nothing has been changed. Try it again when you've a better signal, or download the zip from the link in the readme." if us in ["done", "failed"] else ""
+				queue_redraw(); await get_tree().process_frame; await get_tree().process_frame; Art.txt_faults(("L" if big else "n") + pg + " " + us); n += 1; tn += Art.txt.size()
+	print("TEXTS looked at %d screens, %d pieces of writing" % [n, tn]); Art.txt_on = false
+	if Save.big_text(): Save.comfort_flip("big_text")
+	get_tree().quit(0)

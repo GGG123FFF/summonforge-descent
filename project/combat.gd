@@ -92,6 +92,7 @@ func _ready() -> void:
 	if soak:
 		G.fresh(); G.s.elems = [true, true, true, true]
 		soak_start()
+	if "--texts" in OS.get_cmdline_user_args(): test_mode = true; texts(); return
 	if "--tally" in OS.get_cmdline_user_args(): test_mode = true; tally_table(); get_tree().quit(0); return
 	if "--fights" in OS.get_cmdline_user_args(): test_mode = true; sim_table(); get_tree().quit(0); return
 	if test_mode:
@@ -317,6 +318,7 @@ func draw_totem_hud() -> void:
 	if tx != "": Art.otext(self, f, Vector2(70.0 + Art.tw(f, tx, 16) * 0.5, 142), tx, 16, Color.WHITE if tc_t > 0.0 else G.TOTEMS[i].col, 260.0)
 
 func say(t: String, d: float = 1.2) -> void:
+	if (test_mode or soak) and Art.tw(ThemeDB.fallback_font, t, 22) > 700.0: too_long[t] = true; print("LONG ", t)
 	msg = t; msg_t = d
 	log_lines.append(t)
 
@@ -2220,6 +2222,7 @@ func cam_target() -> Vector2:
 	return Vector2(clampf(P.pos.x - 640.0, 0.0, maxf(0.0, ARENA.end.x + 60.0 - 1280.0)), clampf(P.pos.y - 360.0, 0.0, maxf(0.0, ARENA.end.y + 60.0 - 720.0)))
 
 func _draw() -> void:
+	if Art.txt_on: Art.txt.clear()
 	if swp_n < 0: cam_o = cam_o.lerp(cam_target(), 0.25) if cam_o.distance_to(cam_target()) < 400.0 else cam_target()
 	var off := Vector2.ZERO
 	if shake > 0.0 and Save.shake_on():
@@ -2894,6 +2897,7 @@ func draw_boss_bar() -> void:
 		return
 
 func draw_hud() -> void:
+	Art.txt_ui = Art.txt.size()
 	draw_boss_bar()
 	draw_minimap()
 	draw_deep_hud()
@@ -2956,7 +2960,7 @@ func draw_hud() -> void:
 			var tip := "%s: eat  +%d health  (%d left)" % [Inp.glyph("interact"), food_heal(fk), int(G.s.crops.get(fk, 0))]
 			if P.hp >= P.maxhp: tip = "%s: eat (you're not hurt)" % Inp.glyph("interact")
 			Art.otext(self, f, Vector2(clampf(sx, 180.0, 1100.0), 586.0), tip, 14, Color("c8ffb0") if P.hp < P.maxhp else Color("c8c8c8"), 340.0)
-	Art.ds(self, f, Vector2(0, 704), "Start / R: pause", HORIZONTAL_ALIGNMENT_RIGHT, 1266, 13, Color(Art.UI_MUTED, 0.8))
+	Art.ds(self, f, Vector2(0, 704), Inp.say("{restart}: pause"), HORIZONTAL_ALIGNMENT_RIGHT, 1266, 13, Color(Art.UI_MUTED, 0.8))
 	if msg_t > 0.0:
 		var mw: float = minf(Art.tw(f, msg, 22) + 48.0, 1100.0)
 		var ma: float = clampf(msg_t * 3.0, 0.0, 1.0)
@@ -3011,7 +3015,7 @@ func pause_tick() -> void:
 
 func draw_pause() -> void:
 	var f := ThemeDB.fallback_font
-	draw_rect(Rect2(0, 0, 1280, 720), Color(0, 0, 0, 0.55))
+	draw_rect(Rect2(0, 0, 1280, 720), Color(0, 0, 0, 0.55)); Art.txt_ui = Art.txt.size()
 	if pshow_ctl:
 		Inp.draw_controls(self, Rect2(240, 120, 800, 480)); return
 	var its := pause_items()
@@ -3033,6 +3037,7 @@ func draw_pause() -> void:
 const DOWN_T := 950.0      # ms on the floor before the panel comes up over you (and before a button you were already hammering can dismiss it)
 func results_up() -> bool: return state == "won" or (state == "dead" and (test_mode or float(Time.get_ticks_msec()) - down_at >= DOWN_T))
 func draw_results() -> void:
+	Art.txt_ui = Art.txt.size()
 	var f := ThemeDB.fallback_font
 	var won := state == "won"
 	draw_rect(Rect2(0, 0, 1280, 720), Color(0, 0, 0, 0.5))
@@ -3050,7 +3055,7 @@ func draw_results() -> void:
 		Art.ds(self, f, Vector2(640, 360), "%d  ·  %d  ·  %d" % [ore_got, run_chests, run_secrets], HORIZONTAL_ALIGNMENT_RIGHT, 260, 18, Art.UI_BRASS)
 	var m: String = done_msg if fmode != "" else ("You held all five waves." if won else "The arena got you this time.")
 	Art.dms(self, f, Vector2(380, 404), m, HORIZONTAL_ALIGNMENT_CENTER, 520, 16, 3, Art.UI_INK)
-	var hint := "A: back to the village" if fmode != "" else "A: fight again     B: back to the title"
+	var hint := Inp.say("{interact}: back to the village" if fmode != "" else "{interact}: fight again     {attack}: back to the title")
 	Art.tag(self, Rect2(500, 466, 280, 30))
 	Art.ds(self, f, Vector2(500, 487), hint, HORIZONTAL_ALIGNMENT_CENTER, 280, 15, Art.UI_BRASS_INK)
 
@@ -4119,3 +4124,28 @@ func test_totems() -> void:
 	for i in 40: got.append(Inp.totem_step(0.016, i == 0, i < 6))
 	check("totem: a tap still changes element", got.count("tap") == 1 and got.count("call") == 0)
 	G.s = keep; tc_t = 0.0
+
+var too_long := {}      # (tests) messages the banner can't hold
+func texts() -> void:      # dev: combat.tscn -- --texts: every kind of floor, message, pause and ending, at both sizes; lists what's cut off or covered (v4.9)
+	set_process(false); set_physics_process(false); Art.txt_on = true; var n := 0; var tn := 0; Inp.rb = -1; RenderingServer.render_loop_enabled = false
+	for big in [false, true]:
+		if Save.big_text() != big: Save.comfort_flip("big_text")
+		for q in [["mine", 1], ["mine", 14], ["mine", 27], ["land", 0], ["land", 1], ["land", 2], ["land", 3], ["land", 4], ["arena", 1]] + range(1, 61).map(func(k): return ["descent", k]):
+			G.fresh(); G.s.elems = [true, true, true, true]; G.s.bosses = 4; G.s.totem = int(q[1]) % G.TOTEMS.size(); G.tot_set(100.0)
+			G.start_fight(q[0], int(q[1])); _reset(); state = "play"; paused = false
+			for st in 8 + G.TOTEMS.size() * 2:
+				var w: String = "%s%s%d " % ["L" if big else "n", q[0], q[1]]; msg_t = 0.0; ad_t = -1.0; ptot = false; pshow_ctl = false; paused = false; state = "play"; floor_clear = false; elem = st % 4
+				if st > 7 and int(q[1]) != 14: break
+				match st:
+					0: w += "start"
+					1: w += "message"; msg = "Two of them went down together and the third one's thinking about it."; msg_t = 1.0
+					2: w += "clear"; floor_clear = true; ad_t = 4.0; P.hp = 2
+					3: w += "paused"; paused = true
+					4: w += "won"; state = "won"; done_msg = "Floor %d cleared. +%dg, +12 ore, and Veyra's lantern for the well. You went deeper than you ever have." % [q[1], 640]
+					5: w += "lost"; state = "dead"; done_msg = "Brann found you at the foot of the stair and carried you home. Lost 240g and an afternoon, and you still have your boots."; down_at = -99999.0
+					6: w += "mod"; mod = G.MODS.keys()[int(q[1]) % G.MODS.size()]
+					7: w += "called"; tc_t = 5.0
+					_: w += "totem"; mod = ""; tc_t = 0.0; paused = true; ptot = true; G.s.totem = (st - 8) % G.TOTEMS.size()
+				queue_redraw(); await get_tree().process_frame; await get_tree().process_frame; Art.txt_faults(w); n += 1; tn += Art.txt.size() - Art.txt_ui
+	print("TEXTS looked at %d screens, %d pieces of writing" % [n, tn]); Art.txt_on = false; if Save.big_text(): Save.comfort_flip("big_text")
+	get_tree().quit(0)

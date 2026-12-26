@@ -181,7 +181,7 @@ func vx_world_interact(id: String) -> bool:
 func vx_map_labels(lab: Callable) -> void:
 	super(lab)
 	lab.call(THORN_DOOR, "Thornwood", Color("8ad06a"))
-	if G.flag_get("thorn_cut"): lab.call(THORN_SOUTH, "Thornwood track", Color("8ad06a"))
+	if G.flag_get("thorn_cut"): lab.call(THORN_SOUTH, "Wood track", Color("8ad06a"))
 	for id in HOME_DOORS:
 		if G.home_open(id): lab.call(HOME_DOORS[id], String(G.NPCS[id].n).split(" ")[0] + "'s", Color("d0b070"))
 

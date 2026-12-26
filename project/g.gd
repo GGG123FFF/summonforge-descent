@@ -259,7 +259,7 @@ const GH_COST := 4000
 # Brann as you can afford it. Nothing stands on the farm on day one that you did not earn.
 const FARM_BUILDS := {
 	"coop": {"n": "Chicken coop", "gold": 600, "stone": 20, "d": "Room for hens, and somewhere to put the eggs."},
-	"silo": {"n": "Silo", "gold": 450, "stone": 30, "d": "Stores feed and fills the troughs at dawn, so the animals eat without you lifting a sack."},
+	"silo": {"n": "Silo", "gold": 450, "stone": 30, "d": "Stores feed, and fills the troughs for you at dawn."},
 	"stable": {"n": "Stable", "gold": 1400, "stone": 50, "d": "Houses your companions, and a mount to ride.", "need": "coop"},
 	"mill": {"n": "Windmill", "gold": 1800, "stone": 60, "d": "Grinds wheat into flour for the kitchen.", "need": "silo"},
 	"green": {"n": "Greenhouse", "gold": 3500, "stone": 100, "d": "Grow anything, in any season.", "need": "mill", "flag": "glasshouse"},
@@ -699,7 +699,7 @@ func pet_day(news: Array) -> void:
 			s.gold += take
 			news.append("%s left %dg on the doorstep. You decide not to ask." % [p.name, take])
 
-const VERSION := "4.8.0"
+const VERSION := "4.9.0"
 const VERSION_DATE := "26 Dec 2026"
 # mine easter eggs by floor (found in the hidden chambers); EGGS holds what they say and give
 const MINE_EGGS := {2: "duck", 3: "frog", 4: "bell", 5: "ghost", 8: "cat", 9: "bat", 11: "totem", 13: "rock", 17: "bard", 21: "jon", 25: "map", 33: "dev", 42: "answer"}
